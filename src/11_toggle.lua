@@ -3,6 +3,7 @@
 -- the track fills with accent light and the same moving pixels as a slider. Checkbox mode draws a check
 -- mark stroke by stroke inside an etched well.
 -------------------------------------------------------------------------------------------------------
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_KNOB = 44, 24, 18
 local SWITCH_RADIUS, SWITCH_KNOB_RADIUS = 8, 6 -- plain arcs this size are within 0.2 px of a true squircle
 
@@ -15,17 +16,19 @@ local function buildSwitch(row, Toggle)
         LayoutOrder = 1000,
         ZIndex = 3,
     }), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
-    Corner(track, SWITCH_RADIUS)
+    Shape.Corner(track, SWITCH_RADIUS, "SwitchCorner", SWITCH_RADIUS)
     local rim = Themed(New("UIStroke", { Thickness = 1 }, track), { Color = trackRim })
-    local knob = GlassKnob(track, SWITCH_KNOB, SWITCH_KNOB_RADIUS, 6)
+    local knob = GlassKnob(track, SWITCH_KNOB, nil, 6)
+    Shape.Corner(knob, SWITCH_KNOB_RADIUS, "SwitchCorner", SWITCH_RADIUS)
 
     -- A switch that has never been on has no light and no pixels to show yet.
     local fill, pixels
     local function light()
-        fill = AccentFill(track, SWITCH_RADIUS, 4)
+        fill = AccentFill(track, 4, toggleSequence, "Toggles")
+        Shape.Corner(fill, SWITCH_RADIUS, "SwitchCorner", SWITCH_RADIUS)
         fill.Size = UDim2.fromScale(1, 1)
         fill.BackgroundTransparency = 1
-        pixels = PixelField(fill, 5, pixelColor, 0.25)
+        pixels = PixelField(fill, 5, togglePixels, 0.25)
         pixels:Fit(SWITCH_WIDTH)
     end
 
@@ -101,7 +104,7 @@ local function buildCheckbox(row, Toggle)
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
         ZIndex = 4,
-    }, box), { BackgroundColor3 = "Accent" })
+    }, box), { BackgroundColor3 = function() return Looks.Painted.Toggles and Looks.Painted.Toggles.Color or Glass.Accent end })
     Corner(fill, 6)
     local fillScale = New("UIScale", { Scale = 0.6 }, fill)
     local _, reveal = CheckGlyph(box, 5)
@@ -246,4 +249,5 @@ function Container:AddCheckbox(idx, info)
     info = info or {}
     info.Checkbox = true
     return self:AddToggle(idx, info)
+end
 end

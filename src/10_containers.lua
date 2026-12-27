@@ -16,16 +16,18 @@
 -- yet holds one tab's worth of instances, and a saved config sets values without touching any. So a method
 -- may only touch the view once it is built; the build itself draws the control from its state.
 -------------------------------------------------------------------------------------------------------
-local Elements = {}
+local Elements, Host, newHost, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, attachAccessories, newGroupbox, newTabbox
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+Elements = {}
 
 -- One per tab: the queue of views still to be built, and whether anybody can see the tab.
-local Host = {}
+Host = {}
 Host.__index = Host
 
 -- Fields scripts may read an instance from. Reading one early builds the tab it is on.
 local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Button = true, Label = true }
 
-local function newHost(W)
+function newHost(W)
     local host = setmetatable({
         W = W,
         Built = false,
@@ -111,7 +113,7 @@ function Host:Seen()
     return self.Built and not self.Scope.hidden and self.W.Holder.Visible
 end
 
-local Container = {}
+Container = {}
 Container.__index = function(self, key)
     local method = Container[key]
     if method ~= nil then return method end
@@ -121,7 +123,7 @@ Container.__index = function(self, key)
     return rawget(self, key)
 end
 
-local function newContainer(W, host)
+function newContainer(W, host)
     return setmetatable({ W = W, Host = host, Order = 0 }, Container)
 end
 
@@ -135,7 +137,7 @@ function Container:NextOrder()
     return self.Order
 end
 
-local function stackLayout(frame, padding)
+function stackLayout(frame, padding)
     return New("UIListLayout", {
         Padding = UDim.new(0, padding),
         SortOrder = Enum.SortOrder.LayoutOrder,
@@ -143,7 +145,7 @@ local function stackLayout(frame, padding)
     }, frame)
 end
 
-local function bindTooltip(W, target, getText)
+function bindTooltip(W, target, getText)
     target.MouseEnter:Connect(function()
         local text = getText()
         if text and text ~= "" then W:ShowTooltip(target, text) end
@@ -154,7 +156,7 @@ end
 -- A row with the label on the left and, on the right, the element's own control and whatever keycaps and
 -- colour orbs are added to it. The control sits in the row by itself until something joins it; then the
 -- two share a strip, and the label gives up width as the strip grows.
-local function AccessoryRow(container, height, order)
+function AccessoryRow(container, height, order)
     local row = New("Frame", {
         Name = "Row",
         BackgroundTransparency = 1,
@@ -213,7 +215,7 @@ local function AccessoryRow(container, height, order)
 end
 
 -- `view()` is the element's AccessoryRow once it is built.
-local function attachAccessories(element, container, view)
+function attachAccessories(element, container, view)
     local function strip() return view().Strip() end
     function element:AddKeyPicker(idx, info)
         Elements.KeyPicker(container, strip, element, idx, info)
@@ -302,7 +304,7 @@ local function newCard(column, name, order)
     return card, card
 end
 
-local function newGroupbox(W, host, getColumn, title, icon, order)
+function newGroupbox(W, host, getColumn, title, icon, order)
     local groupbox = newContainer(W, host)
     groupbox.Name = title
     host:Mount(function()
@@ -325,7 +327,7 @@ end
 -------------------------------------------------------------------------------------------------------
 -- Tabbox: a card whose header is a segmented glass track; a liquid lens slides between the segments.
 -------------------------------------------------------------------------------------------------------
-local function newTabbox(W, host, getColumn, order)
+function newTabbox(W, host, getColumn, order)
     local tabbox = setmetatable({ Tabs = {}, ActiveTab = nil, Name = "Tabbox" }, host.Meta)
     local track, body, lensTrack, lens
     local trackWidth = 0
@@ -595,6 +597,7 @@ end
 -- DoubleClick button asks for a second press while a fuse burns down underneath.
 -------------------------------------------------------------------------------------------------------
 local CONFIRM_WINDOW = 1.6
+local function buttonRest() return Looks.Painted.Buttons and 0.15 or 0.88 end
 
 function Container:AddButton(first, second)
     local info
@@ -661,24 +664,22 @@ function Container:AddButton(first, second)
                 Name = "Button",
                 Text = "",
                 AutoButtonColor = false,
-                BackgroundTransparency = 0.88,
                 BorderSizePixel = 0,
                 LayoutOrder = place,
                 ClipsDescendants = true,
                 Visible = not hidden[Button],
-            }), { BackgroundColor3 = "LensTint" })
-            Corner(holder, 9)
-            New("UIGradient", {
-                Rotation = 90,
+            }), {
+                BackgroundColor3 = function() return Looks.Painted.Buttons and Color3.new(1, 1, 1) or Glass.LensTint end,
+                BackgroundTransparency = buttonRest,
+            })
+            Shape.Corner(holder, 9, "ButtonCorner", 9)
+            Themed(New("UIGradient", {
                 Transparency = NumberSequence.new({
                     NumberSequenceKeypoint.new(0, 0),
                     NumberSequenceKeypoint.new(1, 0.5),
                 }),
-            }, holder)
-            rim = Themed(New("UIStroke", {
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                Thickness = 1,
-            }, holder), { Color = Button.Risky and "Danger" or "Rim" })
+            }, holder), paintBinding("Buttons", 90))
+            rim = Themed(Shape.Border(holder, 0.68), { Color = Button.Risky and "Danger" or "Rim" })
 
             label = Themed(Text(holder, {
                 Text = Button.Text,
@@ -711,14 +712,14 @@ function Container:AddButton(first, second)
             holder.MouseEnter:Connect(function()
                 local tip = Button.Disabled and buttonInfo.DisabledTooltip or Button.Tooltip
                 if not Button.Disabled then
-                    Tween(holder, Motion.Hover, { BackgroundTransparency = 0.78 })
+                    Tween(holder, Motion.Hover, { BackgroundTransparency = buttonRest() - 0.1 })
                     Tween(rim, Motion.Hover, { Transparency = 0.3 })
                     playSound("Hover")
                 end
                 if tip and tip ~= "" then W:ShowTooltip(holder, tip) end
             end)
             holder.MouseLeave:Connect(function()
-                Tween(holder, Motion.Hover, { BackgroundTransparency = 0.88 })
+                Tween(holder, Motion.Hover, { BackgroundTransparency = buttonRest() })
                 Tween(rim, Motion.Hover, { Transparency = Button.Disabled and 0.85 or 0.68 })
                 press(Motion.Pop, 1)
                 W:HideTooltip(holder)
@@ -787,4 +788,5 @@ function Container:AddButton(first, second)
     end
 
     return makeButton(info)
+end
 end

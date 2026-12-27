@@ -10,6 +10,7 @@
 -- hollow curves where the glass meets the edge. Its four sides are four springs. A side that is pushed out
 -- moves faster than one that is pulled in, and that alone gives the stretch. At rest nothing runs.
 -------------------------------------------------------------------------------------------------------
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local PILL = {
     Tuck = { Length = 62, Depth = 9, Radius = 5, Join = 9 },
     Rest = { Length = 104, Depth = 40, Radius = 15, Join = 13 },
@@ -1025,4 +1026,5 @@ BuildPill = function(W)
         local p = thePill()
         return p and p.Shape
     end })
+end
 end

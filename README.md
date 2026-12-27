@@ -53,21 +53,20 @@ Beyond API parity, FishyUI adds a set of things most Roblox UI libraries don't h
 
 - **Liquid glass throughout** — a nine-sliced lensed edge, specular highlights and spring-driven motion.
   Every animation runs on one shared `Heartbeat` driver that sleeps when nothing is moving.
-- **Ten themes that change material, not just colour** — Frost is light, Onyx is matte stone, Neon glows,
-  Midnight is flat OLED black, Glacier is clearer glass.
+- **Customize** — an editor of the same glass opens beside the menu. Tap any part of the menu to paint it, in
+  one colour or a gradient of up to eight at any angle; change the glass, corners, borders, backdrop and font;
+  save looks by name and share them with a code. Text colours follow what is behind them, so they stay readable.
 - **Magnetic tabs** — press and pull a sidebar tab to carry it anywhere; the others part to leave a gap
   and it flies back on release.
 - **Liquid pill** — minimise, and the window pours into a small pill on the edge of the screen. It slides along
   all four edges and around the corners like a drop, comes off when pulled, opens the tabs when pointed at (or
   tapped), tucks itself away when left alone, and stays where it was put.
-- **Gradient palette** — a paint-palette editor with draggable stops, presets and a hex field that
-  recolours every accent fill live.
 - **Sound design** — soft glass ticks on toggles, a grain per slider step, a low sweep on tab changes,
   with a master volume.
 - **Pixel sliders and switches** — small pixels move in the filled part of a slider while it is used,
   then rest. A menu nobody touches redraws nothing.
 - **Tab icons** — picked from the tab's name when a script gives none. A script's own icon always wins.
-- A per-theme ambient backdrop, and a first-run language → theme → font flow.
+- An ambient backdrop, and a first-run language → colour → font flow.
 
 ## API
 
@@ -110,7 +109,7 @@ Library:CreateWindow({
 | `AddButton(info)` | `Text`, `Func`, `DoubleClick`, `Risky`, `Disabled`; chain `:AddButton` for a row |
 | `AddLabel(text, wrap)` | `wrap = true` for a multi-line paragraph |
 | `AddDivider()` | hairline with a glass diamond |
-| `AddPalette(idx, info)` | the accent gradient editor |
+| `AddPalette(idx, info)` | the accent as a bar; it opens Customize on the accent |
 | `AddDependencyBox()` | `:SetupDependencies({ { Toggles.X, true } })` |
 
 Labels and toggles accept accessories: `:AddKeyPicker(idx, info)` and `:AddColorPicker(idx, info)`.
@@ -126,7 +125,11 @@ name from the tab icons; both optional), `Library:Toggle(bool)`, `Library:Unload
 `Library:ApplyScheme(table)`, `Library:GetScheme()`, `Library:SetDPIScale(percent)`,
 `Library:SetNotifySide(side)`, `Library:SetLanguage(code)`, `Library:SetFontFamily(name)`,
 `Library:SetSoundEnabled(bool)`, `Library:SetSoundVolume(0-1)`,
-`Library:FactoryReset()`.
+`Library:FactoryReset()`, `Library:OpenCustomize(page, part)`, `Library:CloseCustomize()`.
+
+A script picks the starting look with `CreateWindow({ Theme = "Onyx" })` or `SetTheme`: Amethyst, Glacier, Sakura,
+Aurora, Onyx, Frost, Neon, Ember, Midnight or Smoke, or a look the player saved. Once a player has made a look of
+their own it wins over what a script sets while it loads. `Library.ThemeOrder` lists the player's looks.
 
 Notifications stack in the bottom corner (at the top on phones), four at a time; the rest wait their turn.
 A click puts one away and the pointer resting on one holds it.
@@ -157,7 +160,7 @@ through about 200 moments. Both run outside Roblox, so neither says anything abo
 | Path | What |
 |------|------|
 | `Library.lua` | The library as one file — the loadstring target. Generated; do not edit by hand. |
-| `addons/ThemeManager.lua` | Themes, custom theme save/load |
+| `addons/ThemeManager.lua` | The Customize button, custom theme save/load |
 | `addons/SaveManager.lua` | Config save / load / autoload |
 | `examples/demo.lua` | Generic showcase of every element and setting |
 | `src/` | The library's actual source, split by concern |

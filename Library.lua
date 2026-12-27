@@ -131,39 +131,367 @@ PaneTransparency = 0.34, EdgeTransparency = 0.6, BorderTransparency = 0.55, Shee
 CardTransparency = 0.94, FieldTransparency = 0.72, ShadowTransparency = 0.55,
 },
 }
-local ThemeOrder = { "Amethyst", "Glacier", "Sakura", "Aurora", "Onyx", "Frost", "Neon", "Ember", "Midnight", "Smoke" }
 for _, theme in pairs(Themes) do
 local dark = theme.PaneMid.G < 0.5
 local secondary, muted = theme.TextSecondary, theme.TextMuted
 theme.TextSecondary = secondary:Lerp(theme.TextPrimary, dark and 0.6 or 0.25)
 theme.TextMuted = dark and secondary:Lerp(theme.TextPrimary, 0.42) or muted:Lerp(theme.TextPrimary, 0.5)
+theme.Warning, theme.Danger, theme.Success = Color3.fromRGB(255, 198, 112), Color3.fromRGB(255, 112, 132), Color3.fromRGB(110, 232, 160)
+theme.Deep = dark and theme.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1, 1)
+theme.Ink = theme.PaneBottom:Lerp(Color3.new(), dark and 0.3 or 0.8)
+theme.WindowClear = math.min(theme.PaneTransparency * 0.5, 0.16)
+theme.CardFill = dark and 0.5 or 0.64
+theme.PopupClear = math.min(theme.PaneTransparency, 0.04)
 end
-local Glass = {
-Warning = Color3.fromRGB(255, 198, 112),
-Danger = Color3.fromRGB(255, 112, 132),
-Success = Color3.fromRGB(110, 232, 160),
-}
-for key, value in pairs(Themes.Amethyst) do Glass[key] = value end
+local Glass = table.clone(Themes.Amethyst)
 local THEME_FILE_FOLDER = "FishyUI"
-local THEME_FILE = THEME_FILE_FOLDER .. "/theme.txt"
+local THEME_FILE = THEME_FILE_FOLDER .. "/theme.txt" -- the theme a player picked before there were looks
 local THEME_MORPH_TIME = 0.45
-local function saveThemeChoice(name)
+local Looks = {
+MAX_STOPS = 8,
+FILE = THEME_FILE_FOLDER .. "/looks.json",
+DEFAULT_NAME = "My look",
+READABLE = 3.4, -- the least contrast small text may have with what is behind it
+Parts = {
+{ Key = "Window", Fill = true }, { Key = "Sidebar", Fill = true }, { Key = "Cards", Fill = true },
+{ Key = "Toggles", Fill = true }, { Key = "Sliders", Fill = true }, { Key = "Accent", Fill = true },
+{ Key = "Buttons", Fill = true }, { Key = "Fields", Fill = true }, { Key = "Tabs", Fill = true },
+{ Key = "Popups", Fill = true }, { Key = "Titles" }, { Key = "Text" }, { Key = "Small", Name = "Small text" },
+{ Key = "Icons" }, { Key = "Knobs" }, { Key = "Borders" }, { Key = "Edge", Name = "Edge light" }, { Key = "Shadow" },
+},
+PartNamed = {},
+Settings = {
+Clear = { 0, 60, "a" }, Cards = { 0, 100, "b" }, Edge = { 0, 100, "c" }, Shine = { 0, 60, "d" },
+Shadow = { 0, 100, "e" }, Popups = { 0, 40, "f" },
+WindowCorner = { 0, 28, "g" }, CardCorner = { 0, 20, "h" }, ButtonCorner = { 0, 16, "i" },
+SwitchCorner = { 0, 12, "j" }, SliderHeight = { 12, 28, "k" }, Border = { 0, 3, "l" },
+},
+Effects = { "none", "motes", "snow", "petals", "stars", "aurora", "embers", "scanlines" },
+Current = { base = "Amethyst", paint = {}, set = {} },
+Saved = {}, -- { name, look }
+Painted = {}, -- live: part -> { Sequence, Angle, Color }
+}
+for i, part in ipairs(Looks.Parts) do
+part.Index, part.Name = i, part.Name or part.Key
+Looks.PartNamed[part.Key] = part
+end
+function Looks.Luminance(c)
+local function lin(v) return v <= 0.04045 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+return 0.2126 * lin(c.R) + 0.7152 * lin(c.G) + 0.0722 * lin(c.B)
+end
+function Looks.Contrast(a, b)
+local x, y = Looks.Luminance(a), Looks.Luminance(b)
+return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05)
+end
+function Looks.Copy(look)
+local copy = { base = look.base, paint = {}, set = table.clone(look.set), effect = look.effect, still = look.still, raw = look.raw, mine = look.mine, name = look.name }
+copy.tokens = look.tokens and table.clone(look.tokens)
+for key, paint in pairs(look.paint) do
+local stops = {}
+for i, stop in ipairs(paint.stops) do stops[i] = { color = stop.color, position = stop.position } end
+copy.paint[key] = { stops = stops, angle = paint.angle }
+end
+return copy
+end
+function Looks.Sample(stops, t)
+if t <= stops[1].position then return stops[1].color end
+for i = 2, #stops do
+local a, b = stops[i - 1], stops[i]
+if t <= b.position then
+local span = b.position - a.position
+return span > 0 and a.color:Lerp(b.color, (t - a.position) / span) or b.color
+end
+end
+return stops[#stops].color
+end
+function Looks.Sequence(stops)
+local points = { ColorSequenceKeypoint.new(0, stops[1].color) }
+local last = 0
+for _, stop in ipairs(stops) do
+local time = math.clamp(stop.position, 0, 1)
+if time > last + 0.001 and time < 0.998 then
+table.insert(points, ColorSequenceKeypoint.new(time, stop.color))
+last = time
+end
+end
+table.insert(points, ColorSequenceKeypoint.new(1, stops[#stops].color))
+return ColorSequence.new(points)
+end
+function Looks.Readable(color, text, under, strength)
+local toward = Looks.Luminance(text) > 0.4 and Color3.new() or Color3.new(1, 1, 1)
+for _ = 1, 40 do
+if Looks.Contrast(under:Lerp(color, strength), text) >= Looks.READABLE then break end
+color = color:Lerp(toward, 0.06)
+end
+return color
+end
+function Looks.Resolve(look)
+local tokens = table.clone(Themes[look.base] or Themes.Amethyst)
+local painted = {}
+local paint, set = look.paint, look.set
+local guard = not look.raw
+local white, black = Color3.new(1, 1, 1), Color3.new()
+for key, value in pairs(look.tokens or {}) do tokens[key] = value end
+local window = paint.Window and paint.Window.stops
+if window then
+local mean = Looks.Sample(window, 0):Lerp(Looks.Sample(window, 1), 0.5):Lerp(Looks.Sample(window, 0.5), 0.34)
+local hue, sat = mean:ToHSV()
+local grey = math.min(1, sat * 2) -- a grey window gets grey light, not a tint of red
+local function tint(s, v) return Color3.fromHSV(hue, s * grey, v) end
+local dark = 0.3 * mean.R + 0.59 * mean.G + 0.11 * mean.B < 0.6
+if dark then
+tokens.Rim, tokens.EdgeMid, tokens.EdgeLow = tint(0.14, 1), tint(0.09, 1), tint(0.32, 0.96)
+tokens.LensTint, tokens.Field, tokens.Glyph = tint(0.16, 1), tint(0.6, 0.02), tint(0.14, 0.88)
+tokens.TextPrimary, tokens.TextSecondary, tokens.TextMuted = tint(0.03, 1), tint(0.08, 0.95), tint(0.11, 0.9)
+tokens.PaneTransparency, tokens.EdgeTransparency, tokens.BorderTransparency = 0.3, 0.6, 0.46
+tokens.SheenTransparency, tokens.FieldTransparency, tokens.ShadowTransparency = 0.88, 0.72, 0.55
+tokens.Shadow, tokens.Ink, tokens.Deep = tint(0.6, 0.03), tint(0.7, 0.08), mean:Lerp(black, 0.8)
+tokens.CardFill = 0.5
+else
+tokens.Rim, tokens.EdgeMid, tokens.EdgeLow = tint(0.3, 0.76), white, tint(0.14, 0.93)
+tokens.LensTint, tokens.Field, tokens.Glyph = tint(0.6, 0.42), tint(0.6, 0.42), tint(0.4, 0.4)
+tokens.TextPrimary, tokens.TextSecondary, tokens.TextMuted = tint(0.5, 0.13), tint(0.45, 0.24), tint(0.4, 0.3)
+tokens.PaneTransparency, tokens.EdgeTransparency, tokens.BorderTransparency = 0.16, 0.3, 0.42
+tokens.SheenTransparency, tokens.FieldTransparency, tokens.ShadowTransparency = 0.78, 0.93, 0.72
+tokens.Shadow, tokens.Ink, tokens.Deep = tint(0.6, 0.28), tint(0.5, 0.1), white
+tokens.CardFill = 0.64
+end
+tokens.WindowClear, tokens.PopupClear = dark and 0.15 or 0.08, 0.04
+tokens.Knob = white
+end
+local function single(key) return paint[key] and paint[key].stops[1].color end
+tokens.TextPrimary = single("Titles") or tokens.TextPrimary
+tokens.TextSecondary = single("Text") or tokens.TextSecondary
+tokens.TextMuted = single("Small") or tokens.TextMuted
+tokens.Glyph = single("Icons") or tokens.Glyph
+tokens.Knob = single("Knobs") or tokens.Knob
+tokens.Rim = single("Borders") or tokens.Rim
+tokens.Shadow = single("Shadow") or tokens.Shadow
+if paint.Edge then tokens.EdgeMid, tokens.EdgeLow = single("Edge"), single("Edge") end
+if paint.Accent then
+local stops = paint.Accent.stops
+tokens.Accent = stops[#stops].color
+tokens.AccentDeep = #stops > 1 and stops[1].color or stops[1].color:Lerp(black, 0.2)
+end
+if set.Clear then tokens.WindowClear = set.Clear / 100 end
+if set.Cards then tokens.CardFill = set.Cards / 100 end
+if set.Edge then tokens.EdgeTransparency = 1 - set.Edge / 100 end
+if set.Shine then tokens.SheenTransparency = 1 - set.Shine / 100 end
+if set.Shadow then tokens.ShadowTransparency = 1 - set.Shadow / 100 end
+if set.Popups then tokens.PopupClear = set.Popups / 100 end
+local light = Looks.Luminance(tokens.TextSecondary) > 0.4
+local game = light and white or black
+local function through() return 1 - (1 - tokens.WindowClear) * 0.93 end
+if guard and (window or set.Clear) then
+local least = set.Clear and not window and math.min(set.Clear / 100, 0.15) or 0
+local lead = window and Looks.Sample(window, 0.5) or tokens.PaneMid
+while tokens.WindowClear > least do
+local best = lead:Lerp(light and black or white, 0.75)
+if Looks.Contrast(best:Lerp(game, through()), tokens.TextMuted) >= Looks.READABLE then break end
+tokens.WindowClear = math.max(least, tokens.WindowClear - 0.02)
+end
+end
+local function surface(key, text, under, strength)
+local source = paint[key]
+if not source then return end
+local stops = {}
+for i, stop in ipairs(source.stops) do
+local color = stop.color
+if guard and text then color = Looks.Readable(color, text, under, strength) end
+stops[i] = { color = color, position = stop.position }
+end
+painted[key] = { Sequence = Looks.Sequence(stops), Angle = source.angle or 90, Color = stops[1].color, Stops = stops }
+return stops
+end
+local stops = surface("Window", tokens.TextMuted, game, 1 - through())
+if stops then
+if #stops == 1 then -- one flat colour still gets the glass's own shading
+local c = stops[1].color
+stops = { { color = c, position = 0 }, { color = c:Lerp(light and black or white, 0.2), position = 1 } }
+painted.Window.Sequence, painted.Window.Angle = Looks.Sequence(stops), 115
+end
+tokens.PaneTop, tokens.PaneMid, tokens.PaneBottom = Looks.Sample(stops, 0), Looks.Sample(stops, 0.5), Looks.Sample(stops, 1)
+tokens.Deep = light and tokens.PaneMid:Lerp(black, 0.68) or white
+end
+local pane = tokens.PaneMid:Lerp(game, through())
+surface("Sidebar", tokens.TextSecondary, pane, 0.8)
+surface("Cards", tokens.TextSecondary, pane, math.max(0.4, tokens.CardFill))
+surface("Buttons", tokens.TextPrimary, pane, 0.8)
+surface("Fields", tokens.TextPrimary, pane, 0.85)
+surface("Tabs", tokens.TextPrimary, pane, 0.7)
+surface("Popups", tokens.TextSecondary, game, 1 - tokens.PopupClear)
+surface("Accent")
+surface("Toggles")
+surface("Sliders")
+if guard then
+for key, token in pairs({ Titles = "TextPrimary", Text = "TextSecondary", Small = "TextMuted" }) do
+if paint[key] then
+local bright = Looks.Luminance(pane) < 0.18 and white or black
+for _ = 1, 40 do
+if Looks.Contrast(tokens[token], pane) >= Looks.READABLE then break end
+tokens[token] = tokens[token]:Lerp(bright, 0.08)
+end
+end
+end
+end
+return tokens, painted
+end
+function Looks.Setting(key)
+local set = Looks.Current.set[key]
+if set then return set end
+local percent = {
+Clear = Glass.WindowClear, Cards = Glass.CardFill, Edge = 1 - Glass.EdgeTransparency,
+Shine = 1 - Glass.SheenTransparency, Shadow = 1 - Glass.ShadowTransparency, Popups = Glass.PopupClear,
+}
+if percent[key] then return math.floor(percent[key] * 100 + 0.5) end
+return ({ CardCorner = 12, ButtonCorner = 9, SwitchCorner = 8, SliderHeight = 20, Border = 1 })[key]
+end
+function Looks.Encode(look)
+local out = { "FISHY1", "b" .. look.base }
+for _, part in ipairs(Looks.Parts) do
+local paint = look.paint[part.Key]
+if paint then
+local field = string.format("p%d_%d_", part.Index, (paint.angle or 90) % 360)
+for _, stop in ipairs(paint.stops) do
+field ..= stop.color:ToHex():upper() .. string.format("%02X", math.floor(stop.position * 100 + 0.5))
+end
+table.insert(out, field)
+end
+end
+local fields = {}
+for key, value in pairs(look.set) do
+table.insert(fields, "s" .. Looks.Settings[key][3] .. string.format("%d", math.floor(value + 0.5)))
+end
+for key, value in pairs(look.tokens or {}) do
+if typeof(value) == "Color3" then
+table.insert(fields, "t" .. key .. "_" .. value:ToHex():upper())
+else
+table.insert(fields, "n" .. key .. "_" .. string.format("%d", math.floor(value * 1000 + 0.5)))
+end
+end
+table.sort(fields)
+for _, field in ipairs(fields) do table.insert(out, field) end
+if look.effect then table.insert(out, "e" .. look.effect) end
+if look.still then table.insert(out, "x") end
+if look.raw then table.insert(out, "r") end
+return table.concat(out, ".")
+end
+function Looks.Decode(code)
+if typeof(code) ~= "string" or #code > 6000 then return nil end
+code = code:gsub("%s", "")
+if not code:match("^FISHY1%.") then return nil end
+local look = { base = "Amethyst", paint = {}, set = {} }
+local function color(hex) return Color3.fromRGB(tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16)) end
+for field in code:gmatch("[^%.]+") do
+local kind, rest = field:sub(1, 1), field:sub(2)
+if kind == "b" and rawget(Themes, rest) then
+look.base = rest
+elseif kind == "p" then
+local index, angle, hexes = rest:match("^(%d%d?)_(%d%d?%d?)_(%x+)$")
+local part = index and Looks.Parts[tonumber(index)]
+if part and #hexes % 8 == 0 then
+local stops = {}
+for i = 1, math.min(#hexes / 8, part.Fill and Looks.MAX_STOPS or 1) do
+local at = (i - 1) * 8
+table.insert(stops, { color = color(hexes:sub(at + 1, at + 6)), position = math.clamp(tonumber(hexes:sub(at + 7, at + 8), 16) / 100, 0, 1) })
+end
+table.sort(stops, function(a, b) return a.position < b.position end)
+look.paint[part.Key] = { stops = stops, angle = tonumber(angle) % 360 }
+end
+elseif kind == "s" then
+local letter, value = rest:match("^(%l)(%d%d?%d?)$")
+for key, range in pairs(Looks.Settings) do
+if range[3] == letter then look.set[key] = math.clamp(tonumber(value), range[1], range[2]) end
+end
+elseif kind == "t" or kind == "n" then
+local key, value = rest:match("^(%a+)_(%x+)$")
+local like = key and Glass[key]
+if kind == "t" and typeof(like) == "Color3" and #value == 6 then
+look.tokens = look.tokens or {}
+look.tokens[key] = color(value)
+elseif kind == "n" and typeof(like) == "number" and tonumber(value) then
+look.tokens = look.tokens or {}
+look.tokens[key] = math.clamp(tonumber(value) / 1000, 0, 1)
+end
+elseif kind == "e" and table.find(Looks.Effects, rest) then
+look.effect = rest
+elseif field == "x" then
+look.still = true
+elseif field == "r" then
+look.raw = true
+end
+end
+return look
+end
+function Looks.CleanName(name)
+name = tostring(name or ""):gsub("%c", ""):gsub("^%s+", ""):gsub("%s+$", "")
+local ok, cut = pcall(function() return utf8.offset(name, 25) end)
+return if ok and cut then name:sub(1, cut - 1) else name:sub(1, 96)
+end
+function Looks.Describe(stops)
+local function word(color)
+local h, s, v = color:ToHSV()
+if v < 0.16 then return "Black" end
+if s < 0.14 then return v > 0.85 and "White" or "Grey" end
+local names = { "Red", "Orange", "Yellow", "Green", "Mint", "Cyan", "Blue", "Purple", "Pink", "Red" }
+local ends = { 0.035, 0.11, 0.19, 0.4, 0.46, 0.54, 0.69, 0.81, 0.955, 1.01 }
+for i, stop in ipairs(ends) do
+if h < stop then return names[i] end
+end
+return "Red"
+end
+local first, last = word(stops[1].color), word(stops[#stops].color)
+return first == last and first or first .. " to " .. last:lower()
+end
+function Looks.Save()
 if typeof(writefile) ~= "function" then return end
+local saved = {}
+for i, entry in ipairs(Looks.Saved) do saved[i] = { name = entry.name, code = Looks.Encode(entry.look) } end
 pcall(function()
 if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder(THEME_FILE_FOLDER) then
 makefolder(THEME_FILE_FOLDER)
 end
-writefile(THEME_FILE, name)
+writefile(Looks.FILE, HttpService:JSONEncode({ current = Looks.Encode(Looks.Current), mine = Looks.Current.mine == true, saved = saved }))
 end)
 end
-local function loadThemeChoice()
+function Looks.Load()
 if typeof(readfile) ~= "function" or typeof(isfile) ~= "function" then return nil end
-local ok, name = pcall(function()
-return isfile(THEME_FILE) and readfile(THEME_FILE) or nil
+local look
+pcall(function()
+if isfile(Looks.FILE) then
+local data = HttpService:JSONDecode(readfile(Looks.FILE))
+look = Looks.Decode(data.current)
+if look then look.mine = data.mine == true end
+table.clear(Looks.Saved)
+for _, entry in ipairs(typeof(data.saved) == "table" and data.saved or {}) do
+local kept = typeof(entry) == "table" and Looks.Decode(entry.code)
+local name = kept and Looks.CleanName(entry.name)
+if kept and name ~= "" and #Looks.Saved < 24 then table.insert(Looks.Saved, { name = name, look = kept }) end
+end
+elseif isfile(THEME_FILE) then
+local name = readfile(THEME_FILE)
+if rawget(Themes, name) then look = { base = name, paint = {}, set = {} } end
+end
 end)
-if ok and typeof(name) == "string" and Themes[name] then return name end
+return look
+end
+local ThemeOrder = { Looks.DEFAULT_NAME }
+function Looks.Find(name)
+for i, entry in ipairs(Looks.Saved) do
+if entry.name == name then return entry, i end
+end
 return nil
 end
+function Looks.Relist()
+table.clear(ThemeOrder)
+table.insert(ThemeOrder, Looks.DEFAULT_NAME)
+for _, entry in ipairs(Looks.Saved) do table.insert(ThemeOrder, entry.name) end
+end
+setmetatable(Themes, { __index = function(_, name)
+if name == Looks.DEFAULT_NAME then return Glass end
+local entry = Looks.Find(name)
+return entry and (Looks.Resolve(entry.look)) or nil
+end })
 local function paneGradientColor()
 return ColorSequence.new({
 ColorSequenceKeypoint.new(0.0, Glass.PaneTop),
@@ -171,15 +499,13 @@ ColorSequenceKeypoint.new(0.5, Glass.PaneMid),
 ColorSequenceKeypoint.new(1.0, Glass.PaneBottom),
 })
 end
-local function windowTransparency()
-return math.min(Glass.PaneTransparency * 0.5, 0.16)
-end
 local function onAccent()
 local accent = Glass.Accent
 local pale = 0.3 * accent.R + 0.59 * accent.G + 0.11 * accent.B > 0.55
-return pale and Glass.PaneBottom:Lerp(Color3.new(), 0.3) or Color3.new(1, 1, 1)
+return pale and Glass.Ink or Color3.new(1, 1, 1)
 end
 local function windowGradientColor()
+if Looks.Painted.Window then return Looks.Painted.Window.Sequence end
 local tint = Glass.LensTint
 local haze = Color3.new(tint.R * 0.6, tint.G * 0.6, tint.B * 0.6)
 local lift = if Glass.PaneMid.G < 0.5 then math.min(Glass.PaneTransparency, 0.3) * 0.9 else 0
@@ -236,7 +562,7 @@ MinWindow = Vector2.new(600, 400),
 FooterHeight = 28,
 ResizeGrip = 18,
 HeaderButton = 28,
-HeaderButtons = 3, -- minimise, themes, palette
+HeaderButtons = 2, -- minimise and customize
 SliceBaseRadius = 18, -- GlassEdge / GlassGlow textures are authored for an 18px corner
 GlowRingInset = 28, -- GlassGlow's hollow centre starts this far in (at SliceScale 1)
 SidebarWidth = 208,
@@ -295,10 +621,10 @@ UnloadSignals = {},
 Icons = {},
 Themes = Themes,
 ThemeOrder = ThemeOrder,
-Theme = "Amethyst",
+Theme = Looks.DEFAULT_NAME,
 Language = "en",
 FontFamily = "Gotham",
-AccentGradient = nil, -- a custom ColorSequence for accent fills; nil follows the theme
+AccentGradient = nil, -- the ColorSequence a script last gave SetAccentGradient
 Registry = {}, -- instance -> { property = token name | function }
 ActivityLog = {}, -- newest-first { time, title }
 ActivityListeners = {},
@@ -337,6 +663,35 @@ end
 local function Corner(parent, radius)
 return New("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
 end
+local Shape = { Bound = {}, Corners = {} }
+function Shape.Get(key, default) return Looks.Current.set[key] or default end
+function Shape.Bind(inst, apply)
+Shape.Bound[inst] = apply
+apply(inst)
+return inst
+end
+function Shape.Corner(parent, radius, key, default)
+local id = key .. radius
+local apply = Shape.Corners[id]
+if not apply then
+apply = function(corner) corner.CornerRadius = UDim.new(0, math.floor(radius * Shape.Get(key, default) / default + 0.5)) end
+Shape.Corners[id] = apply
+end
+return Shape.Bind(New("UICorner", {}, parent), apply)
+end
+local function borderWidth(stroke) stroke.Thickness = Shape.Get("Border", 1) end
+function Shape.Border(parent, transparency)
+return Shape.Bind(New("UIStroke", {
+ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+LineJoinMode = Enum.LineJoinMode.Round,
+Transparency = transparency or 0,
+}, parent), borderWidth)
+end
+function Shape.Apply()
+for inst, apply in pairs(Shape.Bound) do
+if inst.Parent == nil then Shape.Bound[inst] = nil else apply(inst) end
+end
+end
 local playSound
 local function resolveToken(source)
 if typeof(source) == "function" then return source() end
@@ -355,6 +710,9 @@ registry[inst] = nil -- closed popups and destroyed rows
 ThemeWritten[inst] = nil
 ThemeScopeOf[inst] = nil
 end
+end
+for inst in pairs(Shape.Bound) do
+if inst.Parent == nil then Shape.Bound[inst] = nil end
 end
 end
 local function Themed(inst, props)
@@ -399,7 +757,7 @@ ThemeWritten[inst] = written
 end
 for property, source in pairs(bound) do
 local value = resolveToken(source)
-if not changedOnly or written[property] ~= value then
+if written[property] ~= value or not (changedOnly or property == "Rotation") then
 written[property] = value
 inst[property] = value
 end
@@ -437,11 +795,30 @@ inst[property] = value
 end
 end
 local function accentSequence()
-return Library.AccentGradient or ColorSequence.new(Glass.AccentDeep, Glass.Accent)
+local paint = Looks.Painted.Accent
+return paint and paint.Sequence or ColorSequence.new(Glass.AccentDeep, Glass.Accent)
 end
-function Library:SetAccentGradient(sequence)
-self.AccentGradient = sequence
-applyTheme(true)
+local function toggleSequence()
+local paint = Looks.Painted.Toggles
+return paint and paint.Sequence or accentSequence()
+end
+local function sliderSequence()
+local paint = Looks.Painted.Sliders
+return paint and paint.Sequence or accentSequence()
+end
+local PLAIN = ColorSequence.new(Color3.new(1, 1, 1))
+local function paintBinding(part, rotation, color)
+return {
+Color = function()
+local paint = Looks.Painted[part]
+if paint then return paint.Sequence end
+return color and color() or PLAIN
+end,
+Rotation = function()
+local paint = Looks.Painted[part]
+return paint and paint.Angle or rotation
+end,
+}
 end
 function Library:Log(title)
 table.insert(self.ActivityLog, 1, { time = os.date("%H:%M:%S"), title = tostring(title) })
@@ -725,7 +1102,7 @@ end
 local function PaneMaterial(frame, radius, edgeZ, isWindow)
 frame.BackgroundColor3 = Color3.new(1, 1, 1)
 frame.BorderSizePixel = 0
-Themed(frame, { BackgroundTransparency = if isWindow then windowTransparency else "PaneTransparency" })
+Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PaneTransparency" })
 local corner = Corner(frame, radius)
 Themed(New("UIGradient", {
 Rotation = 115,
@@ -733,12 +1110,8 @@ Transparency = NumberSequence.new({
 NumberSequenceKeypoint.new(0, 0.05),
 NumberSequenceKeypoint.new(1, if isWindow then 0.08 else 0.2),
 }),
-}, frame), { Color = if isWindow then windowGradientColor else paneGradientColor })
-local border = Themed(New("UIStroke", {
-ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-Thickness = 1,
-LineJoinMode = Enum.LineJoinMode.Round,
-}, frame), { Color = "Rim", Transparency = "BorderTransparency" })
+}, frame), isWindow and paintBinding("Window", 115, windowGradientColor) or paintBinding("Popups", 115, paneGradientColor))
+local border = Themed(Shape.Border(frame), { Color = "Rim", Transparency = "BorderTransparency" })
 New("UIGradient", {
 Rotation = 110,
 Transparency = NumberSequence.new({
@@ -755,15 +1128,16 @@ local function paleness()
 local c = Glass.PaneMid
 return math.clamp((c.R * 0.3 + c.G * 0.6 + c.B * 0.1 - 0.35) / 0.3, 0, 1)
 end
-local function cardTransparency()
-local dark = math.min(Glass.CardTransparency, 0.9)
-return dark + (0.36 - dark) * paleness()
+local function cardTransparency() return 1 - Glass.CardFill end
+local function cardRim() return 0.68 + Glass.BorderTransparency * 0.3 end
+local function plateColor(part)
+return function() return Looks.Painted[part] and Color3.new(1, 1, 1) or Glass.Deep end
 end
 local function trackTransparency() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end
 local function trackRim() return Glass.Rim:Lerp(Glass.LensTint, paleness()) end
 local function PopupMaterial(frame, radius, edgeZ)
 local pane = PaneMaterial(frame, radius, edgeZ)
-Themed(frame, { BackgroundTransparency = function() return math.min(Glass.PaneTransparency, 0.04) end })
+Themed(frame, { BackgroundTransparency = "PopupClear" })
 return pane
 end
 local function glassAt(t)
@@ -827,55 +1201,43 @@ return join
 end
 local function CardMaterial(frame, radius)
 frame.BorderSizePixel = 0
-Themed(frame, {
-BackgroundColor3 = function() return Glass.LensTint:Lerp(Color3.new(1, 1, 1), paleness()) end,
-BackgroundTransparency = cardTransparency,
-})
-Corner(frame, radius)
-New("UIGradient", {
-Rotation = 90,
-Transparency = NumberSequence.new({
-NumberSequenceKeypoint.new(0, 0),
-NumberSequenceKeypoint.new(1, 0.45),
-}),
-}, frame)
-return Themed(New("UIStroke", {
-ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-Thickness = 1,
-}, frame), {
-Color = "Rim",
-Transparency = function() return 0.68 + Glass.BorderTransparency * 0.3 end,
-})
+Themed(frame, { BackgroundColor3 = plateColor("Cards"), BackgroundTransparency = cardTransparency })
+Shape.Corner(frame, radius, "CardCorner", 12)
+Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90))
+return Themed(Shape.Border(frame), { Color = "Rim", Transparency = cardRim })
 end
 local function FieldMaterial(frame, radius)
 frame.BorderSizePixel = 0
 Themed(frame, {
-BackgroundColor3 = "Field",
-BackgroundTransparency = function() return math.min(Glass.FieldTransparency, 0.5 + 0.4 * math.max(paleness(), Glass.Field.G)) end,
+BackgroundColor3 = function() return Looks.Painted.Fields and Color3.new(1, 1, 1) or Glass.Field end,
+BackgroundTransparency = function()
+if Looks.Painted.Fields then return 0.12 end
+return math.min(Glass.FieldTransparency, 0.5 + 0.4 * math.max(paleness(), Glass.Field.G))
+end,
 })
-Corner(frame, radius)
-New("UIGradient", {
-Rotation = 90,
+Shape.Corner(frame, radius, "ButtonCorner", 9)
+Themed(New("UIGradient", {
 Transparency = NumberSequence.new({
 NumberSequenceKeypoint.new(0, 0),
 NumberSequenceKeypoint.new(1, 0.35),
 }),
-}, frame)
-return Themed(New("UIStroke", {
-ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-Thickness = 1,
-Transparency = 0.78,
-}, frame), { Color = trackRim })
+}, frame), paintBinding("Fields", 90))
+return Themed(Shape.Border(frame, 0.78), { Color = trackRim })
 end
-local function AccentFill(parent, radius, zIndex)
+local function AccentFill(parent, zIndex, color, part)
 local fill = New("Frame", {
 Name = "Fill",
 BackgroundColor3 = Color3.new(1, 1, 1),
 BorderSizePixel = 0,
 ZIndex = zIndex,
 }, parent)
-Corner(fill, radius)
-Themed(New("UIGradient", {}, fill), { Color = accentSequence })
+Themed(New("UIGradient", {}, fill), {
+Color = color,
+Rotation = function()
+local paint = Looks.Painted[part] or Looks.Painted.Accent
+return paint and paint.Angle or 0
+end,
+})
 return fill
 end
 local function GlassKnob(parent, size, radius, zIndex)
@@ -888,7 +1250,7 @@ ZIndex = zIndex,
 }, parent), {
 BackgroundColor3 = function() return Glass.Knob.G > 0.5 and Glass.Knob or Color3.new(1, 1, 1) end,
 })
-Corner(knob, radius)
+if radius then Corner(knob, radius) end
 Themed(New("UIGradient", { Rotation = 90 }, knob), {
 Color = function() return ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1):Lerp(Glass.AccentDeep, 0.14)) end,
 })
@@ -904,15 +1266,17 @@ Size = UDim2.fromScale(1, 1),
 BackgroundTransparency = 0.86,
 BorderSizePixel = 0,
 ZIndex = zIndex,
-}, parent), { BackgroundColor3 = "LensTint" })
+}, parent), {
+BackgroundColor3 = function() return Looks.Painted.Tabs and Color3.new(1, 1, 1) or Glass.LensTint end,
+BackgroundTransparency = function() return Looks.Painted.Tabs and 0.25 or 0.86 end,
+})
 Corner(body, radius)
-New("UIGradient", {
-Rotation = 90,
+Themed(New("UIGradient", {
 Transparency = NumberSequence.new({
 NumberSequenceKeypoint.new(0, 0),
 NumberSequenceKeypoint.new(1, 0.55),
 }),
-}, body)
+}, body), paintBinding("Tabs", 90))
 local rim = Themed(New("UIStroke", {
 ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 Thickness = 1,
@@ -1315,61 +1679,61 @@ local Languages = {
 }
 local Strings = {
 en = {
-title_language = "Choose your language", title_theme = "Choose your theme", title_font = "Choose your font",
+title_language = "Choose your language", title_theme = "Pick your color", title_font = "Choose your font",
 subtitle = "You can change this anytime in Settings.", continue_ = "Continue",
 dont_show_again = "Don't show this again",
 deploy = "Deploy", stow = "Stow", factory_reset = "Factory Reset",
 },
 es = {
-title_language = "Elige tu idioma", title_theme = "Elige tu tema", title_font = "Elige tu fuente",
+title_language = "Elige tu idioma", title_theme = "Elige tu color", title_font = "Elige tu fuente",
 subtitle = "Puedes cambiarlo cuando quieras en Ajustes.", continue_ = "Continuar",
 dont_show_again = "No mostrar de nuevo",
 deploy = "Desplegar", stow = "Guardar", factory_reset = "Restablecer",
 },
 pt = {
-title_language = "Escolha seu idioma", title_theme = "Escolha seu tema", title_font = "Escolha sua fonte",
+title_language = "Escolha seu idioma", title_theme = "Escolha sua cor", title_font = "Escolha sua fonte",
 subtitle = "Você pode mudar isso quando quiser nas Configurações.", continue_ = "Continuar",
 dont_show_again = "Não mostrar novamente",
 deploy = "Abrir", stow = "Guardar", factory_reset = "Redefinir",
 },
 fr = {
-title_language = "Choisissez votre langue", title_theme = "Choisissez votre thème", title_font = "Choisissez votre police",
+title_language = "Choisissez votre langue", title_theme = "Choisissez votre couleur", title_font = "Choisissez votre police",
 subtitle = "Vous pouvez le changer à tout moment dans les Paramètres.", continue_ = "Continuer",
 dont_show_again = "Ne plus afficher",
 deploy = "Déployer", stow = "Ranger", factory_reset = "Réinitialiser",
 },
 de = {
-title_language = "Wähle deine Sprache", title_theme = "Wähle dein Design", title_font = "Wähle deine Schriftart",
+title_language = "Wähle deine Sprache", title_theme = "Wähle deine Farbe", title_font = "Wähle deine Schriftart",
 subtitle = "Du kannst das jederzeit in den Einstellungen ändern.", continue_ = "Weiter",
 dont_show_again = "Nicht mehr anzeigen",
 deploy = "Anzeigen", stow = "Verstauen", factory_reset = "Zurücksetzen",
 },
 ru = {
-title_language = "Выберите язык", title_theme = "Выберите тему", title_font = "Выберите шрифт",
+title_language = "Выберите язык", title_theme = "Выберите цвет", title_font = "Выберите шрифт",
 subtitle = "Это можно изменить в настройках в любое время.", continue_ = "Продолжить",
 dont_show_again = "Больше не показывать",
 deploy = "Открыть", stow = "Убрать", factory_reset = "Сброс",
 },
 tr = {
-title_language = "Dilini seç", title_theme = "Temanı seç", title_font = "Yazı tipini seç",
+title_language = "Dilini seç", title_theme = "Rengini seç", title_font = "Yazı tipini seç",
 subtitle = "Bunu istediğin zaman Ayarlar'dan değiştirebilirsin.", continue_ = "Devam",
 dont_show_again = "Bir daha gösterme",
 deploy = "Çıkar", stow = "Kaldır", factory_reset = "Sıfırla",
 },
 ja = {
-title_language = "言語を選択", title_theme = "テーマを選択", title_font = "フォントを選択",
+title_language = "言語を選択", title_theme = "色を選択", title_font = "フォントを選択",
 subtitle = "設定からいつでも変更できます。", continue_ = "続ける",
 dont_show_again = "次回から表示しない",
 deploy = "表示", stow = "収納", factory_reset = "初期化",
 },
 ko = {
-title_language = "언어 선택", title_theme = "테마 선택", title_font = "글꼴 선택",
+title_language = "언어 선택", title_theme = "색상 선택", title_font = "글꼴 선택",
 subtitle = "설정에서 언제든지 변경할 수 있습니다.", continue_ = "계속",
 dont_show_again = "다시 표시 안 함",
 deploy = "꺼내기", stow = "넣기", factory_reset = "초기화",
 },
 zh = {
-title_language = "选择语言", title_theme = "选择主题", title_font = "选择字体",
+title_language = "选择语言", title_theme = "选择颜色", title_font = "选择字体",
 subtitle = "你可以随时在设置中更改。", continue_ = "继续",
 dont_show_again = "不再显示",
 deploy = "展开", stow = "收起", factory_reset = "恢复默认",
@@ -1431,7 +1795,9 @@ Library.Scheme.Font = Fonts.Bold
 end
 
 -- ===== 07_sound.lua =====
-local SoundService = service("SoundService")
+local SoundService, voiceSounds, applySoundPrefs
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+SoundService = service("SoundService")
 local CLICK_ASSET = "rbxasset://sounds/electronicpingshort.wav"
 Prefs.SoundEnabled = true
 Prefs.SoundVolume = 0.6
@@ -1446,7 +1812,8 @@ Hover = { Speed = 2.60, Volume = 0.045, MinGap = 0.05 },
 Deploy = { Speed = 1.35, Volume = 0.24 },
 Press = { Speed = 1.90, Volume = 0.16 },
 }
-local voiceSounds, lastPlayed = {}, {}
+local lastPlayed
+voiceSounds, lastPlayed = {}, {}
 local function voiceSound(name)
 local existing = voiceSounds[name]
 if existing and existing.Parent then return existing end
@@ -1490,9 +1857,10 @@ end
 function Library:PlaySound(name)
 playSound(name)
 end
-local function applySoundPrefs()
+function applySoundPrefs()
 Library.SoundEnabled = Prefs.SoundEnabled ~= false
 Library.SoundVolume = tonumber(Prefs.SoundVolume) or 0.6
+end
 end
 
 -- ===== 08_ambient.lua =====
@@ -1601,7 +1969,7 @@ end
 end
 local function rebuild()
 clear()
-kind = AmbientKinds[Library.Theme] or "none"
+kind = Looks.Current.effect or AmbientKinds[Looks.Current.base] or "none"
 if kind == "motes" then
 buildParticles(16, true, false)
 elseif kind == "embers" then
@@ -1675,9 +2043,12 @@ W.Ambient = layer
 end
 
 -- ===== 09_pixels.lua =====
+local ICON_CELL, carriedPicture, sheet, sheetIcon, togglePixels, sliderPixels, FieldDriver, PixelField, PixelBurst
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local SHEET_PNG = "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"
 local SHEET_FILE = THEME_FILE_FOLDER .. "/sheet1.png"
-local FIELD_WIDTH, FIELD_FRAMES, FIELD_ROW, ICON_CELL = 1024, 6, 40, 40
+local FIELD_WIDTH, FIELD_FRAMES, FIELD_ROW
+FIELD_WIDTH, FIELD_FRAMES, FIELD_ROW, ICON_CELL = 1024, 6, 40, 40
 local FIELD_RATE = 1 / 12
 local ICON_NAMES = {
 "house", "sprout", "scroll", "hexagon", "globe", "user", "settings", "swords", "eye", "crosshair", "zap", "coins",
@@ -1708,7 +2079,7 @@ out[#out + 1] = values[d] and bytes or bytes:sub(1, values[c] and 2 or 1)
 end
 return table.concat(out)
 end
-local function carriedPicture(file, data)
+function carriedPicture(file, data)
 local image = false
 if typeof(getcustomasset) == "function" and typeof(writefile) == "function" and typeof(isfile) == "function" then
 pcall(function()
@@ -1724,11 +2095,11 @@ end)
 end
 return image
 end
-local function sheet()
+function sheet()
 if sheetImage == nil then sheetImage = carriedPicture(SHEET_FILE, SHEET_PNG) end
 return sheetImage
 end
-local function sheetIcon(given, title)
+function sheetIcon(given, title)
 if not sheet() then return nil end
 local index
 if typeof(given) == "string" and given ~= "" then
@@ -1755,20 +2126,23 @@ end
 if not index then return nil end
 return Vector2.new((index - 1) * ICON_CELL, FIELD_FRAMES * FIELD_ROW)
 end
-local function pixelColor()
-local accent = Glass.Accent
+local function pixelColor(part)
+local paint = Looks.Painted[part]
+local accent = paint and paint.Color or Glass.Accent
 if 0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B > 0.85 then
-return Glass.PaneMid:Lerp(Glass.AccentDeep, 0.25)
+return Glass.Ink:Lerp(Glass.AccentDeep, 0.25)
 end
 return Color3.new(1, 1, 1)
 end
-local FieldDriver = { live = {}, frame = 0, connection = nil }
+function togglePixels() return pixelColor("Toggles") end
+function sliderPixels() return pixelColor("Sliders") end
+FieldDriver = { live = {}, frame = 0, connection = nil }
 function FieldDriver.Stop()
 if FieldDriver.connection then FieldDriver.connection:Disconnect() end
 FieldDriver.connection = nil
 table.clear(FieldDriver.live)
 end
-local function PixelField(parent, zIndex, color, rest)
+function PixelField(parent, zIndex, color, rest)
 local image = sheet()
 local label = Themed(New(image and "ImageLabel" or "Frame", {
 Name = "Pixels",
@@ -1788,7 +2162,7 @@ local points = {}
 for i = 0, 8 do points[i + 1] = NumberSequenceKeypoint.new(i / 8, i % 2 == 0 and 1 or 0.55 + rest * 0.45) end
 gradient = New("UIGradient", { Transparency = NumberSequence.new(points) }, label)
 end
-local field = { Label = label, width = 0, restAt = 0, held = false, rest = rest }
+local field = { Label = label, width = 0, height = FIELD_ROW / 2, restAt = 0, held = false, rest = rest }
 function field:Draw()
 if image then
 label.ImageRectOffset = Vector2.new(0, FieldDriver.frame * FIELD_ROW)
@@ -1796,14 +2170,16 @@ else
 gradient.Offset = Vector2.new(FieldDriver.frame / FIELD_FRAMES * 0.25, 0)
 end
 end
-function field:Fit(width)
+function field:Fit(width, height)
 width = math.max(0, math.floor(width - 5.5))
-if width == self.width then return end
-self.width = width
-if image then label.ImageRectSize = Vector2.new(math.min(width * 2, FIELD_WIDTH), FIELD_ROW) end
+height = height or FIELD_ROW / 2
+if width == self.width and height == self.height then return end
+if height ~= self.height then label.Size = UDim2.new(1, -6, 0, height) end
+self.width, self.height = width, height
+if image then label.ImageRectSize = Vector2.new(math.min(width * FIELD_ROW / height, FIELD_WIDTH), FIELD_ROW) end
 end
 function field:Wake(seconds)
-if Library.Unloaded then return end
+if Library.Unloaded or Looks.Current.still then return end
 self.restAt = math.max(self.restAt, os.clock() + seconds)
 if FieldDriver.live[self] then return end
 FieldDriver.live[self] = true
@@ -1833,7 +2209,7 @@ end
 field:Draw()
 return field
 end
-local function PixelBurst(knob, zIndex)
+function PixelBurst(knob, zIndex)
 for i = 0, 7 do
 local angle = i / 8 * math.pi * 2 + 0.3
 local bit = New("Frame", {
@@ -1852,18 +2228,21 @@ BackgroundTransparency = 1,
 task.delay(Motion.Intro.Time, function() bit:Destroy() end)
 end
 end
+end
 
 -- ===== 09_symbols.lua =====
+local TIMER_CELLS, TIMER_CELL, Symbol, PixelTimer
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local SYMBOL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAhwAAAAwAgMAAAAnYUuLAAAADFBMVEX////////////////1pQ5zAAAABHRSTlMAWqr/q1J2EgAABAdJREFUeNrtmL9v5EQUxz/jdeLdbBEj5aQcnNgt0kCzIFFn5yT+AIrLSVClSIFEs/8AWZOKjqW/Is1Jp70mxdFdtEOkQ6IzQqIhxUqAbpFSuNgQZ+P4UYyd/ZF0NneRyJM8Hn+tsb+e+b437xnu7M4K2b1HeW/ps+vYG7NlkZ7tqUGqFzHc//j1jXHWGYiktlcXGS5iK3Je0gudfr/f7/eDBbh7ac+ePP1CQgv9/dXlAqYGVzOz3FvuFfpwERGR8QIskt2OoWVvilbpAubJRT6yNW7EBWaDpu1UF/Dzj+wMbX8Lv9YsZOTjYB5bnyw9WLEjfPxCWtm1p8P8uq4BKtGqAbAzMNBAJYJVM491Q9TAirc9biVFeBzO0YFWAFAPvSFAJQZoGcAL7TGLpUArLGVdFq1nANaiZA2gOgI4bgJEkMxjTgoc+wAcP3k9KsSjHrx43xleAZsGoBmkLoA7BIj9PFL4FqsYYh9UDMRrAJx2Js1CPNyHn77z0M+B2pld7aPuK4CmcbQKpDrLo2lwfaQK1RMgLSeUHS7r7Zrq5frIVvvSC7sAbauUBFgNwImANjgBJFA3kC1W0SgGE7N/Jp0reXQAnAs4CIA2ycZ6hJkd04Y0AJMHdVMOj/lrKw8Vw9D646S23UFlSzK7naicgiohnjrAmtJWavpKHtUhJE1AkL1dgwF8A+ICAkpfm4YPdu5/WYzHh8u9ZwDOC9g4xrpt5gca9s/sJ/sGJKO73LOYnj6pWDydW5daLg+awXU/0ABLNzyjXZI+fpp0HgGkRzqTB20D8soKYLtm52ET4JupLgUSf/qkiCgpxiMREwHQ6WXyoMvFAUdWjrt7GkC1AX7Uc8N9QNnX//7k9bOS9pf6OIseTpzvNJt440bIS/DGAI0QNu0+8xIqY7KmqLlAH3gMcFbL5KFisI6rcI9HPhrcE4ATP/dTNEiVLKiWwENt5SJMjzJ5VCOwjhvpo85k30nAPd0CHB8ibQAngdQBNqJy4roSEdG7du/OkjCDF1IZQ8OQpx42b4ugYagYKpHNPxgE5fCYyT/qYeaJGi9EJVAfgm09yyOcxWjEeFnyXO95w2L6mNo/2TbT3mPSQRTE6wAbQzh/DMDzWYyR17+XrAPwyc5362XmhTMXX8/lgNONZYqpgcj3Nnlux8Xywrad7+QGHodANwDncqGmmGIrck43KCM/valu6NqaJpmvG9i5f62WwLUxpWh+6vLHcwB+m0UPrAucAiPv6Q9Pf7Hw5+/uwQKWwKhZRjy9yaa+MVtDMkiv1ZoAqoQAom6Gt3LfgPf+5K8HWc74c1ZtzWAA2vAGbPqPQem3+N/hzv7X1hUZ34IGEUluQePckmW543FLeQQQ8/ab22L/AjOGnGRmZ3AhAAAAAElFTkSuQmCC"
 local SYMBOL_FILE = THEME_FILE_FOLDER .. "/symbols1.png"
 local SYMBOLS = { "keyboard", "check", "triangle-alert", "circle-x", "bell", "info", "search", "grip" }
-local TIMER_CELLS, TIMER_CELL = 27, 10
+TIMER_CELLS, TIMER_CELL = 27, 10
 local symbolImage
 local function symbols()
 if symbolImage == nil then symbolImage = carriedPicture(SYMBOL_FILE, SYMBOL_PNG) end
 return symbolImage
 end
-local function Symbol(parent, name, title, size, zIndex)
+function Symbol(parent, name, title, size, zIndex)
 local image, spot
 local place = table.find(SYMBOLS, name)
 if place then
@@ -1878,7 +2257,7 @@ Name = "Icon", BackgroundTransparency = 1, Image = image, ImageRectOffset = spot
 ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), ZIndex = zIndex,
 }, parent)
 end
-local function PixelTimer(parent, color, zIndex)
+function PixelTimer(parent, color, zIndex)
 local image = symbols()
 local holder = New("Frame", { Name = "Fuse", BackgroundTransparency = 1, Size = UDim2.fromOffset(TIMER_CELLS * TIMER_CELL, 4), ZIndex = zIndex }, parent)
 local function strip(tint, transparency)
@@ -1903,13 +2282,16 @@ lit.Size = UDim2.new(0, count * TIMER_CELL, 1, 0)
 if image then lit.ImageRectSize = Vector2.new(count * TIMER_CELL * 2, 8) end
 end
 end
+end
 
 -- ===== 10_containers.lua =====
-local Elements = {}
-local Host = {}
+local Elements, Host, newHost, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, attachAccessories, newGroupbox, newTabbox
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+Elements = {}
+Host = {}
 Host.__index = Host
 local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Button = true, Label = true }
-local function newHost(W)
+function newHost(W)
 local host = setmetatable({
 W = W,
 Built = false,
@@ -1983,7 +2365,7 @@ end
 function Host:Seen()
 return self.Built and not self.Scope.hidden and self.W.Holder.Visible
 end
-local Container = {}
+Container = {}
 Container.__index = function(self, key)
 local method = Container[key]
 if method ~= nil then return method end
@@ -1992,7 +2374,7 @@ if not VIEW_FIELDS[key] or not host or host.Built then return nil end
 host:Build()
 return rawget(self, key)
 end
-local function newContainer(W, host)
+function newContainer(W, host)
 return setmetatable({ W = W, Host = host, Order = 0 }, Container)
 end
 function Container:Mount(build) self.Host:Mount(build) end
@@ -2001,21 +2383,21 @@ function Container:NextOrder()
 self.Order += 1
 return self.Order
 end
-local function stackLayout(frame, padding)
+function stackLayout(frame, padding)
 return New("UIListLayout", {
 Padding = UDim.new(0, padding),
 SortOrder = Enum.SortOrder.LayoutOrder,
 HorizontalAlignment = Enum.HorizontalAlignment.Center,
 }, frame)
 end
-local function bindTooltip(W, target, getText)
+function bindTooltip(W, target, getText)
 target.MouseEnter:Connect(function()
 local text = getText()
 if text and text ~= "" then W:ShowTooltip(target, text) end
 end)
 target.MouseLeave:Connect(function() W:HideTooltip(target) end)
 end
-local function AccessoryRow(container, height, order)
+function AccessoryRow(container, height, order)
 local row = New("Frame", {
 Name = "Row",
 BackgroundTransparency = 1,
@@ -2070,7 +2452,7 @@ return strip
 end
 return view
 end
-local function attachAccessories(element, container, view)
+function attachAccessories(element, container, view)
 local function strip() return view().Strip() end
 function element:AddKeyPicker(idx, info)
 Elements.KeyPicker(container, strip, element, idx, info)
@@ -2151,7 +2533,7 @@ PaddingRight = UDim.new(0, L.CardPadding),
 stackLayout(card, 9)
 return card, card
 end
-local function newGroupbox(W, host, getColumn, title, icon, order)
+function newGroupbox(W, host, getColumn, title, icon, order)
 local groupbox = newContainer(W, host)
 groupbox.Name = title
 host:Mount(function()
@@ -2170,7 +2552,7 @@ card.Parent = getColumn()
 end)
 return groupbox
 end
-local function newTabbox(W, host, getColumn, order)
+function newTabbox(W, host, getColumn, order)
 local tabbox = setmetatable({ Tabs = {}, ActiveTab = nil, Name = "Tabbox" }, host.Meta)
 local track, body, lensTrack, lens
 local trackWidth = 0
@@ -2404,6 +2786,7 @@ local order = self:NextOrder()
 self:Mount(function() buildDivider(self.Frame, order) end)
 end
 local CONFIRM_WINDOW = 1.6
+local function buttonRest() return Looks.Painted.Buttons and 0.15 or 0.88 end
 function Container:AddButton(first, second)
 local info
 if typeof(first) == "table" then
@@ -2462,24 +2845,22 @@ local holder = Themed(New("TextButton", {
 Name = "Button",
 Text = "",
 AutoButtonColor = false,
-BackgroundTransparency = 0.88,
 BorderSizePixel = 0,
 LayoutOrder = place,
 ClipsDescendants = true,
 Visible = not hidden[Button],
-}), { BackgroundColor3 = "LensTint" })
-Corner(holder, 9)
-New("UIGradient", {
-Rotation = 90,
+}), {
+BackgroundColor3 = function() return Looks.Painted.Buttons and Color3.new(1, 1, 1) or Glass.LensTint end,
+BackgroundTransparency = buttonRest,
+})
+Shape.Corner(holder, 9, "ButtonCorner", 9)
+Themed(New("UIGradient", {
 Transparency = NumberSequence.new({
 NumberSequenceKeypoint.new(0, 0),
 NumberSequenceKeypoint.new(1, 0.5),
 }),
-}, holder)
-rim = Themed(New("UIStroke", {
-ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-Thickness = 1,
-}, holder), { Color = Button.Risky and "Danger" or "Rim" })
+}, holder), paintBinding("Buttons", 90))
+rim = Themed(Shape.Border(holder, 0.68), { Color = Button.Risky and "Danger" or "Rim" })
 label = Themed(Text(holder, {
 Text = Button.Text,
 TextSize = 13,
@@ -2506,14 +2887,14 @@ end
 holder.MouseEnter:Connect(function()
 local tip = Button.Disabled and buttonInfo.DisabledTooltip or Button.Tooltip
 if not Button.Disabled then
-Tween(holder, Motion.Hover, { BackgroundTransparency = 0.78 })
+Tween(holder, Motion.Hover, { BackgroundTransparency = buttonRest() - 0.1 })
 Tween(rim, Motion.Hover, { Transparency = 0.3 })
 playSound("Hover")
 end
 if tip and tip ~= "" then W:ShowTooltip(holder, tip) end
 end)
 holder.MouseLeave:Connect(function()
-Tween(holder, Motion.Hover, { BackgroundTransparency = 0.88 })
+Tween(holder, Motion.Hover, { BackgroundTransparency = buttonRest() })
 Tween(rim, Motion.Hover, { Transparency = Button.Disabled and 0.85 or 0.68 })
 press(Motion.Pop, 1)
 W:HideTooltip(holder)
@@ -2578,8 +2959,10 @@ return Button
 end
 return makeButton(info)
 end
+end
 
 -- ===== 11_toggle.lua =====
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_KNOB = 44, 24, 18
 local SWITCH_RADIUS, SWITCH_KNOB_RADIUS = 8, 6 -- plain arcs this size are within 0.2 px of a true squircle
 local function buildSwitch(row, Toggle)
@@ -2590,15 +2973,17 @@ BorderSizePixel = 0,
 LayoutOrder = 1000,
 ZIndex = 3,
 }), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
-Corner(track, SWITCH_RADIUS)
+Shape.Corner(track, SWITCH_RADIUS, "SwitchCorner", SWITCH_RADIUS)
 local rim = Themed(New("UIStroke", { Thickness = 1 }, track), { Color = trackRim })
-local knob = GlassKnob(track, SWITCH_KNOB, SWITCH_KNOB_RADIUS, 6)
+local knob = GlassKnob(track, SWITCH_KNOB, nil, 6)
+Shape.Corner(knob, SWITCH_KNOB_RADIUS, "SwitchCorner", SWITCH_RADIUS)
 local fill, pixels
 local function light()
-fill = AccentFill(track, SWITCH_RADIUS, 4)
+fill = AccentFill(track, 4, toggleSequence, "Toggles")
+Shape.Corner(fill, SWITCH_RADIUS, "SwitchCorner", SWITCH_RADIUS)
 fill.Size = UDim2.fromScale(1, 1)
 fill.BackgroundTransparency = 1
-pixels = PixelField(fill, 5, pixelColor, 0.25)
+pixels = PixelField(fill, 5, togglePixels, 0.25)
 pixels:Fit(SWITCH_WIDTH)
 end
 local travel, travelVelocity, press = Toggle.Value and 1 or 0, 0, 0
@@ -2669,7 +3054,7 @@ Size = UDim2.fromScale(1, 1),
 BackgroundTransparency = 1,
 BorderSizePixel = 0,
 ZIndex = 4,
-}, box), { BackgroundColor3 = "Accent" })
+}, box), { BackgroundColor3 = function() return Looks.Painted.Toggles and Looks.Painted.Toggles.Color or Glass.Accent end })
 Corner(fill, 6)
 local fillScale = New("UIScale", { Scale = 0.6 }, fill)
 local _, reveal = CheckGlyph(box, 5)
@@ -2799,10 +3184,14 @@ info = info or {}
 info.Checkbox = true
 return self:AddToggle(idx, info)
 end
+end
 
 -- ===== 12_slider.lua =====
-local SLIDER_TRACK, SLIDER_KNOB = 20, 16
-local SLIDER_RADIUS, SLIDER_KNOB_RADIUS = 7, 5
+local sliderCorner
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+local function sliderHeight() return Shape.Get("SliderHeight", 20) end
+function sliderCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(sliderHeight() * 0.35 + 0.5)) end
+local function sliderKnobCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(sliderHeight() * 0.27 + 0.5)) end
 local function buildSlider(container, Slider, info, idx, order, format)
 local W, host = container.W, container.Host
 local compact = Slider.Compact
@@ -2810,12 +3199,12 @@ local first, last = info.Min or 0, info.Max or 100 -- the range it was added wit
 local holder = New("Frame", {
 Name = "Slider",
 BackgroundTransparency = 1,
-Size = UDim2.new(1, 0, 0, compact and 26 or 44),
 LayoutOrder = order,
 })
+local thick = sliderHeight()
 local trackLeft, trackRight = 0, 0
 if compact then
-local longest = math.max(textWidth(format(first), 11, Enum.Font.GothamBold), textWidth(format(last), 11, Enum.Font.GothamBold))
+local longest = math.max(textWidth(format(first), 12, Enum.Font.GothamBold), textWidth(format(last), 12, Enum.Font.GothamBold))
 trackLeft = math.max(62, textWidth(info.Text or tostring(idx), 13, Enum.Font.GothamMedium) + 10)
 trackRight = longest + 16 + 8
 end
@@ -2829,34 +3218,29 @@ ZIndex = 2,
 }), { TextColor3 = "TextSecondary" })
 local chip = Themed(Text(holder, {
 Name = "Value",
-TextSize = 11,
+TextSize = 12,
 FontFace = FONT_BOLD,
 TextTruncate = Enum.TextTruncate.None,
-TextXAlignment = Enum.TextXAlignment.Center,
+TextXAlignment = Enum.TextXAlignment.Right,
 AnchorPoint = Vector2.new(1, compact and 0.5 or 0),
 Position = compact and UDim2.new(1, 0, 0.5, 0) or UDim2.new(1, 0, 0, 0),
-BackgroundTransparency = 0.9,
 ZIndex = 2,
-}), { TextColor3 = "TextPrimary", BackgroundColor3 = "LensTint" })
-Corner(chip, 6)
-local chipRim = Themed(New("UIStroke", {
-ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-Thickness = 1,
-Transparency = 0.8,
-}, chip), { Color = "Rim" })
+}), { TextColor3 = "TextPrimary" })
 local tube = Themed(New("Frame", {
 Name = "Tube",
 AnchorPoint = Vector2.new(0, compact and 0.5 or 1),
 Position = compact and UDim2.new(0, trackLeft, 0.5, 0) or UDim2.new(0, 0, 1, 0),
-Size = UDim2.new(1, -trackLeft - trackRight, 0, SLIDER_TRACK),
+Size = UDim2.new(1, -trackLeft - trackRight, 0, thick),
 BorderSizePixel = 0,
 ZIndex = 2,
 }, holder), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
-Corner(tube, SLIDER_RADIUS)
+Shape.Bind(New("UICorner", {}, tube), sliderCorner)
 Themed(New("UIStroke", { Thickness = 1, Transparency = 0.78 }, tube), { Color = trackRim })
-local fill = AccentFill(tube, SLIDER_RADIUS, 3)
-local pixels = PixelField(fill, 4, pixelColor, 0.25)
-local knob = GlassKnob(tube, SLIDER_KNOB, SLIDER_KNOB_RADIUS, 6)
+local fill = AccentFill(tube, 3, sliderSequence, "Sliders")
+Shape.Bind(New("UICorner", {}, fill), sliderCorner)
+local pixels = PixelField(fill, 4, sliderPixels, 0.25)
+local knob = GlassKnob(tube, thick - 4, nil, 6)
+Shape.Bind(New("UICorner", {}, knob), sliderKnobCorner)
 local bubble, bubbleScale
 local ticks = {}
 local steps = last - first
@@ -2865,7 +3249,7 @@ for i = 1, steps - 1 do
 local pct = i / steps
 local tick = New("Frame", {
 AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.new(pct, SLIDER_TRACK * (0.5 - pct), 0.5, 0),
+Position = UDim2.new(pct, thick * (0.5 - pct), 0.5, 0),
 Size = UDim2.fromOffset(2, 6),
 BorderSizePixel = 0,
 ZIndex = 5,
@@ -2878,12 +3262,12 @@ local shownText, chipWidth
 local function showValue(text)
 if text == shownText then return end
 shownText = text
-chipWidth = textWidth(text, 11, Enum.Font.GothamBold) + 16
+chipWidth = textWidth(text, 12, Enum.Font.GothamBold) + 4
 chip.Text = text
 chip.Size = UDim2.fromOffset(chipWidth, 18)
 if bubble then
 bubble.Text = text
-bubble.Size = UDim2.fromOffset(chipWidth, 20)
+bubble.Size = UDim2.fromOffset(chipWidth + 12, 20)
 end
 end
 local function showBubble(visible)
@@ -2896,7 +3280,7 @@ TextSize = 11,
 TextTruncate = Enum.TextTruncate.None,
 TextXAlignment = Enum.TextXAlignment.Center,
 AnchorPoint = Vector2.new(0.5, 1),
-Size = UDim2.fromOffset(chipWidth, 20),
+Size = UDim2.fromOffset(chipWidth + 12, 20),
 BackgroundTransparency = 0,
 BorderSizePixel = 0,
 ZIndex = 8,
@@ -2921,13 +3305,13 @@ local level, levelVelocity = 0, 0
 local tubeWidth = 0
 local function draw()
 local stretch = math.min(7, math.abs(levelVelocity) * 3)
-local size = SLIDER_KNOB + (dragging and 3 or (hovered and 1 or 0))
-local inset = math.floor(SLIDER_TRACK * (1 - level) + 0.5)
+local size = thick - 4 + (dragging and 3 or (hovered and 1 or 0))
+local inset = math.floor(thick * (1 - level) + 0.5)
 fill.Size = UDim2.new(level, inset, 1, 0)
-pixels:Fit(level * (tubeWidth / W.Scale.Scale) + inset)
-knob.Position = UDim2.new(level, inset - SLIDER_TRACK / 2, 0.5, 0)
+pixels:Fit(level * (tubeWidth / W.Scale.Scale) + inset, thick)
+knob.Position = UDim2.new(level, inset - thick / 2, 0.5, 0)
 knob.Size = UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35))
-if bubble then bubble.Position = UDim2.new(level, inset - SLIDER_TRACK / 2, 0, -5) end
+if bubble then bubble.Position = UDim2.new(level, inset - thick / 2, 0, -5) end
 for _, tick in ipairs(ticks) do
 local lit = tick.Pct <= level + 0.001
 paintTick(tick.Frame, "BackgroundColor3", lit and Glass.Knob or Glass.Rim)
@@ -2945,10 +3329,17 @@ local left = math.floor(math.clamp(room - trackRight - 56, 0, trackLeft))
 return function()
 label.Size = UDim2.new(0, math.max(0, left - 8), 1, 0)
 tube.Position = UDim2.new(0, left, 0.5, 0)
-tube.Size = UDim2.new(1, -left - trackRight, 0, SLIDER_TRACK)
+tube.Size = UDim2.new(1, -left - trackRight, 0, thick)
 end
 end, true)
 end
+Shape.Bind(holder, function()
+thick = sliderHeight()
+holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 24 + thick)
+if tube.Size.Y.Offset == thick then return end
+tube.Size = UDim2.new(1, tube.Size.X.Offset, 0, thick)
+draw()
+end)
 local function percentOf(value)
 if Slider.Max == Slider.Min then return 0 end
 return math.clamp((value - Slider.Min) / (Slider.Max - Slider.Min), 0, 1)
@@ -2961,7 +3352,7 @@ end, 0.0005)
 local function setFromScreenX(x)
 local left, width = tube.AbsolutePosition.X, tube.AbsoluteSize.X
 if width <= 0 then return end
-local edge = SLIDER_TRACK / 2 * W.Scale.Scale
+local edge = thick / 2 * W.Scale.Scale
 local pct = math.clamp((x - left - edge) / math.max(1, width - edge * 2), 0, 1)
 Slider:SetValue(Slider.Min + (Slider.Max - Slider.Min) * pct)
 end
@@ -2970,7 +3361,6 @@ dragging = active
 playSound(active and "Press" or "ToggleOff")
 pixels:Hold(active)
 showBubble(active)
-Tween(chipRim, Motion.Hover, { Transparency = active and 0.35 or 0.8 })
 draw()
 end
 hit.MouseEnter:Connect(function()
@@ -3099,8 +3489,10 @@ end)
 if idx then Library.Options[idx] = Slider end
 return Slider
 end
+end
 
 -- ===== 13_dropdown.lua =====
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local DROPDOWN_ITEM_HEIGHT = 28
 local DROPDOWN_MAX_VISIBLE = 7
 local DROPDOWN_SEARCH_AFTER = 8
@@ -3573,6 +3965,7 @@ end)
 if idx then Library.Options[idx] = Dropdown end
 return Dropdown
 end
+end
 
 -- ===== 14_input.lua =====
 function Container:AddInput(idx, info)
@@ -3768,6 +4161,8 @@ return Input
 end
 
 -- ===== 15_keypicker.lua =====
+local BuildKeybindFrame
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local KeybindEntries = {}
 local keybindInput = false -- whether the shared listeners are connected
 local MOUSE_BIND_NAMES = {
@@ -3778,10 +4173,6 @@ local MOUSE_BIND_NAMES = {
 local function inputBindName(input)
 if input.UserInputType == Enum.UserInputType.Keyboard then return input.KeyCode.Name end
 return MOUSE_BIND_NAMES[input.UserInputType]
-end
-local function onAccent()
-local accent = Glass.Accent
-return if 0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B > 0.55 then Color3.fromRGB(22, 14, 34) else Color3.new(1, 1, 1)
 end
 local KEYS = { Width = 238, MaxWidth = 330, Head = 40, Row = 34, Foot = 10, Radius = 16, Join = 14, Pad = 14 }
 local keybindRows = {} -- picker -> { Row, Cap, Key, Label, Mode }
@@ -3860,7 +4251,7 @@ if keybindQueued then return end
 keybindQueued = true
 task.defer(refreshKeybindFrame)
 end
-local function BuildKeybindFrame(screenGui)
+function BuildKeybindFrame(screenGui)
 local put = PropertyCache()
 local frame = New("Frame", {
 Name = "Keybinds",
@@ -4231,12 +4622,15 @@ Library:UpdateKeybindFrame()
 if idx then Library.Options[idx] = KeyPicker end
 return KeyPicker
 end
+end
 
 -- ===== 16_colorpicker.lua =====
+local hueSequence
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local PICKER_WIDTH = 232
 local PICKER_INNER = PICKER_WIDTH - 24
 local PICKER_FIELD_HEIGHT = 140
-local function hueSequence()
+function hueSequence()
 local keypoints = {}
 for i = 0, 6 do
 table.insert(keypoints, ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 6, 1, 1)))
@@ -4490,8 +4884,11 @@ end
 if idx then Library.Options[idx] = ColorPicker end
 return ColorPicker
 end
+end
 
 -- ===== 17_notify.lua =====
+local notifyStack, notifyGui, toastsShown, toastsWaiting
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local NOTIFY_WIDTH = TIMER_CELLS * TIMER_CELL + 26
 local NOTIFY_MAX = 4
 local NOTIFY_LEAST = 1.2 -- seconds a toast keeps the screen even while others wait
@@ -4501,8 +4898,7 @@ warning = { "triangle-alert", "Warning" },
 error = { "circle-x", "Danger" },
 info = { "info", "Accent" },
 }
-local notifyStack, notifyGui
-local toastsShown, toastsWaiting = {}, {}
+toastsShown, toastsWaiting = {}, {}
 local function getNotifyStack()
 if notifyStack and notifyStack.Parent then return notifyStack end
 local gui = Library.ScreenGui
@@ -4704,504 +5100,1165 @@ table.clear(toastsShown)
 table.clear(toastsWaiting)
 end
 end
+end
 
--- ===== 18_palette.lua =====
-local PALETTE_WIDTH = 340
-local PALETTE_MAX_STOPS = 8
-local function stopsToSequence(stops)
-local ordered = table.clone(stops)
-table.sort(ordered, function(a, b) return a.position < b.position end)
-local keypoints, last = {}, -1
-for i, stop in ipairs(ordered) do
-local time = i == 1 and 0 or (i == #ordered and 1 or math.clamp(stop.position, 0, 1))
-time = math.clamp(time, math.min(1, last + 0.001), 1)
-last = time
-table.insert(keypoints, ColorSequenceKeypoint.new(time, stop.color))
-end
-return ColorSequence.new(keypoints)
-end
-local function sequenceToStops(sequence)
-local stops = {}
-for _, keypoint in ipairs(sequence.Keypoints) do
-table.insert(stops, { color = keypoint.Value, position = keypoint.Time })
-end
-return stops
-end
-local function toHex(color)
-return string.format("%02X%02X%02X",
-math.floor(color.R * 255 + 0.5), math.floor(color.G * 255 + 0.5), math.floor(color.B * 255 + 0.5))
-end
-local function fromHex(text)
-local hex = tostring(text):gsub("#", ""):gsub("%s", "")
-if #hex == 3 then
-hex = hex:sub(1, 1):rep(2) .. hex:sub(2, 2):rep(2) .. hex:sub(3, 3):rep(2)
-end
-if #hex ~= 6 or hex:match("[^0-9a-fA-F]") then return nil end
-return Color3.fromRGB(tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16), tonumber(hex:sub(5, 6), 16))
-end
-local PALETTE_PRESETS = {
-{ Name = "Violet", Colors = { Color3.fromRGB(126, 66, 245), Color3.fromRGB(214, 150, 255) } },
-{ Name = "Sunset", Colors = { Color3.fromRGB(255, 94, 91), Color3.fromRGB(255, 176, 84), Color3.fromRGB(255, 231, 142) } },
-{ Name = "Ocean", Colors = { Color3.fromRGB(28, 108, 222), Color3.fromRGB(72, 214, 236) } },
-{ Name = "Mint", Colors = { Color3.fromRGB(24, 178, 134), Color3.fromRGB(150, 255, 208) } },
-{ Name = "Candy", Colors = { Color3.fromRGB(255, 92, 170), Color3.fromRGB(168, 120, 255), Color3.fromRGB(96, 214, 255) } },
-{ Name = "Mono", Colors = { Color3.fromRGB(72, 72, 82), Color3.fromRGB(240, 240, 248) } },
-}
-local function presetSequence(colors)
-local keypoints = {}
-for i, color in ipairs(colors) do
-table.insert(keypoints, ColorSequenceKeypoint.new((i - 1) / math.max(1, #colors - 1), color))
-end
-return ColorSequence.new(keypoints)
-end
-local function PaletteGlyph(parent, size, zIndex)
-local blob = Themed(New("Frame", {
-Name = "PaletteGlyph",
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.fromScale(0.5, 0.5),
-Size = UDim2.fromOffset(size, size * 0.84),
-BackgroundTransparency = 0.72,
-BorderSizePixel = 0,
-ZIndex = zIndex,
-}, parent), { BackgroundColor3 = "TextPrimary" })
-New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, blob)
-local notch = Themed(New("Frame", {
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.fromScale(0.72, 0.68),
-Size = UDim2.fromOffset(size * 0.26, size * 0.26),
-BorderSizePixel = 0,
-ZIndex = zIndex + 1,
-}, blob), { BackgroundColor3 = "PaneMid" })
-New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, notch)
-for i, spot in ipairs({ { 0.3, 0.36 }, { 0.54, 0.27 }, { 0.76, 0.4 } }) do
-local dab = Themed(New("Frame", {
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.fromScale(spot[1], spot[2]),
-Size = UDim2.fromOffset(size * 0.22, size * 0.22),
-BorderSizePixel = 0,
-ZIndex = zIndex + 1,
-}, blob), { BackgroundColor3 = ({ "Accent", "Warning", "AccentDeep" })[i] })
-New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, dab)
-end
-return blob
-end
-local function openPaletteEditor(W, anchor, stops, onLive, onReset)
-local selected = 1
-local BLOB_Y, BLOB_H = 36, 86
-local RAMP_Y, RAMP_H = BLOB_Y + BLOB_H + 12, 24
-local EDIT_Y = RAMP_Y + RAMP_H + 16
-local SB = 104
-local RIGHT_X = 14 + SB + 12
-local RIGHT_W = PALETTE_WIDTH - 28 - SB - 12
-local ACTION_Y = EDIT_Y + SB + 16
-local FOOTER_Y = ACTION_Y + 26 + 8
-local editorHeight = FOOTER_Y + 28 + 12
-local panel = New("Frame", { Name = "PalettePanel", Size = UDim2.fromOffset(PALETTE_WIDTH, 0), ClipsDescendants = true }, nil)
-PopupMaterial(panel, 14, 40)
-W:PlacePopup(panel, anchor, 8, editorHeight)
-Themed(Text(panel, {
-Text = "Gradient",
-TextSize = 12,
-Position = UDim2.fromOffset(14, 12),
-Size = UDim2.new(1, -28, 0, 18),
-ZIndex = 2,
-}), { TextColor3 = "TextPrimary" })
-local countLabel = Themed(Text(panel, {
-Text = "",
-FontFace = FONT_MEDIUM,
-TextSize = 11,
-TextXAlignment = Enum.TextXAlignment.Right,
-AnchorPoint = Vector2.new(1, 0),
-Position = UDim2.new(1, -36, 0, 12),
-Size = UDim2.fromOffset(140, 18),
-ZIndex = 2,
-}), { TextColor3 = "TextMuted" })
-PopupClose(panel, W)
-local blob = New("Frame", {
-Position = UDim2.fromOffset(14, BLOB_Y),
-Size = UDim2.fromOffset(PALETTE_WIDTH - 28, BLOB_H),
-BackgroundColor3 = Color3.new(1, 1, 1),
-BackgroundTransparency = 0.1,
-BorderSizePixel = 0,
-ZIndex = 2,
-}, panel)
-New("UICorner", { CornerRadius = UDim.new(0, 44) }, blob)
-local blobWash = New("UIGradient", { Rotation = 12, Transparency = NumberSequence.new(0.4) }, blob)
-Themed(New("UIStroke", { Thickness = 1, Transparency = 0.45 }, blob), { Color = "Rim" })
-Specular(blob, 60, 0.45, 3)
-local thumbHole = Themed(New("Frame", {
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.fromScale(0.87, 0.74),
-Size = UDim2.fromOffset(28, 28),
-BorderSizePixel = 0,
-ZIndex = 3,
-}, blob), { BackgroundColor3 = "PaneBottom" })
-New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, thumbHole)
-Themed(New("UIStroke", { Thickness = 1, Transparency = 0.6 }, thumbHole), { Color = "Rim" })
-local dabHolder = New("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, blob)
-local ramp = New("Frame", {
-Position = UDim2.fromOffset(14, RAMP_Y),
-Size = UDim2.fromOffset(PALETTE_WIDTH - 28, RAMP_H),
-BackgroundColor3 = Color3.new(1, 1, 1),
-BorderSizePixel = 0,
-ZIndex = 2,
-}, panel)
-Corner(ramp, 10)
-local rampGradient = New("UIGradient", {}, ramp)
-Themed(New("UIStroke", { Thickness = 1, Transparency = 0.55 }, ramp), { Color = "Rim" })
-local chipHolder = New("Frame", {
-BackgroundTransparency = 1,
-Position = UDim2.fromOffset(14, RAMP_Y - 5),
-Size = UDim2.fromOffset(PALETTE_WIDTH - 28, RAMP_H + 10),
-ZIndex = 6,
-}, panel)
-local sb = New("Frame", {
-Position = UDim2.fromOffset(14, EDIT_Y),
-Size = UDim2.fromOffset(SB, SB),
-BorderSizePixel = 0,
-ZIndex = 2,
-}, panel)
-Corner(sb, 9)
-local sbWhite = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 3 }, sb)
-Corner(sbWhite, 9)
-New("UIGradient", { Transparency = NumberSequence.new(0, 1) }, sbWhite)
-local sbBlack = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 4 }, sb)
-Corner(sbBlack, 9)
-New("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0) }, sbBlack)
-Themed(New("UIStroke", { Thickness = 1, Transparency = 0.6 }, sb), { Color = "Rim" })
-local sbCursor = New("Frame", {
-AnchorPoint = Vector2.new(0.5, 0.5),
-Size = UDim2.fromOffset(13, 13),
-BackgroundTransparency = 1,
-ZIndex = 6,
-}, sb)
-Corner(sbCursor, 7)
-New("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }, sbCursor)
-New("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.65 }, sbCursor)
-local hueRail = New("Frame", {
-Position = UDim2.fromOffset(RIGHT_X, EDIT_Y),
-Size = UDim2.fromOffset(RIGHT_W, 14),
-BackgroundColor3 = Color3.new(1, 1, 1),
-BorderSizePixel = 0,
-ZIndex = 2,
-}, panel)
-Corner(hueRail, 7)
-New("UIGradient", { Color = hueSequence() }, hueRail)
-local hueThumb = railThumb(hueRail)
-local hexField = New("Frame", {
-Position = UDim2.fromOffset(RIGHT_X, EDIT_Y + 24),
-Size = UDim2.fromOffset(RIGHT_W, 26),
-ZIndex = 2,
-}, panel)
-FieldMaterial(hexField, 7)
-local hexSwatch = New("Frame", {
-AnchorPoint = Vector2.new(0, 0.5),
-Position = UDim2.new(0, 6, 0.5, 0),
-Size = UDim2.fromOffset(14, 14),
-BorderSizePixel = 0,
-ZIndex = 3,
-}, hexField)
-Corner(hexSwatch, 4)
-Themed(New("UIStroke", { Thickness = 1, Transparency = 0.5 }, hexSwatch), { Color = "Rim" })
-local hexBox = Themed(New("TextBox", {
-BackgroundTransparency = 1,
-ClearTextOnFocus = false,
-FontFace = FONT_MONO,
-Text = "",
-TextSize = 12,
-TextXAlignment = Enum.TextXAlignment.Left,
-Position = UDim2.fromOffset(26, 0),
-Size = UDim2.new(1, -32, 1, 0),
-ZIndex = 3,
-}, hexField), { TextColor3 = "TextPrimary" })
-Themed(Text(panel, {
-Text = "Presets",
-FontFace = FONT_MEDIUM,
-TextSize = 11,
-Position = UDim2.fromOffset(RIGHT_X, EDIT_Y + 58),
-Size = UDim2.fromOffset(RIGHT_W, 12),
-ZIndex = 2,
-}), { TextColor3 = "TextMuted" })
-local function smallButton(text, x, width, y, tone)
-local button = New("TextButton", {
-Text = "",
-AutoButtonColor = false,
-Position = UDim2.fromOffset(x, y),
-Size = UDim2.fromOffset(width, 26),
-BackgroundColor3 = Color3.new(1, 1, 1),
-BackgroundTransparency = 0.88,
-BorderSizePixel = 0,
-ZIndex = 2,
-}, panel)
-Corner(button, 7)
-Themed(button, { BackgroundColor3 = tone or "LensTint" })
-local stroke = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.6 }, button), { Color = tone or "Rim" })
-local label = Themed(Text(button, {
-Text = text,
-FontFace = FONT_MEDIUM,
-TextSize = 12,
-TextXAlignment = Enum.TextXAlignment.Center,
-Size = UDim2.fromScale(1, 1),
-ZIndex = 3,
-}), { TextColor3 = tone or "TextPrimary" })
-button.MouseEnter:Connect(function()
-Tween(button, Motion.Hover, { BackgroundTransparency = 0.76 })
-playSound("Hover")
-end)
-button.MouseLeave:Connect(function() Tween(button, Motion.Hover, { BackgroundTransparency = 0.88 }) end)
-return button, label, stroke
-end
-local actionWidth = (PALETTE_WIDTH - 28 - 12) / 3
-local addButton = smallButton("+ Stop", 14, actionWidth, ACTION_Y)
-local removeButton, removeLabel = smallButton("Remove", 14 + actionWidth + 6, actionWidth, ACTION_Y)
-local reverseButton = smallButton("Reverse", 14 + (actionWidth + 6) * 2, actionWidth, ACTION_Y)
-Themed(removeLabel, { TextColor3 = "Danger" })
-local resetButton = smallButton("Reset to theme", 14, 124, FOOTER_Y)
-local applyButton, applyLabel = smallButton("Done", 146, PALETTE_WIDTH - 28 - 132, FOOTER_Y, "Accent")
-Themed(applyLabel, { TextColor3 = "Knob" })
-local render
-local dabs, chips = {}, {}
-local function selectStop(index)
-selected = math.clamp(index, 1, #stops)
-playSound("Press")
-render()
-end
-local function removeStop(index)
-if index == 1 or index == #stops or #stops <= 2 then return end
-table.remove(stops, index)
-selected = math.max(1, index - 1)
-playSound("Close")
-render(true)
-end
-local function rebuildStops()
-for _, dab in ipairs(dabs) do dab.Frame:Destroy() end
-for _, chip in ipairs(chips) do chip.Frame:Destroy() end
-table.clear(dabs)
-table.clear(chips)
-for i, stop in ipairs(stops) do
-local index = i
-local t = stop.position
-local dab = New("TextButton", {
-Name = "Dab" .. i,
-Text = "",
-AutoButtonColor = false,
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.new(0.09 + t * 0.62, 0, 0.46 + math.sin(t * math.pi) * -0.16, 0),
-Size = UDim2.fromOffset(30, 30),
-BackgroundColor3 = stop.color,
-BorderSizePixel = 0,
-ZIndex = 5,
-}, dabHolder)
-New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, dab)
-local gloss = New("Frame", { Size = UDim2.new(1, 0, 0.55, 0), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 6 }, dab)
-New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, gloss)
-New("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.45, 1) }, gloss)
-local dabRing = New("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1, Transparency = 0.5 }, dab)
-local dabScale = New("UIScale", { Scale = 1 }, dab)
-dab.MouseEnter:Connect(function() Tween(dabScale, Motion.Pop, { Scale = 1.12 }) end)
-dab.MouseLeave:Connect(function() Tween(dabScale, Motion.Pop, { Scale = index == selected and 1.08 or 1 }) end)
-dab.MouseButton1Click:Connect(function() selectStop(index) end)
-dab.MouseButton2Click:Connect(function() removeStop(index) end)
-dabs[i] = { Frame = dab, Ring = dabRing, Scale = dabScale }
-local chip = New("TextButton", {
-Name = "Chip" .. i,
-Text = "",
-AutoButtonColor = false,
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.new(t, 0, 0.5, 0),
-Size = UDim2.fromOffset(16, RAMP_H + 8),
-BackgroundColor3 = stop.color,
-BorderSizePixel = 0,
-ZIndex = 7,
-}, chipHolder)
-Corner(chip, 6)
-local chipRing = New("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.5, Transparency = 0.35 }, chip)
-New("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.7 }, chip)
-chips[i] = { Frame = chip, Ring = chipRing }
-chip.MouseButton2Click:Connect(function() removeStop(index) end)
-chip.InputBegan:Connect(function(input)
+-- ===== 19_customize.lua =====
+local CUSTOMIZE_WIDTH, CUSTOMIZE_GAP, CUSTOMIZE_PAD = 420, 16, 14
+local FIELD_COLUMNS = 24
+local CELL_FILE = THEME_FILE_FOLDER .. "/cell1.png"
+local CELL_PNG = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgBAMAAACBVGfHAAAAMFBMVEX///////////////////////////////////////////////////////////////9Or7hAAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAAGlJREFUeNrdkbENgDAQA50oJUNkFAZCsBKjUDEKLR0FBUeDlE8eiR6XZ+nltwOqFdUKWPNjDoBgK+4I4uoLSDvisAcmxGJBR9RswSmRqxSoCYYL9i9Qv6+o3oIkV+FLyW4GN1QzZfhc/wZ2pjY3TCUjrwAAAABJRU5ErkJggg=="
+local BuildCustomize, ColorField
+do
+local cellImage
+local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
+local function gesture(region, onStart, onMove, onEnd)
+region.InputBegan:Connect(function(input)
 if not isPointer(input) then return end
-selectStop(index)
-if index == 1 or index == #stops then return end
+local function at(position)
+local topLeft, size = region.AbsolutePosition, region.AbsoluteSize
+return math.clamp((position.X - topLeft.X) / math.max(1, size.X), 0, 1),
+math.clamp((position.Y - topLeft.Y) / math.max(1, size.Y), 0, 1)
+end
+if onStart(at(input.Position)) == false then return end
 local moveConnection, endConnection
 moveConnection = UserInputService.InputChanged:Connect(function(changed)
-if not isMove(changed) then return end
-local left = chipHolder.AbsolutePosition.X
-local width = chipHolder.AbsoluteSize.X
-if width <= 0 then return end
-local pct = math.clamp((changed.Position.X - left) / width, 0.03, 0.97)
-local mine = stops[selected]
-if not mine then return end
-mine.position = pct
-table.sort(stops, function(a, b) return a.position < b.position end)
-selected = table.find(stops, mine) or selected
-playSound("Tick")
-render()
+if isMove(changed) then onMove(at(changed.Position)) end
 end)
 endConnection = input.Changed:Connect(function()
 if input.UserInputState ~= Enum.UserInputState.End then return end
 moveConnection:Disconnect()
 endConnection:Disconnect()
-render(true) -- re-seat the dabs and chips in their new order
+onEnd()
 end)
 end)
 end
+local TINT, SHADE, GREY_FROM = 0.88, 0.85, (FIELD_COLUMNS - 1) / FIELD_COLUMNS
+local function fieldColor(x, y)
+if x >= GREY_FROM then return Color3.new(1 - y, 1 - y, 1 - y) end
+local hue = math.clamp(x / GREY_FROM, 0, 0.9999)
+if y < 0.5 then return Color3.fromHSV(hue, 1 - TINT * (1 - 2 * y), 1) end
+return Color3.fromHSV(hue, 1, 1 - SHADE * (2 * y - 1))
 end
-local hexFocused = false
-hexBox.Focused:Connect(function() hexFocused = true end)
-hexBox.FocusLost:Connect(function()
-hexFocused = false
-local color = fromHex(hexBox.Text)
-if color then
-stops[selected].color = color
-playSound("Press")
+local function fieldPlace(color)
+local hue, sat, value = color:ToHSV()
+if sat < 0.06 then return GREY_FROM + 0.5 / FIELD_COLUMNS, 1 - value end
+local y = if value > 0.97 then (1 - (1 - sat) / TINT) / 2 else 0.5 + (1 - value) / SHADE / 2
+return hue * GREY_FROM, math.clamp(y, 0, 1)
 end
-render()
-end)
-function render(rebuild)
-selected = math.clamp(selected, 1, #stops)
-if rebuild then rebuildStops() end
-local sequence = stopsToSequence(stops)
-rampGradient.Color = sequence
-blobWash.Color = sequence
-for i, stop in ipairs(stops) do
-local dab, chip = dabs[i], chips[i]
-if dab then
-dab.Frame.BackgroundColor3 = stop.color
-dab.Frame.Position = UDim2.new(0.09 + stop.position * 0.62, 0, 0.46 + math.sin(stop.position * math.pi) * -0.16, 0)
-dab.Ring.Thickness = i == selected and 2.5 or 1
-dab.Ring.Transparency = i == selected and 0 or 0.5
-dab.Scale.Scale = i == selected and 1.08 or 1
-end
-if chip then
-chip.Frame.BackgroundColor3 = stop.color
-chip.Frame.Position = UDim2.new(stop.position, 0, 0.5, 0)
-chip.Ring.Thickness = i == selected and 2.5 or 1.5
-chip.Ring.Transparency = i == selected and 0 or 0.35
-end
-end
-local stop = stops[selected]
-local hue, sat, val = stop.color:ToHSV()
-sb.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
-sbCursor.Position = UDim2.fromScale(sat, 1 - val)
-hueThumb.Position = UDim2.fromScale(hue, 0.5)
-hexSwatch.BackgroundColor3 = stop.color
-if not hexFocused then hexBox.Text = toHex(stop.color) end
-local endpoint = selected == 1 or selected == #stops
-removeButton.Visible = not endpoint and #stops > 2
-addButton.Visible = #stops < PALETTE_MAX_STOPS
-countLabel.Text = string.format("%d stop%s · stop %d", #stops, #stops == 1 and "" or "s", selected)
-onLive(sequence)
-end
-local PRESET_W, PRESET_H, PRESET_GAP = (RIGHT_W - 12) / 3, 20, 6
-for i, preset in ipairs(PALETTE_PRESETS) do
-local column, row = (i - 1) % 3, math.floor((i - 1) / 3)
-local swatch = New("TextButton", {
-Name = preset.Name,
-Text = "",
-AutoButtonColor = false,
-Position = UDim2.fromOffset(RIGHT_X + column * (PRESET_W + PRESET_GAP), EDIT_Y + 74 + row * (PRESET_H + PRESET_GAP)),
-Size = UDim2.fromOffset(PRESET_W, PRESET_H),
-BackgroundColor3 = Color3.new(1, 1, 1),
+function ColorField(parent, x, y, width, rows, zIndex, onStart, onMove, onEnd)
+local cell = width / FIELD_COLUMNS
+local field = New("Frame", {
+Name = "ColorField",
+Position = UDim2.fromOffset(x, y),
+Size = UDim2.fromOffset(width, math.floor(cell * rows + 0.5)),
+BackgroundColor3 = WHITE,
 BorderSizePixel = 0,
-ZIndex = 2,
-}, panel)
-Corner(swatch, 6)
-New("UIGradient", { Color = presetSequence(preset.Colors) }, swatch)
-Themed(New("UIStroke", { Thickness = 1, Transparency = 0.6 }, swatch), { Color = "Rim" })
-local swatchScale = New("UIScale", { Scale = 1 }, swatch)
-swatch.MouseEnter:Connect(function()
-Tween(swatchScale, Motion.Pop, { Scale = 1.07 })
-playSound("Hover")
+ZIndex = zIndex,
+}, parent)
+New("UIGradient", { Color = hueSequence() }, field)
+local function layer(name, color, position, size, z, transparency, rotation)
+local frame = New("Frame", {
+Name = name, BackgroundColor3 = color, Position = position, Size = size, BorderSizePixel = 0, ZIndex = z,
+}, field)
+New("UIGradient", { Rotation = 90, Transparency = transparency, Color = rotation }, frame)
+return frame
+end
+layer("Tint", WHITE, UDim2.new(), UDim2.fromScale(1, 0.5), zIndex + 1, NumberSequence.new(1 - TINT, 1), PLAIN)
+layer("Shade", BLACK, UDim2.fromScale(0, 0.5), UDim2.fromScale(1, 0.5), zIndex + 1, NumberSequence.new(1, 1 - SHADE), PLAIN)
+layer("Greys", WHITE, UDim2.fromScale(GREY_FROM, 0), UDim2.fromScale(1 - GREY_FROM, 1), zIndex + 2, NumberSequence.new(0), ColorSequence.new(WHITE, BLACK))
+if cellImage == nil then cellImage = carriedPicture(CELL_FILE, CELL_PNG) end
+if cellImage then
+Themed(New("ImageLabel", {
+Name = "Cells",
+BackgroundTransparency = 1,
+Image = cellImage,
+ScaleType = Enum.ScaleType.Tile,
+TileSize = UDim2.fromScale(1 / FIELD_COLUMNS, 1 / rows),
+Size = UDim2.fromScale(1, 1),
+ZIndex = zIndex + 3,
+}, field), { ImageColor3 = function() return Glass.PaneMid:Lerp(Glass.Deep, 0.72) end })
+end
+field.Active = true
+gesture(field, function(fx, fy) return onStart(fieldColor(fx, fy), fx, fy) end, function(fx, fy) onMove(fieldColor(fx, fy), fx, fy) end, onEnd)
+return field
+end
+local PART_OF = {
+Switch = "Toggles", Checkbox = "Toggles", Tube = "Sliders", Field = "Fields", Segments = "Fields", Keycap = "Fields",
+SidePlate = "Sidebar", Indicator = "Tabs", Lens = "Tabs", LightLeak = "Accent", Bead = "Accent", Icon = "Icons",
+Title = "Titles", Label = "Text", Value = "Titles", Brand = "Small", Footer = "Small", Button = "Buttons",
+}
+local function partOf(inst)
+local name = inst.Name
+if name == "Button" and inst.Parent.Name ~= "Buttons" then return nil end
+if name:sub(1, 9) == "Groupbox_" or name == "Tabbox" then return "Cards" end
+return PART_OF[name]
+end
+local function visitParts(root, visit)
+for _, child in ipairs(root:GetChildren()) do
+if child:IsA("GuiObject") and child.Visible then
+local part = partOf(child)
+if part then visit(child, part) end
+visitParts(child, visit)
+end
+end
+end
+local function holds(inst, point)
+local topLeft, size = inst.AbsolutePosition, inst.AbsoluteSize
+return point.X >= topLeft.X and point.Y >= topLeft.Y and point.X <= topLeft.X + size.X and point.Y <= topLeft.Y + size.Y
+end
+local function restingStops(part)
+local function one(color) return { { color = color, position = 0 } } end
+local function two(a, b) return { { color = a, position = 0 }, { color = b, position = 1 } } end
+if part == "Window" then
+local points = windowGradientColor().Keypoints
+return two(points[1].Value, points[#points].Value)
+elseif part == "Popups" then
+return two(Glass.PaneTop, Glass.PaneBottom)
+elseif part == "Accent" or part == "Toggles" or part == "Sliders" then
+local points = accentSequence().Keypoints
+return two(points[1].Value, points[#points].Value)
+end
+return one(Glass[({
+Sidebar = "Deep", Cards = "Deep", Buttons = "LensTint", Fields = "Field", Tabs = "LensTint", Titles = "TextPrimary",
+Text = "TextSecondary", Small = "TextMuted", Icons = "Glyph", Knobs = "Knob", Borders = "Rim", Edge = "EdgeMid", Shadow = "Shadow",
+})[part]])
+end
+local DIRECTIONS = { [0] = "Right", [45] = "Down right", [90] = "Down", [135] = "Down left", [180] = "Left", [225] = "Up left", [270] = "Up", [315] = "Up right" }
+local PAGES = {
+{ Name = "Paint", Icon = "palette" }, { Name = "Glass", Icon = "sparkles" }, { Name = "Shape", Icon = "hexagon" },
+{ Name = "Extras", Icon = "settings" }, { Name = "Looks", Icon = "user" },
+}
+local function accentText()
+local under, color = Glass.PaneMid:Lerp(Glass.Deep, Glass.CardFill), Glass.Accent
+for _ = 1, 20 do
+if Looks.Contrast(color, under) >= 4 then break end
+color = color:Lerp(Glass.TextPrimary, 0.12)
+end
+return color
+end
+local function icon(parent, name, size, zIndex, tone)
+local spot = sheetIcon(name, "")
+if not spot then return nil end
+return Themed(New("ImageLabel", {
+Name = "Glyph",
+AnchorPoint = Vector2.new(0.5, 0.5),
+BackgroundTransparency = 1,
+Image = sheet(),
+ImageRectOffset = spot,
+ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL),
+Size = UDim2.fromOffset(size, size),
+ZIndex = zIndex,
+}, parent), { ImageColor3 = tone })
+end
+function BuildCustomize(W)
+local ScreenGui, Holder, Scale, Window = W.ScreenGui, W.Holder, W.Scale, W.Window
+local lastPage, lastPart = 1, "Window"
+function W.OpenCustomize(page, part)
+if W.Customizing then
+if page then W.Customizing.Show(page, part) end
+return
+end
+if not Holder.Visible or Library.Unloaded then return end
+W:ClosePopup()
+W:HideTooltip()
+local home = { Position = Holder.Position, Scale = Scale.Scale }
+local undo = {}
+local pageFrame, pageRender, current, step, saveToken
+local ringTarget
+local closed = false
+local connections = {}
+local place, show -- below
+local function repaint()
+local tokens, painted = Looks.Resolve(Looks.Current)
+Looks.Painted = painted
+for key, value in pairs(tokens) do Glass[key] = value end
+applyTheme(true)
+if pageRender then pageRender() end
+end
+local function queueRepaint()
+if step then return end
+step = RunService.Heartbeat:Connect(function()
+step:Disconnect()
+step = nil
+if not closed then repaint() end
 end)
-swatch.MouseLeave:Connect(function() Tween(swatchScale, Motion.Pop, { Scale = 1 }) end)
-swatch.MouseButton1Click:Connect(function()
-for index = #stops, 1, -1 do stops[index] = nil end
-for index, color in ipairs(preset.Colors) do
-table.insert(stops, { color = color, position = (index - 1) / math.max(1, #preset.Colors - 1) })
+end
+local function remember()
+table.insert(undo, Looks.Copy(Looks.Current))
+if #undo > 40 then table.remove(undo, 1) end
+end
+local function settle()
+Looks.Current.mine, Looks.Current.name = true, nil
+Library.Theme = Looks.DEFAULT_NAME
+if step then
+step:Disconnect()
+step = nil
+end
+repaint()
+syncScheme()
+Library:UpdateKeybindFrame()
+saveToken = {}
+local token = saveToken
+task.delay(0.5, function()
+if saveToken ~= token then return end
+saveToken = nil
+Looks.Save()
+end)
+end
+local function wear(look, mine)
+Library:_showLook(look, 0.3)
+look.mine = mine
+if pageRender then pageRender(true) end
+Looks.Save()
+end
+local Pane = New("Frame", {
+Name = "Customize",
+AnchorPoint = Vector2.new(0.5, 0.5),
+BackgroundTransparency = 1,
+ZIndex = 1,
+}, ScreenGui)
+local PaneScale = New("UIScale", { Scale = 1 }, Pane)
+GlassShadow(Pane, 22, "ShadowTransparency", 0)
+local Body = New("Frame", { Name = "Body", Size = UDim2.fromScale(1, 1), Active = true, ClipsDescendants = true, ZIndex = 1 }, Pane)
+local material = PaneMaterial(Body, Library.CornerRadius, 50, true)
+local Sheen = New("Frame", {
+Name = "Sheen", Size = UDim2.new(1, 0, 0.55, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2,
+}, Body)
+local sheenCorner = Corner(Sheen, Library.CornerRadius)
+Themed(New("UIGradient", { Rotation = 90 }, Sheen), { Transparency = sheenTransparency })
+local context = setmetatable({ Scale = PaneScale, Holder = Pane, PinControl = false }, { __index = W })
+function context:ShowTooltip() end
+function context:HideTooltip() end
+local function words(parent, text, size, x, y, width, tone, options)
+options = options or {}
+return Themed(Text(parent, {
+Text = text, TextSize = size, FontFace = options.Bold and FONT_BOLD or FONT_MEDIUM,
+TextXAlignment = options.Align or Enum.TextXAlignment.Left,
+Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, options.Height or 18), ZIndex = options.Z or 8,
+}), { TextColor3 = tone })
+end
+local function link(parent, text, size, x, y, width, tone, onClick, options)
+options = options or {}
+local role = options.Medium and "Medium" or "Bold"
+local button = Themed(New("TextButton", {
+Name = "Link", Text = text, TextSize = size, AutoButtonColor = false, BackgroundTransparency = 1,
+TextXAlignment = options.Align or Enum.TextXAlignment.Left, TextTransparency = 0.08,
+Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, options.Height or 28), ZIndex = 9,
+}, parent), { TextColor3 = tone, FontFace = function() return Fonts[role] end })
+button.MouseEnter:Connect(function() Tween(button, Motion.Hover, { TextTransparency = 0 }) end)
+button.MouseLeave:Connect(function() Tween(button, Motion.Hover, { TextTransparency = 0.08 }) end)
+button.MouseButton1Click:Connect(function()
+playSound("Press")
+onClick()
+end)
+return button
+end
+local function card(parent, y, height)
+local frame = New("Frame", {
+Name = "Card", Position = UDim2.fromOffset(CUSTOMIZE_PAD, y), Size = UDim2.new(1, -CUSTOMIZE_PAD * 2, 0, height), ZIndex = 3,
+}, parent)
+CardMaterial(frame, L.CardRadius)
+return frame
+end
+local function cardTitle(frame, text, width)
+local bead = Themed(New("Frame", {
+Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(14, 23), Size = UDim2.fromOffset(4, 13), BorderSizePixel = 0, ZIndex = 8,
+}, frame), { BackgroundColor3 = "Accent" })
+Corner(bead, 2)
+return words(frame, text, 15, 26, 12, width or 150, "TextPrimary", { Bold = true, Height = 22 })
+end
+local Head = New("Frame", { Name = "Head", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), ZIndex = 5 }, Body)
+local Foot = New("Frame", { Name = "Foot", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 56), ZIndex = 5 }, Body)
+local box -- what `place` settled on: { kind, width, height, header, tabs }
+local Cover = New("TextButton", {
+Name = "PaintCover", Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 4,
+}, W.Overlay)
+local Ring = New("Frame", { Name = "PaintRing", BackgroundTransparency = 1, Visible = false, ZIndex = 6 }, W.Overlay)
+local ringCorner = Corner(Ring, 12)
+New("UIStroke", { Color = WHITE, Thickness = 2 }, Ring)
+local function moveRing(target)
+ringTarget = target
+if not target or current ~= 1 then
+Ring.Visible = false
+return
+end
+local whole = target == Holder
+local topLeft = whole and Vector2.zero or W:ToLocal(target.AbsolutePosition)
+local size = target.AbsoluteSize / Scale.Scale
+local room = whole and 4 or 5
+local goal = {
+Position = UDim2.fromOffset(topLeft.X - room, topLeft.Y - room),
+Size = UDim2.fromOffset(size.X + room * 2, size.Y + room * 2),
+}
+local own = target:FindFirstChildOfClass("UICorner")
+ringCorner.CornerRadius = UDim.new(0, (whole and Library.CornerRadius or own and own.CornerRadius.Offset or 6) + room)
+if Ring.Visible then
+Tween(Ring, Motion.Reflow, goal)
+else
+Ring.Position, Ring.Size, Ring.Visible = goal.Position, goal.Size, true
+end
+end
+local function findTarget(part)
+if part == "Window" or part == "Edge" or part == "Shadow" or part == "Borders" then return Holder end
+local best, bestArea
+visitParts(W.Main, function(inst, of)
+if of ~= part or math.min(inst.AbsoluteSize.X, inst.AbsoluteSize.Y) < 3 * Scale.Scale then return end
+local size, middle = inst.AbsoluteSize, inst.AbsolutePosition + inst.AbsoluteSize / 2
+local area = size.X * size.Y
+if (not best or area > bestArea) and holds(W.Main, middle) then best, bestArea = inst, area end
+end)
+return best
+end
+local build = {}
+build[1] = function(frame, height)
+local width = box.width - CUSTOMIZE_PAD * 2
+local inner = width - 28
+local small = height < 330
+local swatch = small and 34 or 42
+local stripHeight = swatch + (small and 30 or 38)
+local cell = inner / FIELD_COLUMNS
+local fieldY, rampGap, tileSize = small and 38 or 46, small and 8 or 12, small and 28 or 36
+local fixed = fieldY + rampGap + tileSize + (small and 30 or 36)
+local rows = math.clamp(math.floor((height - stripHeight - 8 - fixed) / cell), 4, 12)
+local editor = card(frame, 0, math.floor(fixed + rows * cell + 0.5))
+editor.Active = true
+local title = cardTitle(editor, "")
+local kept = {} -- a part's other colours, while it is switched to solid
+local selected = 1
+local part = Looks.PartNamed[lastPart]
+local function stopsOf() -- the stops on show; reading them changes nothing
+local paint = Looks.Current.paint[part.Key]
+return paint and paint.stops or restingStops(part.Key), paint
+end
+local function own() -- the stops to edit; a part becomes painted the moment it is edited
+local stops, paint = stopsOf()
+if not paint then
+paint = { stops = stops, angle = part.Key == "Window" and 90 or (part.Key == "Accent" or part.Key == "Toggles" or part.Key == "Sliders") and 0 or 90 }
+Looks.Current.paint[part.Key] = paint
+end
+return paint.stops, paint
+end
+local gradientLink, solidLink
+local modeLine = Themed(New("Frame", { Name = "Mode", Size = UDim2.fromOffset(0, 2), BorderSizePixel = 0, ZIndex = 8 }, editor), { BackgroundColor3 = "Accent" })
+local function setGradient(on)
+local count = #stopsOf()
+if on == (count > 1) then return end
+remember()
+local _, paint = own()
+if on then
+local first = paint.stops[1].color
+local hue, sat, value = first:ToHSV()
+paint.stops = kept[part.Key] or {
+{ color = first, position = 0 },
+{ color = sat < 0.06 and first:Lerp(value > 0.5 and BLACK or WHITE, 0.4) or Color3.fromHSV((hue + 0.11) % 1, sat, value), position = 1 },
+}
+paint.stops[1].color = first
+else
+kept[part.Key] = paint.stops
+paint.stops = { { color = paint.stops[selected].color, position = 0 } }
 end
 selected = 1
-playSound("Open")
-render(true)
-end)
+settle()
 end
-local function editSelectedHSV(hue, sat, val)
-stops[selected].color = Color3.fromHSV(hue, sat, val)
-render()
+gradientLink = link(editor, "Gradient", 13, inner - 52, 8, 66, "TextPrimary", function() setGradient(true) end, { Align = Enum.TextXAlignment.Right })
+solidLink = link(editor, "Solid", 13, inner - 106, 8, 40, "TextMuted", function() setGradient(false) end, { Align = Enum.TextXAlignment.Right })
+local field
+local knobs, chips = {}, {}
+local dragged -- where the finger is; a colour alone doesn't always say
+local function paintSelected(color, x, y)
+local stops = own()
+stops[selected].color = color
+dragged = { x, y }
+queueRepaint()
 end
-trackPointer(sb, function(x, y)
-local hue = select(1, stops[selected].color:ToHSV())
-editSelectedHSV(hue, x, 1 - y)
+field = ColorField(editor, 14, fieldY, inner, rows, 4, function(color, x, y)
+remember()
+local size = field.AbsoluteSize
+for i, knob in ipairs(knobs) do
+local dx, dy = (knob.Position.X.Scale - x) * size.X, (knob.Position.Y.Scale - y) * size.Y
+if i ~= selected and dx * dx + dy * dy < (13 * PaneScale.Scale) ^ 2 then
+selected = i
+table.remove(undo)
+remember()
+pageRender()
+return
+end
+end
+playSound("Press")
+paintSelected(color, x, y)
+end, paintSelected, function()
+dragged = nil
+settle()
 end)
-trackPointer(hueRail, function(x)
-local _, sat, val = stops[selected].color:ToHSV()
-editSelectedHSV(x, sat, val)
+local rampY = fieldY + math.floor(rows * cell + 0.5) + rampGap
+local ramp = New("Frame", {
+Name = "Ramp", Position = UDim2.fromOffset(14, rampY + (tileSize - 26) / 2), Size = UDim2.fromOffset(inner - tileSize - 14, 26),
+BackgroundColor3 = WHITE, BorderSizePixel = 0, Active = true, ZIndex = 4,
+}, editor)
+Corner(ramp, 9)
+local rampGradient = New("UIGradient", {}, ramp)
+local tile = New("TextButton", {
+Name = "Direction", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(14 + inner - tileSize, rampY),
+Size = UDim2.fromOffset(tileSize, tileSize), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 4,
+}, editor)
+Corner(tile, 11)
+local tileGradient = New("UIGradient", {}, tile)
+local arrow = New("Frame", {
+Name = "Arrow", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
+Size = UDim2.fromOffset(18, 18), ZIndex = 5,
+}, tile)
+local arrowParts = {}
+for i, spot in ipairs({ { 9, 9, 16, 0 }, { 13.6, 6.2, 8, 45 }, { 13.6, 11.8, 8, -45 } }) do
+arrowParts[i] = New("Frame", {
+AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(spot[1] / 18, 0, spot[2] / 18, 0), Size = UDim2.fromOffset(spot[3], 2),
+Rotation = spot[4], BorderSizePixel = 0, ZIndex = 6,
+}, arrow)
+end
+tile.MouseButton1Click:Connect(function()
+remember()
+local _, paint = own()
+paint.angle = (math.floor(paint.angle / 45 + 0.5) * 45 + 45) % 360
+playSound("Tick")
+settle()
 end)
-addButton.MouseButton1Click:Connect(function()
-if #stops >= PALETTE_MAX_STOPS then return end
+gesture(ramp, function(x)
+local stops = stopsOf()
+if #stops < 2 then return false end
+local nearest, distance = 1, math.huge
+for i, stop in ipairs(stops) do
+if math.abs(stop.position - x) < distance then nearest, distance = i, math.abs(stop.position - x) end
+end
+remember()
+selected = nearest
+pageRender()
+return
+end, function(x)
+local stops = own()
+local mine = stops[selected]
+if math.abs(mine.position - x) < 0.012 then return end
+mine.position = math.clamp(x, 0, 1)
 table.sort(stops, function(a, b) return a.position < b.position end)
-local gapAt, gapSize = 0.5, -1
+selected = table.find(stops, mine)
+queueRepaint()
+end, settle)
+local hexBox, addLink, flipLink, removeLink, resetLink, directionLabel
+local y = rampY + tileSize + (small and 1 or 4)
+hexBox = Themed(New("TextBox", {
+Name = "Hex", BackgroundTransparency = 1, ClearTextOnFocus = false, Text = "", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
+Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(74, 26), ZIndex = 9,
+}, editor), { TextColor3 = "TextPrimary", FontFace = function() return Fonts.Bold end })
+hexBox.FocusLost:Connect(function()
+local hex = hexBox.Text:gsub("[#%s]", "")
+if #hex == 3 then hex = hex:gsub("%x", "%0%0") end
+if #hex == 6 and not hex:find("%X") then
+remember()
+own()[selected].color = Color3.fromHex(hex)
+settle()
+end
+pageRender()
+end)
+addLink = link(editor, "Add", 13, 98, y, 34, accentText, function()
+local count = #stopsOf()
+if count >= Looks.MAX_STOPS then return end
+remember()
+local stops = own()
+if count == 1 then
+table.remove(undo)
+return setGradient(true)
+end
+local at, gap = 0.5, -1
 for i = 1, #stops - 1 do
 local size = stops[i + 1].position - stops[i].position
-if size > gapSize then gapSize, gapAt = size, (stops[i].position + stops[i + 1].position) / 2 end
+if size > gap then at, gap = (stops[i + 1].position + stops[i].position) / 2, size end
 end
-local blended = stops[1].color
-for i = 1, #stops - 1 do
-if gapAt >= stops[i].position and gapAt <= stops[i + 1].position then
-local span = stops[i + 1].position - stops[i].position
-blended = stops[i].color:Lerp(stops[i + 1].color, span > 0 and (gapAt - stops[i].position) / span or 0.5)
-break
-end
-end
-local fresh = { color = blended, position = gapAt }
+local fresh = { color = Looks.Sample(stops, at), position = at }
 table.insert(stops, fresh)
 table.sort(stops, function(a, b) return a.position < b.position end)
-selected = table.find(stops, fresh) or selected
-playSound("Open")
-render(true)
-end)
-removeButton.MouseButton1Click:Connect(function() removeStop(selected) end)
-reverseButton.MouseButton1Click:Connect(function()
+selected = table.find(stops, fresh)
+settle()
+end, { Height = 26 })
+flipLink = link(editor, "Flip", 13, 140, y, 34, accentText, function()
+remember()
+local stops = own()
+for _, stop in ipairs(stops) do stop.position = 1 - stop.position end
 table.sort(stops, function(a, b) return a.position < b.position end)
-local colors = {}
-for i, stop in ipairs(stops) do colors[i] = stop.color end
-for i, stop in ipairs(stops) do
-stop.color = colors[#colors - i + 1]
-stop.position = 1 - stops[#stops - i + 1].position
-end
-table.sort(stops, function(a, b) return a.position < b.position end)
-playSound("Tab")
-render(true)
-end)
-resetButton.MouseButton1Click:Connect(function()
-local fresh = onReset()
-for i = #stops, 1, -1 do stops[i] = nil end
-for _, stop in ipairs(fresh) do table.insert(stops, stop) end
+selected = #stops - selected + 1
+settle()
+end, { Height = 26 })
+removeLink = link(editor, "Remove", 13, 180, y, 56, accentText, function()
+remember()
+table.remove(own(), selected)
 selected = 1
-playSound("Close")
-render(true)
+settle()
+end, { Height = 26 })
+resetLink = link(editor, "Reset", 13, inner - 138, y, 44, "TextMuted", function()
+remember()
+Looks.Current.paint[part.Key], kept[part.Key] = nil, nil
+selected = 1
+settle()
+end, { Height = 26, Align = Enum.TextXAlignment.Right })
+directionLabel = words(editor, "", 12, inner - 84, y, 98, "TextMuted", { Align = Enum.TextXAlignment.Right, Height = 26 })
+local strip = card(frame, editor.Size.Y.Offset + 8, stripHeight)
+local list = New("ScrollingFrame", {
+Name = "Parts", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1),
+CanvasSize = UDim2.fromOffset(#Looks.Parts * 62 + 12, 0), ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.X, ZIndex = 4,
+}, strip)
+local pickRing = Themed(New("UIStroke", { Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }), { Color = "Accent" })
+local swatches = {}
+local function pick(key, target)
+part, lastPart, selected = Looks.PartNamed[key], key, 1
+moveRing(target or findTarget(key))
+pageRender()
+local x = (part.Index - 1) * 62
+local from, room = list.CanvasPosition.X, width - 80
+if x < from or x > from + room then Tween(list, Motion.Reflow, { CanvasPosition = Vector2.new(math.max(0, x - room / 2), 0) }) end
+end
+for i, entry in ipairs(Looks.Parts) do
+local x = 10 + (i - 1) * 62
+local button = New("TextButton", {
+Name = entry.Key, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, 62, 1, 0), ZIndex = 5,
+}, list)
+local dab = Themed(New("Frame", {
+Name = "Dab", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, small and 7 or 10), Size = UDim2.fromOffset(swatch, swatch), BorderSizePixel = 0, ZIndex = 6,
+}, button), { BackgroundColor3 = function()
+if entry.Fill then return WHITE end
+local paint = Looks.Painted[entry.Key]
+return paint and paint.Color or restingStops(entry.Key)[1].color
+end })
+if entry.Fill then
+Themed(New("UIGradient", {}, dab), {
+Color = function()
+local paint = Looks.Painted[entry.Key]
+return paint and paint.Sequence or Looks.Sequence(restingStops(entry.Key))
+end,
+Rotation = function()
+local paint = Looks.Painted[entry.Key]
+return paint and paint.Angle or 0
+end,
+})
+end
+Corner(dab, swatch * 0.3)
+local name = words(button, entry.Name, 11, 0, (small and 9 or 13) + swatch, 62, function() return part == entry and Glass.TextPrimary or Glass.TextMuted end,
+{ Align = Enum.TextXAlignment.Center, Height = 16 })
+button.MouseButton1Click:Connect(function()
+playSound("Press")
+pick(entry.Key)
 end)
-applyButton.MouseButton1Click:Connect(function() W:ClosePopup() end)
-render(true)
+swatches[entry] = { Dab = dab, Name = name }
+end
+pageRender = function(restart)
+if restart then selected = 1 end
+local stops, paint = stopsOf()
+selected = math.clamp(selected, 1, #stops)
+local many = #stops > 1
+title.Text = part.Name
+gradientLink.Visible, solidLink.Visible, modeLine.Visible = part.Fill == true, part.Fill == true, part.Fill == true
+Themed(gradientLink, { TextColor3 = many and "TextPrimary" or "TextMuted" })
+Themed(solidLink, { TextColor3 = many and "TextMuted" or "TextPrimary" })
+modeLine.Position = many and UDim2.fromOffset(14 + inner - 56, 33) or UDim2.fromOffset(14 + inner - 114, 33)
+modeLine.Size = UDim2.fromOffset(many and 56 or 34, 2)
+local sequence = Looks.Sequence(stops)
+rampGradient.Color, tileGradient.Color = sequence, sequence
+local angle = paint and paint.angle or 90
+if not paint and (part.Key == "Accent" or part.Key == "Toggles" or part.Key == "Sliders") then angle = 0 end
+tileGradient.Rotation, arrow.Rotation = angle, angle
+tile.Visible = many
+ramp.Size = UDim2.fromOffset(many and inner - tileSize - 14 or inner, 26)
+local middle = Looks.Sample(stops, 0.5)
+for _, line in ipairs(arrowParts) do line.BackgroundColor3 = Looks.Luminance(middle) > 0.45 and BLACK or WHITE end
+for i = #knobs, #stops + 1, -1 do
+knobs[i]:Destroy()
+chips[i]:Destroy()
+knobs[i], chips[i] = nil, nil
+end
+for i, stop in ipairs(stops) do
+if not knobs[i] then
+knobs[i] = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = 9 }, field)
+Corner(knobs[i], 9)
+New("UIStroke", { Color = WHITE, Thickness = 3 }, knobs[i])
+chips[i] = New("Frame", { Name = "Stop", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), BorderSizePixel = 0, ZIndex = 6 }, ramp)
+Corner(chips[i], 6)
+New("UIStroke", { Color = WHITE }, chips[i])
+end
+local on = i == selected
+local x, y = fieldPlace(stop.color)
+if on and dragged then x, y = dragged[1], dragged[2] end
+local knob, chip = knobs[i], chips[i]
+knob.BackgroundColor3, chip.BackgroundColor3 = stop.color, stop.color
+knob.Position = UDim2.fromScale(x, y)
+knob.Size = on and UDim2.fromOffset(30, 30) or UDim2.fromOffset(22, 22)
+knob.ZIndex = on and 10 or 9
+chip.Position = UDim2.new(stop.position, 13 * (1 - 2 * stop.position), 0.5, 0)
+chip:FindFirstChildOfClass("UIStroke").Thickness = on and 3 or 1.5
+chip.Visible = many
+end
+if not hexBox:IsFocused() then hexBox.Text = "#" .. stops[selected].color:ToHex():upper() end
+addLink.Visible, flipLink.Visible = part.Fill == true and #stops < Looks.MAX_STOPS, many
+removeLink.Visible = #stops > 2
+resetLink.Visible = paint ~= nil
+directionLabel.Text = DIRECTIONS[math.floor(angle + 0.5)] or ""
+directionLabel.Visible = many
+pickRing.Parent = swatches[part].Dab
+for entry, bits in pairs(swatches) do
+bits.Name.TextColor3 = part == entry and Glass.TextPrimary or Glass.TextMuted
+end
+end
+local function tap(point)
+if holds(W.MinimizeButton, point) then return Library:Toggle(false) end
+if holds(W.CustomizeButton, point) then return W.Customizing.Close() end
+for _, tab in ipairs(Window.Tabs) do
+if tab ~= Window.ActiveTab and holds(tab.Button, point) and holds(W.Sidebar, point) then
+tab:Show()
+return
+end
+end
+local best, bestPart, bestArea
+visitParts(W.Main, function(inst, of)
+if not holds(inst, point) then return end
+local size = inst.AbsoluteSize
+local area = size.X * size.Y
+if not best or area <= bestArea then best, bestPart, bestArea = inst, of, area end
+end)
+playSound("Press")
+pick(bestPart or "Window", best or Holder)
+end
+local tapping = Cover.InputBegan:Connect(function(input)
+if isPointer(input) then tap(input.Position) end
+end)
+table.insert(connections, tapping)
+Cover.Visible = true
+pageRender()
+task.defer(function()
+if not closed and current == 1 then moveRing(findTarget(part.Key)) end
+end)
+return function()
+tapping:Disconnect()
+Cover.Visible = false
+end
+end
+local function controls(frame)
+local holder = New("Frame", {
+Name = "Card", Position = UDim2.fromOffset(CUSTOMIZE_PAD, 0), Size = UDim2.new(1, -CUSTOMIZE_PAD * 2, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3,
+}, frame)
+CardMaterial(holder, L.CardRadius)
+New("UIPadding", { PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 16), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, holder)
+stackLayout(holder, 14)
+local host = newHost(context)
+host.Scope.hidden, host.Attach, host.Schedule = false, function() end, function() end
+local container = newContainer(context, host)
+container.Frame = holder
+return container
+end
+local function settings(frame, rows)
+local container = controls(frame)
+local sliders, quiet = {}, false
+for _, row in ipairs(rows) do
+local key, range = row[1], Looks.Settings[row[1]]
+local first = Looks.Setting(key) or Library.CornerRadius
+sliders[key] = container:AddSlider(nil, {
+Text = row[2], Min = range[1], Max = range[2], Default = first, Suffix = row[3],
+Callback = function(value)
+if quiet or Looks.Current.set[key] == value then return end
+if not saveToken then remember() end
+Looks.Current.set[key] = value
+if row[4] then
+if key == "WindowCorner" then Window:SetCornerRadius(value) end
+Shape.Apply()
+end
+settle()
+end,
+})
+end
+container.Host:Build()
+pageRender = function(restart)
+if not restart then return end
+quiet = true
+for key, slider in pairs(sliders) do slider:SetValue(Looks.Setting(key) or Library.CornerRadius) end
+quiet = false
+end
+end
+build[2] = function(frame)
+settings(frame, {
+{ "Clear", "See-through", "%" }, { "Cards", "Card strength", "%" }, { "Edge", "Edge light", "%" },
+{ "Shine", "Shine", "%" }, { "Shadow", "Shadow", "%" }, { "Popups", "See-through popups", "%" },
+})
+end
+build[3] = function(frame)
+settings(frame, {
+{ "WindowCorner", "Window corners", " px", true }, { "CardCorner", "Card corners", " px", true }, { "ButtonCorner", "Button corners", " px", true },
+{ "SwitchCorner", "Switch corners", " px", true }, { "SliderHeight", "Slider height", " px", true }, { "Border", "Border width", " px", true },
+})
+end
+build[4] = function(frame)
+local width = box.width - CUSTOMIZE_PAD * 2
+local tileWidth = math.floor((width - 28 - 20) / 3)
+local effects = card(frame, 0, 46 + 2 * 82 + 4)
+cardTitle(effects, "Background")
+local names = { none = "None", motes = "Dots", snow = "Snow", petals = "Petals", stars = "Stars", aurora = "Aurora" }
+local rings = {}
+local function now() return Looks.Current.effect or AmbientKinds[Looks.Current.base] or "none" end
+for i = 1, 6 do
+local kind = Looks.Effects[i]
+local tile = New("TextButton", {
+Name = kind, Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, BorderSizePixel = 0, ClipsDescendants = true,
+Position = UDim2.fromOffset(14 + (i - 1) % 3 * (tileWidth + 10), 44 + (i - 1) // 3 * 82), Size = UDim2.fromOffset(tileWidth, 54), ZIndex = 4,
+}, effects)
+Shape.Corner(tile, 10, "CardCorner", 12)
+Themed(New("UIGradient", {}, tile), { Color = windowGradientColor, Rotation = paintBinding("Window", 115).Rotation })
+rings[kind] = Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile), { Color = function() return now() == kind and Glass.Accent or Glass.Rim end })
+if kind == "aurora" then
+for j = 0, 1 do
+local band = New("Frame", { BackgroundColor3 = WHITE, BorderSizePixel = 0, Position = UDim2.new(0, 0, 0, 14 + j * 16), Size = UDim2.new(1, 0, 0, 9), ZIndex = 5 }, tile)
+Themed(New("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.15 + j * 0.3), NumberSequenceKeypoint.new(1, 1) }) }, band), { Color = accentSequence })
+end
+elseif kind ~= "none" then
+local size = ({ motes = 4, snow = 5, petals = 7, stars = 2 })[kind]
+for j = 1, 7 do
+Themed(New("Frame", {
+BorderSizePixel = 0, BackgroundTransparency = (j % 3) * 0.22,
+Position = UDim2.new((j * 0.37) % 0.9 + 0.04, 0, (j * 0.29) % 0.78 + 0.1, 0), Size = UDim2.fromOffset(size, kind == "petals" and 4 or size), ZIndex = 5,
+}, tile), { BackgroundColor3 = kind == "snow" and "TextPrimary" or "Accent" })
+end
+end
+words(effects, names[kind], 12, tile.Position.X.Offset, tile.Position.Y.Offset + 57, tileWidth, function() return now() == kind and Glass.TextPrimary or Glass.TextMuted end, { Align = Enum.TextXAlignment.Center })
+tile.MouseButton1Click:Connect(function()
+remember()
+Looks.Current.effect = kind
+playSound("Press")
+W:OnThemeChanged()
+settle()
+end)
+end
+local rest = controls(frame)
+local restCard = rest.Frame
+restCard.Position = UDim2.fromOffset(CUSTOMIZE_PAD, effects.Size.Y.Offset + 10)
+local fontRow = New("Frame", { Name = "Font", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = rest:NextOrder() }, restCard)
+words(fontRow, "Font", 13, 0, 5, 80, "TextSecondary")
+local fontName
+local function turnFont(by)
+local at = 1
+for i, family in ipairs(FontFamilies) do
+if family.Name == Library.FontFamily then at = i end
+end
+Library:SetFontFamily(FontFamilies[(at - 1 + by) % #FontFamilies + 1].Name)
+fontName.Text = Library.FontFamily
+end
+local rowWidth = width - 28
+link(fontRow, "‹", 20, rowWidth - 156, 0, 28, accentText, function() turnFont(-1) end, { Align = Enum.TextXAlignment.Center })
+fontName = words(fontRow, Library.FontFamily, 13, rowWidth - 128, 5, 100, "TextPrimary", { Bold = true, Align = Enum.TextXAlignment.Center })
+link(fontRow, "›", 20, rowWidth - 28, 0, 28, accentText, function() turnFont(1) end, { Align = Enum.TextXAlignment.Center })
+local quiet = false
+local function switch(text, key, inverted)
+return rest:AddToggle(nil, { Text = text, Default = (Looks.Current[key] ~= true) == inverted, Callback = function(on)
+if quiet then return end
+remember()
+Looks.Current[key] = (on ~= inverted) or nil
+settle()
+end })
+end
+local moving = switch("Moving pixels", "still", true)
+local readable = switch("Keep text readable", "raw", true)
+rest.Host:Build()
+pageRender = function(restart)
+local kind = now()
+for name, ring in pairs(rings) do
+ring.Thickness = name == kind and 2.5 or 1
+ring.Transparency = name == kind and 0 or 0.7
+end
+if not restart then return end
+quiet = true
+moving:SetValue(not Looks.Current.still)
+readable:SetValue(not Looks.Current.raw)
+quiet = false
+end
+pageRender()
+end
+build[5] = function(frame)
+local width = box.width - CUSTOMIZE_PAD * 2
+local tileWidth = math.floor((width - 12) / 2)
+local tileHeight = math.floor(tileWidth * 0.52)
+local shown = {}
+local function mini(entry, i, y)
+local tokens, painted = Looks.Resolve(entry.look)
+local mine = i == 0
+local accent = painted.Accent and painted.Accent.Sequence or ColorSequence.new(tokens.AccentDeep, tokens.Accent)
+local at = UDim2.fromOffset(CUSTOMIZE_PAD + i % 2 * (tileWidth + 12), y + i // 2 * (tileHeight + 34))
+local tile = New("TextButton", {
+Name = "Look", Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, BorderSizePixel = 0, Position = at, Size = UDim2.fromOffset(tileWidth, tileHeight), ZIndex = 4,
+}, frame)
+Shape.Corner(tile, 12, "CardCorner", 12)
+New("UIGradient", {
+Rotation = painted.Window and painted.Window.Angle or 115,
+Color = mine and windowGradientColor() or painted.Window and painted.Window.Sequence or ColorSequence.new({
+ColorSequenceKeypoint.new(0, tokens.PaneTop), ColorSequenceKeypoint.new(0.5, tokens.PaneMid), ColorSequenceKeypoint.new(1, tokens.PaneBottom),
+}),
+}, tile)
+if mine then
+Themed(New("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile), { Color = "Accent" })
+else
+New("UIStroke", { Color = tokens.Rim, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile)
+end
+local function bit(x, y2, w, h, color, transparency, radius)
+local f = New("Frame", { Position = UDim2.fromScale(x, y2), Size = UDim2.fromScale(w, h), BackgroundColor3 = color, BackgroundTransparency = transparency, BorderSizePixel = 0, ZIndex = 5 }, tile)
+if radius then Corner(f, radius) end
+return f
+end
+for j = 0, 2 do bit(0.06, 0.14 + j * 0.17, 0.17, 0.08, j == 0 and tokens.LensTint or tokens.Glyph, j == 0 and 0.4 or 0.7, 3) end
+bit(0.29, 0.1, 0.65, 0.8, painted.Cards and painted.Cards.Color or tokens.Deep, 0.5, 8)
+local bar = bit(0.34, 0.24, 0.4, 0.13, WHITE, 0, 4)
+New("UIGradient", { Color = accent }, bar)
+local knob = bit(0.8, 0.24, 0.1, 0.13, WHITE, 0, 4)
+New("UIGradient", { Color = accent }, knob)
+for j = 0, 1 do bit(0.34, 0.5 + j * 0.16, 0.34 - j * 0.1, 0.06, tokens.TextPrimary, 0.35, 2) end
+local caption = words(frame, entry.name, 13, at.X.Offset + 2, at.Y.Offset + tileHeight + 6, tileWidth - 62, "TextPrimary", { Bold = true })
+table.insert(shown, tile)
+table.insert(shown, caption)
+if mine then
+table.insert(shown, words(frame, "In use", 12, at.X.Offset + tileWidth - 62, at.Y.Offset + tileHeight + 6, 60, accentText, { Align = Enum.TextXAlignment.Right }))
+else
+tile.MouseButton1Click:Connect(function()
+remember()
 playSound("Open")
-W:OpenPopup(panel, function()
-playSound("Close")
-Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(PALETTE_WIDTH, 0) })
-task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
+local look = Looks.Copy(entry.look)
+wear(look, true)
+look.name = entry.name
+Library.Theme = entry.name
 end)
-Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(PALETTE_WIDTH, editorHeight) })
+table.insert(shown, link(frame, "Delete", 12, at.X.Offset + tileWidth - 62, at.Y.Offset + tileHeight + 2, 60, "TextMuted", function()
+local _, index = Looks.Find(entry.name)
+if index then table.remove(Looks.Saved, index) end
+Looks.Relist()
+Looks.Save()
+pageRender(true)
+end, { Medium = true, Align = Enum.TextXAlignment.Right, Height = 26 }))
+end
+end
+local tools = card(frame, 0, 136)
+local inner = width - 28
+local function row(y, name, placeholder, action, onClick)
+local box2 = Themed(New("TextBox", {
+Name = name, BackgroundTransparency = 1, ClearTextOnFocus = false, Text = "", PlaceholderText = placeholder, TextSize = 13,
+TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true, Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(inner - 96, 36), ZIndex = 8,
+}, tools), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = function() return Fonts.Medium end })
+local button
+button = link(tools, action, 13, 14 + inner - 90, y, 90, accentText, function() onClick(box2, button) end, { Align = Enum.TextXAlignment.Right, Height = 36 })
+Themed(New("Frame", { Position = UDim2.fromOffset(14, y + 37), Size = UDim2.new(1, -28, 0, 1), BackgroundTransparency = 0.85, BorderSizePixel = 0, Visible = y < 80, ZIndex = 5 }, tools), { BackgroundColor3 = "Rim" })
+return box2, button
+end
+local function answer(button, text)
+local old = button.Text
+button.Text = text
+task.delay(1.6, function() if button.Parent then button.Text = old end end)
+end
+row(10, "NewName", "Name this look", "Save", function(input, button)
+local paint = Looks.Current.paint.Window
+local name = Looks.CleanName(input.Text)
+if name == "" then name = paint and Looks.Describe(paint.stops) or "Look " .. (#Looks.Saved + 1) end
+if name == Looks.DEFAULT_NAME then name ..= " 2" end
+local entry = Looks.Find(name)
+if entry then
+entry.look = Looks.Copy(Looks.Current)
+elseif #Looks.Saved >= 24 then
+return answer(button, "Full, delete one")
+else
+table.insert(Looks.Saved, 1, { name = name, look = Looks.Copy(Looks.Current) })
+end
+input.Text = ""
+Looks.Relist()
+Looks.Save()
+pageRender(true)
+answer(button, "Saved")
+end)
+local codeBox
+local _, copyButton = row(50, "MyCode", "Share this look with a code", "Copy my code", function(input, button)
+local code = Looks.Encode(Looks.Current)
+local copy = typeof(setclipboard) == "function" and setclipboard or typeof(toclipboard) == "function" and toclipboard
+if copy and pcall(copy, code) then
+answer(button, "Copied")
+else
+input.Text = code -- no clipboard here: the code is there to select
+end
+end)
+codeBox = row(90, "Paste", "Paste a friend's code here", "Use it", function(input, button)
+local look = Looks.Decode(input.Text)
+if not look then return answer(button, "Not a code") end
+remember()
+input.Text = ""
+wear(look, true)
+answer(button, "Done")
+end)
+pageRender = function(restart)
+if not restart then return end
+for _, inst in ipairs(shown) do inst:Destroy() end
+table.clear(shown)
+mini({ name = "Now", look = Looks.Current }, 0, 146)
+for i, entry in ipairs(Looks.Saved) do mini(entry, i, 146) end
+frame.CanvasSize = UDim2.fromOffset(0, 146 + math.ceil((#Looks.Saved + 1) / 2) * (tileHeight + 34) + 6)
+end
+pageRender(true)
+end
+local tabLens, tabLabels, leavePage = nil, {}, nil
+function show(index, part, instant)
+if typeof(index) == "string" then
+for i, page in ipairs(PAGES) do
+if page.Name == index then index = i end
+end
+end
+if not PAGES[index] then index = 1 end
+if part and Looks.PartNamed[part] then lastPart = part end
+if leavePage then leavePage() end
+leavePage, pageRender = nil, nil
+if pageFrame then pageFrame:Destroy() end
+current, lastPage = index, index
+moveRing(nil)
+local top = box.header + box.tabs + 8
+local height = box.height - top - 58
+pageFrame = New("ScrollingFrame", {
+Name = "Page", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 0, height),
+CanvasSize = UDim2.new(), AutomaticCanvasSize = index ~= 5 and Enum.AutomaticSize.Y or Enum.AutomaticSize.None, ScrollingDirection = Enum.ScrollingDirection.Y,
+ScrollingEnabled = index ~= 1, ScrollBarThickness = index ~= 1 and 3 or 0, ScrollBarImageTransparency = 0.5, ZIndex = 5,
+}, Body)
+Themed(pageFrame, { ScrollBarImageColor3 = "Accent" })
+leavePage = build[index](pageFrame, height)
+for i, tab in ipairs(tabLabels) do
+local on = i == index
+if tab.Icon then Themed(tab.Icon, { ImageColor3 = on and "Accent" or "Glyph" }) end
+if tab.Label then Themed(tab.Label, { TextColor3 = on and "TextPrimary" or "TextMuted" }) end
+end
+tabLens:SetTarget(CUSTOMIZE_PAD + (index - 1) * tabLens.length)
+if instant then tabLens:Snap() end
+end
+local function buildFrame()
+Head:ClearAllChildren()
+Foot:ClearAllChildren()
+table.clear(tabLabels)
+local side = box.kind == "side"
+local function cross(x, y)
+local close = New("TextButton", {
+Name = "Close", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
+Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(36, 36), ZIndex = 9,
+}, Head)
+for _, turn in ipairs({ 45, -45 }) do
+local bar = Themed(New("Frame", {
+AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(14, 2), Rotation = turn, BorderSizePixel = 0, ZIndex = 9,
+}, close), { BackgroundColor3 = "TextPrimary" })
+Corner(bar, 1)
+end
+close.MouseButton1Click:Connect(function() W.Customizing.Close() end)
+end
+if box.header > 0 then
+words(Head, "Customize", 20, CUSTOMIZE_PAD + 4, 12, 240, "TextPrimary", { Bold = true, Height = 24 })
+words(Head, "Tap any part of your menu to paint it", 12, CUSTOMIZE_PAD + 4, 36, 320, "TextMuted", { Height = 16 })
+cross(box.width - CUSTOMIZE_PAD - 14, 28)
+elseif side then
+cross(box.width - CUSTOMIZE_PAD - 12, 26)
+end
+local room = box.width - CUSTOMIZE_PAD * 2 - (side and 40 or 0)
+local each = room / #PAGES
+local y, high = box.header + (box.header > 0 and 0 or 8), box.tabs - (box.header > 0 and 0 or 8)
+local track = New("Frame", {
+Name = "Lens", BackgroundTransparency = 1, Position = UDim2.fromOffset(CUSTOMIZE_PAD, y), Size = UDim2.fromOffset(each, high), ZIndex = 5,
+}, Head)
+local lensBody, lensEdge = GlassLens(track, L.TabRadius, 5)
+tabLens = LiquidMover(track, lensBody, {
+Axis = "X", Width = each, Stiffness = 260, Damping = 0.8, MaxStretch = 26, StretchPerSpeed = 0.04, Squash = 3, PressX = 4, PressY = 2,
+FlareRest = 0.62, FlarePeak = 0.24,
+}, lensEdge)
+for i, page in ipairs(PAGES) do
+local button = New("TextButton", {
+Name = page.Name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+Position = UDim2.fromOffset(CUSTOMIZE_PAD + (i - 1) * each, y), Size = UDim2.fromOffset(each, high), ZIndex = 8,
+}, Head)
+local tab = { Icon = icon(button, page.Icon, 19, 9, "Glyph") }
+if tab.Icon then tab.Icon.Position = UDim2.new(0.5, 0, side and 0.5 or 0, side and 0 or 17) end
+if not (side and tab.Icon) then
+tab.Label = words(button, page.Name, 12, 0, 0, each, "TextMuted", { Align = Enum.TextXAlignment.Center, Bold = true, Z = 9 })
+tab.Label.Position = tab.Icon and UDim2.fromOffset(0, high - 21) or UDim2.new(0, 0, 0.5, -9)
+end
+tabLabels[i] = tab
+button.MouseButton1Down:Connect(function() tabLens:SetPressed(true) end)
+button.MouseButton1Up:Connect(function() tabLens:SetPressed(false) end)
+button.MouseLeave:Connect(function() tabLens:SetPressed(false) end)
+button.MouseButton1Click:Connect(function()
+if current == i then return end
+playSound("Tab")
+show(i)
+end)
+end
+link(Foot, "Undo", 13, CUSTOMIZE_PAD + 4, 8, 44, "TextPrimary", function()
+local before = table.remove(undo)
+if before then wear(before, before.mine) end
+end, { Height = 36 })
+link(Foot, "Surprise me", 13, CUSTOMIZE_PAD + 60, 8, 90, "TextPrimary", function()
+remember()
+local look = Looks.Copy(Looks.Current)
+look.name = nil
+local hue, turn = math.random(), (math.random() < 0.5 and -1 or 1) * (0.06 + math.random() * 0.14)
+local bright = math.random() < 0.2
+local sat, value = bright and 0.12 + math.random() * 0.2 or 0.55 + math.random() * 0.4, bright and 0.97 or 0.4 + math.random() * 0.6
+local spark = (hue + 0.42 + math.random() * 0.2) % 1
+look.paint = {
+Window = { angle = 45 * math.random(0, 7), stops = {
+{ color = Color3.fromHSV(hue, sat, value), position = 0 }, { color = Color3.fromHSV((hue + turn) % 1, sat, value * 0.92), position = 1 },
+} },
+Accent = { angle = 0, stops = {
+{ color = Color3.fromHSV(spark, bright and 0.85 or 0.62, bright and 0.8 or 1), position = 0 },
+{ color = Color3.fromHSV((spark + 0.07) % 1, bright and 0.75 or 0.5, bright and 0.92 or 1), position = 1 },
+} },
+}
+wear(look, true)
+end, { Height = 36 })
+local done = Themed(New("TextButton", {
+Name = "Done", Text = "Done", TextSize = 14, AutoButtonColor = false, BorderSizePixel = 0, BackgroundColor3 = WHITE,
+AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -CUSTOMIZE_PAD, 0, 6), Size = UDim2.fromOffset(124, 38), ZIndex = 8,
+}, Foot), { FontFace = function() return Fonts.Bold end })
+done.Text = ""
+Shape.Corner(done, 12, "ButtonCorner", 9)
+Themed(New("UIGradient", {}, done), { Color = accentSequence })
+words(done, "Done", 14, 0, 0, 124, onAccent, { Bold = true, Align = Enum.TextXAlignment.Center, Height = 38, Z = 9 })
+done.MouseButton1Click:Connect(function()
+playSound("Close")
+W.Customizing.Close()
+end)
+end
+function place(instant)
+local screen = viewportSize()
+local top = GuiService:GetGuiInset().Y
+local wide, tall = Holder.Size.X.Offset, Holder.Size.Y.Offset
+local paneHeight = math.clamp(tall, 560, 640)
+local fit = math.min(1, screen.X * 0.96 / (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH), screen.Y * L.ViewportFill / math.max(tall, paneHeight)) * Library.DPIScale
+local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local spot, menu, scale
+if fit >= (touch and 0.78 or 0.6) then
+local left = (screen.X - (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH) * fit) / 2
+spot = { kind = "wide", width = CUSTOMIZE_WIDTH, height = paneHeight, header = 60, tabs = 50, scale = fit,
+at = Vector2.new(left + (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH / 2) * fit, screen.Y / 2) }
+menu, scale = Vector2.new(left + wide * fit / 2, screen.Y / 2), fit
+elseif screen.X > screen.Y then
+local width, height = math.clamp(math.floor(screen.X * 0.45), 300, 400), math.min(screen.Y - 24, 560)
+local roomX, roomY = screen.X - width - 36, screen.Y - top - 12
+spot = { kind = "side", width = width, height = height, header = 0, tabs = 46, scale = 1, at = Vector2.new(screen.X - 12 - width / 2, screen.Y / 2) }
+scale = math.min(roomX / wide, roomY / tall)
+menu = Vector2.new(12 + roomX / 2, top + roomY / 2)
+else
+local width, height = math.min(screen.X - 16, 460), math.clamp(math.floor(screen.Y * 0.56), 380, 520)
+local roomY = screen.Y - top - height - 24
+spot = { kind = "tall", width = width, height = height, header = 0, tabs = 58, scale = 1, at = Vector2.new(screen.X / 2, screen.Y - 8 - height / 2) }
+scale = math.min((screen.X - 20) / wide, roomY / tall)
+menu = Vector2.new(screen.X / 2, top + 4 + roomY / 2)
+end
+local reshaped = not box or box.kind ~= spot.kind or box.width ~= spot.width or box.height ~= spot.height
+box = spot
+Pane.Size = UDim2.fromOffset(spot.width, spot.height)
+local goal = { Position = UDim2.fromOffset(menu.X, menu.Y) }
+if instant then
+Holder.Position, Scale.Scale = goal.Position, scale
+Pane.Position, PaneScale.Scale = UDim2.fromOffset(spot.at.X, spot.at.Y), spot.scale
+else
+Tween(Holder, Motion.Settle, goal)
+Tween(Scale, Motion.Settle, { Scale = scale })
+local from = spot.kind == "tall" and Vector2.new(0, 60) or Vector2.new(60, 0)
+Pane.Position, PaneScale.Scale = UDim2.fromOffset(spot.at.X + from.X, spot.at.Y + from.Y), spot.scale * 0.94
+Tween(Pane, Motion.Settle, { Position = UDim2.fromOffset(spot.at.X, spot.at.Y) })
+Tween(PaneScale, Motion.Settle, { Scale = spot.scale })
+end
+if reshaped then
+buildFrame()
+show(current or lastPage, nil, true)
+end
+end
+W.Customizing = {
+Place = function(instant)
+place(instant)
+if ringTarget then task.defer(function() if not closed then moveRing(ringTarget) end end) end
+end,
+Show = show,
+Corner = function(radius)
+material.Corner.CornerRadius, sheenCorner.CornerRadius = UDim.new(0, radius), UDim.new(0, radius)
+material.Specular.Size = UDim2.new(1, -radius * 4, 0, 1)
+material.Edge.SliceScale = math.max(radius, 1) / L.SliceBaseRadius
+end,
+Close = function(instant)
+if closed then return end
+closed = true
+W.Customizing = nil
+if step then step:Disconnect() end
+if leavePage then leavePage() end
+for _, connection in ipairs(connections) do connection:Disconnect() end
+if saveToken then
+saveToken = nil
+Looks.Save()
+end
+Cover:Destroy()
+Ring:Destroy()
+local scale = W:FitScale()
+if instant then
+Holder.Position, Scale.Scale = home.Position, scale
+Pane:Destroy()
+return
+end
+Tween(Holder, Motion.Settle, { Position = home.Position })
+Tween(Scale, Motion.Settle, { Scale = scale })
+Tween(PaneScale, Motion.Outro, { Scale = PaneScale.Scale * 0.9 })
+Tween(Pane, Motion.Outro, { Position = Pane.Position + (box.kind == "tall" and UDim2.fromOffset(0, box.height + 40) or UDim2.fromOffset(box.width + 60, 0)) })
+task.delay(Motion.Outro.Time, function() Pane:Destroy() end)
+end,
+}
+current = PAGES[page] and page or nil
+if typeof(page) == "string" then
+for i, entry in ipairs(PAGES) do
+if entry.Name == page then current = i end
+end
+end
+if part and Looks.PartNamed[part] then lastPart = part end
+playSound("Open")
+place(false)
+Ring.Visible = false
+task.delay(Motion.Settle.Time, function()
+if not closed and current == 1 then moveRing(findTarget(lastPart)) end
+end)
+end
+end
+end
+local function CustomizeGlyph(parent, zIndex)
+local spot = sheetIcon("palette", "")
+if spot then
+return Themed(New("ImageLabel", {
+Name = "Glyph", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(17, 17),
+BackgroundTransparency = 1, Image = sheet(), ImageRectOffset = spot, ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL), ZIndex = zIndex,
+}, parent), { ImageColor3 = "TextPrimary" })
+end
+for i = -1, 1 do
+Corner(Themed(New("Frame", {
+AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, i * 6, 0.5, i == 0 and -3 or 2), Size = UDim2.fromOffset(5, 5), BorderSizePixel = 0, ZIndex = zIndex,
+}, parent), { BackgroundColor3 = i == 0 and "TextPrimary" or "Accent" }), 3)
+end
+return nil
+end
+function Library:OpenCustomize(page, part)
+local W = self.Window and self.Window._W
+if W and W.OpenCustomize then W.OpenCustomize(page, part) end
+end
+function Library:CloseCustomize()
+local W = self.Window and self.Window._W
+if W and W.Customizing then W.Customizing.Close() end
 end
 function Container:AddPalette(idx, info)
 info = info or {}
-local W = self.W
-local Palette = { Type = "Palette", Text = info.Text or "Accent Gradient" }
-local holder = New("Frame", {
+local W, order, visible, holder = self.W, self:NextOrder(), true, nil
+local Palette = self:Control({ Type = "Palette", Text = info.Text or "Accent Gradient" })
+self:Mount(function()
+holder = New("Frame", {
 Name = "Palette",
 BackgroundTransparency = 1,
 Size = UDim2.new(1, 0, 0, 46),
-LayoutOrder = self:NextOrder(),
-}, self.Frame)
+LayoutOrder = order,
+Visible = visible,
+})
 Themed(Text(holder, {
+Name = "Label",
 Text = Palette.Text,
 FontFace = FONT_MEDIUM,
 TextSize = 13,
@@ -5218,43 +6275,23 @@ BackgroundColor3 = Color3.new(1, 1, 1),
 BorderSizePixel = 0,
 ZIndex = 2,
 }, holder)
-Corner(ramp, 10)
+Shape.Bind(New("UICorner", {}, ramp), sliderCorner)
 Themed(New("UIGradient", {}, ramp), { Color = accentSequence })
-local rampRim = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.6 }, ramp), { Color = "Rim" })
-Specular(ramp, 24, 0.45, 3)
-local rampScale = New("UIScale", { Scale = 1 }, ramp)
-for i = 0, 2 do
-local dab = Themed(New("Frame", {
-AnchorPoint = Vector2.new(1, 0.5),
-Position = UDim2.new(1, -8 - i * 8, 0.5, 0),
-Size = UDim2.fromOffset(5, 5),
-BackgroundTransparency = 0.25,
-BorderSizePixel = 0,
-ZIndex = 3,
-}, ramp), { BackgroundColor3 = "Knob" })
-Corner(dab, 3)
-end
+local rim = Themed(Shape.Border(ramp, 0.6), { Color = "Rim" })
 ramp.MouseEnter:Connect(function()
-Tween(rampScale, Motion.Pop, { Scale = 1.015 })
-Tween(rampRim, Motion.Hover, { Transparency = 0.25 })
+Tween(rim, Motion.Hover, { Transparency = 0.25 })
 playSound("Hover")
 end)
-ramp.MouseLeave:Connect(function()
-Tween(rampScale, Motion.Pop, { Scale = 1 })
-Tween(rampRim, Motion.Hover, { Transparency = 0.6 })
-end)
-local function themeStops()
-return { { color = Glass.AccentDeep, position = 0 }, { color = Glass.Accent, position = 1 } }
-end
-function Palette:Open()
-local stops = Library.AccentGradient and sequenceToStops(Library.AccentGradient) or themeStops()
-openPaletteEditor(W, ramp, stops,
-function(sequence) Library:SetAccentGradient(sequence) end,
-function() Library:SetAccentGradient(nil) return themeStops() end)
-end
+ramp.MouseLeave:Connect(function() Tween(rim, Motion.Hover, { Transparency = 0.6 }) end)
 ramp.MouseButton1Click:Connect(function() Palette:Open() end)
-bindTooltip(W, ramp, function() return info.Tooltip or "Open the gradient palette" end)
-function Palette:SetVisible(visible) holder.Visible = visible end
+bindTooltip(W, ramp, function() return info.Tooltip or "Change the accent" end)
+holder.Parent = self.Frame
+end)
+function Palette:Open() Library:OpenCustomize("Paint", "Accent") end
+function Palette:SetVisible(value)
+visible = value
+if holder then holder.Visible = value end
+end
 if idx then Library.Options[idx] = Palette end
 return Palette
 end
@@ -5275,14 +6312,13 @@ NotifySide = "Right",
 ShowCustomCursor = true,
 ToggleKeybind = Enum.KeyCode.RightControl,
 Brand = "Fishy Studios", -- subtitle under the window title in the sidebar header; "" hides it
-Theme = nil, -- starting theme; defaults to the last one picked (saved to disk when possible)
-ThemeSelect = nil, -- true = always show the theme picker first; nil = only on first run; false = never
+Theme = nil, -- the theme to start with; a look the player made themselves wins over it
+ThemeSelect = nil, -- false = never show the first-run setup
 Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
 Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
 Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
 BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
 }
-local THEME_TILE_WIDTH, THEME_TILE_HEIGHT, THEME_TILE_GAP = 98, 62, 8
 function Library:CreateWindow(info)
 info = merge(WindowDefaults, info)
 self.CornerRadius = info.CornerRadius
@@ -5291,12 +6327,21 @@ self.ShowCustomCursor = info.ShowCustomCursor
 self.ToggleKeybind = info.ToggleKeybind
 applyPrefs() -- language and font chosen on a previous run, before anything is built
 applySoundPrefs()
-local savedTheme = loadThemeChoice()
-local startTheme = info.Theme or savedTheme
-if startTheme and Themes[startTheme] then
-self.Theme = startTheme
-for key, value in pairs(Themes[startTheme]) do Glass[key] = value end
+local look = Looks.Load()
+Looks.Relist()
+if info.Theme and rawget(Themes, info.Theme) and not (look and look.mine) then
+look = { base = info.Theme, paint = {}, set = {} }
+self.Theme = info.Theme
 end
+if look then
+Looks.Current = look
+local tokens, painted = Looks.Resolve(look)
+Looks.Painted = painted
+for key, value in pairs(tokens) do Glass[key] = value end
+end
+info.OwnCornerRadius = info.CornerRadius
+info.CornerRadius = Looks.Current.set.WindowCorner or info.CornerRadius
+self.CornerRadius = info.CornerRadius
 syncScheme()
 local Window = {
 AlwaysOnTop = info.AlwaysOnTop,
@@ -5503,23 +6548,18 @@ ScrollBarThickness = 0,
 ScrollingDirection = Enum.ScrollingDirection.Y,
 ZIndex = 5,
 }, Main)
-local Divider = Themed(New("Frame", {
-Name = "Divider",
-AnchorPoint = Vector2.new(0.5, 0),
-Position = UDim2.new(0, L.SidebarWidth, 0, 22),
-Size = UDim2.new(0, 1, 1, -(22 + L.FooterHeight + 10)),
+local SidePlate = Themed(New("Frame", {
+Name = "SidePlate",
+Position = UDim2.fromOffset(8, 8),
+Size = UDim2.new(0, L.SidebarWidth - 12, 1, -16),
 BorderSizePixel = 0,
-ZIndex = 4,
-}, Main), { BackgroundColor3 = "Rim" })
-New("UIGradient", {
-Rotation = 90,
-Transparency = NumberSequence.new({
-NumberSequenceKeypoint.new(0.00, 1),
-NumberSequenceKeypoint.new(0.15, 0.86),
-NumberSequenceKeypoint.new(0.85, 0.86),
-NumberSequenceKeypoint.new(1.00, 1),
-}),
-}, Divider)
+ZIndex = 1,
+}, Main), {
+BackgroundColor3 = plateColor("Sidebar"),
+BackgroundTransparency = function() return Looks.Painted.Sidebar and 0.2 or 1 - Glass.CardFill * 0.84 end,
+})
+Shape.Corner(SidePlate, 10, "CardCorner", 12)
+Themed(New("UIGradient", {}, SidePlate), paintBinding("Sidebar", 90))
 local Content = New("Frame", {
 Name = "Content",
 BackgroundTransparency = 1,
@@ -5675,122 +6715,11 @@ Corner(MinimizeBar, 1)
 MinimizeButton.MouseEnter:Connect(function() Tween(MinimizeBar, Motion.Hover, { Size = UDim2.fromOffset(13, 2) }) end)
 MinimizeButton.MouseLeave:Connect(function() Tween(MinimizeBar, Motion.Hover, { Size = UDim2.fromOffset(11, 2) }) end)
 MinimizeButton.MouseButton1Click:Connect(function() Library:Toggle(false) end)
-local ThemeButton = HeaderButton(Main, "Themes", -14 - L.HeaderButton - 6)
-for i = 1, 4 do
-local column, row = (i - 1) % 2, math.floor((i - 1) / 2)
-local dot = New("Frame", {
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.new(0.5, column == 0 and -3.5 or 3.5, 0.5, row == 0 and -3.5 or 3.5),
-Size = UDim2.fromOffset(5, 5),
-BackgroundColor3 = Themes[ThemeOrder[i]].Accent,
-BorderSizePixel = 0,
-ZIndex = 21,
-}, ThemeButton)
-Corner(dot, 3)
-end
-local themeTiles = {}
-local function openThemeGallery()
-local rows = math.ceil(#ThemeOrder / 2)
-local width = 12 * 2 + THEME_TILE_WIDTH * 2 + THEME_TILE_GAP
-local height = 12 + 18 + 10 + rows * THEME_TILE_HEIGHT + (rows - 1) * THEME_TILE_GAP + 12
-local panel = New("Frame", { Name = "ThemeGallery", Size = UDim2.fromOffset(width, 0), ClipsDescendants = true }, nil)
-PopupMaterial(panel, 12, 40)
-W:PlacePopup(panel, ThemeButton, 8, height)
-Themed(Text(panel, {
-Text = "Themes",
-TextSize = 12,
-Position = UDim2.fromOffset(14, 12),
-Size = UDim2.new(1, -28, 0, 18),
-ZIndex = 2,
-}), { TextColor3 = "TextPrimary" })
-table.clear(themeTiles)
-for i, name in ipairs(ThemeOrder) do
-local theme = Themes[name]
-local column, row = (i - 1) % 2, math.floor((i - 1) / 2)
-local tile = New("TextButton", {
-Name = name,
-Text = "",
-AutoButtonColor = false,
-Position = UDim2.fromOffset(12 + column * (THEME_TILE_WIDTH + THEME_TILE_GAP), 40 + row * (THEME_TILE_HEIGHT + THEME_TILE_GAP)),
-Size = UDim2.fromOffset(THEME_TILE_WIDTH, THEME_TILE_HEIGHT),
-BackgroundColor3 = Color3.new(1, 1, 1),
-BorderSizePixel = 0,
-ZIndex = 2,
-}, panel)
-Corner(tile, 9)
-New("UIGradient", {
-Rotation = 115,
-Color = ColorSequence.new({
-ColorSequenceKeypoint.new(0, theme.PaneTop),
-ColorSequenceKeypoint.new(0.5, theme.PaneMid),
-ColorSequenceKeypoint.new(1, theme.PaneBottom),
-}),
-}, tile)
-local ring = Themed(New("UIStroke", {
-ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-Thickness = Library.Theme == name and 2 or 1,
-}, tile), {
-Color = function() return Library.Theme == name and Glass.Accent or theme.Rim end,
-Transparency = function() return Library.Theme == name and 0 or 0.55 end,
-})
-local lens = New("Frame", {
-Position = UDim2.fromOffset(8, 8),
-Size = UDim2.new(0.62, 0, 0, 10),
-BackgroundColor3 = theme.LensTint,
-BackgroundTransparency = 0.8,
-BorderSizePixel = 0,
-ZIndex = 3,
-}, tile)
-Corner(lens, 4)
-New("UIStroke", { Color = theme.Rim, Transparency = 0.5, Thickness = 1 }, lens)
-local bead = New("Frame", {
-AnchorPoint = Vector2.new(1, 0),
-Position = UDim2.new(1, -8, 0, 9),
-Size = UDim2.fromOffset(8, 8),
-BackgroundColor3 = theme.Accent,
-BorderSizePixel = 0,
-ZIndex = 3,
-}, tile)
-Corner(bead, 4)
-Text(tile, {
-Text = name,
-TextSize = 11,
-TextColor3 = theme.TextPrimary,
-AnchorPoint = Vector2.new(0, 1),
-Position = UDim2.new(0, 8, 1, -6),
-Size = UDim2.new(1, -16, 0, 14),
-ZIndex = 3,
-})
-local tileScale = New("UIScale", { Scale = 1 }, tile)
-tile.MouseEnter:Connect(function() Tween(tileScale, Motion.Pop, { Scale = 1.04 }) end)
-tile.MouseLeave:Connect(function() Tween(tileScale, Motion.Pop, { Scale = 1 }) end)
-tile.MouseButton1Click:Connect(function() Library:SetTheme(name) end)
-themeTiles[name] = ring
-end
-W:OpenPopup(panel, function()
-table.clear(themeTiles)
-Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(width, 0) })
-task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
-end)
-Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(width, height) })
-end
-ThemeButton.MouseButton1Click:Connect(openThemeGallery)
-local PaletteButton = HeaderButton(Main, "Palette", -14 - (L.HeaderButton + 6) * 2)
-PaletteGlyph(PaletteButton, 18, 21)
-local function themeStops()
-return { { color = Glass.AccentDeep, position = 0 }, { color = Glass.Accent, position = 1 } }
-end
-PaletteButton.MouseButton1Click:Connect(function()
-local stops = Library.AccentGradient and sequenceToStops(Library.AccentGradient) or themeStops()
-openPaletteEditor(W, PaletteButton, stops,
-function(sequence) Library:SetAccentGradient(sequence) end,
-function() Library:SetAccentGradient(nil) return themeStops() end)
-end)
-function W:OnThemeChanged()
-for name, ring in pairs(themeTiles) do
-ring.Thickness = Library.Theme == name and 2 or 1
-end
-end
+local CustomizeButton = HeaderButton(Main, "Customize", -14 - L.HeaderButton - 6)
+CustomizeGlyph(CustomizeButton, 21)
+CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
+W.MinimizeButton, W.CustomizeButton = MinimizeButton, CustomizeButton
+function W:OnThemeChanged() end
 setmetatable(self, { __index = function(library, key)
 if key ~= "KeybindFrame" or library.Unloaded then return nil end
 library.KeybindFrame = BuildKeybindFrame(ScreenGui)
@@ -5803,6 +6732,7 @@ local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFil
 return math.max(0.4, fit) * Library.DPIScale
 end
 function Window:_rescale()
+if W.Customizing then return W.Customizing.Place(true) end
 Scale.Scale = W:FitScale()
 end
 Telemetry.Start()
@@ -5811,6 +6741,7 @@ BuildPill(W)
 W.Pods = {}
 W.OpenAttachments = function() end
 W.PinControl = function() end
+BuildCustomize(W)
 BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
 W.OpenCursors = function() end
 mountGui(ScreenGui)
@@ -5822,6 +6753,10 @@ if W.OnViewportChanged then W.OnViewportChanged() end
 end))
 end
 Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
+if not Library.PlayerActed and Holder.Visible and isPointer(input) then
+local at, topLeft, extent = input.Position, Holder.AbsolutePosition, Holder.AbsoluteSize
+Library.PlayerActed = at.X >= topLeft.X and at.Y >= topLeft.Y and at.X <= topLeft.X + extent.X and at.Y <= topLeft.Y + extent.Y
+end
 if UserInputService:GetFocusedTextBox() then return end
 local key = resolveKeyCode(Library.ToggleKeybind)
 if key and input.KeyCode == key then Library:Toggle() end
@@ -5832,6 +6767,7 @@ MainPane.Corner.CornerRadius = UDim.new(0, radius)
 MainPane.Specular.Size = UDim2.new(1, -radius * 4, 0, 1)
 MainPane.Edge.SliceScale = math.max(radius, 1) / L.SliceBaseRadius
 SheenCorner.CornerRadius = UDim.new(0, radius)
+if W.Customizing then W.Customizing.Corner(radius) end
 if W.AmbientCorner then W.AmbientCorner.CornerRadius = UDim.new(0, radius) end
 end
 function Window:SetFooter(text)
@@ -5999,17 +6935,16 @@ local token = tab.IntroToken
 for i, section in ipairs(tab.Sections) do
 local card = section.Box.Card
 local stroke = card:FindFirstChildOfClass("UIStroke")
-local function restStroke() return 0.68 + Glass.BorderTransparency * 0.3 end
 card.BackgroundTransparency = 1
 if stroke then stroke.Transparency = 1 end
 task.delay(0.03 + (i - 1) * 0.045, function()
 if tab.IntroToken ~= token then
 card.BackgroundTransparency = cardTransparency()
-if stroke then stroke.Transparency = restStroke() end
+if stroke then stroke.Transparency = cardRim() end
 return
 end
 Tween(card, Motion.Intro, { BackgroundTransparency = cardTransparency() })
-if stroke then Tween(stroke, Motion.Intro, { Transparency = restStroke() }) end
+if stroke then Tween(stroke, Motion.Intro, { Transparency = cardRim() }) end
 end)
 end
 end
@@ -6713,6 +7648,7 @@ end
 end
 
 -- ===== 22_pill.lua =====
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local PILL = {
 Tuck = { Length = 62, Depth = 9, Radius = 5, Join = 9 },
 Rest = { Length = 104, Depth = 40, Radius = 15, Join = 13 },
@@ -7617,59 +8553,12 @@ local p = thePill()
 return p and p.Shape
 end })
 end
+end
 
 -- ===== 24_themeselect.lua =====
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local SETUP_CARD_W, SETUP_CARD_H, SETUP_GAP = 148, 92, 14
-local SETUP_COLUMNS = 5
-local function themeMock(parent, theme, width, height)
-local mock = New("Frame", {
-Size = UDim2.fromOffset(width, height),
-BackgroundColor3 = Color3.new(1, 1, 1),
-BorderSizePixel = 0,
-ClipsDescendants = true,
-ZIndex = 503,
-}, parent)
-Corner(mock, 12)
-New("UIGradient", {
-Rotation = 115,
-Color = ColorSequence.new({
-ColorSequenceKeypoint.new(0, theme.PaneTop),
-ColorSequenceKeypoint.new(0.5, theme.PaneMid),
-ColorSequenceKeypoint.new(1, theme.PaneBottom),
-}),
-}, mock)
-local ring = New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = theme.Rim, Thickness = 1, Transparency = 0.6 }, mock)
-New("ImageLabel", {
-Size = UDim2.fromScale(1, 1),
-BackgroundTransparency = 1,
-Image = Assets.GlassEdge,
-ImageColor3 = theme.Rim,
-ImageTransparency = math.min(1, theme.EdgeTransparency),
-ScaleType = Enum.ScaleType.Slice,
-SliceCenter = Rect.new(50, 50, 78, 78),
-SliceScale = 12 / 18,
-ZIndex = 505,
-}, mock)
-for t = 0, 2 do
-local pill = New("Frame", {
-Position = UDim2.fromOffset(12, 14 + t * 16),
-Size = UDim2.fromOffset(46, 9),
-BackgroundColor3 = t == 0 and theme.LensTint or theme.Glyph,
-BackgroundTransparency = t == 0 and 0.55 or 0.7,
-BorderSizePixel = 0,
-ZIndex = 504,
-}, mock)
-Corner(pill, 4)
-if t == 0 then New("UIStroke", { Color = theme.Rim, Transparency = 0.4, Thickness = 1 }, pill) end
-end
-New("Frame", { Position = UDim2.fromOffset(70, 12), Size = UDim2.fromOffset(1, height - 24), BackgroundColor3 = theme.Rim, BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 504 }, mock)
-local bar = New("Frame", { Position = UDim2.fromOffset(82, 16), Size = UDim2.fromOffset(width - 96, 10), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 504 }, mock)
-Corner(bar, 5)
-New("UIGradient", { Color = ColorSequence.new(theme.AccentDeep, theme.Accent) }, bar)
-local bead = New("Frame", { Position = UDim2.fromOffset(82, 34), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, ZIndex = 504 }, mock)
-Corner(bead, 5)
-return mock, ring
-end
+local SETUP_COLUMNS, SETUP_ROWS = 5, 2
 BuildSetupFlow = function(W, onDone)
 local ScreenGui = W.ScreenGui
 local steps = {}
@@ -7681,10 +8570,9 @@ if onDone then onDone() end
 return
 end
 W.HidePill()
-local rows = math.ceil(#ThemeOrder / SETUP_COLUMNS)
 local gridW = SETUP_COLUMNS * SETUP_CARD_W + (SETUP_COLUMNS - 1) * SETUP_GAP
 local designW = gridW + 72
-local designH = 104 + rows * (SETUP_CARD_H + 22 + SETUP_GAP) + 16 + 52 + 34
+local designH = 104 + SETUP_ROWS * (SETUP_CARD_H + 22 + SETUP_GAP) + 16 + 52 + 34
 local overlay = New("Frame", {
 Name = "Setup",
 BackgroundColor3 = Color3.new(0, 0, 0),
@@ -7808,7 +8696,7 @@ TextSize = 14,
 TextXAlignment = Enum.TextXAlignment.Center,
 Size = UDim2.fromScale(1, 1),
 ZIndex = 503,
-}), { TextColor3 = "Knob" })
+}), { TextColor3 = onAccent })
 continueButton.MouseEnter:Connect(function() Tween(continueScale, Motion.Pop, { Scale = 1.03 }) end)
 continueButton.MouseLeave:Connect(function() Tween(continueScale, Motion.Pop, { Scale = 1 }) end)
 local index = 1
@@ -7878,34 +8766,29 @@ end
 paint()
 end
 local function buildTheme()
-local rings = {}
-local function paint()
-for name, ring in pairs(rings) do
-local on = Library.Theme == name
-Tween(ring, Motion.Hover, { Thickness = on and 2 or 1, Transparency = on and 0 or 0.6 })
-end
-end
-for i, name in ipairs(ThemeOrder) do
-local theme = Themes[name]
-local column, row = (i - 1) % SETUP_COLUMNS, math.floor((i - 1) / SETUP_COLUMNS)
-local card = selectable(column * (SETUP_CARD_W + SETUP_GAP), row * (SETUP_CARD_H + 22 + SETUP_GAP),
-SETUP_CARD_W, SETUP_CARD_H + 22, function()
-Library:SetTheme(name)
-paint()
+local knob
+local frame
+local function paint(color, x, y)
+Looks.Current.paint.Window = { stops = { { color = color, position = 0 } }, angle = 90 }
+knob.Position, knob.BackgroundColor3, knob.Visible = UDim2.fromScale(x, y), color, true
+if frame then return end
+frame = RunService.Heartbeat:Connect(function()
+frame:Disconnect()
+frame = nil
+local tokens, painted = Looks.Resolve(Looks.Current)
+Looks.Painted = painted
+for key, value in pairs(tokens) do Glass[key] = value end
+applyTheme(true, not W.Holder.Visible)
 end)
-local _, ring = themeMock(card, theme, SETUP_CARD_W, SETUP_CARD_H)
-rings[name] = ring
-Themed(Text(card, {
-Text = name,
-TextSize = 13,
-TextXAlignment = Enum.TextXAlignment.Center,
-AnchorPoint = Vector2.new(0.5, 1),
-Position = UDim2.new(0.5, 0, 1, 0),
-Size = UDim2.new(1, 0, 0, 18),
-ZIndex = 503,
-}), { TextColor3 = function() return Library.Theme == name and Glass.TextPrimary or Glass.TextSecondary end })
 end
-paint()
+local field = ColorField(content, 0, 14, gridW, 7, 503, paint, paint, function()
+Looks.Current.mine, Looks.Current.name = true, nil
+Library:_showLook(Looks.Current)
+Looks.Save()
+end)
+knob = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(32, 32), BorderSizePixel = 0, Visible = false, ZIndex = 508 }, field)
+Corner(knob, 10)
+New("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, knob)
 end
 local function buildFont()
 local rings = {}
@@ -8019,59 +8902,126 @@ if previousViewport then previousViewport() end
 if W.OnSetupViewport then W.OnSetupViewport() end
 end
 end
+end
 
 -- ===== 30_api.lua =====
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 function Library:Toggle(value)
 if self.Unloaded or not self.Window then return end
 if value == nil then value = not self.Toggled end
+if W and W.Customizing and not value then W.Customizing.Close(true) end
 self.Toggled = value
 self.Window:_setVisible(value)
 end
-function Library:SetTheme(name)
-local theme = Themes[name]
-if not theme or self.Unloaded then return false end
-self.Theme = name
-self.AccentGradient = nil -- a new theme starts from its own accent; the palette can recustomise after
-local from = {}
-for key in pairs(theme) do from[key] = Glass[key] end
-if self.ThemeMorph then self.ThemeMorph:Disconnect() end
-local function blend(alpha, final)
-for key, target in pairs(theme) do
-local start = from[key]
-if typeof(start) == "number" then
-Glass[key] = start + (target - start) * alpha
-else
-Glass[key] = start:Lerp(target, alpha)
-end
-end
-applyTheme(not final, not final and not (self.Window and self.Window._W.Holder.Visible))
-end
-local elapsed = 0
-self.ThemeMorph = RunService.Heartbeat:Connect(function(dt)
-elapsed += dt
-local t = math.min(1, elapsed / THEME_MORPH_TIME)
-blend(TweenService:GetValue(t, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), t >= 1)
-if t >= 1 then
+function Library:_showLook(look, seconds)
+if self.Unloaded then return end
+local reshaped = false
+for key in pairs(Looks.Settings) do reshaped = reshaped or look.set[key] ~= Looks.Current.set[key] end
+Looks.Current = look
+local tokens, painted = Looks.Resolve(look)
+if self.ThemeMorph then
 self.ThemeMorph:Disconnect()
 self.ThemeMorph = nil
+end
+self.Theme = look.name or Looks.DEFAULT_NAME
+local function finish()
+Looks.Painted = painted
+for key, value in pairs(tokens) do Glass[key] = value end
+applyTheme()
 syncScheme()
 self:UpdateKeybindFrame()
 end
-end)
-saveThemeChoice(name)
 local window = self.Window
-if window and window._W then
-window._W:OnThemeChanged()
-if window.OnThemeChanged then task.spawn(window.OnThemeChanged, name) end
+local W = window and window._W
+if reshaped then Shape.Apply() end
+if W and reshaped then window:SetCornerRadius(look.set.WindowCorner or W.Info.OwnCornerRadius) end
+if seconds and seconds > 0 then
+local from, elapsed = {}, 0
+for key in pairs(tokens) do from[key] = Glass[key] end
+local parts = {}
+for key in pairs(Looks.Painted) do parts[key] = true end
+for key in pairs(painted) do parts[key] = true end
+local mixes = {}
+for key in pairs(parts) do
+local a, b = Looks.Painted[key], painted[key]
+if a and b then mixes[key] = { a = a, b = b } end
 end
+Looks.Painted = table.clone(painted)
+self.ThemeMorph = RunService.Heartbeat:Connect(function(dt)
+elapsed += dt
+if elapsed >= seconds then
+self.ThemeMorph:Disconnect()
+self.ThemeMorph = nil
+return finish()
+end
+local alpha = TweenService:GetValue(elapsed / seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+for key, target in pairs(tokens) do
+local start = from[key]
+if typeof(start) == "number" then
+Glass[key] = start + (target - start) * alpha
+elseif start then
+Glass[key] = start:Lerp(target, alpha)
+end
+end
+for key, mix in pairs(mixes) do
+local points = {}
+for i = 0, 4 do
+local t = i / 4
+points[i + 1] = ColorSequenceKeypoint.new(t, Looks.Sample(mix.a.Stops, t):Lerp(Looks.Sample(mix.b.Stops, t), alpha))
+end
+Looks.Painted[key] = {
+Sequence = ColorSequence.new(points), Color = mix.b.Color, Stops = mix.b.Stops,
+Angle = mix.a.Angle + (mix.b.Angle - mix.a.Angle) * alpha,
+}
+end
+applyTheme(true, not (W and W.Holder.Visible))
+end)
+else
+finish()
+end
+if W then
+W:OnThemeChanged()
+if window.OnThemeChanged then task.spawn(window.OnThemeChanged, self.Theme) end
+end
+end
+function Library:_mayRestyle()
+return not Looks.Current.mine or self.PlayerActed == true
+end
+function Library:SetTheme(name)
+if self.Unloaded then return false end
+local saved = Looks.Find(name)
+if not saved and not rawget(Themes, name) then return name == Looks.DEFAULT_NAME end
+if not self:_mayRestyle() then return true end
+local look = saved and Looks.Copy(saved.look) or { base = name, paint = {}, set = {} }
+look.name, look.mine = name, saved ~= nil
+self.AccentGradient = nil
+self:_showLook(look, THEME_MORPH_TIME)
+Looks.Save()
 return true
+end
+function Library:SetAccentGradient(sequence)
+self.AccentGradient = sequence
+if not self:_mayRestyle() then return end
+local stops
+if sequence then
+stops = {}
+for _, point in ipairs(sequence.Keypoints) do
+table.insert(stops, { color = point.Value, position = point.Time })
+end
+end
+Looks.Current.paint.Accent = stops and { stops = stops, angle = 0 } or nil
+local tokens, painted = Looks.Resolve(Looks.Current)
+Looks.Painted = painted
+Glass.Accent, Glass.AccentDeep = tokens.Accent, tokens.AccentDeep
+applyTheme(true)
 end
 function Library:FactoryReset()
 clearPrefs()
 self.AccentGradient = nil
 self:SetLanguage("en")
 self:SetFontFamily("Gotham")
-self:SetTheme("Amethyst")
+self:_showLook({ base = "Amethyst", paint = {}, set = {} }, THEME_MORPH_TIME)
+Looks.Save()
 local window = self.Window
 if window and window.ShowSetup then
 self:Toggle(false)
@@ -8090,16 +9040,34 @@ DarkColor = "PaneBottom",
 }
 function Library:ApplyScheme(scheme)
 if typeof(scheme) ~= "table" then return false end
+if not self:_mayRestyle() then return true end
+local look = Looks.Copy(Looks.Current)
+look.tokens = look.tokens or {}
 for key, value in pairs(scheme) do
 local token = SCHEME_TO_TOKEN[key] or key
 local current = Glass[token]
 if current ~= nil and typeof(value) == typeof(current) then
-Glass[token] = value
+look.tokens[token] = value
 end
 end
-applyTheme()
-syncScheme()
-self:UpdateKeybindFrame()
+if scheme.PaneMid or scheme.MainColor or scheme.BackgroundColor then
+look.paint = {}
+for _, key in ipairs({ "Clear", "Cards", "Edge", "Shine", "Shadow", "Popups" }) do look.set[key] = nil end
+elseif scheme.Accent or scheme.AccentColor then
+look.paint.Accent, look.paint.Toggles, look.paint.Sliders = nil, nil, nil
+end
+local given = look.tokens
+if given.PaneMid and not scheme.Deep then
+local dark = given.PaneMid.G < 0.5
+given.Deep = dark and given.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1, 1)
+given.CardFill = scheme.CardFill or (dark and 0.5 or 0.64)
+given.Ink = (given.PaneBottom or Glass.PaneBottom):Lerp(Color3.new(), dark and 0.3 or 0.8)
+end
+if scheme.PaneTransparency and not scheme.WindowClear then
+given.WindowClear, given.PopupClear = math.min(scheme.PaneTransparency * 0.5, 0.16), math.min(scheme.PaneTransparency, 0.04)
+end
+self:_showLook(look)
+if self.PlayerActed then Looks.Save() end
 return true
 end
 function Library:GetScheme()
@@ -8119,6 +9087,7 @@ table.insert(self.UnloadSignals, callback)
 end
 function Library:Unload()
 if self.Unloaded then return end
+if self.Window and self.Window._W.Customizing then self.Window._W.Customizing.Close(true) end
 self.Unloaded = true
 if self.ThemeMorph then self.ThemeMorph:Disconnect() end
 Animator.Stop()
@@ -8142,6 +9111,8 @@ end
 table.clear(self.Registry)
 table.clear(ThemeWritten)
 table.clear(ThemeScopeOf)
+table.clear(Shape.Bound)
 end
 ENV.Library = Library
 return Library
+end

@@ -24,15 +24,13 @@ local WindowDefaults = {
 
     -- FishyUI extras
     Brand = "Fishy Studios", -- subtitle under the window title in the sidebar header; "" hides it
-    Theme = nil, -- starting theme; defaults to the last one picked (saved to disk when possible)
-    ThemeSelect = nil, -- true = always show the theme picker first; nil = only on first run; false = never
+    Theme = nil, -- the theme to start with; a look the player made themselves wins over it
+    ThemeSelect = nil, -- false = never show the first-run setup
     Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
     Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
     Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
     BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
 }
-
-local THEME_TILE_WIDTH, THEME_TILE_HEIGHT, THEME_TILE_GAP = 98, 62, 8
 
 function Library:CreateWindow(info)
     info = merge(WindowDefaults, info)
@@ -44,12 +42,21 @@ function Library:CreateWindow(info)
 
     applyPrefs() -- language and font chosen on a previous run, before anything is built
     applySoundPrefs()
-    local savedTheme = loadThemeChoice()
-    local startTheme = info.Theme or savedTheme
-    if startTheme and Themes[startTheme] then
-        self.Theme = startTheme
-        for key, value in pairs(Themes[startTheme]) do Glass[key] = value end
+    local look = Looks.Load()
+    Looks.Relist()
+    if info.Theme and rawget(Themes, info.Theme) and not (look and look.mine) then
+        look = { base = info.Theme, paint = {}, set = {} }
+        self.Theme = info.Theme
     end
+    if look then
+        Looks.Current = look
+        local tokens, painted = Looks.Resolve(look)
+        Looks.Painted = painted
+        for key, value in pairs(tokens) do Glass[key] = value end
+    end
+    info.OwnCornerRadius = info.CornerRadius
+    info.CornerRadius = Looks.Current.set.WindowCorner or info.CornerRadius
+    self.CornerRadius = info.CornerRadius
     syncScheme()
 
     local Window = {
@@ -279,7 +286,7 @@ function Library:CreateWindow(info)
     end
 
     ---------------------------------------------------------------------------------------------------
-    -- Sidebar, divider and content area
+    -- Sidebar and content area
     ---------------------------------------------------------------------------------------------------
     local sidebarTop = L.BrandHeight + 12
     local Sidebar = New("ScrollingFrame", {
@@ -294,23 +301,19 @@ function Library:CreateWindow(info)
         ZIndex = 5,
     }, Main)
 
-    local Divider = Themed(New("Frame", {
-        Name = "Divider",
-        AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0, L.SidebarWidth, 0, 22),
-        Size = UDim2.new(0, 1, 1, -(22 + L.FooterHeight + 10)),
+    -- The sidebar's own plate, a little inside the window's edge.
+    local SidePlate = Themed(New("Frame", {
+        Name = "SidePlate",
+        Position = UDim2.fromOffset(8, 8),
+        Size = UDim2.new(0, L.SidebarWidth - 12, 1, -16),
         BorderSizePixel = 0,
-        ZIndex = 4,
-    }, Main), { BackgroundColor3 = "Rim" })
-    New("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.00, 1),
-            NumberSequenceKeypoint.new(0.15, 0.86),
-            NumberSequenceKeypoint.new(0.85, 0.86),
-            NumberSequenceKeypoint.new(1.00, 1),
-        }),
-    }, Divider)
+        ZIndex = 1,
+    }, Main), {
+        BackgroundColor3 = plateColor("Sidebar"),
+        BackgroundTransparency = function() return Looks.Painted.Sidebar and 0.2 or 1 - Glass.CardFill * 0.84 end,
+    })
+    Shape.Corner(SidePlate, 10, "CardCorner", 12)
+    Themed(New("UIGradient", {}, SidePlate), paintBinding("Sidebar", 90))
 
     local Content = New("Frame", {
         Name = "Content",
@@ -476,7 +479,7 @@ function Library:CreateWindow(info)
     W:BindDrag(BrandHeader)
 
     ---------------------------------------------------------------------------------------------------
-    -- Header buttons: minimise, and the theme gallery next to it
+    -- Header buttons: minimise, and customize next to it
     ---------------------------------------------------------------------------------------------------
     local MinimizeButton = HeaderButton(Main, "Minimize", -14, true)
     local MinimizeBar = Themed(New("Frame", {
@@ -492,129 +495,13 @@ function Library:CreateWindow(info)
     MinimizeButton.MouseLeave:Connect(function() Tween(MinimizeBar, Motion.Hover, { Size = UDim2.fromOffset(11, 2) }) end)
     MinimizeButton.MouseButton1Click:Connect(function() Library:Toggle(false) end)
 
-    local ThemeButton = HeaderButton(Main, "Themes", -14 - L.HeaderButton - 6)
-    for i = 1, 4 do
-        local column, row = (i - 1) % 2, math.floor((i - 1) / 2)
-        local dot = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.new(0.5, column == 0 and -3.5 or 3.5, 0.5, row == 0 and -3.5 or 3.5),
-            Size = UDim2.fromOffset(5, 5),
-            BackgroundColor3 = Themes[ThemeOrder[i]].Accent,
-            BorderSizePixel = 0,
-            ZIndex = 21,
-        }, ThemeButton)
-        Corner(dot, 3)
-    end
+    -- Customize: the look editor, which opens beside the window.
+    local CustomizeButton = HeaderButton(Main, "Customize", -14 - L.HeaderButton - 6)
+    CustomizeGlyph(CustomizeButton, 21)
+    CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
+    W.MinimizeButton, W.CustomizeButton = MinimizeButton, CustomizeButton
 
-    local themeTiles = {}
-    local function openThemeGallery()
-        local rows = math.ceil(#ThemeOrder / 2)
-        local width = 12 * 2 + THEME_TILE_WIDTH * 2 + THEME_TILE_GAP
-        local height = 12 + 18 + 10 + rows * THEME_TILE_HEIGHT + (rows - 1) * THEME_TILE_GAP + 12
-        local panel = New("Frame", { Name = "ThemeGallery", Size = UDim2.fromOffset(width, 0), ClipsDescendants = true }, nil)
-        PopupMaterial(panel, 12, 40)
-        W:PlacePopup(panel, ThemeButton, 8, height)
-        Themed(Text(panel, {
-            Text = "Themes",
-            TextSize = 12,
-            Position = UDim2.fromOffset(14, 12),
-            Size = UDim2.new(1, -28, 0, 18),
-            ZIndex = 2,
-        }), { TextColor3 = "TextPrimary" })
-
-        table.clear(themeTiles)
-        for i, name in ipairs(ThemeOrder) do
-            local theme = Themes[name]
-            local column, row = (i - 1) % 2, math.floor((i - 1) / 2)
-            local tile = New("TextButton", {
-                Name = name,
-                Text = "",
-                AutoButtonColor = false,
-                Position = UDim2.fromOffset(12 + column * (THEME_TILE_WIDTH + THEME_TILE_GAP), 40 + row * (THEME_TILE_HEIGHT + THEME_TILE_GAP)),
-                Size = UDim2.fromOffset(THEME_TILE_WIDTH, THEME_TILE_HEIGHT),
-                BackgroundColor3 = Color3.new(1, 1, 1),
-                BorderSizePixel = 0,
-                ZIndex = 2,
-            }, panel)
-            Corner(tile, 9)
-            New("UIGradient", {
-                Rotation = 115,
-                Color = ColorSequence.new({
-                    ColorSequenceKeypoint.new(0, theme.PaneTop),
-                    ColorSequenceKeypoint.new(0.5, theme.PaneMid),
-                    ColorSequenceKeypoint.new(1, theme.PaneBottom),
-                }),
-            }, tile)
-            local ring = Themed(New("UIStroke", {
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                Thickness = Library.Theme == name and 2 or 1,
-            }, tile), {
-                Color = function() return Library.Theme == name and Glass.Accent or theme.Rim end,
-                Transparency = function() return Library.Theme == name and 0 or 0.55 end,
-            })
-            -- A miniature of the theme: a lens bar and an accent bead, as they'd appear in the sidebar.
-            local lens = New("Frame", {
-                Position = UDim2.fromOffset(8, 8),
-                Size = UDim2.new(0.62, 0, 0, 10),
-                BackgroundColor3 = theme.LensTint,
-                BackgroundTransparency = 0.8,
-                BorderSizePixel = 0,
-                ZIndex = 3,
-            }, tile)
-            Corner(lens, 4)
-            New("UIStroke", { Color = theme.Rim, Transparency = 0.5, Thickness = 1 }, lens)
-            local bead = New("Frame", {
-                AnchorPoint = Vector2.new(1, 0),
-                Position = UDim2.new(1, -8, 0, 9),
-                Size = UDim2.fromOffset(8, 8),
-                BackgroundColor3 = theme.Accent,
-                BorderSizePixel = 0,
-                ZIndex = 3,
-            }, tile)
-            Corner(bead, 4)
-            Text(tile, {
-                Text = name,
-                TextSize = 11,
-                TextColor3 = theme.TextPrimary,
-                AnchorPoint = Vector2.new(0, 1),
-                Position = UDim2.new(0, 8, 1, -6),
-                Size = UDim2.new(1, -16, 0, 14),
-                ZIndex = 3,
-            })
-            local tileScale = New("UIScale", { Scale = 1 }, tile)
-            tile.MouseEnter:Connect(function() Tween(tileScale, Motion.Pop, { Scale = 1.04 }) end)
-            tile.MouseLeave:Connect(function() Tween(tileScale, Motion.Pop, { Scale = 1 }) end)
-            tile.MouseButton1Click:Connect(function() Library:SetTheme(name) end)
-            themeTiles[name] = ring
-        end
-
-        W:OpenPopup(panel, function()
-            table.clear(themeTiles)
-            Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(width, 0) })
-            task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
-        end)
-        Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(width, height) })
-    end
-    ThemeButton.MouseButton1Click:Connect(openThemeGallery)
-
-    -- Palette button: opens the gradient editor directly, seeded from the current accent.
-    local PaletteButton = HeaderButton(Main, "Palette", -14 - (L.HeaderButton + 6) * 2)
-    PaletteGlyph(PaletteButton, 18, 21)
-    local function themeStops()
-        return { { color = Glass.AccentDeep, position = 0 }, { color = Glass.Accent, position = 1 } }
-    end
-    PaletteButton.MouseButton1Click:Connect(function()
-        local stops = Library.AccentGradient and sequenceToStops(Library.AccentGradient) or themeStops()
-        openPaletteEditor(W, PaletteButton, stops,
-            function(sequence) Library:SetAccentGradient(sequence) end,
-            function() Library:SetAccentGradient(nil) return themeStops() end)
-    end)
-
-    function W:OnThemeChanged()
-        for name, ring in pairs(themeTiles) do
-            ring.Thickness = Library.Theme == name and 2 or 1
-        end
-    end
+    function W:OnThemeChanged() end
 
     ---------------------------------------------------------------------------------------------------
     -- Keybind list and scale
@@ -634,6 +521,7 @@ function Library:CreateWindow(info)
     end
 
     function Window:_rescale()
+        if W.Customizing then return W.Customizing.Place(true) end
         Scale.Scale = W:FitScale()
     end
 
@@ -644,6 +532,7 @@ function Library:CreateWindow(info)
     W.Pods = {}
     W.OpenAttachments = function() end
     W.PinControl = function() end
+    BuildCustomize(W)
     BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
     W.OpenCursors = function() end
 
@@ -658,6 +547,10 @@ function Library:CreateWindow(info)
     end
 
     Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
+        if not Library.PlayerActed and Holder.Visible and isPointer(input) then
+            local at, topLeft, extent = input.Position, Holder.AbsolutePosition, Holder.AbsoluteSize
+            Library.PlayerActed = at.X >= topLeft.X and at.Y >= topLeft.Y and at.X <= topLeft.X + extent.X and at.Y <= topLeft.Y + extent.Y
+        end
         if UserInputService:GetFocusedTextBox() then return end
         local key = resolveKeyCode(Library.ToggleKeybind)
         if key and input.KeyCode == key then Library:Toggle() end
@@ -672,6 +565,7 @@ function Library:CreateWindow(info)
         MainPane.Specular.Size = UDim2.new(1, -radius * 4, 0, 1)
         MainPane.Edge.SliceScale = math.max(radius, 1) / L.SliceBaseRadius
         SheenCorner.CornerRadius = UDim.new(0, radius)
+        if W.Customizing then W.Customizing.Corner(radius) end
         -- The ambient layer clips its particles to this same corner.
         if W.AmbientCorner then W.AmbientCorner.CornerRadius = UDim.new(0, radius) end
     end

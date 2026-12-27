@@ -2,7 +2,9 @@
 -- Sound: soft glass feedback. One built-in click is retuned per voice (pitch + level) rather than
 -- pulling remote assets, so it always loads and costs nothing to stream.
 -------------------------------------------------------------------------------------------------------
-local SoundService = service("SoundService")
+local SoundService, voiceSounds, applySoundPrefs
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+SoundService = service("SoundService")
 local CLICK_ASSET = "rbxasset://sounds/electronicpingshort.wav"
 
 Prefs.SoundEnabled = true
@@ -20,7 +22,8 @@ local VOICES = {
     Press = { Speed = 1.90, Volume = 0.16 },
 }
 
-local voiceSounds, lastPlayed = {}, {}
+local lastPlayed
+voiceSounds, lastPlayed = {}, {}
 
 local function voiceSound(name)
     local existing = voiceSounds[name]
@@ -74,7 +77,8 @@ function Library:PlaySound(name)
     playSound(name)
 end
 
-local function applySoundPrefs()
+function applySoundPrefs()
     Library.SoundEnabled = Prefs.SoundEnabled ~= false
     Library.SoundVolume = tonumber(Prefs.SoundVolume) or 0.6
+end
 end

@@ -2,11 +2,13 @@
 -- ColorPicker: a glossy colour orb. It opens a glass panel with a saturation/brightness field, a hue
 -- rail, an optional transparency rail, and a hex field; the orb previews the colour live.
 -------------------------------------------------------------------------------------------------------
+local hueSequence
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local PICKER_WIDTH = 232
 local PICKER_INNER = PICKER_WIDTH - 24
 local PICKER_FIELD_HEIGHT = 140
 
-local function hueSequence()
+function hueSequence()
     local keypoints = {}
     for i = 0, 6 do
         table.insert(keypoints, ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 6, 1, 1)))
@@ -279,4 +281,5 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
 
     if idx then Library.Options[idx] = ColorPicker end
     return ColorPicker
+end
 end

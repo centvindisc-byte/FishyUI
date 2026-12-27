@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------------------------------
--- Ambient: a living backdrop inside the glass, chosen by theme. Motes drift through Amethyst, ribbons
+-- Ambient: a living backdrop inside the glass, chosen in the Customize editor. Motes drift through Amethyst, ribbons
 -- sweep across Aurora, scanlines crawl down Neon, embers rise through Ember. It sits under the content.
 -- It drifts for a few seconds after the window opens, a tab changes or a theme is picked, then settles and
 -- costs nothing: while it moves, the whole window is redrawn every frame.
@@ -123,7 +123,7 @@ local function BuildAmbient(W)
 
     local function rebuild()
         clear()
-        kind = AmbientKinds[Library.Theme] or "none"
+        kind = Looks.Current.effect or AmbientKinds[Looks.Current.base] or "none"
         if kind == "motes" then
             buildParticles(16, true, false)
         elseif kind == "embers" then

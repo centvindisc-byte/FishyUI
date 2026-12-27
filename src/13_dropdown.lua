@@ -3,6 +3,7 @@
 -- item to item; single picks carry a bead of light, multi picks draw a check mark. Long lists get a
 -- search field.
 -------------------------------------------------------------------------------------------------------
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local DROPDOWN_ITEM_HEIGHT = 28
 local DROPDOWN_MAX_VISIBLE = 7
 local DROPDOWN_SEARCH_AFTER = 8
@@ -531,4 +532,5 @@ function Container:AddDropdown(idx, info)
 
     if idx then Library.Options[idx] = Dropdown end
     return Dropdown
+end
 end

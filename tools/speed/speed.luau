@@ -125,7 +125,7 @@ return function(sources, part)
 			C.leave() Window._W:ClosePopup() settle(0.4)
 		end
 		put("popups_60.left_bound", bound() - had)
-		local palette = Window.Main:FindFirstChild("Palette")
+		local palette = Window.Main:FindFirstChild("Palette") or Window.Main:FindFirstChild("Customize")
 		if palette then
 			local opened = stretch(1, function() click(palette) end)
 			C.leave()
@@ -134,6 +134,7 @@ return function(sources, part)
 			put("accent_editor.created", opened.created)
 			put("accent_editor.idle_writes", editor.writes)
 			Window._W:ClosePopup()
+			if Library.CloseCustomize then Library:CloseCustomize() end
 			settle(6)
 			detail.palette = opened
 		end

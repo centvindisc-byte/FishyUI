@@ -34,7 +34,7 @@ local L = {
     FooterHeight = 28,
     ResizeGrip = 18,
     HeaderButton = 28,
-    HeaderButtons = 3, -- minimise, themes, palette
+    HeaderButtons = 2, -- minimise and customize
     SliceBaseRadius = 18, -- GlassEdge / GlassGlow textures are authored for an 18px corner
     GlowRingInset = 28, -- GlassGlow's hollow centre starts this far in (at SliceScale 1)
 
@@ -108,10 +108,10 @@ local Library = {
 
     Themes = Themes,
     ThemeOrder = ThemeOrder,
-    Theme = "Amethyst",
+    Theme = Looks.DEFAULT_NAME,
     Language = "en",
     FontFamily = "Gotham",
-    AccentGradient = nil, -- a custom ColorSequence for accent fills; nil follows the theme
+    AccentGradient = nil, -- the ColorSequence a script last gave SetAccentGradient
     Registry = {}, -- instance -> { property = token name | function }
 
     ActivityLog = {}, -- newest-first { time, title }
@@ -162,6 +162,44 @@ local function Corner(parent, radius)
     return New("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
 end
 
+-- Shape: the corners, line widths and slider height a player can change in the Customize editor. Each
+-- bound instance has one function that reads the setting; they only run when a shape setting moves.
+local Shape = { Bound = {}, Corners = {} }
+
+function Shape.Get(key, default) return Looks.Current.set[key] or default end
+
+function Shape.Bind(inst, apply)
+    Shape.Bound[inst] = apply
+    apply(inst)
+    return inst
+end
+
+-- A corner of `radius` at the setting's default, growing and shrinking with it.
+function Shape.Corner(parent, radius, key, default)
+    local id = key .. radius
+    local apply = Shape.Corners[id]
+    if not apply then
+        apply = function(corner) corner.CornerRadius = UDim.new(0, math.floor(radius * Shape.Get(key, default) / default + 0.5)) end
+        Shape.Corners[id] = apply
+    end
+    return Shape.Bind(New("UICorner", {}, parent), apply)
+end
+
+local function borderWidth(stroke) stroke.Thickness = Shape.Get("Border", 1) end
+function Shape.Border(parent, transparency)
+    return Shape.Bind(New("UIStroke", {
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        LineJoinMode = Enum.LineJoinMode.Round,
+        Transparency = transparency or 0,
+    }, parent), borderWidth)
+end
+
+function Shape.Apply()
+    for inst, apply in pairs(Shape.Bound) do
+        if inst.Parent == nil then Shape.Bound[inst] = nil else apply(inst) end
+    end
+end
+
 -- Declared here, defined in 07_sound.lua. The files are concatenated in name order, so materials and
 -- elements built before that point would otherwise compile their calls as a nil global.
 local playSound
@@ -196,6 +234,9 @@ local function pruneRegistry()
             ThemeWritten[inst] = nil
             ThemeScopeOf[inst] = nil
         end
+    end
+    for inst in pairs(Shape.Bound) do
+        if inst.Parent == nil then Shape.Bound[inst] = nil end
     end
 end
 
@@ -251,7 +292,8 @@ local function repaint(inst, bound, changedOnly)
     end
     for property, source in pairs(bound) do
         local value = resolveToken(source)
-        if not changedOnly or written[property] ~= value then
+        -- A gradient's angle belongs to the look alone, so it is never written twice.
+        if written[property] ~= value or not (changedOnly or property == "Rotation") then
             written[property] = value
             inst[property] = value
         end
@@ -296,17 +338,34 @@ local function PropertyCache()
     end
 end
 
--- The gradient used by accent fills (toggles, sliders, bars). A custom gradient from the palette editor
--- overrides the theme's two-stop accent.
+-- The gradient of the accent fills: the part's own paint, else the accent's, else the theme's two colours.
 local function accentSequence()
-    return Library.AccentGradient or ColorSequence.new(Glass.AccentDeep, Glass.Accent)
+    local paint = Looks.Painted.Accent
+    return paint and paint.Sequence or ColorSequence.new(Glass.AccentDeep, Glass.Accent)
+end
+local function toggleSequence()
+    local paint = Looks.Painted.Toggles
+    return paint and paint.Sequence or accentSequence()
+end
+local function sliderSequence()
+    local paint = Looks.Painted.Sliders
+    return paint and paint.Sequence or accentSequence()
 end
 
-function Library:SetAccentGradient(sequence)
-    self.AccentGradient = sequence
-    -- The palette editor calls this on every pointer move while a stop is dragged; only accent-bound
-    -- properties actually change.
-    applyTheme(true)
+-- A painted surface's gradient and its direction, or what the surface has when nobody painted it.
+local PLAIN = ColorSequence.new(Color3.new(1, 1, 1))
+local function paintBinding(part, rotation, color)
+    return {
+        Color = function()
+            local paint = Looks.Painted[part]
+            if paint then return paint.Sequence end
+            return color and color() or PLAIN
+        end,
+        Rotation = function()
+            local paint = Looks.Painted[part]
+            return paint and paint.Angle or rotation
+        end,
+    }
 end
 
 -- A short line for the activity log, which scripts can read or listen to. Notifications feed it too.

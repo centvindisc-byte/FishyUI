@@ -10,9 +10,9 @@
 -- keeps working with only the loadstring URL changed.
 --
 -- FishyUI themes are richer than a five-colour scheme: alongside the colours each one carries material
--- values (how clear the pane is, how much light the edge catches, whether there is a sheen at all). The
--- ten built-ins are selected by name; a custom theme is a flat table of tokens written to disk, and both
--- routes end at Library:ApplyScheme.
+-- values (how clear the pane is, how much light the edge catches, whether there is a sheen at all).
+-- Players make their own look in the Customize editor, and the theme list shows the ones they saved. The
+-- library's older themes still answer to their names; a custom theme is a flat table of tokens on disk.
 -------------------------------------------------------------------------------------------------------
 local ThemeManager = {
     Library = nil,
@@ -82,7 +82,7 @@ end
 -------------------------------------------------------------------------------------------------------
 -- Applying
 -------------------------------------------------------------------------------------------------------
--- `theme` is either the name of a built-in or a flat table of tokens.
+-- `theme` is a look the player saved, one of the library's own themes, or a flat table of tokens.
 function ThemeManager:ApplyTheme(theme)
     local library = self.Library
     if not library then return false end
@@ -185,12 +185,9 @@ function ThemeManager:CreateThemeManager(groupbox)
     local library = self.Library
     if not library or not groupbox then return end
 
-    local builtIn = {}
-    for _, name in ipairs(library.ThemeOrder) do table.insert(builtIn, name) end
-
     groupbox:AddDropdown("ThemeManager_Theme", {
         Text = "Theme",
-        Values = builtIn,
+        Values = library.ThemeOrder, -- the library keeps this list in step with what the player saves
         Default = library.Theme,
         Callback = function(value)
             library:SetTheme(value)
@@ -198,7 +195,14 @@ function ThemeManager:CreateThemeManager(groupbox)
         end,
     })
 
-    groupbox:AddPalette("ThemeManager_Gradient", { Text = "Accent gradient" })
+    if library.OpenCustomize then
+        library.Options.ThemeManager_Gradient = groupbox:AddButton({
+            Text = "Customize",
+            Func = function() library:OpenCustomize() end,
+        })
+    else
+        groupbox:AddPalette("ThemeManager_Gradient", { Text = "Accent gradient" })
+    end
 
     groupbox:AddDivider()
 
@@ -269,7 +273,7 @@ function ThemeManager:CreateThemeManager(groupbox)
     })
 
     groupbox:AddButton({
-        Text = "Reset to Amethyst",
+        Text = "Reset look",
         Func = function()
             library:SetAccentGradient(nil)
             library:SetTheme("Amethyst")

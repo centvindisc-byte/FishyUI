@@ -1,63 +1,13 @@
 -------------------------------------------------------------------------------------------------------
--- Setup flow: language, then theme, then font — shown before the window opens.
+-- Setup flow: language, then a colour, then font — shown before the window opens.
 --
 -- Every step carries a "Don't show this again" box; ticking it and continuing means that step is skipped
 -- on later runs, so a returning user drops straight into the interface. A factory reset clears the lot
 -- and brings the whole flow back.
 -------------------------------------------------------------------------------------------------------
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local SETUP_CARD_W, SETUP_CARD_H, SETUP_GAP = 148, 92, 14
-local SETUP_COLUMNS = 5
-
--- A miniature of a theme: pane wash, sidebar rail with tab pills, accent bar and bead.
-local function themeMock(parent, theme, width, height)
-    local mock = New("Frame", {
-        Size = UDim2.fromOffset(width, height),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
-        ClipsDescendants = true,
-        ZIndex = 503,
-    }, parent)
-    Corner(mock, 12)
-    New("UIGradient", {
-        Rotation = 115,
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, theme.PaneTop),
-            ColorSequenceKeypoint.new(0.5, theme.PaneMid),
-            ColorSequenceKeypoint.new(1, theme.PaneBottom),
-        }),
-    }, mock)
-    local ring = New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = theme.Rim, Thickness = 1, Transparency = 0.6 }, mock)
-    New("ImageLabel", {
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        Image = Assets.GlassEdge,
-        ImageColor3 = theme.Rim,
-        ImageTransparency = math.min(1, theme.EdgeTransparency),
-        ScaleType = Enum.ScaleType.Slice,
-        SliceCenter = Rect.new(50, 50, 78, 78),
-        SliceScale = 12 / 18,
-        ZIndex = 505,
-    }, mock)
-    for t = 0, 2 do
-        local pill = New("Frame", {
-            Position = UDim2.fromOffset(12, 14 + t * 16),
-            Size = UDim2.fromOffset(46, 9),
-            BackgroundColor3 = t == 0 and theme.LensTint or theme.Glyph,
-            BackgroundTransparency = t == 0 and 0.55 or 0.7,
-            BorderSizePixel = 0,
-            ZIndex = 504,
-        }, mock)
-        Corner(pill, 4)
-        if t == 0 then New("UIStroke", { Color = theme.Rim, Transparency = 0.4, Thickness = 1 }, pill) end
-    end
-    New("Frame", { Position = UDim2.fromOffset(70, 12), Size = UDim2.fromOffset(1, height - 24), BackgroundColor3 = theme.Rim, BackgroundTransparency = 0.7, BorderSizePixel = 0, ZIndex = 504 }, mock)
-    local bar = New("Frame", { Position = UDim2.fromOffset(82, 16), Size = UDim2.fromOffset(width - 96, 10), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 504 }, mock)
-    Corner(bar, 5)
-    New("UIGradient", { Color = ColorSequence.new(theme.AccentDeep, theme.Accent) }, bar)
-    local bead = New("Frame", { Position = UDim2.fromOffset(82, 34), Size = UDim2.fromOffset(10, 10), BackgroundColor3 = theme.Accent, BorderSizePixel = 0, ZIndex = 504 }, mock)
-    Corner(bead, 5)
-    return mock, ring
-end
+local SETUP_COLUMNS, SETUP_ROWS = 5, 2
 
 BuildSetupFlow = function(W, onDone)
     local ScreenGui = W.ScreenGui
@@ -73,10 +23,9 @@ BuildSetupFlow = function(W, onDone)
     end
 
     W.HidePill()
-    local rows = math.ceil(#ThemeOrder / SETUP_COLUMNS)
     local gridW = SETUP_COLUMNS * SETUP_CARD_W + (SETUP_COLUMNS - 1) * SETUP_GAP
     local designW = gridW + 72
-    local designH = 104 + rows * (SETUP_CARD_H + 22 + SETUP_GAP) + 16 + 52 + 34
+    local designH = 104 + SETUP_ROWS * (SETUP_CARD_H + 22 + SETUP_GAP) + 16 + 52 + 34
 
     local overlay = New("Frame", {
         Name = "Setup",
@@ -211,7 +160,7 @@ BuildSetupFlow = function(W, onDone)
         TextXAlignment = Enum.TextXAlignment.Center,
         Size = UDim2.fromScale(1, 1),
         ZIndex = 503,
-    }), { TextColor3 = "Knob" })
+    }), { TextColor3 = onAccent })
     continueButton.MouseEnter:Connect(function() Tween(continueScale, Motion.Pop, { Scale = 1.03 }) end)
     continueButton.MouseLeave:Connect(function() Tween(continueScale, Motion.Pop, { Scale = 1 }) end)
 
@@ -288,35 +237,31 @@ BuildSetupFlow = function(W, onDone)
         paint()
     end
 
+    -- One tap colours the window, and everything else follows from it. The rest is in the Customize editor.
     local function buildTheme()
-        local rings = {}
-        local function paint()
-            for name, ring in pairs(rings) do
-                local on = Library.Theme == name
-                Tween(ring, Motion.Hover, { Thickness = on and 2 or 1, Transparency = on and 0 or 0.6 })
-            end
+        local knob
+        local frame
+        local function paint(color, x, y)
+            Looks.Current.paint.Window = { stops = { { color = color, position = 0 } }, angle = 90 }
+            knob.Position, knob.BackgroundColor3, knob.Visible = UDim2.fromScale(x, y), color, true
+            if frame then return end
+            frame = RunService.Heartbeat:Connect(function()
+                frame:Disconnect()
+                frame = nil
+                local tokens, painted = Looks.Resolve(Looks.Current)
+                Looks.Painted = painted
+                for key, value in pairs(tokens) do Glass[key] = value end
+                applyTheme(true, not W.Holder.Visible)
+            end)
         end
-        for i, name in ipairs(ThemeOrder) do
-            local theme = Themes[name]
-            local column, row = (i - 1) % SETUP_COLUMNS, math.floor((i - 1) / SETUP_COLUMNS)
-            local card = selectable(column * (SETUP_CARD_W + SETUP_GAP), row * (SETUP_CARD_H + 22 + SETUP_GAP),
-                SETUP_CARD_W, SETUP_CARD_H + 22, function()
-                    Library:SetTheme(name)
-                    paint()
-                end)
-            local _, ring = themeMock(card, theme, SETUP_CARD_W, SETUP_CARD_H)
-            rings[name] = ring
-            Themed(Text(card, {
-                Text = name,
-                TextSize = 13,
-                TextXAlignment = Enum.TextXAlignment.Center,
-                AnchorPoint = Vector2.new(0.5, 1),
-                Position = UDim2.new(0.5, 0, 1, 0),
-                Size = UDim2.new(1, 0, 0, 18),
-                ZIndex = 503,
-            }), { TextColor3 = function() return Library.Theme == name and Glass.TextPrimary or Glass.TextSecondary end })
-        end
-        paint()
+        local field = ColorField(content, 0, 14, gridW, 7, 503, paint, paint, function()
+            Looks.Current.mine, Looks.Current.name = true, nil
+            Library:_showLook(Looks.Current)
+            Looks.Save()
+        end)
+        knob = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(32, 32), BorderSizePixel = 0, Visible = false, ZIndex = 508 }, field)
+        Corner(knob, 10)
+        New("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, knob)
     end
 
     local function buildFont()
@@ -436,4 +381,5 @@ BuildSetupFlow = function(W, onDone)
         if previousViewport then previousViewport() end
         if W.OnSetupViewport then W.OnSetupViewport() end
     end
+end
 end

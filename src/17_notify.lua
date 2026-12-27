@@ -4,6 +4,8 @@
 -- A click puts one away, and the pointer resting on one holds it open. Toasts are short-lived, so they take the current
 -- palette at creation instead of joining the theme registry.
 -------------------------------------------------------------------------------------------------------
+local notifyStack, notifyGui, toastsShown, toastsWaiting
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local NOTIFY_WIDTH = TIMER_CELLS * TIMER_CELL + 26
 local NOTIFY_MAX = 4
 local NOTIFY_LEAST = 1.2 -- seconds a toast keeps the screen even while others wait
@@ -13,8 +15,8 @@ local NOTIFY_KINDS = { -- what `Type` picks: an icon and the color of icon and t
     error = { "circle-x", "Danger" },
     info = { "info", "Accent" },
 }
-local notifyStack, notifyGui
-local toastsShown, toastsWaiting = {}, {}
+
+toastsShown, toastsWaiting = {}, {}
 
 local function getNotifyStack()
     if notifyStack and notifyStack.Parent then return notifyStack end
@@ -237,4 +239,5 @@ function Library:SetNotifySide(side)
         table.clear(toastsShown)
         table.clear(toastsWaiting)
     end
+end
 end

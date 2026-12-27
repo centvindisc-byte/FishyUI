@@ -82,7 +82,7 @@ end
 local function PaneMaterial(frame, radius, edgeZ, isWindow)
     frame.BackgroundColor3 = Color3.new(1, 1, 1)
     frame.BorderSizePixel = 0
-    Themed(frame, { BackgroundTransparency = if isWindow then windowTransparency else "PaneTransparency" })
+    Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PaneTransparency" })
     local corner = Corner(frame, radius)
     Themed(New("UIGradient", {
         Rotation = 115,
@@ -90,13 +90,9 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
             NumberSequenceKeypoint.new(0, 0.05),
             NumberSequenceKeypoint.new(1, if isWindow then 0.08 else 0.2),
         }),
-    }, frame), { Color = if isWindow then windowGradientColor else paneGradientColor })
+    }, frame), isWindow and paintBinding("Window", 115, windowGradientColor) or paintBinding("Popups", 115, paneGradientColor))
 
-    local border = Themed(New("UIStroke", {
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-        Thickness = 1,
-        LineJoinMode = Enum.LineJoinMode.Round,
-    }, frame), { Color = "Rim", Transparency = "BorderTransparency" })
+    local border = Themed(Shape.Border(frame), { Color = "Rim", Transparency = "BorderTransparency" })
     New("UIGradient", {
         Rotation = 110,
         Transparency = NumberSequence.new({
@@ -111,7 +107,6 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
     return { Corner = corner, Border = border, Specular = specular, Edge = edge }
 end
 
--- Popups sit over busy content, so they use the same glass nearly opaque.
 -- 0 on a dark theme, 1 on a pale one like Frost, whose wells and cards have to be lighter than its pane
 -- instead of darker.
 local function paleness()
@@ -119,18 +114,23 @@ local function paleness()
     return math.clamp((c.R * 0.3 + c.G * 0.6 + c.B * 0.1 - 0.35) / 0.3, 0, 1)
 end
 
-local function cardTransparency()
-    local dark = math.min(Glass.CardTransparency, 0.9)
-    return dark + (0.36 - dark) * paleness()
+local function cardTransparency() return 1 - Glass.CardFill end
+local function cardRim() return 0.68 + Glass.BorderTransparency * 0.3 end
+
+-- What sits behind words, on a card and in the sidebar: a quiet fill of the window's own deep colour, so
+-- the game stays out of the text.
+local function plateColor(part)
+    return function() return Looks.Painted[part] and Color3.new(1, 1, 1) or Glass.Deep end
 end
 
 -- The empty part of a switch or a slider.
 local function trackTransparency() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end
 local function trackRim() return Glass.Rim:Lerp(Glass.LensTint, paleness()) end
 
+-- Popups sit over busy content, so they use the same glass nearly opaque.
 local function PopupMaterial(frame, radius, edgeZ)
     local pane = PaneMaterial(frame, radius, edgeZ)
-    Themed(frame, { BackgroundTransparency = function() return math.min(Glass.PaneTransparency, 0.04) end })
+    Themed(frame, { BackgroundTransparency = "PopupClear" })
     return pane
 end
 
@@ -205,29 +205,13 @@ local function EdgeJoin(parent, zIndex)
     return join
 end
 
--- Groupbox card: a lighter layer of glass sitting on the pane. Floored a little so a card always reads
--- as a distinct surface rather than dissolving into a transparent pane.
+-- Groupbox card: a surface of its own on the pane.
 local function CardMaterial(frame, radius)
     frame.BorderSizePixel = 0
-    Themed(frame, {
-        BackgroundColor3 = function() return Glass.LensTint:Lerp(Color3.new(1, 1, 1), paleness()) end,
-        BackgroundTransparency = cardTransparency,
-    })
-    Corner(frame, radius)
-    New("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0),
-            NumberSequenceKeypoint.new(1, 0.45),
-        }),
-    }, frame)
-    return Themed(New("UIStroke", {
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-        Thickness = 1,
-    }, frame), {
-        Color = "Rim",
-        Transparency = function() return 0.68 + Glass.BorderTransparency * 0.3 end,
-    })
+    Themed(frame, { BackgroundColor3 = plateColor("Cards"), BackgroundTransparency = cardTransparency })
+    Shape.Corner(frame, radius, "CardCorner", 12)
+    Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90))
+    return Themed(Shape.Border(frame), { Color = "Rim", Transparency = cardRim })
 end
 
 -- Etched well for inputs and dropdown fields: darker than its surroundings and shaded at the top, where
@@ -236,34 +220,37 @@ end
 local function FieldMaterial(frame, radius)
     frame.BorderSizePixel = 0
     Themed(frame, {
-        BackgroundColor3 = "Field",
-        BackgroundTransparency = function() return math.min(Glass.FieldTransparency, 0.5 + 0.4 * math.max(paleness(), Glass.Field.G)) end,
+        BackgroundColor3 = function() return Looks.Painted.Fields and Color3.new(1, 1, 1) or Glass.Field end,
+        BackgroundTransparency = function()
+            if Looks.Painted.Fields then return 0.12 end
+            return math.min(Glass.FieldTransparency, 0.5 + 0.4 * math.max(paleness(), Glass.Field.G))
+        end,
     })
-    Corner(frame, radius)
-    New("UIGradient", {
-        Rotation = 90,
+    Shape.Corner(frame, radius, "ButtonCorner", 9)
+    Themed(New("UIGradient", {
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0),
             NumberSequenceKeypoint.new(1, 0.35),
         }),
-    }, frame)
-    return Themed(New("UIStroke", {
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-        Thickness = 1,
-        Transparency = 0.78,
-    }, frame), { Color = trackRim })
+    }, frame), paintBinding("Fields", 90))
+    return Themed(Shape.Border(frame, 0.78), { Color = trackRim })
 end
 
 -- The lit part of a slider or a switch: the accent running left to right, its last stretch the brightest.
-local function AccentFill(parent, radius, zIndex)
+local function AccentFill(parent, zIndex, color, part)
     local fill = New("Frame", {
         Name = "Fill",
         BackgroundColor3 = Color3.new(1, 1, 1),
         BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent)
-    Corner(fill, radius)
-    Themed(New("UIGradient", {}, fill), { Color = accentSequence })
+    Themed(New("UIGradient", {}, fill), {
+        Color = color,
+        Rotation = function()
+            local paint = Looks.Painted[part] or Looks.Painted.Accent
+            return paint and paint.Angle or 0
+        end,
+    })
     return fill
 end
 
@@ -279,7 +266,7 @@ local function GlassKnob(parent, size, radius, zIndex)
         -- Themes with a pale accent have a dark Knob, which would vanish on an empty track.
         BackgroundColor3 = function() return Glass.Knob.G > 0.5 and Glass.Knob or Color3.new(1, 1, 1) end,
     })
-    Corner(knob, radius)
+    if radius then Corner(knob, radius) end
     Themed(New("UIGradient", { Rotation = 90 }, knob), {
         Color = function() return ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1):Lerp(Glass.AccentDeep, 0.14)) end,
     })
@@ -297,15 +284,17 @@ local function GlassLens(parent, radius, zIndex)
         BackgroundTransparency = 0.86,
         BorderSizePixel = 0,
         ZIndex = zIndex,
-    }, parent), { BackgroundColor3 = "LensTint" })
+    }, parent), {
+        BackgroundColor3 = function() return Looks.Painted.Tabs and Color3.new(1, 1, 1) or Glass.LensTint end,
+        BackgroundTransparency = function() return Looks.Painted.Tabs and 0.25 or 0.86 end,
+    })
     Corner(body, radius)
-    New("UIGradient", {
-        Rotation = 90,
+    Themed(New("UIGradient", {
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0),
             NumberSequenceKeypoint.new(1, 0.55),
         }),
-    }, body)
+    }, body), paintBinding("Tabs", 90))
     local rim = Themed(New("UIStroke", {
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
         Thickness = 1,

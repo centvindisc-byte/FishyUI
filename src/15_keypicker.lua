@@ -3,6 +3,8 @@
 -- accent light while it's listening for a new key, and right-click opens its mode (Toggle/Hold/Always).
 -- Active binds are listed in Library.KeybindFrame.
 -------------------------------------------------------------------------------------------------------
+local BuildKeybindFrame
+do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local KeybindEntries = {}
 local keybindInput = false -- whether the shared listeners are connected
 local MOUSE_BIND_NAMES = {
@@ -16,11 +18,6 @@ local function inputBindName(input)
     return MOUSE_BIND_NAMES[input.UserInputType]
 end
 
--- Text on an accent fill: dark on a light accent, white on a deep one.
-local function onAccent()
-    local accent = Glass.Accent
-    return if 0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B > 0.55 then Color3.fromRGB(22, 14, 34) else Color3.new(1, 1, 1)
-end
 
 -- One row per listed bind, kept between updates and repainted in place. The list used to be torn down and
 -- rebuilt on every keypress and every new keypicker, which made each press cost a handful of new
@@ -111,7 +108,7 @@ end
 
 -- The list of active binds. It sticks to an edge of the screen the way the pill does: dragged near one it
 -- takes hold, dragged away it lets go.
-local function BuildKeybindFrame(screenGui)
+function BuildKeybindFrame(screenGui)
     local put = PropertyCache()
     local frame = New("Frame", {
         Name = "Keybinds",
@@ -515,4 +512,5 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
     Library:UpdateKeybindFrame()
     if idx then Library.Options[idx] = KeyPicker end
     return KeyPicker
+end
 end

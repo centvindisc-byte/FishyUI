@@ -30,4 +30,4 @@ all_open.connections	1120	connections once every tab has been opened
 all_open.idle_writes	0	properties set in 3 s after that, untouched
 unload.objects_left	0	instances left behind by Unload
 unload.connections_left	0	connections left behind by Unload
-file.bytes	295000	the size of Library.lua
+file.bytes	345000	the size of Library.lua
