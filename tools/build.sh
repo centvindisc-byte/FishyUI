@@ -60,6 +60,13 @@ check() {
       *) bad="$bad $name" ;;
     esac
   done
+  # A name that a later `local` declares is reported differently: the earlier use reads a nil global.
+  for name in $(echo "$report" | grep -oE "Variable '[^']+' shadows a global variable used" | sed "s/Variable '//;s/'.*//" | sort -u); do
+    case "$allowed" in
+      *" $name "*) ;;
+      *) bad="$bad $name" ;;
+    esac
+  done
   if [ -n "$bad" ]; then
     echo "$1: used before it is defined (check src/ file ordering):$bad"
     exit 1
