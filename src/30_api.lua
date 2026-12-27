@@ -197,6 +197,7 @@ function Library:ApplyScheme(scheme)
         given.WindowClear, given.PopupClear = math.min(scheme.PaneTransparency * 0.5, 0.16), math.min(scheme.PaneTransparency, 0.04)
     end
     self:_showLook(look)
+    if self.PlayerActed then Looks.Save() end
     return true
 end
 

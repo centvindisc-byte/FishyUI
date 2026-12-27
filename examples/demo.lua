@@ -12,7 +12,7 @@
 --   · press and pull a sidebar tab to carry it anywhere, then let go to snap it back
 --   · right-click any toggle or slider to pop it out as its own floating attachment
 --   · shove the window into the left or right edge of the screen to collapse it into the icon rail
---   · the four buttons top-right: attachments, gradient palette, themes, minimise
+--   · the palette button top-right: tap any part of the menu and paint it
 -------------------------------------------------------------------------------------------------------
 
 -- Works both ways: bundled after the library (the test build concatenates the two, so `Library` is
@@ -240,8 +240,8 @@ AppearanceBox:AddDropdown("ThemePick", {
     Default = Library.Theme,
     Callback = function(value) Library:SetTheme(value) end,
 })
-AppearanceBox:AddPalette("AccentGradient", { Text = "Accent gradient" })
-AppearanceBox:AddLabel("Some themes change the material, not just the colour: Frost is light, Onyx is matte, Neon glows, Midnight is flat OLED black.", true)
+AppearanceBox:AddButton({ Text = "Customize", Func = function() Library:OpenCustomize() end })
+AppearanceBox:AddLabel("Paint any part of the menu in one colour or a gradient, change the glass and the corners, save your looks and share them with a code.", true)
 
 local TypographyBox = Interface:AddLeftGroupbox("Language and type")
 TypographyBox:AddDropdown("FontPick", {
@@ -298,7 +298,7 @@ ResetBox:AddButton({
     Text = "Factory reset",
     Risky = true,
     DoubleClick = true,
-    Tooltip = "Clears language, font, theme and gradient, then reopens first-run setup",
+    Tooltip = "Clears language, font and look, then reopens first-run setup",
     Func = function() Library:FactoryReset() end,
 })
 ResetBox:AddButton({
