@@ -20,7 +20,6 @@ local Motion = {
     Reveal = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     FadeIn = TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     FadeOut = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    Blur = TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
     Scroll = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     -- Entrances and exits: things arrive on a long, soft curve and leave quickly.
     Intro = TweenInfo.new(0.52, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -35,7 +34,7 @@ local L = {
     FooterHeight = 28,
     ResizeGrip = 18,
     HeaderButton = 28,
-    HeaderButtons = 5, -- minimise, themes, palette, attachments, cursor
+    HeaderButtons = 4, -- minimise, themes, palette, attachments
     SliceBaseRadius = 18, -- GlassEdge / GlassGlow textures are authored for an 18px corner
     GlowRingInset = 28, -- GlassGlow's hollow centre starts this far in (at SliceScale 1)
 
@@ -128,7 +127,10 @@ local Library = {
     CornerRadius = 14,
     DPIScale = 1,
     NotifySide = "Right",
+    -- Custom cursors are gone. These stay so scripts written for them still run.
     ShowCustomCursor = true,
+    Cursor = "Default",
+    CursorStyles = { "Default" },
     ForceCheckbox = false,
     ShowToggleFrameInKeybinds = true,
     ToggleKeybind = Enum.KeyCode.RightControl,

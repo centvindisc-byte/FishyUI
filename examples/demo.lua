@@ -12,7 +12,7 @@
 --   · press and pull a sidebar tab to carry it anywhere, then let go to snap it back
 --   · right-click any toggle or slider to pop it out as its own floating attachment
 --   · shove the window into the left or right edge of the screen to collapse it into the icon rail
---   · the five buttons top-right: cursor, attachments, gradient palette, themes, minimise
+--   · the four buttons top-right: attachments, gradient palette, themes, minimise
 -------------------------------------------------------------------------------------------------------
 
 -- Works both ways: bundled after the library (the test build concatenates the two, so `Library` is
@@ -268,12 +268,6 @@ FeelBox:AddSlider("SoundVolume", {
     Text = "Master volume",
     Default = 60, Min = 0, Max = 100, Suffix = "%",
     Callback = function(value) Library:SetSoundVolume(value / 100) end,
-})
-FeelBox:AddDropdown("CursorStyle", {
-    Text = "Cursor",
-    Values = Library.CursorStyles,
-    Default = Library.Cursor,
-    Callback = function(value) Library:SetCursor(value) end,
 })
 
 local WindowBox = Interface:AddRightGroupbox("Window")

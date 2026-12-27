@@ -129,6 +129,9 @@ local Themes = {
 
 local ThemeOrder = { "Amethyst", "Glacier", "Sakura", "Aurora", "Onyx", "Frost", "Neon", "Ember", "Midnight", "Smoke" }
 
+-- Small grey text has to stay readable over a sharp game.
+for _, theme in pairs(Themes) do theme.TextMuted = theme.TextMuted:Lerp(theme.TextSecondary, 0.6) end
+
 -- Live palette: the current theme's tokens plus a few fixed status colours. SetTheme morphs it in place.
 local Glass = {
     Warning = Color3.fromRGB(255, 198, 112),
@@ -165,6 +168,23 @@ local function paneGradientColor()
         ColorSequenceKeypoint.new(0.0, Glass.PaneTop),
         ColorSequenceKeypoint.new(0.5, Glass.PaneMid),
         ColorSequenceKeypoint.new(1.0, Glass.PaneBottom),
+    })
+end
+
+-- The window has nothing blurred behind it, so it lets less of the game through than PaneTransparency
+-- asks for and makes up the lost light with a haze of the theme's own tint.
+local function windowTransparency()
+    return math.min(Glass.PaneTransparency * 0.5, 0.16)
+end
+
+local function windowGradientColor()
+    local tint = Glass.LensTint
+    local haze = Color3.new(tint.R * 0.6, tint.G * 0.6, tint.B * 0.6)
+    local lift = if Glass.PaneMid.G < 0.5 then math.min(Glass.PaneTransparency, 0.3) * 0.9 else 0
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0.0, Glass.PaneTop:Lerp(haze, lift)),
+        ColorSequenceKeypoint.new(0.5, Glass.PaneMid:Lerp(haze, lift)),
+        ColorSequenceKeypoint.new(1.0, Glass.PaneBottom:Lerp(haze, lift)),
     })
 end
 

@@ -12,7 +12,6 @@ local function service(name) return cloneref(game:GetService(name)) end
 local CoreGui = service("CoreGui")
 local GuiService = service("GuiService")
 local HttpService = service("HttpService")
-local Lighting = service("Lighting")
 local LocalizationService = service("LocalizationService")
 local Players = service("Players")
 local RunService = service("RunService")

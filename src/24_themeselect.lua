@@ -77,8 +77,6 @@ BuildSetupFlow = function(W, onDone)
     local designW = gridW + 72
     local designH = 104 + rows * (SETUP_CARD_H + 22 + SETUP_GAP) + 16 + 52 + 34
 
-    if W.Blur then Tween(W.Blur, Motion.Blur, { Size = W.Info.BlurSize }) end
-
     local overlay = New("Frame", {
         Name = "Setup",
         BackgroundColor3 = Color3.new(0, 0, 0),

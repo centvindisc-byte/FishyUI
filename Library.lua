@@ -15,7 +15,6 @@ local function service(name) return cloneref(game:GetService(name)) end
 local CoreGui = service("CoreGui")
 local GuiService = service("GuiService")
 local HttpService = service("HttpService")
-local Lighting = service("Lighting")
 local LocalizationService = service("LocalizationService")
 local Players = service("Players")
 local RunService = service("RunService")
@@ -170,6 +169,9 @@ local Themes = {
 
 local ThemeOrder = { "Amethyst", "Glacier", "Sakura", "Aurora", "Onyx", "Frost", "Neon", "Ember", "Midnight", "Smoke" }
 
+-- Small grey text has to stay readable over a sharp game.
+for _, theme in pairs(Themes) do theme.TextMuted = theme.TextMuted:Lerp(theme.TextSecondary, 0.6) end
+
 -- Live palette: the current theme's tokens plus a few fixed status colours. SetTheme morphs it in place.
 local Glass = {
     Warning = Color3.fromRGB(255, 198, 112),
@@ -206,6 +208,23 @@ local function paneGradientColor()
         ColorSequenceKeypoint.new(0.0, Glass.PaneTop),
         ColorSequenceKeypoint.new(0.5, Glass.PaneMid),
         ColorSequenceKeypoint.new(1.0, Glass.PaneBottom),
+    })
+end
+
+-- The window has nothing blurred behind it, so it lets less of the game through than PaneTransparency
+-- asks for and makes up the lost light with a haze of the theme's own tint.
+local function windowTransparency()
+    return math.min(Glass.PaneTransparency * 0.5, 0.16)
+end
+
+local function windowGradientColor()
+    local tint = Glass.LensTint
+    local haze = Color3.new(tint.R * 0.6, tint.G * 0.6, tint.B * 0.6)
+    local lift = if Glass.PaneMid.G < 0.5 then math.min(Glass.PaneTransparency, 0.3) * 0.9 else 0
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0.0, Glass.PaneTop:Lerp(haze, lift)),
+        ColorSequenceKeypoint.new(0.5, Glass.PaneMid:Lerp(haze, lift)),
+        ColorSequenceKeypoint.new(1.0, Glass.PaneBottom:Lerp(haze, lift)),
     })
 end
 
@@ -249,7 +268,6 @@ local Motion = {
     Reveal = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     FadeIn = TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     FadeOut = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    Blur = TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
     Scroll = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     -- Entrances and exits: things arrive on a long, soft curve and leave quickly.
     Intro = TweenInfo.new(0.52, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -264,7 +282,7 @@ local L = {
     FooterHeight = 28,
     ResizeGrip = 18,
     HeaderButton = 28,
-    HeaderButtons = 5, -- minimise, themes, palette, attachments, cursor
+    HeaderButtons = 4, -- minimise, themes, palette, attachments
     SliceBaseRadius = 18, -- GlassEdge / GlassGlow textures are authored for an 18px corner
     GlowRingInset = 28, -- GlassGlow's hollow centre starts this far in (at SliceScale 1)
 
@@ -357,7 +375,10 @@ local Library = {
     CornerRadius = 14,
     DPIScale = 1,
     NotifySide = "Right",
+    -- Custom cursors are gone. These stay so scripts written for them still run.
     ShowCustomCursor = true,
+    Cursor = "Default",
+    CursorStyles = { "Default" },
     ForceCheckbox = false,
     ShowToggleFrameInKeybinds = true,
     ToggleKeybind = Enum.KeyCode.RightControl,
@@ -769,18 +790,18 @@ end
 
 -- Window-grade glass: theme-tinted body lit from the top-left, rim, top-edge specular and lensed edge.
 -- The window, bubble, popups and notifications all use it so they read as one material.
-local function PaneMaterial(frame, radius, edgeZ)
+local function PaneMaterial(frame, radius, edgeZ, isWindow)
     frame.BackgroundColor3 = Color3.new(1, 1, 1)
     frame.BorderSizePixel = 0
-    Themed(frame, { BackgroundTransparency = "PaneTransparency" })
+    Themed(frame, { BackgroundTransparency = if isWindow then windowTransparency else "PaneTransparency" })
     local corner = Corner(frame, radius)
     Themed(New("UIGradient", {
         Rotation = 115,
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0.05),
-            NumberSequenceKeypoint.new(1, 0.2),
+            NumberSequenceKeypoint.new(1, if isWindow then 0.08 else 0.2),
         }),
-    }, frame), { Color = paneGradientColor })
+    }, frame), { Color = if isWindow then windowGradientColor else paneGradientColor })
 
     local border = Themed(New("UIStroke", {
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
@@ -1723,219 +1744,6 @@ local function BuildAmbient(W)
 
     rebuild()
     W.Ambient = layer
-end
-
--- ===== 09_cursor.lua =====
--------------------------------------------------------------------------------------------------------
--- Cursors: six glass pointers drawn from shapes, plus the system default. The chosen one replaces the
--- Roblox mouse icon and follows it every frame, tinted by the active theme.
--------------------------------------------------------------------------------------------------------
-local CURSOR_STYLES = { "Default", "Dot", "Ring", "Halo", "Crosshair", "Diamond", "Beam" }
-
-Prefs.Cursor = "Default"
-Library.Cursor = "Default"
-Library.CursorStyles = CURSOR_STYLES
-
--- Each builder draws its shape into `parent` and returns nothing; all shapes are theme-bound.
-local function drawCursor(style, parent, zIndex)
-    if style == "Dot" then
-        local glow = Themed(New("ImageLabel", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1,
-            Image = Assets.Spark, ImageTransparency = 0.45, ZIndex = zIndex,
-        }, parent), { ImageColor3 = "Accent" })
-        local dot = Themed(New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(8, 8), BorderSizePixel = 0, ZIndex = zIndex + 1,
-        }, parent), { BackgroundColor3 = "Knob" })
-        Corner(dot, 4)
-        return glow
-    elseif style == "Ring" then
-        local ring = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(16, 16), BackgroundTransparency = 1, ZIndex = zIndex,
-        }, parent)
-        Corner(ring, 8)
-        Themed(New("UIStroke", { Thickness = 2, Transparency = 0.05 }, ring), { Color = "Accent" })
-    elseif style == "Halo" then
-        local ring = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1, ZIndex = zIndex,
-        }, parent)
-        Corner(ring, 10)
-        Themed(New("UIStroke", { Thickness = 1.5, Transparency = 0.35 }, ring), { Color = "Rim" })
-        local core = Themed(New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(6, 6), BorderSizePixel = 0, ZIndex = zIndex + 1,
-        }, parent), { BackgroundColor3 = "Accent" })
-        Corner(core, 3)
-    elseif style == "Crosshair" then
-        for _, spec in ipairs({
-            { UDim2.fromOffset(2, 8), UDim2.new(0.5, 0, 0.5, -9) },
-            { UDim2.fromOffset(2, 8), UDim2.new(0.5, 0, 0.5, 9) },
-            { UDim2.fromOffset(8, 2), UDim2.new(0.5, -9, 0.5, 0) },
-            { UDim2.fromOffset(8, 2), UDim2.new(0.5, 9, 0.5, 0) },
-        }) do
-            local bar = Themed(New("Frame", {
-                AnchorPoint = Vector2.new(0.5, 0.5), Position = spec[2], Size = spec[1],
-                BorderSizePixel = 0, ZIndex = zIndex,
-            }, parent), { BackgroundColor3 = "Accent" })
-            Corner(bar, 1)
-        end
-        local centre = Themed(New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(3, 3), BorderSizePixel = 0, ZIndex = zIndex + 1,
-        }, parent), { BackgroundColor3 = "Knob" })
-        Corner(centre, 2)
-    elseif style == "Diamond" then
-        local diamond = Themed(New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(11, 11), Rotation = 45, BackgroundTransparency = 0.15,
-            BorderSizePixel = 0, ZIndex = zIndex,
-        }, parent), { BackgroundColor3 = "Accent" })
-        Corner(diamond, 2)
-        Themed(New("UIStroke", { Thickness = 1, Transparency = 0.3 }, diamond), { Color = "Rim" })
-    elseif style == "Beam" then
-        local beam = Themed(New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(3, 20), Rotation = 24, BorderSizePixel = 0, ZIndex = zIndex,
-        }, parent), { BackgroundColor3 = "Accent" })
-        Corner(beam, 2)
-        local tip = Themed(New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(5, 5), BorderSizePixel = 0, ZIndex = zIndex + 1,
-        }, parent), { BackgroundColor3 = "Knob" })
-        Corner(tip, 3)
-    end
-    return nil
-end
-
-local function BuildCursor(W)
-    local holder = New("Frame", {
-        Name = "Cursor",
-        Active = false,
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        BackgroundTransparency = 1,
-        Size = UDim2.fromOffset(32, 32),
-        Visible = false,
-        ZIndex = 9000,
-    }, W.ScreenGui)
-    -- The cursor rides directly under the pointer at the very top of the stack, so it must be completely
-    -- transparent to input: anything else and it swallows every click aimed at what is beneath it.
-    -- Interactable is the explicit switch and covers descendants too; it is pcall'd because older clients
-    -- predate the property, where Active = false on a Frame is already the correct behaviour.
-    pcall(function() holder.Interactable = false end)
-    local holderScale = New("UIScale", { Scale = 1 }, holder)
-
-    local current = "Default"
-    local function rebuild()
-        for _, child in ipairs(holder:GetChildren()) do
-            if not child:IsA("UIScale") then child:Destroy() end
-        end
-        if current ~= "Default" then drawCursor(current, holder, 9000) end
-        -- Interactable on the holder is meant to cover descendants, but the shapes are rebuilt on every
-        -- style change and sit exactly under the pointer, so each one is switched off explicitly too.
-        -- A cursor that eats clicks is worse than no cursor at all.
-        for _, part in ipairs(holder:GetDescendants()) do
-            if part:IsA("GuiObject") then
-                part.Active = false
-                pcall(function() part.Interactable = false end)
-            end
-        end
-    end
-
-    local function apply(style)
-        current = if table.find(CURSOR_STYLES, style) then style else "Default"
-        Library.Cursor = current
-        Prefs.Cursor = current
-        savePrefs()
-        rebuild()
-        holder.Visible = current ~= "Default"
-        pcall(function() UserInputService.MouseIconEnabled = current == "Default" end)
-    end
-    W.ApplyCursor = apply
-    function Library:SetCursor(style)
-        apply(style)
-        return true
-    end
-
-    -- GetMouseLocation excludes the top bar, while this ScreenGui ignores the inset, so add it back.
-    Library:GiveSignal(RunService.Heartbeat:Connect(function()
-        if not holder.Visible then return end
-        local inset = GuiService:GetGuiInset()
-        local mouse = UserInputService:GetMouseLocation()
-        holder.Position = UDim2.fromOffset(mouse.X + inset.X, mouse.Y + inset.Y)
-    end))
-    Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
-        if holder.Visible and input.UserInputType == Enum.UserInputType.MouseButton1 then
-            Tween(holderScale, Motion.Press, { Scale = 0.8 })
-        end
-    end))
-    Library:GiveSignal(UserInputService.InputEnded:Connect(function(input)
-        if holder.Visible and input.UserInputType == Enum.UserInputType.MouseButton1 then
-            Tween(holderScale, Motion.Pop, { Scale = 1 })
-        end
-    end))
-
-    Library:OnUnload(function()
-        pcall(function() UserInputService.MouseIconEnabled = true end)
-    end)
-
-    apply(Prefs.Cursor or "Default")
-
-    -- The picker, opened from the header.
-    function W.OpenCursors(anchor)
-        local rowHeight, width = 34, 176
-        local height = 12 + #CURSOR_STYLES * (rowHeight + 4) + 6
-        local panel = New("Frame", { Name = "CursorPicker", Size = UDim2.fromOffset(width, 0), ClipsDescendants = true }, nil)
-        PopupMaterial(panel, 12, 40)
-        W:PlacePopup(panel, anchor, 8, height)
-        for i, style in ipairs(CURSOR_STYLES) do
-            local row = New("TextButton", {
-                Name = style, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
-                Position = UDim2.fromOffset(6, 6 + (i - 1) * (rowHeight + 4)),
-                Size = UDim2.new(1, -12, 0, rowHeight), ZIndex = 2,
-            }, panel)
-            local plate = Themed(New("Frame", {
-                Size = UDim2.fromScale(1, 1), BackgroundTransparency = if style == current then 0.84 else 0.94,
-                BorderSizePixel = 0, ZIndex = 2,
-            }, row), { BackgroundColor3 = "LensTint" })
-            Corner(plate, 8)
-            local preview = New("Frame", {
-                AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0),
-                Size = UDim2.fromOffset(28, 28), BackgroundTransparency = 1, ZIndex = 3,
-            }, row)
-            if style == "Default" then
-                Themed(Text(preview, {
-                    Text = "A", TextSize = 14, TextXAlignment = Enum.TextXAlignment.Center,
-                    Size = UDim2.fromScale(1, 1), ZIndex = 4,
-                }), { TextColor3 = "TextMuted" })
-            else
-                drawCursor(style, preview, 4)
-            end
-            Themed(Text(row, {
-                Text = style, FontFace = FONT_MEDIUM, TextSize = 12,
-                Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -54, 1, 0), ZIndex = 3,
-            }), { TextColor3 = if style == current then "TextPrimary" else "TextSecondary" })
-            row.MouseEnter:Connect(function()
-                Tween(plate, Motion.Hover, { BackgroundTransparency = 0.84 })
-                playSound("Hover")
-            end)
-            row.MouseLeave:Connect(function()
-                if style ~= current then Tween(plate, Motion.Hover, { BackgroundTransparency = 0.94 }) end
-            end)
-            row.MouseButton1Click:Connect(function()
-                apply(style)
-                playSound("Press")
-                W:ClosePopup()
-            end)
-        end
-        W:OpenPopup(panel, function()
-            Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(width, 0) })
-            task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
-        end)
-        Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(width, height) })
-    end
 end
 
 -- ===== 10_containers.lua =====
@@ -5270,7 +5078,7 @@ end
 -- pages, magnetic tabs) and BuildBubble (minimise-to-bubble), which are defined in the next files.
 -------------------------------------------------------------------------------------------------------
 -- assigned in 21_tabs.lua, 22_bubble.lua, 23_satellites.lua, 24_themeselect.lua, 25_rail.lua
--- (BuildAmbient and BuildCursor are plain locals from 08/09, already in scope by the time we get here)
+-- (BuildAmbient is a plain local from 08, already in scope by the time we get here)
 local BuildTabs, BuildBubble, BuildSatellites, BuildSetupFlow, BuildRail
 
 local WindowDefaults = {
@@ -5291,8 +5099,7 @@ local WindowDefaults = {
     Brand = "Fishy Studios", -- subtitle under the window title in the sidebar header; "" hides it
     Theme = nil, -- starting theme; defaults to the last one picked (saved to disk when possible)
     ThemeSelect = nil, -- true = always show the theme picker first; nil = only on first run; false = never
-    Blur = true,
-    BlurSize = 18,
+    Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
     Bubble = true, -- minimise into a draggable glass bubble instead of vanishing
     Satellites = true, -- magnetic info pods (session, performance, server) docked to the window's side
     BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
@@ -5360,7 +5167,7 @@ function Library:CreateWindow(info)
         ClipsDescendants = true,
         ZIndex = 1,
     }, Holder)
-    local MainPane = PaneMaterial(Main, info.CornerRadius, 50)
+    local MainPane = PaneMaterial(Main, info.CornerRadius, 50, true)
 
     local Sheen = New("Frame", {
         Name = "Sheen",
@@ -5873,29 +5680,6 @@ function Library:CreateWindow(info)
             function() Library:SetAccentGradient(nil) return themeStops() end)
     end)
 
-    -- Cursor button: six drawn pointers plus the system default.
-    local CursorButton = HeaderButton(Main, "Cursor", -14 - (L.HeaderButton + 6) * 4)
-    local cursorGlyphA = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(3, 13),
-        Rotation = 26,
-        BorderSizePixel = 0,
-        ZIndex = 21,
-    }, CursorButton), { BackgroundColor3 = "TextPrimary" })
-    Corner(cursorGlyphA, 2)
-    local cursorGlyphB = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0.5, 3, 0.5, 4),
-        Size = UDim2.fromOffset(4, 4),
-        BorderSizePixel = 0,
-        ZIndex = 22,
-    }, CursorButton), { BackgroundColor3 = "Accent" })
-    Corner(cursorGlyphB, 2)
-    CursorButton.MouseButton1Click:Connect(function()
-        if W.OpenCursors then W.OpenCursors(CursorButton) end
-    end)
-
     -- Attachments button: the launcher for the info pods. Nothing is deployed until it's picked here.
     local AttachButton = HeaderButton(Main, "Attachments", -14 - (L.HeaderButton + 6) * 3)
     AttachButton.Visible = info.Satellites ~= false
@@ -5920,15 +5704,9 @@ function Library:CreateWindow(info)
     end
 
     ---------------------------------------------------------------------------------------------------
-    -- Keybind list, blur and scale
+    -- Keybind list and scale
     ---------------------------------------------------------------------------------------------------
     self.KeybindFrame = BuildKeybindFrame(ScreenGui)
-
-    local Blur
-    if info.Blur then
-        Blur = New("BlurEffect", { Name = "FishyUIBlur", Size = 0 }, Lighting)
-    end
-    W.Blur = Blur
 
     function W:FitScale()
         local vp = viewportSize()
@@ -5946,7 +5724,7 @@ function Library:CreateWindow(info)
     BuildBubble(W)
     if info.Satellites then BuildSatellites(W) end
     BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
-    BuildCursor(W)
+    W.OpenCursors = function() end
     BuildRail(W)
 
     local camera = Workspace.CurrentCamera
@@ -6556,7 +6334,7 @@ BuildTabs = function(W)
             Text = name,
             TextSize = 20,
             Position = UDim2.fromOffset(L.PagePadding + 4, description and 12 or 0),
-            -- Clears the header buttons (cursor, attachments, palette, themes, minimise) on the right.
+            -- Clears the header buttons (attachments, palette, themes, minimise) on the right.
             Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, description and 24 or L.PageHeaderHeight),
             ZIndex = 6,
         }), { TextColor3 = "TextPrimary" })
@@ -7149,7 +6927,6 @@ BuildBubble = function(W)
     function Window:_setVisible(visible)
         morphToken += 1
         local token = morphToken
-        if W.Blur then Tween(W.Blur, Motion.Blur, { Size = visible and info.BlurSize or 0 }) end
         if not visible then
             W:ClosePopup()
             W:HideTooltip()
@@ -8574,8 +8351,6 @@ BuildSetupFlow = function(W, onDone)
     local designW = gridW + 72
     local designH = 104 + rows * (SETUP_CARD_H + 22 + SETUP_GAP) + 16 + 52 + 34
 
-    if W.Blur then Tween(W.Blur, Motion.Blur, { Size = W.Info.BlurSize }) end
-
     local overlay = New("Frame", {
         Name = "Setup",
         BackgroundColor3 = Color3.new(0, 0, 0),
@@ -9095,7 +8870,6 @@ BuildRail = function(W)
 
         Holder.Visible = false
         if W.OnWindowVisibility then W.OnWindowVisibility(false) end
-        if W.Blur then Tween(W.Blur, Motion.Blur, { Size = 0 }) end
 
         Rail.Visible = true
         Rail.Position = UDim2.new(0, hiddenX(), 0.5, 0)
@@ -9290,6 +9064,10 @@ function Library:GetScheme()
     return copy
 end
 
+function Library:SetCursor()
+    return true
+end
+
 function Library:SetDPIScale(percent)
     self.DPIScale = percent / 100
     if self.Window then self.Window:_rescale() end
@@ -9310,8 +9088,6 @@ function Library:Unload()
     for _, callback in ipairs(self.UnloadSignals) do
         task.spawn(callback)
     end
-    local W = self.Window and self.Window._W
-    if W and W.Blur then pcall(function() W.Blur:Destroy() end) end
     if self.ScreenGui then pcall(function() self.ScreenGui:Destroy() end) end
     if notifyStack then pcall(function() notifyStack:Destroy() end) end
     if notifyGui then pcall(function() notifyGui:Destroy() end) end

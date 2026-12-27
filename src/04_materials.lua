@@ -79,18 +79,18 @@ end
 
 -- Window-grade glass: theme-tinted body lit from the top-left, rim, top-edge specular and lensed edge.
 -- The window, bubble, popups and notifications all use it so they read as one material.
-local function PaneMaterial(frame, radius, edgeZ)
+local function PaneMaterial(frame, radius, edgeZ, isWindow)
     frame.BackgroundColor3 = Color3.new(1, 1, 1)
     frame.BorderSizePixel = 0
-    Themed(frame, { BackgroundTransparency = "PaneTransparency" })
+    Themed(frame, { BackgroundTransparency = if isWindow then windowTransparency else "PaneTransparency" })
     local corner = Corner(frame, radius)
     Themed(New("UIGradient", {
         Rotation = 115,
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0.05),
-            NumberSequenceKeypoint.new(1, 0.2),
+            NumberSequenceKeypoint.new(1, if isWindow then 0.08 else 0.2),
         }),
-    }, frame), { Color = paneGradientColor })
+    }, frame), { Color = if isWindow then windowGradientColor else paneGradientColor })
 
     local border = Themed(New("UIStroke", {
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,

@@ -156,7 +156,6 @@ BuildRail = function(W)
 
         Holder.Visible = false
         if W.OnWindowVisibility then W.OnWindowVisibility(false) end
-        if W.Blur then Tween(W.Blur, Motion.Blur, { Size = 0 }) end
 
         Rail.Visible = true
         Rail.Position = UDim2.new(0, hiddenX(), 0.5, 0)

@@ -66,7 +66,7 @@ Beyond API parity, FishyUI adds a set of things most Roblox UI libraries don't h
   recolours every accent fill live.
 - **Sound design** — soft glass ticks on toggles, a grain per slider step, a low sweep on tab changes,
   with a master volume.
-- **Six custom cursors**, a per-theme ambient backdrop, and a first-run language → theme → font flow.
+- A per-theme ambient backdrop, and a first-run language → theme → font flow.
 
 ## API
 
@@ -83,7 +83,6 @@ Library:CreateWindow({
     CornerRadius = 14,
     NotifySide = "Right",
     ToggleKeybind = Enum.KeyCode.RightControl,
-    Blur = true,           -- blur the game behind the window
     Bubble = true,         -- minimise into a draggable status pill
     Satellites = true,     -- enable the attachment pods
 })
@@ -125,7 +124,7 @@ Every element registers into `Library.Options` / `Library.Toggles` and exposes `
 `Library:OnUnload(fn)`, `Library:SetTheme(name)`, `Library:SetAccentGradient(sequence)`,
 `Library:ApplyScheme(table)`, `Library:GetScheme()`, `Library:SetDPIScale(percent)`,
 `Library:SetNotifySide(side)`, `Library:SetLanguage(code)`, `Library:SetFontFamily(name)`,
-`Library:SetSoundEnabled(bool)`, `Library:SetSoundVolume(0-1)`, `Library:SetCursor(style)`,
+`Library:SetSoundEnabled(bool)`, `Library:SetSoundVolume(0-1)`,
 `Library:FactoryReset()`.
 
 ## Addons

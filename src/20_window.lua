@@ -5,7 +5,7 @@
 -- pages, magnetic tabs) and BuildBubble (minimise-to-bubble), which are defined in the next files.
 -------------------------------------------------------------------------------------------------------
 -- assigned in 21_tabs.lua, 22_bubble.lua, 23_satellites.lua, 24_themeselect.lua, 25_rail.lua
--- (BuildAmbient and BuildCursor are plain locals from 08/09, already in scope by the time we get here)
+-- (BuildAmbient is a plain local from 08, already in scope by the time we get here)
 local BuildTabs, BuildBubble, BuildSatellites, BuildSetupFlow, BuildRail
 
 local WindowDefaults = {
@@ -26,8 +26,7 @@ local WindowDefaults = {
     Brand = "Fishy Studios", -- subtitle under the window title in the sidebar header; "" hides it
     Theme = nil, -- starting theme; defaults to the last one picked (saved to disk when possible)
     ThemeSelect = nil, -- true = always show the theme picker first; nil = only on first run; false = never
-    Blur = true,
-    BlurSize = 18,
+    Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
     Bubble = true, -- minimise into a draggable glass bubble instead of vanishing
     Satellites = true, -- magnetic info pods (session, performance, server) docked to the window's side
     BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
@@ -95,7 +94,7 @@ function Library:CreateWindow(info)
         ClipsDescendants = true,
         ZIndex = 1,
     }, Holder)
-    local MainPane = PaneMaterial(Main, info.CornerRadius, 50)
+    local MainPane = PaneMaterial(Main, info.CornerRadius, 50, true)
 
     local Sheen = New("Frame", {
         Name = "Sheen",
@@ -608,29 +607,6 @@ function Library:CreateWindow(info)
             function() Library:SetAccentGradient(nil) return themeStops() end)
     end)
 
-    -- Cursor button: six drawn pointers plus the system default.
-    local CursorButton = HeaderButton(Main, "Cursor", -14 - (L.HeaderButton + 6) * 4)
-    local cursorGlyphA = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(3, 13),
-        Rotation = 26,
-        BorderSizePixel = 0,
-        ZIndex = 21,
-    }, CursorButton), { BackgroundColor3 = "TextPrimary" })
-    Corner(cursorGlyphA, 2)
-    local cursorGlyphB = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.new(0.5, 3, 0.5, 4),
-        Size = UDim2.fromOffset(4, 4),
-        BorderSizePixel = 0,
-        ZIndex = 22,
-    }, CursorButton), { BackgroundColor3 = "Accent" })
-    Corner(cursorGlyphB, 2)
-    CursorButton.MouseButton1Click:Connect(function()
-        if W.OpenCursors then W.OpenCursors(CursorButton) end
-    end)
-
     -- Attachments button: the launcher for the info pods. Nothing is deployed until it's picked here.
     local AttachButton = HeaderButton(Main, "Attachments", -14 - (L.HeaderButton + 6) * 3)
     AttachButton.Visible = info.Satellites ~= false
@@ -655,15 +631,9 @@ function Library:CreateWindow(info)
     end
 
     ---------------------------------------------------------------------------------------------------
-    -- Keybind list, blur and scale
+    -- Keybind list and scale
     ---------------------------------------------------------------------------------------------------
     self.KeybindFrame = BuildKeybindFrame(ScreenGui)
-
-    local Blur
-    if info.Blur then
-        Blur = New("BlurEffect", { Name = "FishyUIBlur", Size = 0 }, Lighting)
-    end
-    W.Blur = Blur
 
     function W:FitScale()
         local vp = viewportSize()
@@ -681,7 +651,7 @@ function Library:CreateWindow(info)
     BuildBubble(W)
     if info.Satellites then BuildSatellites(W) end
     BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
-    BuildCursor(W)
+    W.OpenCursors = function() end
     BuildRail(W)
 
     local camera = Workspace.CurrentCamera

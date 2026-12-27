@@ -110,6 +110,10 @@ function Library:GetScheme()
     return copy
 end
 
+function Library:SetCursor()
+    return true
+end
+
 function Library:SetDPIScale(percent)
     self.DPIScale = percent / 100
     if self.Window then self.Window:_rescale() end
@@ -130,8 +134,6 @@ function Library:Unload()
     for _, callback in ipairs(self.UnloadSignals) do
         task.spawn(callback)
     end
-    local W = self.Window and self.Window._W
-    if W and W.Blur then pcall(function() W.Blur:Destroy() end) end
     if self.ScreenGui then pcall(function() self.ScreenGui:Destroy() end) end
     if notifyStack then pcall(function() notifyStack:Destroy() end) end
     if notifyGui then pcall(function() notifyGui:Destroy() end) end

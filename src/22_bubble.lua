@@ -225,7 +225,6 @@ BuildBubble = function(W)
     function Window:_setVisible(visible)
         morphToken += 1
         local token = morphToken
-        if W.Blur then Tween(W.Blur, Motion.Blur, { Size = visible and info.BlurSize or 0 }) end
         if not visible then
             W:ClosePopup()
             W:HideTooltip()
