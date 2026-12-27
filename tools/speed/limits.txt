@@ -19,6 +19,7 @@ config.forced_layouts	0	forced layouts while a saved config loads
 slider.writes_per_frame	6.5	properties set per step of a slider drag
 slider.forced_layouts_per_frame	0	forced layouts per step of a slider drag
 list_200.created	50	instances built to open a list of 200
+popups_60.left_bound	1000	theme bindings still held after 60 popups opened and closed; swept once 1,000 pile up
 accent_editor.idle_writes	0	properties set in 5 s with the editor open and untouched
 minimise.writes	480	properties set to minimise
 tuck.writes	200	properties set once, as the minimised pill rests and tucks itself away

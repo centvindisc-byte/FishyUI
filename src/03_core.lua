@@ -176,6 +176,11 @@ end
 -- frame would write is unchanged (fonts, the tokens two themes share), so repaints check here first.
 local ThemeWritten = {}
 
+-- What belongs to one tab. While the tab is closed a repaint only marks it stale, and it catches up in one go
+-- when it opens. Whatever is bound while `themeScope` is set belongs to that scope.
+local themeScope = nil -- { hidden = bool, stale = bool }
+local ThemeScopeOf = {} -- instance -> scope
+
 -- Destroyed instances are only pruned when the registry is walked, and some UI is rebuilt constantly
 -- (notifications, dropdown rows, popups), so without a periodic sweep the registry grows for the whole
 -- session holding every destroyed instance alive. The sweep is deferred so it never runs while a popup
@@ -193,11 +198,6 @@ local function pruneRegistry()
         end
     end
 end
-
--- What belongs to one tab. While the tab is closed a repaint only marks it stale, and it catches up in one go
--- when it opens. Whatever is bound while `themeScope` is set belongs to that scope.
-local themeScope = nil -- { hidden = bool, stale = bool }
-local ThemeScopeOf = {} -- instance -> scope
 
 -- Binds instance properties to the live palette. Each property maps to a token name, or to a function
 -- for values that also depend on state (the active tab's label, a toggle that is on, ...).

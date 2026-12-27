@@ -19,7 +19,7 @@ if [ "${1:-}" = look ]; then mode=look; shift; fi
 ref=${1:-origin/main}
 git -C "$root" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "no such version: $ref"; exit 2; }
 
-bash "$root/tools/build.sh" >/dev/null
+built=$(bash "$root/tools/build.sh" 2>&1) || { echo "$built"; exit 2; }
 run=$(mktemp -d "$PWD/.run.XXXXXX")
 trap 'rm -rf "$run"' EXIT
 wrap() { printf 'return [======[\n'; cat; printf ']======]\n'; }
