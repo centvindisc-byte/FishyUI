@@ -166,13 +166,12 @@ BuildPill = function(W)
             TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None, ZIndex = 5,
         }), { TextColor3 = "TextPrimary" })
         local Title = Themed(Text(Inner, {
-            Name = "Label", Text = titleText, TextSize = 14, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 41, 0.5, 0), Visible = false, ZIndex = 5,
+            Name = "Label", Text = titleText, TextSize = 14, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 41, 0.5, 0), Size = UDim2.new(1, -112, 0, 20), Visible = false, ZIndex = 5,
         }), { TextColor3 = "TextPrimary" })
         local titleWidth, floatWidth
         local function fitTitle()
             titleWidth = math.min(180, math.ceil(textWidth(titleText, 14, Enum.Font.GothamBold) * 1.1) + 4)
             floatWidth = 41 + titleWidth + 14 + 11 + 8 + 34 + 8
-            put(Title, "Size", UDim2.fromOffset(titleWidth, 20))
         end
         fitTitle()
         local Sliver = New("Frame", { Name = "Sliver", BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5), Visible = false, ZIndex = 5 }, Inner)
@@ -367,7 +366,7 @@ BuildPill = function(W)
             local moving = false
             local held = self.mode == "Drag"
             -- Along the edge first: the finger's place while held, a glide after a flick.
-            local k = press and 900 or 110
+            local k = press and 1800 or 110
             local gap = self.sGoal - self.s
             if math.abs(gap) > 0.05 or math.abs(self.sSpeed) > 1 then
                 self.sSpeed += (k * gap - 2 * math.sqrt(k) * self.sSpeed) * dt
@@ -669,6 +668,7 @@ BuildPill = function(W)
                 rows.CanvasSize = UDim2.fromOffset(0, #Window.Tabs * size.ListRow)
             end
             head.InputBegan:Connect(function(input) beginPress(input) end)
+            foot.InputBegan:Connect(function(input) beginPress(input) end)
             head.MouseButton1Click:Connect(function()
                 if not self.carried then Library:Toggle(true) end
             end)
