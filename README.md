@@ -56,7 +56,7 @@ Beyond API parity, FishyUI adds a set of things most Roblox UI libraries don't h
 - **Customize** — an editor of the same glass opens beside the menu. Tap any part of the menu to paint it, in
   one colour or a gradient of up to eight at any angle; change the glass, corners, borders, backdrop and font;
   save looks by name and share them with a code. Text colours follow what is behind them, so they stay readable.
-- **Magnetic tabs** — press and pull a sidebar tab to carry it anywhere; the others part to leave a gap
+- **Magnetic tabs** — hold a sidebar tab and pull to carry it anywhere; the others part to leave a gap
   and it flies back on release.
 - **Liquid pill** — minimise, and the window pours into a small pill on the edge of the screen. It slides along
   all four edges and around the corners like a drop, comes off when pulled, opens the tabs when pointed at (or

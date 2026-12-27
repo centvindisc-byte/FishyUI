@@ -52,7 +52,8 @@ local L = {
     BeadWidth = 4,
     BeadHeight = 14,
 
-    DragSlop = 8, -- a press that moves this far picks a tab up; less than this is a click
+    DragHold = 0.22, -- a tab held this long can be picked up; pulled any sooner it stays, so a hasty click never moves it
+    DragSlop = 8, -- how far a held tab has to be pulled
     LiftScale = 1.05,
     MagnetRange = 44, -- within this distance of its gap, in any direction, a carried tab is pulled in
 
@@ -61,7 +62,7 @@ local L = {
     ColumnGap = 12,
     CardPadding = 12,
     CardRadius = 12,
-    ElementGap = 10,
+    ElementGap = 8,
 
     WindowEdgeMagnet = 72, -- the same for the window
     WindowMargin = 12,

@@ -178,7 +178,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
 
     Shape.Bind(holder, function()
         thick = sliderHeight()
-        holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 24 + thick)
+        holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 26 + thick)
         if tube.Size.Y.Offset == thick then return end
         tube.Size = UDim2.new(1, tube.Size.X.Offset, 0, thick)
         draw()

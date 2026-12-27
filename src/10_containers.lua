@@ -16,7 +16,7 @@
 -- yet holds one tab's worth of instances, and a saved config sets values without touching any. So a method
 -- may only touch the view once it is built; the build itself draws the control from its state.
 -------------------------------------------------------------------------------------------------------
-local Elements, Host, newHost, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, attachAccessories, newGroupbox, newTabbox
+local Elements, Host, newHost, FieldRow, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, attachAccessories, newGroupbox, newTabbox
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 Elements = {}
 
@@ -153,6 +153,29 @@ function bindTooltip(W, target, getText)
     target.MouseLeave:Connect(function() W:HideTooltip(target) end)
 end
 
+-- A named field: the name to its left where both fit on one line, above it where they don't. `need` says how
+-- wide the field has to be. Returns the function that looks again, for when either changes.
+function FieldRow(container, holder, label, field, height, need)
+    local W, width = container.W, 0
+    local function fit()
+        if width == 0 then return end
+        local name, room = textWidth(label.Text, 13, Enum.Font.GothamMedium) * 1.04 + 12, width
+        local wants = need()
+        local beside = name + wants <= room
+        local wide = math.floor(beside and math.min(room - name, math.max(wants, room * 0.52)) or room)
+        holder.Size = UDim2.new(1, 0, 0, beside and height or height + 22)
+        label.Size = beside and UDim2.new(1, -wide - 8, 1, 0) or UDim2.new(1, 0, 0, 18)
+        field.AnchorPoint, field.Position = Vector2.new(1, 1), UDim2.fromScale(1, 1)
+        field.Size = UDim2.new(0, wide, 0, height)
+        return wide
+    end
+    container.Host:Track(holder, function(now)
+        width = now / W.Scale.Scale
+        return fit
+    end)
+    return fit
+end
+
 -- A row with the label on the left and, on the right, the element's own control and whatever keycaps and
 -- colour orbs are added to it. The control sits in the row by itself until something joins it; then the
 -- two share a strip, and the label gives up width as the strip grows.
@@ -228,7 +251,7 @@ function attachAccessories(element, container, view)
 end
 
 -------------------------------------------------------------------------------------------------------
--- Groupbox: a card with a header, a thin line of accent light beneath it, and the element stack.
+-- Groupbox: a card with a title and the element stack.
 -------------------------------------------------------------------------------------------------------
 local function CardHeader(parent, title, icon)
     local header = New("Frame", {
@@ -237,19 +260,22 @@ local function CardHeader(parent, title, icon)
         Size = UDim2.new(1, 0, 0, 20),
         LayoutOrder = 1,
     }, parent)
-    local image = resolveIcon(icon)
+    -- The icon a script gave, else the one that fits the title, else a bead of light.
+    local own = resolveIcon(icon)
+    local spot = not own and sheetIcon(icon, title)
     local textX = 14
-    if image then
-        Themed(New("ImageLabel", {
+    if own or spot then
+        local image = Themed(New("ImageLabel", {
             AnchorPoint = Vector2.new(0, 0.5),
             Position = UDim2.new(0, 0, 0.5, 0),
-            Size = UDim2.fromOffset(14, 14),
+            Size = UDim2.fromOffset(16, 16),
             BackgroundTransparency = 1,
-            Image = image,
+            Image = own or sheet(),
             ScaleType = Enum.ScaleType.Fit,
             ZIndex = 3,
         }, header), { ImageColor3 = "Accent" })
-        textX = 22
+        if spot then image.ImageRectOffset, image.ImageRectSize = spot, Vector2.new(ICON_CELL, ICON_CELL) end
+        textX = 24
     else
         local bead = Themed(New("Frame", {
             AnchorPoint = Vector2.new(0, 0.5),
@@ -262,26 +288,11 @@ local function CardHeader(parent, title, icon)
     end
     local label = Themed(Text(header, {
         Text = title,
-        TextSize = 13,
+        TextSize = 14,
         Position = UDim2.fromOffset(textX, 0),
         Size = UDim2.new(1, -textX, 1, 0),
         ZIndex = 3,
     }), { TextColor3 = "TextPrimary" })
-
-    local leak = Themed(New("Frame", {
-        Name = "LightLeak",
-        BackgroundTransparency = 0.35,
-        BorderSizePixel = 0,
-        Size = UDim2.new(1, 0, 0, 1),
-        LayoutOrder = 2,
-    }, parent), { BackgroundColor3 = "Accent" })
-    New("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0),
-            NumberSequenceKeypoint.new(0.45, 0.75),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-    }, leak)
     return header, label
 end
 

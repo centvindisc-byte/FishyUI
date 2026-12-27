@@ -1,10 +1,11 @@
 -------------------------------------------------------------------------------------------------------
 -- Dropdown: an etched field that pours open into a glass drawer. A liquid lens follows the pointer from
--- item to item; single picks carry a bead of light, multi picks draw a check mark. Long lists get a
--- search field.
+-- item to item; what is picked lies on a plate of its own with a check. Long lists get a search line, and
+-- lists that take several picks "Pick all" and "Clear".
 -------------------------------------------------------------------------------------------------------
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
-local DROPDOWN_ITEM_HEIGHT = 28
+local DROPDOWN_ITEM_HEIGHT = 32
+local DROPDOWN_FOOT = 34
 local DROPDOWN_MAX_VISIBLE = 7
 local DROPDOWN_SEARCH_AFTER = 8
 
@@ -75,49 +76,20 @@ function Container:AddDropdown(idx, info)
     end
 
     -- The view, once it is built
-    local holder, label, field, fieldStroke, display, chevron
-    local countBadge, countText -- built the first time not every name fits
+    local holder, label, field, fieldStroke, display, chevron, refit
     local fieldWidth = 0
 
     local function refreshDisplay()
         if not display then return end
-        local names, hidden = selectedLabels(), 0
+        local names = selectedLabels()
         if #names == 0 then
             display.Text = info.Placeholder or "Select..."
             display.TextColor3 = Glass.TextMuted
         else
-            -- Whole names as far as they fit, then how many more there are.
-            local room = fieldWidth / W.Scale.Scale - 74
-            local text, fitted = names[1], 1
-            while fitted < #names do
-                local longer = text .. ", " .. names[fitted + 1]
-                if textWidth(longer, 13, Enum.Font.GothamMedium) > room then break end
-                text, fitted = longer, fitted + 1
-            end
+            local text = table.concat(names, ", ")
+            if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth - 46 then text = #names .. " picked" end
             display.Text = text
             display.TextColor3 = Glass.TextPrimary
-            hidden = #names - fitted
-        end
-        if hidden > 0 and not countBadge then
-            countBadge = Themed(New("Frame", {
-                Name = "Count",
-                AnchorPoint = Vector2.new(1, 0.5),
-                Position = UDim2.new(1, -30, 0.5, 0),
-                Size = UDim2.fromOffset(24, 16),
-                BorderSizePixel = 0,
-                ZIndex = 3,
-            }, field), { BackgroundColor3 = "Accent" })
-            Corner(countBadge, 5)
-            countText = Themed(Text(countBadge, {
-                TextSize = 10,
-                TextXAlignment = Enum.TextXAlignment.Center,
-                Size = UDim2.fromScale(1, 1),
-                ZIndex = 4,
-            }), { TextColor3 = onAccent })
-        end
-        if countBadge then
-            countBadge.Visible = hidden > 0
-            countText.Text = "+" .. hidden
         end
     end
 
@@ -140,10 +112,18 @@ function Container:AddDropdown(idx, info)
         open = true
         local list = entries()
         local searchable = info.Searchable == true or #list > DROPDOWN_SEARCH_AFTER
-        local searchHeight = searchable and 36 or 0
+        local searchHeight = searchable and 38 or 0
+        -- As wide as its longest name, so none is cut off, and never narrower than the field.
+        local longest = 0
+        for _, entry in ipairs(list) do longest = math.max(longest, #entry.Label) end
         local width = field.AbsoluteSize.X / W.Scale.Scale
+        for _, entry in ipairs(list) do
+            if #entry.Label > longest - 3 then width = math.max(width, math.min(320, textWidth(entry.Label, 13, Enum.Font.GothamMedium) * 1.05 + 62)) end
+        end
+        width = math.ceil(width)
+        local footHeight = Dropdown.Multi and #list > 1 and DROPDOWN_FOOT or 0
         local listHeight = math.min(#list, DROPDOWN_MAX_VISIBLE) * DROPDOWN_ITEM_HEIGHT
-        local height = 10 + searchHeight + math.max(listHeight, DROPDOWN_ITEM_HEIGHT)
+        local height = 12 + searchHeight + math.max(listHeight, DROPDOWN_ITEM_HEIGHT) + footHeight
 
         local panel = New("Frame", {
             Name = "DropdownDrawer",
@@ -151,21 +131,23 @@ function Container:AddDropdown(idx, info)
             ClipsDescendants = true,
             ZIndex = 1,
         }, nil)
-        PopupMaterial(panel, 10, 40)
+        PopupMaterial(panel, 12, 40)
         W:PlacePopup(panel, field, 6, height)
 
         local search
         if searchable then
-            local well = New("Frame", {
-                Position = UDim2.fromOffset(6, 6),
-                Size = UDim2.new(1, -12, 0, 28),
-                ZIndex = 2,
-            }, panel)
-            FieldMaterial(well, 8)
+            local glass = Symbol(panel, "search", nil, 15, 3)
+            if glass then
+                glass.Position = UDim2.fromOffset(21, 22)
+                Themed(glass, { ImageColor3 = "TextMuted" })
+            end
+            Themed(New("Frame", {
+                Position = UDim2.fromOffset(10, searchHeight + 1), Size = UDim2.new(1, -20, 0, 1), BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 3,
+            }, panel), { BackgroundColor3 = "Rim" })
             search = Themed(New("TextBox", {
                 BackgroundTransparency = 1,
-                Position = UDim2.fromOffset(10, 0),
-                Size = UDim2.new(1, -20, 1, 0),
+                Position = UDim2.fromOffset(36, 4),
+                Size = UDim2.new(1, -46, 0, searchHeight - 2),
                 Text = "",
                 PlaceholderText = "Search",
                 FontFace = FONT_MEDIUM,
@@ -173,14 +155,14 @@ function Container:AddDropdown(idx, info)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 ClearTextOnFocus = false,
                 ZIndex = 3,
-            }, well), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted" })
+            }, panel), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted" })
         end
 
         local scroller = New("ScrollingFrame", {
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            Position = UDim2.fromOffset(0, 5 + searchHeight),
-            Size = UDim2.new(1, 0, 1, -(10 + searchHeight)),
+            Position = UDim2.fromOffset(0, 6 + searchHeight),
+            Size = UDim2.new(1, 0, 1, -(12 + searchHeight + footHeight)),
             CanvasSize = UDim2.new(),
             ScrollBarThickness = 2,
             ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -199,9 +181,9 @@ function Container:AddDropdown(idx, info)
         local lens = LiquidMover(lensTrack, lensBody, Springs.ListLens)
 
         -- Rows are built only as they scroll into view, plus a couple either side. Opening a long list used
-        -- to build every row at once (a multi-select row is ~18 instances) and each search keystroke rebuilt
+        -- to build every row at once and each search keystroke rebuilt
         -- them all, a visible hitch on a slow device; the rows on screen come out exactly the same.
-        local VIEW_HEIGHT = height - (10 + searchHeight)
+        local VIEW_HEIGHT = height - (12 + searchHeight + footHeight)
         local rows, shown, built, reveals = {}, {}, {}, {}
         remark = function()
             for _, reveal in pairs(reveals) do reveal() end
@@ -230,69 +212,44 @@ function Container:AddDropdown(idx, info)
                 ZIndex = 4,
             })
 
-            -- A chosen row carries a bar of accent on its left, the same mark a card title has.
-            local mark
+            -- What a picked row lies on, and its check, built the first time it is picked.
+            local plate, rim, check
             local function buildMark()
-                mark = New("Frame", {
-                    Name = "Mark",
-                    AnchorPoint = Vector2.new(0, 0.5),
-                    Position = UDim2.new(0, 2, 0.5, 0),
-                    Size = UDim2.fromOffset(3, 14),
-                    BackgroundColor3 = Glass.Accent,
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    ZIndex = 4,
+                plate = New("Frame", {
+                    Name = "Plate", Position = UDim2.fromOffset(0, 1), Size = UDim2.new(1, 0, 1, -2), BackgroundColor3 = Glass.LensTint,
+                    BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2,
                 }, item)
-                Corner(mark, 2)
-            end
-            local draw
-            if Dropdown.Multi then
-                local box = New("Frame", {
-                    AnchorPoint = Vector2.new(1, 0.5),
-                    Position = UDim2.new(1, -8, 0.5, 0),
-                    Size = UDim2.fromOffset(16, 16),
-                    ZIndex = 4,
-                }, item)
-                FieldMaterial(box, 5)
-                local fill = New("Frame", {
-                    Size = UDim2.fromScale(1, 1),
-                    BackgroundColor3 = Glass.Accent,
-                    BorderSizePixel = 0,
-                    ZIndex = 5,
-                }, box)
-                Corner(fill, 5)
-                local _, check = CheckGlyph(box, 6)
-                draw = function(on, snap)
-                    if snap then
-                        fill.BackgroundTransparency = on and 0 or 1
-                    else
-                        Tween(fill, Motion.Hover, { BackgroundTransparency = on and 0 or 1 })
-                    end
-                    check(on, snap)
-                end
+                Corner(plate, 8)
+                rim = New("UIStroke", { Color = Glass.Rim, Thickness = 1, Transparency = 1 }, plate)
+                check = Symbol(item, "check", nil, 16, 4) or New("Frame", { Size = UDim2.fromOffset(6, 6), AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0 }, item)
+                check.Position = UDim2.new(1, -16, 0.5, 0)
+                check[check:IsA("ImageLabel") and "ImageColor3" or "BackgroundColor3"] = Glass.Accent
             end
             local chosen
             local function reveal(snap)
                 local on = isSelected(entry.Key)
                 if on == chosen then return end
                 chosen = on
-                local clear, color = on and 0 or 1, on and Glass.TextPrimary or Glass.TextSecondary
-                if on and not mark then buildMark() end
-                if snap then
-                    if mark then mark.BackgroundTransparency = clear end
-                    itemLabel.TextColor3 = color
-                else
-                    if mark then Tween(mark, Motion.Hover, { BackgroundTransparency = clear }) end
-                    Tween(itemLabel, Motion.Hover, { TextColor3 = color })
+                local color = on and Glass.TextPrimary or Glass.TextSecondary
+                if on and not plate then buildMark() end
+                if plate then
+                    check.Visible = on
+                    if snap then
+                        plate.BackgroundTransparency, rim.Transparency = on and 0.86 or 1, on and 0.6 or 1
+                    else
+                        Tween(plate, Motion.Hover, { BackgroundTransparency = on and 0.86 or 1 })
+                        Tween(rim, Motion.Hover, { Transparency = on and 0.6 or 1 })
+                    end
                 end
-                if draw then draw(on, snap) end
+                if snap then itemLabel.TextColor3 = color else Tween(itemLabel, Motion.Hover, { TextColor3 = color }) end
             end
             reveal(true)
             reveals[index] = reveal
 
             item.MouseEnter:Connect(function()
-                lensTrack.Visible = true
                 lens:SetTarget(rowY)
+                if not lensTrack.Visible then lens:Snap() end
+                lensTrack.Visible = true
                 if not isSelected(entry.Key) then
                     Tween(itemLabel, Motion.Hover, { TextColor3 = Glass.TextPrimary })
                 end
@@ -343,11 +300,6 @@ function Container:AddDropdown(idx, info)
             for _, entry in ipairs(list) do
                 if not needle or entry.Label:lower():find(needle, 1, true) then
                     table.insert(shown, entry)
-                    if isSelected(entry.Key) and not lensTrack.Visible then
-                        lensTrack.Visible = true
-                        lens:SetTarget((#shown - 1) * DROPDOWN_ITEM_HEIGHT)
-                        lens:Snap()
-                    end
                 end
             end
             scroller.CanvasSize = UDim2.fromOffset(0, #shown * DROPDOWN_ITEM_HEIGHT)
@@ -360,6 +312,27 @@ function Container:AddDropdown(idx, info)
                 lensTrack.Visible = false
                 build(search.Text)
             end)
+        end
+
+        if footHeight > 0 then
+            local function link(text, side, act)
+                local button = Themed(New("TextButton", {
+                    Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 1, FontFace = FONT_BOLD, TextSize = 13,
+                    TextXAlignment = side == 0 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right,
+                    AnchorPoint = Vector2.new(side, 1), Position = UDim2.new(side, 16 - 32 * side, 1, -4), Size = UDim2.new(0.5, -16, 0, footHeight - 4), ZIndex = 4,
+                }, panel), { TextColor3 = "Accent" })
+                button.MouseButton1Click:Connect(act)
+            end
+            -- Only what the search shows, so a filtered list picks just that.
+            local function set(on)
+                local changed = false
+                for _, entry in ipairs(shown) do
+                    if isSelected(entry.Key) ~= on then Dropdown.Value[entry.Key], changed = on or nil, true end
+                end
+                if changed then fire() end
+            end
+            link("Pick all", 0, function() set(true) end)
+            link("Clear", 1, function() set(false) end)
         end
 
         Tween(fieldStroke, Motion.Hover, { Transparency = 0.35 })
@@ -411,6 +384,7 @@ function Container:AddDropdown(idx, info)
             Dropdown.Value = nil
         end
         if open then W:ClosePopup() end
+        if refit then refit() end
         refreshDisplay()
     end
 
@@ -428,6 +402,7 @@ function Container:AddDropdown(idx, info)
     function Dropdown:SetText(text)
         Dropdown.Text = text
         if label then label.Text = text end
+        if refit then refit() end
     end
 
     function Dropdown:SetDisabled(disabled)
@@ -515,14 +490,29 @@ function Container:AddDropdown(idx, info)
             W:HideTooltip(field)
         end)
 
+        -- Wide enough for the longest thing it may have to say.
+        local function need()
+            local length, long = 0, "Nothing yet"
+            for _, entry in ipairs(entries()) do
+                if #entry.Label > length then length, long = #entry.Label, entry.Label end
+            end
+            if Dropdown.Multi then long = "10 picked" end
+            return textWidth(long, 13, Enum.Font.GothamMedium) * 1.05 + 46
+        end
+        if titled then
+            local fit = FieldRow(parent, holder, label, field, 32, need)
+            refit = function()
+                fieldWidth = fit() or fieldWidth
+                refreshDisplay()
+            end
+        end
         if Dropdown.Multi then
             parent.Host:Track(field, function(width)
-                fieldWidth = width
+                fieldWidth = width / W.Scale.Scale
                 return refreshDisplay
             end)
-        else
-            refreshDisplay()
         end
+        refreshDisplay()
         Themed(display, { TextColor3 = function()
             return display.Text == (info.Placeholder or "Select...") and Glass.TextMuted or Glass.TextPrimary
         end })

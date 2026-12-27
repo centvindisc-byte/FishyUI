@@ -305,10 +305,8 @@ BuildTabs = function(W)
         tab.Entry.Size = UDim2.fromOffset(CHIP_WIDTH, L.TabHeight)
         tab.Entry.Position = UDim2.fromOffset(start.X + CHIP_WIDTH / 2, start.Y)
 
-        if not tab.EntryScale then
-            tab.EntryScale = New("UIScale", { Scale = 1 }, tab.Entry)
-            tab.LiftShadow = GlassShadow(tab.Entry, 14, 1, 8)
-        end
+        tab.EntryScale = tab.EntryScale or New("UIScale", { Scale = 1 }, tab.Entry)
+        tab.LiftShadow = tab.LiftShadow or GlassShadow(tab.Entry, 14, 1, 8)
         Tween(tab.EntryScale, Motion.Pop, { Scale = L.LiftScale })
         Tween(tab.LiftShadow, Motion.Pop, { ImageTransparency = 0.35 })
         tab.LiftRim = tab.LiftRim or Themed(New("UIStroke", {
@@ -316,7 +314,9 @@ BuildTabs = function(W)
         }, tab.Button), { Color = "Rim" })
         Tween(tab.LiftRim, Motion.Pop, { Transparency = 0.35 })
         Tween(tab.Label, Motion.Hover, { TextColor3 = Glass.TextPrimary })
-        Tween(tab.Button, Motion.Pop, { BackgroundTransparency = 0.84 })
+        -- Solid while it is carried, or the names it passes over show through its own.
+        tab.Button.BackgroundColor3 = glassAt(0.3)
+        Tween(tab.Button, Motion.Press, { BackgroundTransparency = 0.04 })
         Indicator:SetPressed(false)
         Sidebar.ScrollingEnabled = false
         if Window.ActiveTab ~= tab then showDropSlot(true) end
@@ -383,7 +383,9 @@ BuildTabs = function(W)
             tab.Entry.Position = UDim2.new(0.5, 0, 0, tab.SlotY)
             Tween(tab.EntryScale, Motion.Drop, { Scale = 1 })
             Tween(tab.LiftShadow, Motion.Settle, { ImageTransparency = 1 })
-            Tween(tab.Button, Motion.Settle, { BackgroundTransparency = 1 })
+            Tween(tab.Button, Motion.Settle, { BackgroundTransparency = 1 }).Completed:Connect(function()
+                if not (TabDrag and TabDrag.tab == tab) then tab.Button.BackgroundColor3 = Glass.LensTint end
+            end)
             Tween(tab.LiftRim, Motion.Settle, { Transparency = 1 })
             showDropSlot(false)
             Sidebar.ScrollingEnabled = true
@@ -689,18 +691,29 @@ BuildTabs = function(W)
             Tab:Show()
         end)
 
-        -- Press and pull past DragSlop to pick the tab up; a press that doesn't travel is a plain click.
+        -- Hold, then pull past DragSlop, to pick the tab up. It swells a little when it is ready to go.
         Button.InputBegan:Connect(function(input)
             if not isPointer(input) or TabDrag then return end
             Tab.SuppressClick = false
             local start = input.Position
-            local lifted = false
+            local lifted, held = false, false
             local moveConnection, endConnection
+            local ready = task.delay(L.DragHold, function()
+                held = true
+                if TabDrag or Library.Unloaded then return end
+                Tab.EntryScale = Tab.EntryScale or New("UIScale", { Scale = 1 }, Tab.Entry)
+                Tween(Tab.EntryScale, Motion.Hover, { Scale = 1.03 })
+            end)
             moveConnection = UserInputService.InputChanged:Connect(function(changed)
                 if not isMove(changed) then return end
                 local delta = changed.Position - start
                 if not lifted then
                     if delta.Magnitude < L.DragSlop or TabDrag then return end
+                    if not held then
+                        pcall(task.cancel, ready)
+                        moveConnection:Disconnect()
+                        return
+                    end
                     lifted = true
                     Tab.SuppressClick = true
                     beginTabDrag(Tab)
@@ -708,10 +721,11 @@ BuildTabs = function(W)
                 moveTabDrag(delta.X / Scale.Scale, delta.Y / Scale.Scale)
             end)
             endConnection = input.Changed:Connect(function()
-                if input.UserInputState ~= Enum.UserInputState.End then return end
+                if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
+                pcall(task.cancel, ready)
                 moveConnection:Disconnect()
                 endConnection:Disconnect()
-                if lifted then endTabDrag() end
+                if lifted then endTabDrag() elseif held and Tab.EntryScale then Tween(Tab.EntryScale, Motion.Hover, { Scale = 1 }) end
             end)
         end)
 

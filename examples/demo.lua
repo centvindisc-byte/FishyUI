@@ -9,7 +9,7 @@
 --   loadstring(game:HttpGet("https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/examples/demo.lua"))()
 --
 -- Things worth trying that no line of this file can show you:
---   · press and pull a sidebar tab to carry it anywhere, then let go to snap it back
+--   · hold a sidebar tab for a moment, then pull to carry it anywhere, then let go to snap it back
 --   · minimise it and drag the pill along the edges and around the corners, or pull it off to let it float
 --   · the palette button top-right: tap any part of the menu and paint it
 -------------------------------------------------------------------------------------------------------
@@ -318,7 +318,7 @@ About:UpdateWarningBox({
 })
 
 local FeatureBox = About:AddLeftGroupbox("Try these")
-FeatureBox:AddLabel("Magnetic tabs — press a sidebar tab and pull. It lifts out, the others part to leave a gap, and it flies back when you let go.", true)
+FeatureBox:AddLabel("Magnetic tabs — hold a sidebar tab, then pull. It lifts out, the others part to leave a gap, and it flies back when you let go.", true)
 FeatureBox:AddDivider()
 FeatureBox:AddLabel("Pill: minimise the window and it pours into a pill on the edge of the screen. Slide it along the edges and around the corners, or pull it off to let it float. Shoving the window off a side does the same.", true)
 

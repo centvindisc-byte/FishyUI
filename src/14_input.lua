@@ -20,7 +20,7 @@ function Container:AddInput(idx, info)
     local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
     local text0 = Input.Value -- what the box holds; the same as Value except while something is being typed
 
-    local holder, label, counter, field, box -- the view, once it is built
+    local holder, label, counter, field, box, refit -- the view, once it is built
     local sanitizing = false
 
     local function updateCounter()
@@ -124,7 +124,7 @@ function Container:AddInput(idx, info)
                     -- Typing several rejected characters quickly starts overlapping shakes; without the
                     -- token whichever step lands last wins and the field can be left parked off-centre.
                     if token ~= shakeToken then return end
-                    field.Position = UDim2.new(0, offset, 1, 0)
+                    field.Position = UDim2.new(field.AnchorPoint.X, offset, 1, 0)
                 end)
             end
         end
@@ -172,6 +172,11 @@ function Container:AddInput(idx, info)
             box.TextEditable = false
             box.TextTransparency = 0.5
         end
+        if titled and not Input.MaxLength then
+            refit = FieldRow(self, holder, label, field, 32, function()
+                return math.max(110, textWidth(info.Placeholder or "", 13, Enum.Font.GothamMedium) + 28)
+            end)
+        end
         holder.Parent = self.Frame
     end)
 
@@ -194,6 +199,7 @@ function Container:AddInput(idx, info)
     function Input:SetText(text)
         Input.Text = text
         if label then label.Text = text end
+        if refit then refit() end
     end
 
     function Input:SetDisabled(disabled)

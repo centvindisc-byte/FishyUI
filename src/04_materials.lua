@@ -77,6 +77,32 @@ local function Specular(parent, inset, transparency, zIndex)
     return line
 end
 
+-- 0 on a dark theme, 1 on a pale one like Frost, whose wells and cards have to be lighter than its pane
+-- instead of darker.
+local function paleness()
+    local c = Glass.PaneMid
+    return math.clamp((c.R * 0.3 + c.G * 0.6 + c.B * 0.1 - 0.35) / 0.3, 0, 1)
+end
+
+-- Solid glass, for lists and for what floats over the game on its own (the pill, the keybind list,
+-- notifications), where words must not show through words: the window's colors with the light a see-through pane would have let in. `t` runs from its top to its bottom.
+local function glassAt(t)
+    local tint, dark = Glass.LensTint, 1 - paleness()
+    local haze = Color3.new(tint.R * 0.54, tint.G * 0.56, tint.B * 0.76)
+    local top, mid = Glass.PaneTop:Lerp(haze, 0.42 * dark), Glass.PaneMid:Lerp(haze, 0.3 * dark)
+    local low = Glass.PaneBottom:Lerp(haze, 0.2 * dark):Lerp(Glass.AccentDeep, 0.08)
+    if t < 0.5 then return top:Lerp(mid, t * 2) end
+    return mid:Lerp(low, t * 2 - 1)
+end
+local function solidGlass()
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0, glassAt(0)),
+        ColorSequenceKeypoint.new(0.5, glassAt(0.5)),
+        ColorSequenceKeypoint.new(1, glassAt(1)),
+    })
+end
+local SOLID_RIM = 0.38
+
 -- Window-grade glass: theme-tinted body lit from the top-left, rim, top-edge specular and lensed edge.
 -- The window, bubble, popups and notifications all use it so they read as one material.
 local function PaneMaterial(frame, radius, edgeZ, isWindow)
@@ -86,11 +112,8 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
     local corner = Corner(frame, radius)
     Themed(New("UIGradient", {
         Rotation = 115,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.05),
-            NumberSequenceKeypoint.new(1, if isWindow then 0.08 else 0.2),
-        }),
-    }, frame), isWindow and paintBinding("Window", 115, windowGradientColor) or paintBinding("Popups", 115, paneGradientColor))
+        Transparency = isWindow and NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 0.08) }) or NumberSequence.new(0),
+    }, frame), isWindow and paintBinding("Window", 115, windowGradientColor) or paintBinding("Popups", 90, solidGlass))
 
     local border = Themed(Shape.Border(frame), { Color = "Rim", Transparency = "BorderTransparency" })
     New("UIGradient", {
@@ -105,13 +128,6 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
     local specular = Specular(frame, radius * 4, 0.35, edgeZ - 1)
     local edge = GlassEdge(frame, radius, "EdgeTransparency", edgeZ)
     return { Corner = corner, Border = border, Specular = specular, Edge = edge }
-end
-
--- 0 on a dark theme, 1 on a pale one like Frost, whose wells and cards have to be lighter than its pane
--- instead of darker.
-local function paleness()
-    local c = Glass.PaneMid
-    return math.clamp((c.R * 0.3 + c.G * 0.6 + c.B * 0.1 - 0.35) / 0.3, 0, 1)
 end
 
 local function cardTransparency() return 1 - Glass.CardFill end
@@ -133,25 +149,6 @@ local function PopupMaterial(frame, radius, edgeZ)
     Themed(frame, { BackgroundTransparency = "PopupClear" })
     return pane
 end
-
--- Solid glass, for what floats over the game on its own (the pill, the keybind list, notifications): the
--- window's colors with the light a see-through pane would have let in. `t` runs from its top to its bottom.
-local function glassAt(t)
-    local tint, dark = Glass.LensTint, 1 - paleness()
-    local haze = Color3.new(tint.R * 0.54, tint.G * 0.56, tint.B * 0.76)
-    local top, mid = Glass.PaneTop:Lerp(haze, 0.42 * dark), Glass.PaneMid:Lerp(haze, 0.3 * dark)
-    local low = Glass.PaneBottom:Lerp(haze, 0.2 * dark):Lerp(Glass.AccentDeep, 0.08)
-    if t < 0.5 then return top:Lerp(mid, t * 2) end
-    return mid:Lerp(low, t * 2 - 1)
-end
-local function solidGlass()
-    return ColorSequence.new({
-        ColorSequenceKeypoint.new(0, glassAt(0)),
-        ColorSequenceKeypoint.new(0.5, glassAt(0.5)),
-        ColorSequenceKeypoint.new(1, glassAt(1)),
-    })
-end
-local SOLID_RIM = 0.38
 
 -- Joins: the hollow curves where a piece of solid glass meets the edge of the screen it is stuck to. Each is
 -- a square window onto a ring: the ring's hole is the curve, the ring itself is the glass.

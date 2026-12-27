@@ -57,7 +57,7 @@ local function play(sources, part)
 		end
 		error(`nothing on screen says "{want}"`)
 	end
-	local function drag(u, dx, dy, n) local x, y = middle(u) C.move(x, y) C.step() C.down(x, y) C.step() for i = 1, n do C.move(x + dx * i / n, y + dy * i / n) C.step() end end
+	local function drag(u, dx, dy, n, hold) local x, y = middle(u) C.move(x, y) C.step() C.down(x, y) C.step() if hold then settle(hold) end for i = 1, n do C.move(x + dx * i / n, y + dy * i / n) C.step() end end
 
 	if part == "load" then
 		click(text("Combat")) after("open Combat", 0, 0.05, 0.1, 0.2, 0.4, 1, 2)
@@ -128,7 +128,7 @@ local function play(sources, part)
 		Toggles.Main1Auto:SetValue(false) Options.Main1Range:SetValue(90)
 		local x, y = middle(Library.Window.Bubble) C.move(x, y) after("bubble hovered", 0.1, 0.6) C.leave() after("bubble left", 0.1, 0.6)
 		click(Library.Window.Bubble) after("restore", 0.1, 0.4, 0.6, 2) settle(6) shot("restored")
-		drag(text("Combat"), 60, -80, 20) after("tab carried", 0, 0.3) C.up() after("tab dropped", 0.1, 0.4, 2)
+		drag(text("Combat"), 60, -80, 20, 0.3) after("tab carried", 0, 0.3) C.up() after("tab dropped", 0.1, 0.4, 2)
 		C.leave() settle(6)
 		drag(text("Speed Hub"), -900, 0, 10) C.up() after("rail", 0.1, 0.4, 2)
 		local rail = Library.ScreenGui:FindFirstChild("EdgeRail") or Library.Window.Bubble

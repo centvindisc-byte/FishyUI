@@ -492,13 +492,6 @@ if name == Looks.DEFAULT_NAME then return Glass end
 local entry = Looks.Find(name)
 return entry and (Looks.Resolve(entry.look)) or nil
 end })
-local function paneGradientColor()
-return ColorSequence.new({
-ColorSequenceKeypoint.new(0.0, Glass.PaneTop),
-ColorSequenceKeypoint.new(0.5, Glass.PaneMid),
-ColorSequenceKeypoint.new(1.0, Glass.PaneBottom),
-})
-end
 local function onAccent()
 local accent = Glass.Accent
 local pale = 0.3 * accent.R + 0.59 * accent.G + 0.11 * accent.B > 0.55
@@ -578,7 +571,8 @@ DrawerPadTop = 2,
 DrawerPadBottom = 6,
 BeadWidth = 4,
 BeadHeight = 14,
-DragSlop = 8, -- a press that moves this far picks a tab up; less than this is a click
+DragHold = 0.22, -- a tab held this long can be picked up; pulled any sooner it stays, so a hasty click never moves it
+DragSlop = 8, -- how far a held tab has to be pulled
 LiftScale = 1.05,
 MagnetRange = 44, -- within this distance of its gap, in any direction, a carried tab is pulled in
 PageHeaderHeight = 60,
@@ -586,7 +580,7 @@ PagePadding = 14,
 ColumnGap = 12,
 CardPadding = 12,
 CardRadius = 12,
-ElementGap = 10,
+ElementGap = 8,
 WindowEdgeMagnet = 72, -- the same for the window
 WindowMargin = 12,
 TapSlop = 6,
@@ -1099,46 +1093,9 @@ NumberSequenceKeypoint.new(1, 1),
 }, line)
 return line
 end
-local function PaneMaterial(frame, radius, edgeZ, isWindow)
-frame.BackgroundColor3 = Color3.new(1, 1, 1)
-frame.BorderSizePixel = 0
-Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PaneTransparency" })
-local corner = Corner(frame, radius)
-Themed(New("UIGradient", {
-Rotation = 115,
-Transparency = NumberSequence.new({
-NumberSequenceKeypoint.new(0, 0.05),
-NumberSequenceKeypoint.new(1, if isWindow then 0.08 else 0.2),
-}),
-}, frame), isWindow and paintBinding("Window", 115, windowGradientColor) or paintBinding("Popups", 115, paneGradientColor))
-local border = Themed(Shape.Border(frame), { Color = "Rim", Transparency = "BorderTransparency" })
-New("UIGradient", {
-Rotation = 110,
-Transparency = NumberSequence.new({
-NumberSequenceKeypoint.new(0.00, 0),
-NumberSequenceKeypoint.new(0.45, 0.72),
-NumberSequenceKeypoint.new(1.00, 0.4),
-}),
-}, border)
-local specular = Specular(frame, radius * 4, 0.35, edgeZ - 1)
-local edge = GlassEdge(frame, radius, "EdgeTransparency", edgeZ)
-return { Corner = corner, Border = border, Specular = specular, Edge = edge }
-end
 local function paleness()
 local c = Glass.PaneMid
 return math.clamp((c.R * 0.3 + c.G * 0.6 + c.B * 0.1 - 0.35) / 0.3, 0, 1)
-end
-local function cardTransparency() return 1 - Glass.CardFill end
-local function cardRim() return 0.68 + Glass.BorderTransparency * 0.3 end
-local function plateColor(part)
-return function() return Looks.Painted[part] and Color3.new(1, 1, 1) or Glass.Deep end
-end
-local function trackTransparency() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end
-local function trackRim() return Glass.Rim:Lerp(Glass.LensTint, paleness()) end
-local function PopupMaterial(frame, radius, edgeZ)
-local pane = PaneMaterial(frame, radius, edgeZ)
-Themed(frame, { BackgroundTransparency = "PopupClear" })
-return pane
 end
 local function glassAt(t)
 local tint, dark = Glass.LensTint, 1 - paleness()
@@ -1156,6 +1113,40 @@ ColorSequenceKeypoint.new(1, glassAt(1)),
 })
 end
 local SOLID_RIM = 0.38
+local function PaneMaterial(frame, radius, edgeZ, isWindow)
+frame.BackgroundColor3 = Color3.new(1, 1, 1)
+frame.BorderSizePixel = 0
+Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PaneTransparency" })
+local corner = Corner(frame, radius)
+Themed(New("UIGradient", {
+Rotation = 115,
+Transparency = isWindow and NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 0.08) }) or NumberSequence.new(0),
+}, frame), isWindow and paintBinding("Window", 115, windowGradientColor) or paintBinding("Popups", 90, solidGlass))
+local border = Themed(Shape.Border(frame), { Color = "Rim", Transparency = "BorderTransparency" })
+New("UIGradient", {
+Rotation = 110,
+Transparency = NumberSequence.new({
+NumberSequenceKeypoint.new(0.00, 0),
+NumberSequenceKeypoint.new(0.45, 0.72),
+NumberSequenceKeypoint.new(1.00, 0.4),
+}),
+}, border)
+local specular = Specular(frame, radius * 4, 0.35, edgeZ - 1)
+local edge = GlassEdge(frame, radius, "EdgeTransparency", edgeZ)
+return { Corner = corner, Border = border, Specular = specular, Edge = edge }
+end
+local function cardTransparency() return 1 - Glass.CardFill end
+local function cardRim() return 0.68 + Glass.BorderTransparency * 0.3 end
+local function plateColor(part)
+return function() return Looks.Painted[part] and Color3.new(1, 1, 1) or Glass.Deep end
+end
+local function trackTransparency() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end
+local function trackRim() return Glass.Rim:Lerp(Glass.LensTint, paleness()) end
+local function PopupMaterial(frame, radius, edgeZ)
+local pane = PaneMaterial(frame, radius, edgeZ)
+Themed(frame, { BackgroundTransparency = "PopupClear" })
+return pane
+end
 local SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT = 1, 2, 3, 4
 local function EdgeJoin(parent, zIndex)
 local join = { t = -1 }
@@ -2285,7 +2276,7 @@ end
 end
 
 -- ===== 10_containers.lua =====
-local Elements, Host, newHost, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, attachAccessories, newGroupbox, newTabbox
+local Elements, Host, newHost, FieldRow, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, attachAccessories, newGroupbox, newTabbox
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 Elements = {}
 Host = {}
@@ -2397,6 +2388,26 @@ if text and text ~= "" then W:ShowTooltip(target, text) end
 end)
 target.MouseLeave:Connect(function() W:HideTooltip(target) end)
 end
+function FieldRow(container, holder, label, field, height, need)
+local W, width = container.W, 0
+local function fit()
+if width == 0 then return end
+local name, room = textWidth(label.Text, 13, Enum.Font.GothamMedium) * 1.04 + 12, width
+local wants = need()
+local beside = name + wants <= room
+local wide = math.floor(beside and math.min(room - name, math.max(wants, room * 0.52)) or room)
+holder.Size = UDim2.new(1, 0, 0, beside and height or height + 22)
+label.Size = beside and UDim2.new(1, -wide - 8, 1, 0) or UDim2.new(1, 0, 0, 18)
+field.AnchorPoint, field.Position = Vector2.new(1, 1), UDim2.fromScale(1, 1)
+field.Size = UDim2.new(0, wide, 0, height)
+return wide
+end
+container.Host:Track(holder, function(now)
+width = now / W.Scale.Scale
+return fit
+end)
+return fit
+end
 function AccessoryRow(container, height, order)
 local row = New("Frame", {
 Name = "Row",
@@ -2470,19 +2481,21 @@ BackgroundTransparency = 1,
 Size = UDim2.new(1, 0, 0, 20),
 LayoutOrder = 1,
 }, parent)
-local image = resolveIcon(icon)
+local own = resolveIcon(icon)
+local spot = not own and sheetIcon(icon, title)
 local textX = 14
-if image then
-Themed(New("ImageLabel", {
+if own or spot then
+local image = Themed(New("ImageLabel", {
 AnchorPoint = Vector2.new(0, 0.5),
 Position = UDim2.new(0, 0, 0.5, 0),
-Size = UDim2.fromOffset(14, 14),
+Size = UDim2.fromOffset(16, 16),
 BackgroundTransparency = 1,
-Image = image,
+Image = own or sheet(),
 ScaleType = Enum.ScaleType.Fit,
 ZIndex = 3,
 }, header), { ImageColor3 = "Accent" })
-textX = 22
+if spot then image.ImageRectOffset, image.ImageRectSize = spot, Vector2.new(ICON_CELL, ICON_CELL) end
+textX = 24
 else
 local bead = Themed(New("Frame", {
 AnchorPoint = Vector2.new(0, 0.5),
@@ -2495,25 +2508,11 @@ Corner(bead, 2)
 end
 local label = Themed(Text(header, {
 Text = title,
-TextSize = 13,
+TextSize = 14,
 Position = UDim2.fromOffset(textX, 0),
 Size = UDim2.new(1, -textX, 1, 0),
 ZIndex = 3,
 }), { TextColor3 = "TextPrimary" })
-local leak = Themed(New("Frame", {
-Name = "LightLeak",
-BackgroundTransparency = 0.35,
-BorderSizePixel = 0,
-Size = UDim2.new(1, 0, 0, 1),
-LayoutOrder = 2,
-}, parent), { BackgroundColor3 = "Accent" })
-New("UIGradient", {
-Transparency = NumberSequence.new({
-NumberSequenceKeypoint.new(0, 0),
-NumberSequenceKeypoint.new(0.45, 0.75),
-NumberSequenceKeypoint.new(1, 1),
-}),
-}, leak)
 return header, label
 end
 local function newCard(column, name, order)
@@ -3335,7 +3334,7 @@ end, true)
 end
 Shape.Bind(holder, function()
 thick = sliderHeight()
-holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 24 + thick)
+holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 26 + thick)
 if tube.Size.Y.Offset == thick then return end
 tube.Size = UDim2.new(1, tube.Size.X.Offset, 0, thick)
 draw()
@@ -3493,7 +3492,8 @@ end
 
 -- ===== 13_dropdown.lua =====
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
-local DROPDOWN_ITEM_HEIGHT = 28
+local DROPDOWN_ITEM_HEIGHT = 32
+local DROPDOWN_FOOT = 34
 local DROPDOWN_MAX_VISIBLE = 7
 local DROPDOWN_SEARCH_AFTER = 8
 function Container:AddDropdown(idx, info)
@@ -3555,47 +3555,19 @@ local value = Dropdown.Value
 if value == nil or not table.find(Dropdown.Values, value) then return {} end
 return { tostring(value) }
 end
-local holder, label, field, fieldStroke, display, chevron
-local countBadge, countText -- built the first time not every name fits
+local holder, label, field, fieldStroke, display, chevron, refit
 local fieldWidth = 0
 local function refreshDisplay()
 if not display then return end
-local names, hidden = selectedLabels(), 0
+local names = selectedLabels()
 if #names == 0 then
 display.Text = info.Placeholder or "Select..."
 display.TextColor3 = Glass.TextMuted
 else
-local room = fieldWidth / W.Scale.Scale - 74
-local text, fitted = names[1], 1
-while fitted < #names do
-local longer = text .. ", " .. names[fitted + 1]
-if textWidth(longer, 13, Enum.Font.GothamMedium) > room then break end
-text, fitted = longer, fitted + 1
-end
+local text = table.concat(names, ", ")
+if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth - 46 then text = #names .. " picked" end
 display.Text = text
 display.TextColor3 = Glass.TextPrimary
-hidden = #names - fitted
-end
-if hidden > 0 and not countBadge then
-countBadge = Themed(New("Frame", {
-Name = "Count",
-AnchorPoint = Vector2.new(1, 0.5),
-Position = UDim2.new(1, -30, 0.5, 0),
-Size = UDim2.fromOffset(24, 16),
-BorderSizePixel = 0,
-ZIndex = 3,
-}, field), { BackgroundColor3 = "Accent" })
-Corner(countBadge, 5)
-countText = Themed(Text(countBadge, {
-TextSize = 10,
-TextXAlignment = Enum.TextXAlignment.Center,
-Size = UDim2.fromScale(1, 1),
-ZIndex = 4,
-}), { TextColor3 = onAccent })
-end
-if countBadge then
-countBadge.Visible = hidden > 0
-countText.Text = "+" .. hidden
 end
 end
 local remark -- redraws the marks of an open list after its value changed
@@ -3612,30 +3584,39 @@ if open or Dropdown.Disabled then return end
 open = true
 local list = entries()
 local searchable = info.Searchable == true or #list > DROPDOWN_SEARCH_AFTER
-local searchHeight = searchable and 36 or 0
+local searchHeight = searchable and 38 or 0
+local longest = 0
+for _, entry in ipairs(list) do longest = math.max(longest, #entry.Label) end
 local width = field.AbsoluteSize.X / W.Scale.Scale
+for _, entry in ipairs(list) do
+if #entry.Label > longest - 3 then width = math.max(width, math.min(320, textWidth(entry.Label, 13, Enum.Font.GothamMedium) * 1.05 + 62)) end
+end
+width = math.ceil(width)
+local footHeight = Dropdown.Multi and #list > 1 and DROPDOWN_FOOT or 0
 local listHeight = math.min(#list, DROPDOWN_MAX_VISIBLE) * DROPDOWN_ITEM_HEIGHT
-local height = 10 + searchHeight + math.max(listHeight, DROPDOWN_ITEM_HEIGHT)
+local height = 12 + searchHeight + math.max(listHeight, DROPDOWN_ITEM_HEIGHT) + footHeight
 local panel = New("Frame", {
 Name = "DropdownDrawer",
 Size = UDim2.fromOffset(width, 0),
 ClipsDescendants = true,
 ZIndex = 1,
 }, nil)
-PopupMaterial(panel, 10, 40)
+PopupMaterial(panel, 12, 40)
 W:PlacePopup(panel, field, 6, height)
 local search
 if searchable then
-local well = New("Frame", {
-Position = UDim2.fromOffset(6, 6),
-Size = UDim2.new(1, -12, 0, 28),
-ZIndex = 2,
-}, panel)
-FieldMaterial(well, 8)
+local glass = Symbol(panel, "search", nil, 15, 3)
+if glass then
+glass.Position = UDim2.fromOffset(21, 22)
+Themed(glass, { ImageColor3 = "TextMuted" })
+end
+Themed(New("Frame", {
+Position = UDim2.fromOffset(10, searchHeight + 1), Size = UDim2.new(1, -20, 0, 1), BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 3,
+}, panel), { BackgroundColor3 = "Rim" })
 search = Themed(New("TextBox", {
 BackgroundTransparency = 1,
-Position = UDim2.fromOffset(10, 0),
-Size = UDim2.new(1, -20, 1, 0),
+Position = UDim2.fromOffset(36, 4),
+Size = UDim2.new(1, -46, 0, searchHeight - 2),
 Text = "",
 PlaceholderText = "Search",
 FontFace = FONT_MEDIUM,
@@ -3643,13 +3624,13 @@ TextSize = 13,
 TextXAlignment = Enum.TextXAlignment.Left,
 ClearTextOnFocus = false,
 ZIndex = 3,
-}, well), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted" })
+}, panel), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted" })
 end
 local scroller = New("ScrollingFrame", {
 BackgroundTransparency = 1,
 BorderSizePixel = 0,
-Position = UDim2.fromOffset(0, 5 + searchHeight),
-Size = UDim2.new(1, 0, 1, -(10 + searchHeight)),
+Position = UDim2.fromOffset(0, 6 + searchHeight),
+Size = UDim2.new(1, 0, 1, -(12 + searchHeight + footHeight)),
 CanvasSize = UDim2.new(),
 ScrollBarThickness = 2,
 ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -3665,7 +3646,7 @@ ZIndex = 2,
 }, scroller)
 local lensBody = GlassLens(lensTrack, 7, 2)
 local lens = LiquidMover(lensTrack, lensBody, Springs.ListLens)
-local VIEW_HEIGHT = height - (10 + searchHeight)
+local VIEW_HEIGHT = height - (12 + searchHeight + footHeight)
 local rows, shown, built, reveals = {}, {}, {}, {}
 remark = function()
 for _, reveal in pairs(reveals) do reveal() end
@@ -3692,67 +3673,42 @@ Size = UDim2.new(1, -40, 1, 0),
 TextColor3 = isSelected(entry.Key) and Glass.TextPrimary or Glass.TextSecondary,
 ZIndex = 4,
 })
-local mark
+local plate, rim, check
 local function buildMark()
-mark = New("Frame", {
-Name = "Mark",
-AnchorPoint = Vector2.new(0, 0.5),
-Position = UDim2.new(0, 2, 0.5, 0),
-Size = UDim2.fromOffset(3, 14),
-BackgroundColor3 = Glass.Accent,
-BackgroundTransparency = 1,
-BorderSizePixel = 0,
-ZIndex = 4,
+plate = New("Frame", {
+Name = "Plate", Position = UDim2.fromOffset(0, 1), Size = UDim2.new(1, 0, 1, -2), BackgroundColor3 = Glass.LensTint,
+BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2,
 }, item)
-Corner(mark, 2)
-end
-local draw
-if Dropdown.Multi then
-local box = New("Frame", {
-AnchorPoint = Vector2.new(1, 0.5),
-Position = UDim2.new(1, -8, 0.5, 0),
-Size = UDim2.fromOffset(16, 16),
-ZIndex = 4,
-}, item)
-FieldMaterial(box, 5)
-local fill = New("Frame", {
-Size = UDim2.fromScale(1, 1),
-BackgroundColor3 = Glass.Accent,
-BorderSizePixel = 0,
-ZIndex = 5,
-}, box)
-Corner(fill, 5)
-local _, check = CheckGlyph(box, 6)
-draw = function(on, snap)
-if snap then
-fill.BackgroundTransparency = on and 0 or 1
-else
-Tween(fill, Motion.Hover, { BackgroundTransparency = on and 0 or 1 })
-end
-check(on, snap)
-end
+Corner(plate, 8)
+rim = New("UIStroke", { Color = Glass.Rim, Thickness = 1, Transparency = 1 }, plate)
+check = Symbol(item, "check", nil, 16, 4) or New("Frame", { Size = UDim2.fromOffset(6, 6), AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0 }, item)
+check.Position = UDim2.new(1, -16, 0.5, 0)
+check[check:IsA("ImageLabel") and "ImageColor3" or "BackgroundColor3"] = Glass.Accent
 end
 local chosen
 local function reveal(snap)
 local on = isSelected(entry.Key)
 if on == chosen then return end
 chosen = on
-local clear, color = on and 0 or 1, on and Glass.TextPrimary or Glass.TextSecondary
-if on and not mark then buildMark() end
+local color = on and Glass.TextPrimary or Glass.TextSecondary
+if on and not plate then buildMark() end
+if plate then
+check.Visible = on
 if snap then
-if mark then mark.BackgroundTransparency = clear end
-itemLabel.TextColor3 = color
+plate.BackgroundTransparency, rim.Transparency = on and 0.86 or 1, on and 0.6 or 1
 else
-if mark then Tween(mark, Motion.Hover, { BackgroundTransparency = clear }) end
-Tween(itemLabel, Motion.Hover, { TextColor3 = color })
+Tween(plate, Motion.Hover, { BackgroundTransparency = on and 0.86 or 1 })
+Tween(rim, Motion.Hover, { Transparency = on and 0.6 or 1 })
 end
-if draw then draw(on, snap) end
+end
+if snap then itemLabel.TextColor3 = color else Tween(itemLabel, Motion.Hover, { TextColor3 = color }) end
 end
 reveal(true)
 reveals[index] = reveal
 item.MouseEnter:Connect(function()
-lensTrack.Visible = true
 lens:SetTarget(rowY)
+if not lensTrack.Visible then lens:Snap() end
+lensTrack.Visible = true
 if not isSelected(entry.Key) then
 Tween(itemLabel, Motion.Hover, { TextColor3 = Glass.TextPrimary })
 end
@@ -3799,11 +3755,6 @@ local needle = filter and filter ~= "" and filter:lower() or nil
 for _, entry in ipairs(list) do
 if not needle or entry.Label:lower():find(needle, 1, true) then
 table.insert(shown, entry)
-if isSelected(entry.Key) and not lensTrack.Visible then
-lensTrack.Visible = true
-lens:SetTarget((#shown - 1) * DROPDOWN_ITEM_HEIGHT)
-lens:Snap()
-end
 end
 end
 scroller.CanvasSize = UDim2.fromOffset(0, #shown * DROPDOWN_ITEM_HEIGHT)
@@ -3816,6 +3767,25 @@ search:GetPropertyChangedSignal("Text"):Connect(function()
 lensTrack.Visible = false
 build(search.Text)
 end)
+end
+if footHeight > 0 then
+local function link(text, side, act)
+local button = Themed(New("TextButton", {
+Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 1, FontFace = FONT_BOLD, TextSize = 13,
+TextXAlignment = side == 0 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right,
+AnchorPoint = Vector2.new(side, 1), Position = UDim2.new(side, 16 - 32 * side, 1, -4), Size = UDim2.new(0.5, -16, 0, footHeight - 4), ZIndex = 4,
+}, panel), { TextColor3 = "Accent" })
+button.MouseButton1Click:Connect(act)
+end
+local function set(on)
+local changed = false
+for _, entry in ipairs(shown) do
+if isSelected(entry.Key) ~= on then Dropdown.Value[entry.Key], changed = on or nil, true end
+end
+if changed then fire() end
+end
+link("Pick all", 0, function() set(true) end)
+link("Clear", 1, function() set(false) end)
 end
 Tween(fieldStroke, Motion.Hover, { Transparency = 0.35 })
 Tween(chevron, Motion.Settle, { Rotation = -90 })
@@ -3858,6 +3828,7 @@ elseif Dropdown.Value ~= nil and not valid[Dropdown.Value] then
 Dropdown.Value = nil
 end
 if open then W:ClosePopup() end
+if refit then refit() end
 refreshDisplay()
 end
 function Dropdown:GetActiveValues()
@@ -3872,6 +3843,7 @@ end
 function Dropdown:SetText(text)
 Dropdown.Text = text
 if label then label.Text = text end
+if refit then refit() end
 end
 function Dropdown:SetDisabled(disabled)
 Dropdown.Disabled = disabled
@@ -3948,14 +3920,28 @@ field.MouseLeave:Connect(function()
 if not open then Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 }) end
 W:HideTooltip(field)
 end)
-if Dropdown.Multi then
-parent.Host:Track(field, function(width)
-fieldWidth = width
-return refreshDisplay
-end)
-else
+local function need()
+local length, long = 0, "Nothing yet"
+for _, entry in ipairs(entries()) do
+if #entry.Label > length then length, long = #entry.Label, entry.Label end
+end
+if Dropdown.Multi then long = "10 picked" end
+return textWidth(long, 13, Enum.Font.GothamMedium) * 1.05 + 46
+end
+if titled then
+local fit = FieldRow(parent, holder, label, field, 32, need)
+refit = function()
+fieldWidth = fit() or fieldWidth
 refreshDisplay()
 end
+end
+if Dropdown.Multi then
+parent.Host:Track(field, function(width)
+fieldWidth = width / W.Scale.Scale
+return refreshDisplay
+end)
+end
+refreshDisplay()
 Themed(display, { TextColor3 = function()
 return display.Text == (info.Placeholder or "Select...") and Glass.TextMuted or Glass.TextPrimary
 end })
@@ -3985,7 +3971,7 @@ Changed = nil,
 })
 local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
 local text0 = Input.Value -- what the box holds; the same as Value except while something is being typed
-local holder, label, counter, field, box -- the view, once it is built
+local holder, label, counter, field, box, refit -- the view, once it is built
 local sanitizing = false
 local function updateCounter()
 if counter then counter.Text = string.format("%d/%d", #box.Text, Input.MaxLength) end
@@ -4079,7 +4065,7 @@ local token = shakeToken
 for i, offset in ipairs({ -4, 4, -3, 2, 0 }) do
 task.delay((i - 1) * 0.04, function()
 if token ~= shakeToken then return end
-field.Position = UDim2.new(0, offset, 1, 0)
+field.Position = UDim2.new(field.AnchorPoint.X, offset, 1, 0)
 end)
 end
 end
@@ -4125,6 +4111,11 @@ if Input.Disabled then
 box.TextEditable = false
 box.TextTransparency = 0.5
 end
+if titled and not Input.MaxLength then
+refit = FieldRow(self, holder, label, field, 32, function()
+return math.max(110, textWidth(info.Placeholder or "", 13, Enum.Font.GothamMedium) + 28)
+end)
+end
 holder.Parent = self.Frame
 end)
 function Input:SetValue(text)
@@ -4144,6 +4135,7 @@ end
 function Input:SetText(text)
 Input.Text = text
 if label then label.Text = text end
+if refit then refit() end
 end
 function Input:SetDisabled(disabled)
 Input.Disabled = disabled
@@ -7045,10 +7037,8 @@ TabDrag.slot = table.find(TabDrag.order, tab)
 tab.Entry.Parent = DragLayer
 tab.Entry.Size = UDim2.fromOffset(CHIP_WIDTH, L.TabHeight)
 tab.Entry.Position = UDim2.fromOffset(start.X + CHIP_WIDTH / 2, start.Y)
-if not tab.EntryScale then
-tab.EntryScale = New("UIScale", { Scale = 1 }, tab.Entry)
-tab.LiftShadow = GlassShadow(tab.Entry, 14, 1, 8)
-end
+tab.EntryScale = tab.EntryScale or New("UIScale", { Scale = 1 }, tab.Entry)
+tab.LiftShadow = tab.LiftShadow or GlassShadow(tab.Entry, 14, 1, 8)
 Tween(tab.EntryScale, Motion.Pop, { Scale = L.LiftScale })
 Tween(tab.LiftShadow, Motion.Pop, { ImageTransparency = 0.35 })
 tab.LiftRim = tab.LiftRim or Themed(New("UIStroke", {
@@ -7056,7 +7046,8 @@ ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = 1,
 }, tab.Button), { Color = "Rim" })
 Tween(tab.LiftRim, Motion.Pop, { Transparency = 0.35 })
 Tween(tab.Label, Motion.Hover, { TextColor3 = Glass.TextPrimary })
-Tween(tab.Button, Motion.Pop, { BackgroundTransparency = 0.84 })
+tab.Button.BackgroundColor3 = glassAt(0.3)
+Tween(tab.Button, Motion.Press, { BackgroundTransparency = 0.04 })
 Indicator:SetPressed(false)
 Sidebar.ScrollingEnabled = false
 if Window.ActiveTab ~= tab then showDropSlot(true) end
@@ -7112,7 +7103,9 @@ tab.Entry.Size = UDim2.new(1, 0, 0, L.TabHeight)
 tab.Entry.Position = UDim2.new(0.5, 0, 0, tab.SlotY)
 Tween(tab.EntryScale, Motion.Drop, { Scale = 1 })
 Tween(tab.LiftShadow, Motion.Settle, { ImageTransparency = 1 })
-Tween(tab.Button, Motion.Settle, { BackgroundTransparency = 1 })
+Tween(tab.Button, Motion.Settle, { BackgroundTransparency = 1 }).Completed:Connect(function()
+if not (TabDrag and TabDrag.tab == tab) then tab.Button.BackgroundColor3 = Glass.LensTint end
+end)
 Tween(tab.LiftRim, Motion.Settle, { Transparency = 1 })
 showDropSlot(false)
 Sidebar.ScrollingEnabled = true
@@ -7384,13 +7377,24 @@ Button.InputBegan:Connect(function(input)
 if not isPointer(input) or TabDrag then return end
 Tab.SuppressClick = false
 local start = input.Position
-local lifted = false
+local lifted, held = false, false
 local moveConnection, endConnection
+local ready = task.delay(L.DragHold, function()
+held = true
+if TabDrag or Library.Unloaded then return end
+Tab.EntryScale = Tab.EntryScale or New("UIScale", { Scale = 1 }, Tab.Entry)
+Tween(Tab.EntryScale, Motion.Hover, { Scale = 1.03 })
+end)
 moveConnection = UserInputService.InputChanged:Connect(function(changed)
 if not isMove(changed) then return end
 local delta = changed.Position - start
 if not lifted then
 if delta.Magnitude < L.DragSlop or TabDrag then return end
+if not held then
+pcall(task.cancel, ready)
+moveConnection:Disconnect()
+return
+end
 lifted = true
 Tab.SuppressClick = true
 beginTabDrag(Tab)
@@ -7398,10 +7402,11 @@ end
 moveTabDrag(delta.X / Scale.Scale, delta.Y / Scale.Scale)
 end)
 endConnection = input.Changed:Connect(function()
-if input.UserInputState ~= Enum.UserInputState.End then return end
+if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
+pcall(task.cancel, ready)
 moveConnection:Disconnect()
 endConnection:Disconnect()
-if lifted then endTabDrag() end
+if lifted then endTabDrag() elseif held and Tab.EntryScale then Tween(Tab.EntryScale, Motion.Hover, { Scale = 1 }) end
 end)
 end)
 local function buildSubTab(section)

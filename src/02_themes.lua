@@ -551,14 +551,6 @@ setmetatable(Themes, { __index = function(_, name)
     return entry and (Looks.Resolve(entry.look)) or nil
 end })
 
-local function paneGradientColor()
-    return ColorSequence.new({
-        ColorSequenceKeypoint.new(0.0, Glass.PaneTop),
-        ColorSequenceKeypoint.new(0.5, Glass.PaneMid),
-        ColorSequenceKeypoint.new(1.0, Glass.PaneBottom),
-    })
-end
-
 -- Text and marks on the accent: dark on a pale accent, white on a strong one.
 local function onAccent()
     local accent = Glass.Accent
