@@ -10,7 +10,7 @@
 --
 -- Things worth trying that no line of this file can show you:
 --   · press and pull a sidebar tab to carry it anywhere, then let go to snap it back
---   · shove the window into the left or right edge of the screen to collapse it into the icon rail
+--   · minimise it and drag the pill along the edges and around the corners, or pull it off to let it float
 --   · the three buttons top-right: gradient palette, themes, minimise
 -------------------------------------------------------------------------------------------------------
 
@@ -320,7 +320,7 @@ About:UpdateWarningBox({
 local FeatureBox = About:AddLeftGroupbox("Try these")
 FeatureBox:AddLabel("Magnetic tabs — press a sidebar tab and pull. It lifts out, the others part to leave a gap, and it flies back when you let go.", true)
 FeatureBox:AddDivider()
-FeatureBox:AddLabel("Edge rail — drag the window hard into the left or right edge of the screen and it collapses to a slim strip of icons. Double-tap the rail to bring it back.", true)
+FeatureBox:AddLabel("Pill: minimise the window and it pours into a pill on the edge of the screen. Slide it along the edges and around the corners, or pull it off to let it float. Shoving the window off a side does the same.", true)
 
 local ApiBox = About:AddRightGroupbox("Reading values")
 ApiBox:AddLabel("Every element registers itself, so a script reads state without keeping its own copy.", true)

@@ -126,12 +126,12 @@ local function play(sources, part)
 	elseif part == "window" then
 		Library:Toggle(false) after("minimise", 0.02, 0.1, 0.3, 0.6, 2, 5)
 		Toggles.Main1Auto:SetValue(false) Options.Main1Range:SetValue(90)
-		local x, y = middle(Library.ScreenGui.Bubble) C.move(x, y) after("bubble hovered", 0.1, 0.6) C.leave() after("bubble left", 0.1, 0.6)
-		click(Library.ScreenGui.Bubble) after("restore", 0.1, 0.4, 0.6, 2) settle(6) shot("restored")
+		local x, y = middle(Library.Window.Bubble) C.move(x, y) after("bubble hovered", 0.1, 0.6) C.leave() after("bubble left", 0.1, 0.6)
+		click(Library.Window.Bubble) after("restore", 0.1, 0.4, 0.6, 2) settle(6) shot("restored")
 		drag(text("Combat"), 60, -80, 20) after("tab carried", 0, 0.3) C.up() after("tab dropped", 0.1, 0.4, 2)
 		C.leave() settle(6)
 		drag(text("Speed Hub"), -900, 0, 10) C.up() after("rail", 0.1, 0.4, 2)
-		local rail = Library.ScreenGui:FindFirstChild("EdgeRail")
+		local rail = Library.ScreenGui:FindFirstChild("EdgeRail") or Library.Window.Bubble
 		if rail then local _, ry = middle(rail) C.move(20, ry) after("rail hovered", 0.5) C.leave() after("rail left", 0.5) end
 		Library:Toggle() after("back from the rail", 0.1, 0.6, 2) settle(6) shot("back")
 		C.resize(900, 420) settle(1) shot("small screen") C.resize(1600, 900) settle(1)

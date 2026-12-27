@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------------------------------
--- Telemetry: live session and network numbers shown by the bubble. Samples once a second; listeners
+-- Telemetry: live session and network numbers shown by the pill. Samples once a second; listeners
 -- registered with OnTick run right after each sample. Frames are only counted while something that shows
 -- the frame rate is on screen, so an open or closed menu runs nothing per frame.
 -------------------------------------------------------------------------------------------------------

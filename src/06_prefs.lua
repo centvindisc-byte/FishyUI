@@ -10,6 +10,7 @@ local Prefs = {
     SkipLanguage = false,
     SkipTheme = false,
     SkipFont = false,
+    Pill = "", -- where the minimised pill was left: "Right:0.46", or "Float:0.5:0.1"
 }
 
 local function savePrefs()
@@ -37,6 +38,7 @@ end
 local function clearPrefs()
     Prefs.Language, Prefs.FontFamily = "en", "Gotham"
     Prefs.SkipLanguage, Prefs.SkipTheme, Prefs.SkipFont = false, false, false
+    Prefs.Pill = ""
     if typeof(delfile) == "function" and typeof(isfile) == "function" then
         pcall(function()
             if isfile(PREFS_FILE) then delfile(PREFS_FILE) end

@@ -57,7 +57,9 @@ Beyond API parity, FishyUI adds a set of things most Roblox UI libraries don't h
   Midnight is flat OLED black, Glacier is clearer glass.
 - **Magnetic tabs** — press and pull a sidebar tab to carry it anywhere; the others part to leave a gap
   and it flies back on release.
-- **Edge rail** — shove the window into a screen edge and it collapses into a slim strip of tab icons.
+- **Liquid pill** — minimise, and the window pours into a small pill on the edge of the screen. It slides along
+  all four edges and around the corners like a drop, comes off when pulled, opens the tabs when pointed at (or
+  tapped), tucks itself away when left alone, and stays where it was put.
 - **Gradient palette** — a paint-palette editor with draggable stops, presets and a hex field that
   recolours every accent fill live.
 - **Sound design** — soft glass ticks on toggles, a grain per slider step, a low sweep on tab changes,
@@ -82,7 +84,7 @@ Library:CreateWindow({
     CornerRadius = 14,
     NotifySide = "Right",
     ToggleKeybind = Enum.KeyCode.RightControl,
-    Bubble = true,         -- minimise into a draggable status pill
+    Bubble = true,         -- minimise into the pill; false hides the window completely
 })
 ```
 

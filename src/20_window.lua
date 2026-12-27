@@ -2,11 +2,11 @@
 -- Window
 --
 -- CreateWindow builds the glass shell and the shared context `W`, then hands W to BuildTabs (sidebar,
--- pages, magnetic tabs) and BuildBubble (minimise-to-bubble), which are defined in the next files.
+-- pages, magnetic tabs) and BuildPill (what it minimises into), which are defined in the next files.
 -------------------------------------------------------------------------------------------------------
--- assigned in 21_tabs.lua, 22_bubble.lua, 24_themeselect.lua, 25_rail.lua
+-- assigned in 21_tabs.lua, 22_pill.lua, 24_themeselect.lua
 -- (BuildAmbient is a plain local from 08, already in scope by the time we get here)
-local BuildTabs, BuildBubble, BuildSetupFlow, BuildRail
+local BuildTabs, BuildPill, BuildSetupFlow
 
 local WindowDefaults = {
     Title = "",
@@ -27,7 +27,7 @@ local WindowDefaults = {
     Theme = nil, -- starting theme; defaults to the last one picked (saved to disk when possible)
     ThemeSelect = nil, -- true = always show the theme picker first; nil = only on first run; false = never
     Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
-    Bubble = true, -- minimise into a draggable glass bubble instead of vanishing
+    Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
     Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
     BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
 }
@@ -417,7 +417,7 @@ function Library:CreateWindow(info)
     -- Window drag: from the sidebar header or any page header. Released near a screen edge, the window
     -- is drawn flush onto it.
     ---------------------------------------------------------------------------------------------------
-    local function dockWindow()
+    local function dockWindow(origin)
         local ss = ScreenGui.AbsoluteSize
         local p = Holder.Position
         local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * Scale.Scale / 2
@@ -425,15 +425,15 @@ function Library:CreateWindow(info)
         local top = GuiService:GetGuiInset().Y
         local x, y = center.X, center.Y
 
-        -- Shoved most of the way off the left or right: collapse into the edge rail rather than snapping
+        -- Shoved most of the way off the left or right: pour into the pill on that side rather than snapping
         -- back. Nudging it a little past the edge still just docks, so this only fires on a real shove.
-        if W.EnterRail and Window.ActiveTab then
+        if Window.ActiveTab then
             local depth = half.X * 2 * L.RailPushDepth
             if half.X - center.X > depth then
-                W.EnterRail("Left")
+                W.EnterPill("Left", origin)
                 return
             elseif (center.X + half.X) - ss.X > depth then
-                W.EnterRail("Right")
+                W.EnterPill("Right", origin)
                 return
             end
         end
@@ -468,7 +468,7 @@ function Library:CreateWindow(info)
                 if input.UserInputState ~= Enum.UserInputState.End then return end
                 moveConnection:Disconnect()
                 endConnection:Disconnect()
-                if moved then dockWindow() end
+                if moved then dockWindow(origin) end
             end)
         end)
     end
@@ -639,14 +639,13 @@ function Library:CreateWindow(info)
 
     Telemetry.Start()
     BuildTabs(W)
-    BuildBubble(W)
+    BuildPill(W)
     -- The floating info pods and pinned controls are gone. A script that reached for them finds an empty list.
     W.Pods = {}
     W.OpenAttachments = function() end
     W.PinControl = function() end
     BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
     W.OpenCursors = function() end
-    BuildRail(W)
 
     mountGui(ScreenGui)
 

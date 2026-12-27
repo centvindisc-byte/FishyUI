@@ -3,13 +3,6 @@
 -------------------------------------------------------------------------------------------------------
 function Library:Toggle(value)
     if self.Unloaded or not self.Window then return end
-    -- In edge-rail mode the window is parked off-screen: any toggle brings it back rather than trying to
-    -- show a window that is not where the user left it. ExitRail clears the flag before calling back in.
-    local W = self.Window._W
-    if W and W.RailActive then
-        W.ExitRail()
-        return
-    end
     if value == nil then value = not self.Toggled end
     self.Toggled = value
     self.Window:_setVisible(value)

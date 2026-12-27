@@ -1,0 +1,1053 @@
+-------------------------------------------------------------------------------------------------------
+-- Pill: what the window becomes while you play.
+--
+-- Minimising pours the window into a small pill that clings to the edge of the screen. It rests with the
+-- open tab's icon, the signal and the ping, and tucks away to a sliver when left alone. Pointing at it (or
+-- tapping it) slides out the tabs. Dragged, it runs along the edge and around the corners like a drop, and
+-- pulled far enough it comes off and floats.
+--
+-- Everything is one rounded frame that runs off the screen on the side it clings to, plus two joins: the
+-- hollow curves where the glass meets the edge. Its four sides are four springs. A side that is pushed out
+-- moves faster than one that is pulled in, and that alone gives the stretch. At rest nothing runs.
+-------------------------------------------------------------------------------------------------------
+local PILL = {
+    Tuck = { Length = 62, Depth = 9, Radius = 5, Join = 9 },
+    Rest = { Length = 104, Depth = 40, Radius = 15, Join = 13 },
+    ListWidth = 188, ListHead = 44, ListFoot = 42, ListRow = 34, ListRadius = 18, ListJoin = 16,
+    FloatHeight = 42,
+    Magnet = 72, -- let go this close to an edge, it clings to it
+    Catch = 30, -- carried this close to an edge, it clings to it straight away
+    Pull = 74, -- pulled this far from its edge, it comes off
+    TuckAfter = 4,
+    HoverDelay = 0.12,
+    LeaveDelay = 0.25,
+}
+local PILL_TOUCH = {
+    Tuck = { Length = 66, Depth = 11, Radius = 6, Join = 10 },
+    Rest = { Length = 110, Depth = 44, Radius = 16, Join = 14 },
+    ListWidth = 196, ListHead = 46, ListFoot = 38, ListRow = 44, ListRadius = 18, ListJoin = 16,
+    FloatHeight = 46,
+    Magnet = 72, Catch = 34, Pull = 84, TuckAfter = 4, HoverDelay = 0.12, LeaveDelay = 0.25,
+}
+local TOP, RIGHT, BOTTOM, LEFT = 1, 2, 3, 4
+local PILL_SIDES = { "Top", "Right", "Bottom", "Left" }
+
+BuildPill = function(W)
+    local Window, Holder, Scale, info = W.Window, W.Holder, W.Scale, W.Info
+    local titleText = info.BubbleText or ((info.Title ~= "" and info.Title) or "Menu")
+    local size = if Library.IsMobile then PILL_TOUCH else PILL
+
+    local shownOnce = false
+    local token = 0
+    local pill -- built the first time the window is minimised
+
+    local function build()
+        local self = { mode = "Hidden", docked = true, s = 0, sGoal = 0, sSpeed = 0 }
+
+        -- A layer of its own that covers the whole screen, notch included, so the pill meets the real edge.
+        local Gui = New("ScreenGui", {
+            Name = "FishyUIPill",
+            ResetOnSpawn = false,
+            IgnoreGuiInset = true,
+            ScreenInsets = Enum.ScreenInsets.None,
+            ClipToDeviceSafeArea = false,
+            ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+            DisplayOrder = W.ScreenGui.DisplayOrder + 1,
+        }, nil)
+
+        local Shape = New("Frame", { Name = "Bubble", BackgroundTransparency = 1, Visible = false }, Gui)
+        local Shadow = GlassShadow(Shape, 17, "ShadowTransparency", 1)
+        local Body = New("Frame", {
+            Name = "Body",
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0,
+            Size = UDim2.fromScale(1, 1),
+            ZIndex = 2,
+        }, Shape)
+        local put = PropertyCache()
+        local BodyCorner = Corner(Body, size.Rest.Radius)
+
+        -- The glass, top to bottom: the window's own colors with the light a see-through pane would have let
+        -- in. It is solid, so that body and joins read as one piece. The joins are painted with the color the
+        -- body has beside them.
+        local function glassAt(t)
+            local tint, dark = Glass.LensTint, 1 - paleness()
+            local haze = Color3.new(tint.R * 0.54, tint.G * 0.56, tint.B * 0.76)
+            local top, mid = Glass.PaneTop:Lerp(haze, 0.42 * dark), Glass.PaneMid:Lerp(haze, 0.3 * dark)
+            local low = Glass.PaneBottom:Lerp(haze, 0.2 * dark):Lerp(Glass.AccentDeep, 0.08)
+            if t < 0.5 then return top:Lerp(mid, t * 2) end
+            return mid:Lerp(low, t * 2 - 1)
+        end
+        Themed(New("UIGradient", { Rotation = 90 }, Body), {
+            Color = function()
+                return ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, glassAt(0)),
+                    ColorSequenceKeypoint.new(0.5, glassAt(0.5)),
+                    ColorSequenceKeypoint.new(1, glassAt(1)),
+                })
+            end,
+        })
+        local RIM = 0.38
+        local BodyEdge = GlassEdge(Body, size.Rest.Radius, 0.8, 3)
+        local BodyRim = Themed(New("UIStroke", { Thickness = 1, Transparency = RIM }, Body), { Color = "Rim" })
+
+        -- A join is a square window onto a ring: the ring's hole is the curve, the ring itself is the glass.
+        local joins = {}
+        for i = 1, 2 do
+            local join = { size = 0, t = i - 1, key = nil }
+            join.Clip = New("Frame", {
+                Name = "Join" .. i, BackgroundTransparency = 1, ClipsDescendants = true, Visible = false, ZIndex = 3,
+            }, Shape)
+            join.Ring = New("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5) }, join.Clip)
+            local function ring(z, inside)
+                local circle = New("Frame", {
+                    BackgroundTransparency = 1, Position = UDim2.fromOffset(inside, inside), Size = UDim2.new(1, -inside * 2, 1, -inside * 2), ZIndex = z,
+                }, join.Ring)
+                New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, circle)
+                return New("UIStroke", { Thickness = 1 }, circle)
+            end
+            join.GlassStroke, join.RimStroke = ring(1, 0), ring(2, 1)
+            join.RimStroke.Transparency = RIM
+            Themed(join.RimStroke, { Color = "Rim" })
+            Themed(join.GlassStroke, { Color = function() return glassAt(join.t) end })
+            joins[i] = join
+        end
+
+        local Clip = New("Frame", { Name = "Clip", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, Shape)
+        -- The part of the body that is on the screen and clear of a notch.
+        local Inner = New("Frame", { Name = "Inner", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, Clip)
+
+        -----------------------------------------------------------------------------------------------
+        -- What it says
+        -----------------------------------------------------------------------------------------------
+        -- Signal as pixels: one, two, three small squares.
+        local function signal(parent)
+            local holder = New("Frame", { Name = "Signal", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(11, 11), ZIndex = 5 }, parent)
+            local bits = {}
+            for column = 0, 2 do
+                for row = 0, column do
+                    bits[#bits + 1] = {
+                        Column = column,
+                        Frame = New("Frame", {
+                            BorderSizePixel = 0,
+                            Position = UDim2.fromOffset(column * 4, 8 - row * 4),
+                            Size = UDim2.fromOffset(3, 3),
+                            ZIndex = 5,
+                        }, holder),
+                    }
+                end
+            end
+            local strength
+            local function paint()
+                for _, bit in ipairs(bits) do
+                    local lit = bit.Column < (strength or 0)
+                    bit.Frame.BackgroundColor3 = if lit then Telemetry.StrengthColor(strength) else Glass.Glyph
+                    bit.Frame.BackgroundTransparency = lit and 0 or 0.65
+                end
+            end
+            return holder, function(now, repaint)
+                if now == strength and not repaint then return end
+                strength = now
+                paint()
+            end
+        end
+
+        local Icon = Themed(New("ImageLabel", {
+            Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(20, 20), ScaleType = Enum.ScaleType.Fit, ZIndex = 5,
+        }, Inner), { ImageColor3 = "Accent" })
+        -- A tab with no icon shows its first letter.
+        local Letter = Themed(Text(Inner, {
+            Name = "Letter", Text = "", TextSize = 16, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 20),
+            TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5,
+        }), { TextColor3 = "Accent" })
+        local Signal, paintSignal = signal(Inner)
+        local Ping = Themed(Text(Inner, {
+            Name = "Ping", Text = "--", TextSize = 13, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(36, 16),
+            TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None, ZIndex = 5,
+        }), { TextColor3 = "TextPrimary" })
+        local Title = Themed(Text(Inner, {
+            Name = "Label", Text = titleText, TextSize = 14, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 41, 0.5, 0), Visible = false, ZIndex = 5,
+        }), { TextColor3 = "TextPrimary" })
+        local titleWidth = math.min(180, math.ceil(textWidth(titleText, 14, Enum.Font.GothamBold) * 1.1) + 4)
+        Title.Size = UDim2.fromOffset(titleWidth, 20)
+        local Sliver = New("Frame", { Name = "Sliver", BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5), Visible = false, ZIndex = 5 }, Inner)
+        local slivers = {}
+        for i = 1, 3 do
+            slivers[i] = New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, Size = UDim2.fromOffset(3, 3), ZIndex = 5 }, Sliver)
+            Corner(slivers[i], 1)
+        end
+
+        local Hit = New("TextButton", { Name = "Hitbox", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 6 }, Shape)
+
+        local function showIcon(on)
+            local tab = Window.ActiveTab
+            local image = tab and tab.IconImage
+            put(Icon, "Visible", on and image ~= nil)
+            put(Letter, "Visible", on and image == nil)
+            if not on then return end
+            if image then
+                put(Icon, "Image", image.Image)
+                put(Icon, "ImageRectOffset", image.ImageRectOffset)
+                put(Icon, "ImageRectSize", image.ImageRectSize)
+            else
+                put(Letter, "Text", (tab and tab.Name or titleText):sub(1, 1):upper())
+            end
+        end
+
+        local List -- built the first time it opens
+        local function refresh(repaint)
+            local strength = Telemetry.Strength(Telemetry.Ping)
+            local ping = Telemetry.Ping and tostring(math.floor(Telemetry.Ping + 0.5)) or "--"
+            if self.mode == "Tuck" then
+                if strength ~= self.sliverShown or repaint then
+                    self.sliverShown = strength
+                    for i, bit in ipairs(slivers) do
+                        bit.BackgroundColor3 = if i <= math.max(1, strength) then Telemetry.StrengthColor(strength) else Glass.Glyph
+                        bit.BackgroundTransparency = i <= math.max(1, strength) and 0 or 0.6
+                    end
+                end
+                return
+            end
+            paintSignal(strength, repaint)
+            if Ping.Text ~= ping then Ping.Text = ping end
+            if List and self.mode == "List" then List.Refresh(strength, ping, repaint) end
+        end
+        Themed(Sliver, { BackgroundColor3 = function()
+            task.defer(function() if not Library.Unloaded and Shape.Visible then refresh(true) end end)
+            return Glass.Accent
+        end })
+
+        -----------------------------------------------------------------------------------------------
+        -- The edge as one line, clockwise from the top left corner
+        -----------------------------------------------------------------------------------------------
+        local screen, inset = Vector2.new(1, 1), { 0, 0, 0, 0 }
+        local function measure()
+            screen = Gui.AbsoluteSize
+            local safe, whole = W.ScreenGui.AbsolutePosition, Gui.AbsolutePosition
+            local far = whole + screen - (safe + W.ScreenGui.AbsoluteSize)
+            -- A phone's safe area keeps a little more distance than its notch needs; the pill uses that itself.
+            inset = { safe.Y - whole.Y - 10, far.X - 10, far.Y - 10, safe.X - whole.X - 10 }
+            for i, v in ipairs(inset) do inset[i] = math.max(0, v) end
+        end
+        local function sideLength(side) return if side % 2 == 1 then screen.X else screen.Y end
+        local function sideStart(side)
+            if side == TOP then return 0 end
+            if side == RIGHT then return screen.X end
+            if side == BOTTOM then return screen.X + screen.Y end
+            return screen.X * 2 + screen.Y
+        end
+        local function around() return (screen.X + screen.Y) * 2 end
+        local function sideAt(s)
+            s = s % around()
+            for side = LEFT, RIGHT, -1 do
+                if s >= sideStart(side) then return side, s - sideStart(side) end
+            end
+            return TOP, s
+        end
+        -- The nearest point of the edge to a point on the screen, and how far away it is.
+        local function nearest(p)
+            local x, y = math.clamp(p.X, 0, screen.X), math.clamp(p.Y, 0, screen.Y)
+            local gaps = { y, screen.X - x, screen.Y - y, x }
+            local side = TOP
+            for i = 2, 4 do if gaps[i] < gaps[side] then side = i end end
+            local along = ({ x, y, screen.X - x, screen.Y - y })[side]
+            return sideStart(side) + along, gaps[side], side
+        end
+        -- The same place on the line, counted the short way around from where the pill is now.
+        local function closest(s, from)
+            local lap = around()
+            return s + math.floor((from - s) / lap + 0.5) * lap
+        end
+        -- Where it may come to rest: clear of the corners, and on a phone clear of the stick and Jump.
+        local function settleAt(s)
+            local side, u = sideAt(s)
+            local length = sideLength(side)
+            local low = size.Rest.Length / 2 + size.Rest.Join + 12
+            local from, to = low, length - low
+            if Library.IsMobile then
+                if side == RIGHT then to = math.min(to, length * 0.56) end
+                if side == LEFT then from = math.max(from, length * 0.44) end
+                if side == BOTTOM then from, to = math.max(from, length * 0.36), math.min(to, length * 0.64) end
+            end
+            if from > to then from, to = length / 2, length / 2 end
+            return s + math.clamp(u, from, to) - u
+        end
+
+        local function rectOn(side, from, to, depth)
+            if side == TOP then return from, 0, to, depth end
+            if side == RIGHT then return screen.X - depth, from, screen.X, to end
+            if side == BOTTOM then return screen.X - to, screen.Y - depth, screen.X - from, screen.Y end
+            return 0, screen.Y - to, depth, screen.Y - from
+        end
+        -- The body at `s`. Across a corner it lies on both edges: long on the one it leaves, long on the one
+        -- it enters, and close to a square halfway, so its area stays about the same.
+        local function clingRect(s, length, depth)
+            local side, u = sideAt(s)
+            local edge = sideLength(side)
+            local past = u + length / 2 - edge
+            if past <= 0 then
+                past = u + length / 2
+                if past >= length then
+                    return rectOn(side, u - length / 2, u + length / 2, depth + inset[side])
+                end
+                side = (side - 2) % 4 + 1 -- still leaving the edge before this one
+            end
+            local t = math.clamp(past / length, 0, 1)
+            local here, there = depth + (length - depth) * (1 - t) ^ 1.45, depth + (length - depth) * t ^ 1.45
+            local following = side % 4 + 1
+            local along, down = here + inset[following], there + inset[side]
+            if side == TOP then return screen.X - along, 0, screen.X, down end
+            if side == RIGHT then return screen.X - down, screen.Y - along, screen.X, screen.Y end
+            if side == BOTTOM then return 0, screen.Y - down, along, screen.Y end
+            return 0, 0, down, along
+        end
+
+        local function listHeight()
+            local rows = math.max(1, #Window.Tabs) * size.ListRow
+            return math.min(size.ListHead + rows + size.ListFoot, screen.Y - 2 * size.ListJoin - 16)
+        end
+        local floatWidth = 41 + titleWidth + 14 + 11 + 8 + 34 + 8
+
+        -----------------------------------------------------------------------------------------------
+        -- Motion
+        -----------------------------------------------------------------------------------------------
+        local edge = { 0, 0, 0, 0 } -- left, top, right, bottom
+        local speed, goal = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
+        local radius, radiusGoal, joinGoal = 0, 0, 0
+
+        local function aim()
+            local mode = self.mode
+            if mode == "Window" then
+                goal[1], goal[2], goal[3], goal[4] = W.PillWindowRect(Gui)
+                radiusGoal, joinGoal = Library.CornerRadius * W:FitScale(), 0
+                return
+            end
+            if not self.docked then
+                local w, h = floatWidth, size.FloatHeight
+                if mode == "List" then w, h = size.ListWidth, listHeight() end
+                local x = math.clamp(self.at.X, w / 2 + 6, math.max(w / 2 + 6, screen.X - w / 2 - 6))
+                local y = math.clamp(self.at.Y, h / 2 + 6, math.max(h / 2 + 6, screen.Y - h / 2 - 6))
+                goal[1], goal[2], goal[3], goal[4] = x - w / 2, y - h / 2, x + w / 2, y + h / 2
+                radiusGoal, joinGoal = mode == "List" and size.ListRadius or h / 2, 0
+                return
+            end
+            local side, u = sideAt(self.s)
+            if mode == "List" then
+                local flat = side % 2 == 1
+                local along, depth = flat and size.ListWidth or listHeight(), flat and listHeight() or size.ListWidth
+                local half = along / 2
+                local room = sideLength(side)
+                u = math.clamp(u, half + size.ListJoin + 4, math.max(half + size.ListJoin + 4, room - half - size.ListJoin - 4))
+                goal[1], goal[2], goal[3], goal[4] = rectOn(side, u - half, u + half, depth + inset[side])
+                radiusGoal, joinGoal = size.ListRadius, size.ListJoin
+                return
+            end
+            local shape = mode == "Tuck" and size.Tuck or size.Rest
+            local depth, length = shape.Depth, shape.Length
+            if mode == "Drag" then
+                -- Pulled at, it bulges toward the finger. Moving, it runs thinner.
+                depth += math.clamp((self.pull or 0) * 0.42, 0, 26)
+                depth *= 1 - math.min(0.2, math.abs(self.sSpeed) / 9000)
+            end
+            goal[1], goal[2], goal[3], goal[4] = clingRect(self.s, length, depth)
+            -- In a corner it rounds up into a drop.
+            local near = math.min(u, sideLength(side) - u)
+            local drop = mode == "Drag" and math.clamp(1 - near / (length * 0.55), 0, 1) or 0
+            radiusGoal, joinGoal = shape.Radius + (depth * 0.8 - shape.Radius) * drop, shape.Join + 9 * drop
+        end
+
+        local press -- a finger or the mouse button, held on the pill
+        local arrived -- called once everything has come to rest
+        local frameSeen = -1
+        function self:Step(dt)
+            local moving = false
+            local held = self.mode == "Drag"
+            -- Along the edge first: the finger's place while held, a glide after a flick.
+            local k = press and 900 or 110
+            local gap = self.sGoal - self.s
+            if math.abs(gap) > 0.05 or math.abs(self.sSpeed) > 1 then
+                self.sSpeed += (k * gap - 2 * math.sqrt(k) * self.sSpeed) * dt
+                self.s += self.sSpeed * dt
+                moving = true
+            elseif self.sSpeed ~= 0 or gap ~= 0 then
+                self.s, self.sSpeed = self.sGoal, 0
+            end
+            if moving or frameSeen ~= Animator.frame then
+                frameSeen = Animator.frame
+                aim()
+            end
+            local window = self.mode == "Window"
+            for i = 1, 4 do
+                local off = goal[i] - edge[i]
+                local out = if i <= 2 then off < 0 else off > 0
+                local stiff = if window then 460 elseif out then 620 elseif held then 340 else 250
+                local damp = 2 * math.sqrt(stiff) * (if window then 1 elseif out then 0.7 else 0.78)
+                if math.abs(off) > 0.15 or math.abs(speed[i]) > 3 then
+                    speed[i] += (stiff * off - damp * speed[i]) * dt
+                    edge[i] += speed[i] * dt
+                    moving = true
+                else
+                    edge[i], speed[i] = goal[i], 0
+                end
+            end
+            if math.abs(radiusGoal - radius) > 0.1 then
+                radius += (radiusGoal - radius) * math.min(1, dt * 18)
+                moving = true
+            else
+                radius = radiusGoal
+            end
+            for _, join in ipairs(joins) do
+                local want = join.want or 0
+                if math.abs(want - join.size) > 0.2 then
+                    join.size += (want - join.size) * math.min(1, dt * 26)
+                    moving = true
+                else
+                    join.size = want
+                end
+            end
+            return moving
+        end
+
+        local function placeJoin(join, side, last, x0, y0, x1, y1, r, shapeX, shapeY, shapeW, shapeH)
+            -- `last` picks the end of the body further along the edge, clockwise.
+            local key = side * 2 + (last and 1 or 0)
+            if join.key ~= key then join.key, join.size = key, 0 end
+            local room, trail, deep
+            if side == TOP then room, trail, deep = last and screen.X - x1 or x0, last and -speed[3] or speed[1], y1
+            elseif side == RIGHT then room, trail, deep = last and screen.Y - y1 or y0, last and -speed[4] or speed[2], screen.X - x0
+            elseif side == BOTTOM then room, trail, deep = last and x0 or screen.X - x1, last and speed[1] or -speed[3], screen.Y - y0
+            else room, trail, deep = last and y0 or screen.Y - y1, last and speed[2] or -speed[4], x1 end
+            -- The end that is left behind drags a longer curve after it.
+            join.want = math.clamp(math.min(joinGoal + math.clamp(trail * 0.03, -5, 16), deep - r, room), 0, 40)
+            if joinGoal == 0 then join.want = 0 end
+            local n = math.floor(math.min(join.size, math.max(0, room)) + 0.5)
+            put(join.Clip, "Visible", n >= 1)
+            if n < 1 then return end
+            -- It laps a little over the body, so the light along the body's side doesn't show through the glass.
+            local lap = 3
+            local before = if side == TOP or side == RIGHT then not last else last -- lies left of, or above, the body
+            local cx, cy, mx, my
+            if side % 2 == 1 then
+                cx, cy = before and x0 - n or x1 - lap, side == TOP and 0 or screen.Y - n
+                mx, my = before and 0 or n + lap, side == TOP and n or 0
+                put(join.Clip, "Size", UDim2.fromOffset(n + lap, n))
+            else
+                cx, cy = side == LEFT and 0 or screen.X - n, before and y0 - n or y1 - lap
+                mx, my = side == LEFT and n or 0, before and 0 or n + lap
+                put(join.Clip, "Size", UDim2.fromOffset(n, n + lap))
+            end
+            put(join.Clip, "Position", UDim2.fromOffset(cx - shapeX, cy - shapeY))
+            -- The ring's middle sits in the corner of the square that is away from both the body and the edge.
+            put(join.Ring, "Position", UDim2.fromOffset(mx, my))
+            put(join.Ring, "Size", UDim2.fromOffset(n * 2, n * 2))
+            put(join.GlassStroke, "Thickness", math.ceil(n * 0.45) + lap + 2)
+            local t = math.floor(math.clamp((cy + n / 2 - shapeY) / math.max(1, shapeH), 0, 1) * 20 + 0.5) / 20
+            if t ~= join.t then
+                join.t = t
+                put(join.GlassStroke, "Color", glassAt(t))
+            end
+        end
+
+        function self:Render()
+            local x0, y0, x1, y1 = math.floor(edge[1] + 0.5), math.floor(edge[2] + 0.5), math.floor(edge[3] + 0.5), math.floor(edge[4] + 0.5)
+            x1, y1 = math.max(x1, x0 + 4), math.max(y1, y0 + 4)
+            local clings = self.docked and self.mode ~= "Window"
+            local on = { clings and y0 <= 1, clings and x1 >= screen.X - 1, clings and y1 >= screen.Y - 1, clings and x0 <= 1 }
+            local r = math.floor(math.min(radius, (x1 - x0) / 2, (y1 - y0) / 2) + 0.5)
+            -- Past the edge the body carries on for as long as its corners need, so none of them show.
+            local over = r + 1
+            local bx0, by0 = on[LEFT] and -over or x0, on[TOP] and -over or y0
+            local bx1, by1 = on[RIGHT] and screen.X + over or x1, on[BOTTOM] and screen.Y + over or y1
+            put(Shape, "Position", UDim2.fromOffset(bx0, by0))
+            put(Shape, "Size", UDim2.fromOffset(bx1 - bx0, by1 - by0))
+            put(BodyCorner, "CornerRadius", UDim.new(0, r))
+            put(BodyEdge, "SliceScale", math.max(r, 1) / L.SliceBaseRadius)
+            -- The shadow's hollow has to follow the corners, or a light gap shows beside round ones.
+            local spread = math.clamp(r * 1.3, 12, 28)
+            put(Shadow, "SliceScale", spread / L.GlowRingInset)
+            put(Shadow, "Size", UDim2.new(1, spread * 2, 1, spread * 2))
+
+            local padX0, padY0 = (on[LEFT] and over + inset[LEFT] or 0), (on[TOP] and over + inset[TOP] or 0)
+            local padX1, padY1 = (on[RIGHT] and over + inset[RIGHT] or 0), (on[BOTTOM] and over + inset[BOTTOM] or 0)
+            put(Inner, "Position", UDim2.fromOffset(padX0, padY0))
+            put(Inner, "Size", UDim2.new(1, -padX0 - padX1, 1, -padY0 - padY1))
+
+            local walls = {}
+            for side = 1, 4 do if on[side] then walls[#walls + 1] = side end end
+            if #walls == 0 or #walls > 2 then
+                for _, join in ipairs(joins) do
+                    join.want = 0
+                    put(join.Clip, "Visible", false)
+                    join.key = nil
+                end
+            else
+                local a, b = walls[1], walls[2] or walls[1]
+                if a == TOP and b == LEFT then a, b = b, a end -- clockwise, the left edge comes before the top one
+                placeJoin(joins[1], a, false, x0, y0, x1, y1, r, bx0, by0, bx1 - bx0, by1 - by0)
+                placeJoin(joins[2], b, true, x0, y0, x1, y1, r, bx0, by0, bx1 - bx0, by1 - by0)
+            end
+            if self.opening then self.opening(x0, y0, x1, y1) end
+            -- Close enough counts, or what it says would come back late.
+            local rest = arrived and self.mode ~= "Window" and math.abs(self.s - self.sGoal) < 3 and math.abs(self.sSpeed) < 40
+            for i = 1, 4 do rest = rest and math.abs(edge[i] - goal[i]) < 2 end
+            if rest then
+                local call = arrived
+                arrived = nil
+                task.defer(call)
+            end
+        end
+
+        local function wake() Animator.Wake(self) end
+
+        -----------------------------------------------------------------------------------------------
+        -- What it shows in each state
+        -----------------------------------------------------------------------------------------------
+        local restTimer, hoverTimer, leaveTimer
+        local function stop(timer)
+            if timer then pcall(task.cancel, timer) end
+        end
+
+        local function layout()
+            local mode = self.mode
+            local list, tuck, float = mode == "List", mode == "Tuck", not self.docked
+            local side = sideAt(self.s)
+            local flat = float or side % 2 == 1
+            local small = mode == "Drag" and not float -- on the move only the icon stays
+            local full = not list and not tuck and mode ~= "Window"
+            if List then put(List.Frame, "Visible", list) end
+            put(Sliver, "Visible", tuck)
+            put(Title, "Visible", float and full)
+            put(Signal, "Visible", full and not small)
+            put(Ping, "Visible", full and not small)
+            showIcon(full)
+            if tuck then
+                for i, bit in ipairs(slivers) do
+                    put(bit, "Position", UDim2.new(0.5, flat and (i - 2) * 7 or 0, 0.5, flat and 0 or (i - 2) * 7))
+                end
+            elseif full then
+                local icon, bars, ping
+                if small then
+                    icon = UDim2.fromScale(0.5, 0.5)
+                elseif float then
+                    icon, bars, ping = UDim2.new(0, 23, 0.5, 0), UDim2.new(1, -56, 0.5, 0), UDim2.new(1, -26, 0.5, 0)
+                elseif flat then
+                    icon, bars, ping = UDim2.new(0.5, -30, 0.5, 0), UDim2.new(0.5, -1, 0.5, 0), UDim2.new(0.5, 30, 0.5, 0)
+                else
+                    icon, bars, ping = UDim2.new(0.5, 0, 0.5, -26), UDim2.new(0.5, 0, 0.5, 8), UDim2.new(0.5, 0, 0.5, 32)
+                end
+                put(Icon, "Position", icon)
+                put(Letter, "Position", icon)
+                if bars then
+                    put(Signal, "Position", bars)
+                    put(Ping, "Position", ping)
+                end
+            end
+            -- A tucked pill is thin, so the part that answers a pointer reaches further than the glass.
+            local reach = tuck and (Library.IsMobile and 34 or 6) or 0
+            put(Hit, "Position", UDim2.fromOffset(-reach, -reach))
+            put(Hit, "Size", UDim2.new(1, reach * 2, 1, reach * 2))
+            put(Hit, "Visible", not list and mode ~= "Window")
+            Telemetry.CountFrames("pill", list)
+        end
+
+        local setMode
+        local function restSoon()
+            stop(restTimer)
+            restTimer = task.delay(size.TuckAfter, function()
+                if not Library.Unloaded and self.mode == "Rest" and self.docked and not self.press then setMode("Tuck") end
+            end)
+        end
+        setMode = function(mode)
+            self.mode = mode
+            stop(hoverTimer)
+            layout()
+            refresh(true)
+            if mode == "Rest" then restSoon() end
+            if List and mode ~= "List" then List.Watch(false) end
+            wake()
+        end
+        self.SetMode = setMode
+
+        -----------------------------------------------------------------------------------------------
+        -- The tabs
+        -----------------------------------------------------------------------------------------------
+        local beginPress
+
+        local function buildList()
+            local Frame = New("Frame", { Name = "List", BackgroundTransparency = 1, Visible = false, ZIndex = 6 }, Inner)
+            local head = New("TextButton", {
+                Name = "Head", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size.ListHead), ZIndex = 6,
+            }, Frame)
+            Themed(Text(head, { Text = titleText, TextSize = 14, Position = UDim2.fromOffset(18, 2), Size = UDim2.new(1, -52, 1, 0), ZIndex = 7 }), { TextColor3 = "TextPrimary" })
+            local arrow, lines = Chevron(head, 7)
+            arrow.Position = UDim2.new(1, -22, 0.5, 1)
+            for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = "TextMuted" }) end
+            local rows = New("ScrollingFrame", {
+                Name = "Rows", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.Y,
+                Position = UDim2.fromOffset(0, size.ListHead), Size = UDim2.new(1, 0, 1, -size.ListHead - size.ListFoot), CanvasSize = UDim2.new(), ZIndex = 6,
+            }, Frame)
+            local foot = New("Frame", { Name = "Foot", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 26), ZIndex = 6 }, Frame)
+            local bars, paintBars = signal(foot)
+            bars.Position = UDim2.new(0, 23, 0.5, 0)
+            local function stat(x, anchor, align, token, font)
+                return Themed(Text(foot, {
+                    TextSize = 12, FontFace = font, AnchorPoint = Vector2.new(anchor, 0), Position = x, Size = UDim2.new(0, 56, 1, 0),
+                    TextXAlignment = align, TextTruncate = Enum.TextTruncate.None, ZIndex = 7,
+                }), { TextColor3 = token })
+            end
+            local ping = stat(UDim2.fromOffset(35, 0), 0, Enum.TextXAlignment.Left, "TextPrimary", FONT_BOLD)
+            local fps = stat(UDim2.new(0.5, 14, 0, 0), 0.5, Enum.TextXAlignment.Center, "TextSecondary", FONT_MEDIUM)
+            local time = stat(UDim2.new(1, -18, 0, 0), 1, Enum.TextXAlignment.Right, "TextSecondary", FONT_MEDIUM)
+
+            local list = { Frame = Frame }
+            function list.Refresh(strength, pingText, repaint)
+                paintBars(strength, repaint)
+                local clock = Telemetry.Clock(os.clock() - Telemetry.SessionStart):gsub("^00:", "")
+                for label, text in pairs({ [ping] = pingText .. " ms", [fps] = (Telemetry.Fps > 0 and Telemetry.Fps or "--") .. " fps", [time] = clock }) do
+                    if label.Text ~= text then label.Text = text end
+                end
+            end
+
+            local made = {}
+            function list.Fill()
+                for i, tab in ipairs(Window.Tabs) do
+                    local row = made[tab]
+                    if not row then
+                        row = {}
+                        row.Button = New("TextButton", {
+                            Name = "Tab_" .. tab.Name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+                            Size = UDim2.new(1, 0, 0, size.ListRow), ZIndex = 6,
+                        }, rows)
+                        row.Plate = Themed(New("Frame", {
+                            Position = UDim2.fromOffset(9, 1), Size = UDim2.new(1, -18, 1, -3), BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 6,
+                        }, row.Button), { BackgroundColor3 = "LensTint" })
+                        Corner(row.Plate, 9)
+                        row.Rim = Themed(New("UIStroke", { Thickness = 1, Transparency = 1 }, row.Plate), { Color = "Rim" })
+                        local tint = function() return Window.ActiveTab == tab and Glass.Accent or Glass.TextSecondary end
+                        if tab.IconImage then
+                            row.Glyph = Themed(New("ImageLabel", {
+                                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0), Size = UDim2.fromOffset(17, 17), BackgroundTransparency = 1,
+                                Image = tab.IconImage.Image, ImageRectOffset = tab.IconImage.ImageRectOffset, ImageRectSize = tab.IconImage.ImageRectSize,
+                                ScaleType = Enum.ScaleType.Fit, ZIndex = 7,
+                            }, row.Button), { ImageColor3 = tint })
+                        else
+                            row.Glyph = Themed(Text(row.Button, {
+                                Text = tab.Name:sub(1, 1):upper(), TextSize = 14, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0),
+                                Size = UDim2.fromOffset(20, 20), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7,
+                            }), { TextColor3 = tint })
+                        end
+                        row.Label = Themed(Text(row.Button, {
+                            Text = tab.Name, FontFace = FONT_MEDIUM, TextSize = Library.IsMobile and 15 or 13,
+                            Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -62, 1, 0), ZIndex = 7,
+                        }), { TextColor3 = function() return Window.ActiveTab == tab and Glass.TextPrimary or Glass.TextSecondary end })
+                        row.Button.MouseEnter:Connect(function()
+                            if Window.ActiveTab ~= tab then Tween(row.Plate, Motion.Hover, { BackgroundTransparency = 0.92 }) end
+                            playSound("Hover")
+                        end)
+                        row.Button.MouseLeave:Connect(function()
+                            if Window.ActiveTab ~= tab then Tween(row.Plate, Motion.Hover, { BackgroundTransparency = 1 }) end
+                        end)
+                        row.Button.InputBegan:Connect(function(input) beginPress(input) end)
+                        row.Button.MouseButton1Click:Connect(function()
+                            if self.carried then return end
+                            tab:Show()
+                            Library:Toggle(true)
+                        end)
+                        made[tab] = row
+                    end
+                    local on = Window.ActiveTab == tab
+                    row.Button.Position = UDim2.fromOffset(0, (i - 1) * size.ListRow)
+                    row.Plate.BackgroundTransparency = on and 0.86 or 1
+                    row.Rim.Transparency = on and 0.55 or 1
+                    row.Label.TextColor3 = on and Glass.TextPrimary or Glass.TextSecondary
+                    row.Glyph[tab.IconImage and "ImageColor3" or "TextColor3"] = on and Glass.Accent or Glass.TextSecondary
+                end
+                rows.CanvasSize = UDim2.fromOffset(0, #Window.Tabs * size.ListRow)
+            end
+            head.InputBegan:Connect(function(input) beginPress(input) end)
+            head.MouseButton1Click:Connect(function()
+                if not self.carried then Library:Toggle(true) end
+            end)
+
+            -- Open, it closes when the pointer leaves it or a finger lands elsewhere. Only an open list listens.
+            local watching = {}
+            local function outside(position, slack)
+                local p = Vector2.new(position.X, position.Y) - Gui.AbsolutePosition
+                return p.X < goal[1] - slack or p.X > goal[3] + slack or p.Y < goal[2] - slack or p.Y > goal[4] + slack
+            end
+            function list.Watch(on)
+                for _, connection in ipairs(watching) do connection:Disconnect() end
+                table.clear(watching)
+                stop(leaveTimer)
+                leaveTimer = nil
+                if not on then return end
+                watching[1] = UserInputService.InputChanged:Connect(function(input)
+                    if input.UserInputType ~= Enum.UserInputType.MouseMovement or press then return end
+                    if not outside(input.Position, 14) then
+                        stop(leaveTimer)
+                        leaveTimer = nil
+                    elseif not leaveTimer then
+                        leaveTimer = task.delay(size.LeaveDelay, function()
+                            leaveTimer = nil
+                            if self.mode == "List" and not press then setMode("Rest") end
+                        end)
+                    end
+                end)
+                watching[2] = UserInputService.InputBegan:Connect(function(input)
+                    if isPointer(input) and outside(input.Position, 0) and self.mode == "List" then setMode("Rest") end
+                end)
+            end
+            return list
+        end
+
+        function self.OpenList()
+            if self.mode ~= "Rest" and self.mode ~= "Tuck" then return end
+            List = List or buildList()
+            List.Fill()
+            -- It hangs from the edge it opens on, so it slides out like a drawer.
+            local side = sideAt(self.s)
+            local frame = List.Frame
+            frame.Size = UDim2.fromOffset(size.ListWidth, listHeight())
+            local flat = not self.docked or side % 2 == 1
+            frame.AnchorPoint = Vector2.new(if side == LEFT and self.docked then 1 elseif flat then 0.5 else 0, if side == TOP and self.docked then 1 elseif flat and self.docked then 0 else 0.5)
+            frame.Position = UDim2.fromScale(frame.AnchorPoint.X, frame.AnchorPoint.Y)
+            stop(restTimer)
+            playSound("Open")
+            setMode("List")
+            List.Watch(true)
+        end
+
+        -----------------------------------------------------------------------------------------------
+        -- Hands
+        -----------------------------------------------------------------------------------------------
+        local function pointer(input)
+            return Vector2.new(input.Position.X, input.Position.Y) - Gui.AbsolutePosition
+        end
+        local function middle() return Vector2.new((edge[1] + edge[3]) / 2, (edge[2] + edge[4]) / 2) end
+
+        local function save()
+            local side, u = sideAt(self.sGoal)
+            Prefs.Pill = if self.docked then string.format("%s:%.4f", PILL_SIDES[side], u / sideLength(side))
+                else string.format("Float:%.4f:%.4f", self.at.X / screen.X, self.at.Y / screen.Y)
+            savePrefs()
+        end
+
+        local function carry(p)
+            if self.docked then
+                local s, away = nearest(p)
+                self.pull = math.max(0, away - size.Rest.Depth / 2)
+                if self.pull > size.Pull then
+                    self.docked, self.at, self.pull = false, p - press.grab, 0
+                    self.sSpeed, self.sGoal = 0, self.s
+                    playSound("Tick")
+                    setMode("Drag")
+                    return
+                end
+                self.sGoal = closest(s, self.s)
+            else
+                self.at = p - press.grab
+                local s, away = nearest(p)
+                if away < size.Catch then
+                    self.docked, self.s, self.sGoal, self.sSpeed = true, s, s, 0
+                    playSound("Tick")
+                    setMode("Drag")
+                    return
+                end
+            end
+            wake()
+        end
+
+        local function letGo()
+            self.pull = 0
+            if self.docked then
+                -- A flick carries on: the further it was moving, the further it glides.
+                self.sGoal = settleAt(self.s + math.clamp(self.sSpeed * 0.2, -520, 520))
+                playSound("ToggleOff")
+            else
+                local s = nearest(self.at)
+                local gaps = { goal[2], screen.X - goal[3], screen.Y - goal[4], goal[1] }
+                local side = TOP
+                for i = 2, 4 do if gaps[i] < gaps[side] then side = i end end
+                if gaps[side] < size.Magnet then
+                    local along = ({ self.at.X, self.at.Y, screen.X - self.at.X, screen.Y - self.at.Y })[side]
+                    s = settleAt(sideStart(side) + math.clamp(along, 1, sideLength(side) - 1))
+                    self.docked, self.s, self.sGoal, self.sSpeed = true, s, s, 0
+                    playSound("Tick")
+                end
+            end
+            save()
+            layout() -- still only the icon until it has come to rest
+            arrived = function()
+                if self.mode == "Drag" and not press then setMode("Rest") end
+            end
+            wake()
+        end
+
+        beginPress = function(input)
+            if not isPointer(input) or press or self.mode == "Window" or self.mode == "Hidden" then return end
+            local touch = input.UserInputType == Enum.UserInputType.Touch
+            press = { start = pointer(input), grab = pointer(input) - middle(), moved = false }
+            self.press, self.carried = press, false
+            stop(hoverTimer)
+            local wasList = self.mode == "List"
+            local moved, ended
+            moved = UserInputService.InputChanged:Connect(function(change)
+                if not isMove(change) or (touch and change ~= input) then return end
+                local p = pointer(change)
+                if not press.moved then
+                    if (p - press.start).Magnitude < (touch and 10 or L.TapSlop) then return end
+                    press.moved, self.carried = true, true
+                    if wasList then press.grab = Vector2.zero end
+                    setMode("Drag")
+                end
+                carry(p)
+            end)
+            ended = input.Changed:Connect(function()
+                if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
+                moved:Disconnect()
+                ended:Disconnect()
+                local was = press
+                press, self.press = nil, nil
+                if Library.Unloaded or not was then return end
+                if was.moved then
+                    letGo()
+                elseif not wasList then
+                    if touch then self.OpenList() else Library:Toggle(true) end
+                end
+            end)
+            press.moveSignal = moved
+        end
+
+        Hit.InputBegan:Connect(beginPress)
+        Hit.MouseEnter:Connect(function()
+            if press or UserInputService:GetLastInputType() == Enum.UserInputType.Touch then return end
+            stop(hoverTimer)
+            hoverTimer = task.delay(size.HoverDelay, function()
+                if not press and not Library.Unloaded then self.OpenList() end
+            end)
+        end)
+        Hit.MouseLeave:Connect(function() stop(hoverTimer) end)
+
+        Telemetry.OnTick(function()
+            if Shape.Visible and self.mode ~= "Window" and self.mode ~= "Drag" then refresh() end
+        end)
+
+        -----------------------------------------------------------------------------------------------
+        -- Coming and going
+        -----------------------------------------------------------------------------------------------
+        local fading = {}
+        local function fade(alpha, tweenInfo)
+            for _, tween in ipairs(fading) do tween:Cancel() end
+            table.clear(fading)
+            for _, item in ipairs({
+                { Body, "BackgroundTransparency", 0 }, { BodyRim, "Transparency", RIM }, { BodyEdge, "ImageTransparency", 0.8 }, { Shadow, "ImageTransparency", Glass.ShadowTransparency },
+            }) do
+                local value = 1 - (1 - item[3]) * alpha
+                if tweenInfo then
+                    table.insert(fading, Tween(item[1], tweenInfo, { [item[2]] = value }))
+                else
+                    item[1][item[2]] = value
+                end
+            end
+        end
+
+        local function snap()
+            aim()
+            for i = 1, 4 do edge[i], speed[i] = goal[i], 0 end
+            radius = radiusGoal
+            self:Render()
+        end
+
+        -- Where it was left last time; the first time, halfway down the right edge (a little higher on a
+        -- phone, above Jump).
+        local function place()
+            measure()
+            local kind, a, b = tostring(Prefs.Pill):match("^(%a+):([%d%.]+):?([%d%.]*)$")
+            a, b = tonumber(a), tonumber(b)
+            if kind == "Float" and a and b then
+                self.docked, self.at = false, Vector2.new(math.clamp(a, 0, 1) * screen.X, math.clamp(b, 0, 1) * screen.Y)
+                self.s = sideStart(RIGHT) + screen.Y / 2
+            else
+                local side = table.find(PILL_SIDES, kind) or RIGHT
+                local t = table.find(PILL_SIDES, kind) and a or (Library.IsMobile and 0.38 or 0.46)
+                self.docked = true
+                self.s = settleAt(sideStart(side) + math.clamp(t, 0.01, 0.99) * sideLength(side))
+            end
+            self.sGoal, self.sSpeed = self.s, 0
+        end
+
+        function self:Cling(side, y)
+            measure()
+            local along = side == RIGHT and y or screen.Y - y
+            self.docked = true
+            self.s = settleAt(sideStart(side) + math.clamp(along, 1, screen.Y - 1))
+            self.sGoal, self.sSpeed = self.s, 0
+            save()
+        end
+
+        -- From the window. The glass comes up over it, then pours away to the edge.
+        function self:Pour(done)
+            measure()
+            self.opening = nil
+            if self.mode == "Hidden" then
+                self.mode = "Window"
+                layout()
+                snap()
+                fade(0)
+                Shape.Visible = true
+                fade(1, TweenInfo.new(0.07, Enum.EasingStyle.Linear))
+                task.delay(0.07, done)
+            else
+                done()
+            end
+        end
+        function self:Shrink()
+            fade(1)
+            setMode("Drag")
+            arrived = function()
+                if self.mode == "Drag" and not press then setMode("Rest") end
+            end
+        end
+
+        -- Back into the window. Its content is there again before the glass has finished growing.
+        function self:Grow(reveal)
+            measure()
+            setMode("Window")
+            aim()
+            local width = goal[3] - goal[1]
+            self.opening = function(x0, _, x1)
+                if x1 - x0 < width * 0.8 then return end
+                self.opening = nil
+                reveal()
+                fade(0, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
+                local mine = token
+                task.delay(0.2, function()
+                    if mine ~= token or self.mode ~= "Window" then return end
+                    self:Hide()
+                end)
+            end
+        end
+        function self:Hide()
+            stop(restTimer)
+            stop(hoverTimer)
+            if List then List.Watch(false) end
+            Telemetry.CountFrames("pill", false)
+            Shape.Visible = false
+            self.mode, self.opening, arrived = "Hidden", nil, nil
+        end
+
+        function self:Refit()
+            local side, u = sideAt(self.sGoal)
+            local t = u / math.max(1, sideLength(side))
+            local fx, fy = self.at and self.at.X / screen.X, self.at and self.at.Y / screen.Y
+            measure()
+            self.s = settleAt(sideStart(side) + t * sideLength(side))
+            self.sGoal, self.sSpeed = self.s, 0
+            if self.at then self.at = Vector2.new(fx * screen.X, fy * screen.Y) end
+            if self.mode == "List" then setMode("Rest") end
+            if self.mode ~= "Hidden" then snap() end
+        end
+
+        Library:OnUnload(function()
+            stop(restTimer)
+            stop(hoverTimer)
+            stop(leaveTimer)
+            if List then List.Watch(false) end
+            if press and press.moveSignal then press.moveSignal:Disconnect() end
+            Gui:Destroy()
+        end)
+
+        mountGui(Gui)
+        place()
+        self.Shape, self.Gui = Shape, Gui
+        return self
+    end
+
+    local function thePill()
+        if not pill and not Library.Unloaded then pill = build() end
+        return pill
+    end
+
+    -- The window's place on the screen, whether or not it is showing.
+    function W.PillWindowRect(gui)
+        local middle = Holder.AbsolutePosition + Holder.AbsoluteSize / 2 - gui.AbsolutePosition
+        local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * W:FitScale() / 2
+        return middle.X - half.X, middle.Y - half.Y, middle.X + half.X, middle.Y + half.Y
+    end
+
+    function Window:_setVisible(visible, usePill)
+        token += 1
+        local mine = token
+        if not visible then
+            W:ClosePopup()
+            W:HideTooltip()
+        end
+        local showing = pill and pill.mode ~= "Hidden"
+        if (not (info.Bubble or usePill) and not showing) or not shownOnce then
+            if visible then
+                shownOnce = true
+                Scale.Scale = W:FitScale()
+            end
+            Holder.Visible = visible
+            if visible then W.WakeAmbient() end
+            return
+        end
+        W.EndTabDrag()
+        local p = thePill()
+        if visible then
+            if not showing then
+                Scale.Scale = W:FitScale()
+                Holder.Visible = true
+                W.WakeAmbient()
+                return
+            end
+            playSound("Open")
+            p:Grow(function()
+                if mine ~= token then return end
+                local fit = W:FitScale()
+                Scale.Scale = fit * 0.96
+                Holder.Visible = true
+                Tween(Scale, Motion.Hover, { Scale = fit })
+                W.WakeAmbient()
+            end)
+        elseif Holder.Visible or not showing then
+            if W.BeforePour then W.BeforePour(p) end
+            W.BeforePour = nil
+            playSound("Close")
+            p:Pour(function()
+                if mine ~= token then return end
+                Holder.Visible = false
+                if W.AfterPour then W.AfterPour() end
+                W.AfterPour = nil
+                p:Shrink()
+            end)
+        elseif p.mode == "Window" then
+            p:Shrink() -- asked to close again before it had finished opening
+        end
+    end
+
+    -- Shoved off a side of the screen, the window pours into the pill on that side. `home` is where the
+    -- window stood before the shove, and where it comes back to.
+    function W.EnterPill(sideName, home)
+        local side = sideName == "Left" and LEFT or RIGHT
+        W.BeforePour = function(p)
+            p:Cling(side, Holder.AbsolutePosition.Y + Holder.AbsoluteSize.Y / 2 - p.Gui.AbsolutePosition.Y)
+        end
+        W.AfterPour = function() Holder.Position = home end
+        Library.Toggled = false
+        Window:_setVisible(false, true)
+    end
+
+    local previousViewport = W.OnViewportChanged
+    W.OnViewportChanged = function()
+        if previousViewport then previousViewport() end
+        if pill then pill:Refit() end
+    end
+
+    -- Window.Bubble is the pill's glass, for scripts that reach for it.
+    setmetatable(Window, { __index = function(_, key)
+        if key ~= "Bubble" or not info.Bubble then return nil end
+        local p = thePill()
+        return p and p.Shape
+    end })
+end

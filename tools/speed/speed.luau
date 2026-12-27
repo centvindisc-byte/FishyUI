@@ -135,7 +135,7 @@ return function(sources, part)
 	function parts.rest()
 		local mini = stretch(1.5, function() Library:Toggle(false) end)
 		put("minimise.writes", mini.writes)
-		settle(2)
+		put("tuck.writes", stretch(6).writes) -- left alone for a few seconds, the pill tucks itself away
 		local bubble = stretch(5)
 		put("minimised.redrawn", bubble.redrawn)
 		put("minimised.writes", bubble.writes)

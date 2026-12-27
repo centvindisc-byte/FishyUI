@@ -63,15 +63,9 @@ local L = {
     CardRadius = 12,
     ElementGap = 10,
 
-    BubbleHeight = 44,
-    BubbleMargin = 12,
-    BubbleEdgeMagnet = 72, -- screen px: the bubble docks onto an edge released this close
     WindowEdgeMagnet = 72, -- the same for the window
     WindowMargin = 12,
     TapSlop = 6,
-    SignalBarWidth = 3,
-    SignalBarGap = 2,
-    SignalBarHeights = { 5, 9, 13 },
     PingGood = 100,
     PingFair = 200,
 }
@@ -79,8 +73,7 @@ L.RailX = L.IconX + L.IconSize / 2 -- the sub-tab rail runs straight down from t
 L.SubLabelX = L.RailX + 14
 -- Width a page header must leave clear on the right so its title never runs under the header buttons.
 L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + (L.HeaderButtons - 1) * 6 + 14
-L.EdgeRailWidth = 52 -- the slim icon rail the window collapses into at a screen edge
-L.RailPushDepth = 0.42 -- fraction of the window dragged off-screen that triggers rail mode
+L.RailPushDepth = 0.42 -- fraction of the window dragged off-screen that pours it into the pill
 
 local Springs = {
     TabLens = { Height = L.TabHeight, Stiffness = 170, Damping = 0.8, MaxStretch = 22, StretchPerSpeed = 0.045, Squash = 5, PressX = 4, PressY = 2, FlareRest = 0.62, FlarePeak = 0.24 },
