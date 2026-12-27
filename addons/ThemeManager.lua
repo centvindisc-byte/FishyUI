@@ -205,7 +205,6 @@ function ThemeManager:CreateThemeManager(groupbox)
     groupbox:AddInput("ThemeManager_CustomName", {
         Text = "Custom theme name",
         Placeholder = "my theme",
-        Finished = true,
     })
 
     local customList = self:GetCustomThemeList()
@@ -231,6 +230,7 @@ function ThemeManager:CreateThemeManager(groupbox)
             end
             local ok, err = self:SaveCustomTheme(name)
             refreshList()
+            if ok then self.Options.CustomList:SetValue(name) end
             library:Notify({
                 Title = "Theme",
                 Description = ok and ("Saved " .. name) or ("Could not save: " .. tostring(err)),
