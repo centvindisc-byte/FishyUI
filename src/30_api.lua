@@ -27,16 +27,8 @@ function Library:SetTheme(name)
     if self.ThemeMorph then self.ThemeMorph:Disconnect() end
 
     -- In-between frames only repaint what moved (the shared tokens and every font binding stay put); the
-    -- last frame repaints everything, so the end state is exactly what a full apply produces. Tabs that
-    -- aren't open skip the in-between frames.
-    local unseen = {}
-    if self.Window then
-        for _, tab in ipairs(self.Window.Tabs) do
-            if not (tab.Page.Visible and self.Window._W.Holder.Visible) then
-                for _, inst in ipairs(tab.Page:GetDescendants()) do unseen[inst] = true end
-            end
-        end
-    end
+    -- last frame repaints everything, so the end state is exactly what a full apply produces. Closed tabs
+    -- are painted when they open, and nothing on a tab needs an in-between frame while the window is hidden.
     local function blend(alpha, final)
         for key, target in pairs(theme) do
             local start = from[key]
@@ -46,7 +38,7 @@ function Library:SetTheme(name)
                 Glass[key] = start:Lerp(target, alpha)
             end
         end
-        applyTheme(not final, not final and unseen or nil)
+        applyTheme(not final, not final and not (self.Window and self.Window._W.Holder.Visible))
     end
 
     local elapsed = 0
@@ -139,6 +131,7 @@ function Library:Unload()
     self.Unloaded = true
     if self.ThemeMorph then self.ThemeMorph:Disconnect() end
     Animator.Stop()
+    Telemetry.Stop()
     FieldDriver.Stop()
     for _, connection in ipairs(self.Signals) do
         pcall(function() connection:Disconnect() end)
@@ -159,6 +152,7 @@ function Library:Unload()
     end
     table.clear(self.Registry)
     table.clear(ThemeWritten)
+    table.clear(ThemeScopeOf)
 end
 
 ENV.Library = Library

@@ -196,9 +196,15 @@ local function pruneRegistry()
         if inst.Parent == nil then
             registry[inst] = nil -- closed popups and destroyed rows
             ThemeWritten[inst] = nil
+            ThemeScopeOf[inst] = nil
         end
     end
 end
+
+-- What belongs to one tab. While the tab is closed a repaint only marks it stale, and it catches up in one go
+-- when it opens. Whatever is bound while `themeScope` is set belongs to that scope.
+local themeScope = nil -- { hidden = bool, stale = bool }
+local ThemeScopeOf = {} -- instance -> scope
 
 -- Binds instance properties to the live palette. Each property maps to a token name, or to a function
 -- for values that also depend on state (the active tab's label, a toggle that is on, ...).
@@ -210,6 +216,7 @@ local function Themed(inst, props)
     if not bound then
         bound = {}
         Library.Registry[inst] = bound
+        ThemeScopeOf[inst] = themeScope
         registryAdds += 1
         if registryAdds >= REGISTRY_SWEEP_EVERY and not sweepQueued then
             sweepQueued = true
@@ -235,29 +242,46 @@ end
 -- `changedOnly` is for repaints that run often: a palette drag or each frame of a theme morph. It skips
 -- properties whose bound value is what was last written, and skips the destroyed-instance check (a write
 -- to a destroyed instance is harmless; the sweep and full repaints prune them). A full repaint writes
--- every bound property, exactly as it always has. `skip` holds instances nobody can see right now.
-local function applyTheme(changedOnly, skip)
-    local registry = Library.Registry
-    for inst, bound in pairs(registry) do
-        if skip and skip[inst] then
-            continue
-        elseif not changedOnly and inst.Parent == nil then
-            registry[inst] = nil -- closed popups and destroyed rows
-            ThemeWritten[inst] = nil
-        else
-            local written = ThemeWritten[inst]
-            if not written then
-                written = {}
-                ThemeWritten[inst] = written
-            end
-            for property, source in pairs(bound) do
-                local value = resolveToken(source)
-                if not changedOnly or written[property] ~= value then
-                    written[property] = value
-                    inst[property] = value
-                end
-            end
+-- every bound property of everything but closed tabs, which do the same when they open. `noTabs` leaves the
+-- open tab out as well, for the in-between frames of a morph while the window is hidden.
+local function repaint(inst, bound, changedOnly)
+    if not changedOnly and inst.Parent == nil then
+        Library.Registry[inst] = nil -- closed popups and destroyed rows
+        ThemeWritten[inst] = nil
+        ThemeScopeOf[inst] = nil
+        return
+    end
+    local written = ThemeWritten[inst]
+    if not written then
+        written = {}
+        ThemeWritten[inst] = written
+    end
+    for property, source in pairs(bound) do
+        local value = resolveToken(source)
+        if not changedOnly or written[property] ~= value then
+            written[property] = value
+            inst[property] = value
         end
+    end
+end
+
+local function applyTheme(changedOnly, noTabs)
+    for inst, bound in pairs(Library.Registry) do
+        local scope = ThemeScopeOf[inst]
+        if scope and (scope.hidden or noTabs) then
+            scope.stale = true
+        else
+            repaint(inst, bound, changedOnly)
+        end
+    end
+end
+
+-- A tab opened: anything that changed while it was closed is painted before it is seen.
+local function freshenScope(scope)
+    if not scope.stale then return end
+    scope.stale = false
+    for inst, bound in pairs(Library.Registry) do
+        if ThemeScopeOf[inst] == scope then repaint(inst, bound, false) end
     end
 end
 
@@ -318,26 +342,32 @@ local function syncScheme()
     scheme.DarkColor = Glass.PaneBottom
 end
 
+local TEXT_DEFAULTS = {
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    TextSize = 14,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Center,
+    TextTruncate = Enum.TextTruncate.AtEnd,
+}
+-- A label is bound to the font role it was built with, so a later font change reaches it.
+local FONT_BOUND = {
+    Bold = { FontFace = function() return Fonts.Bold end },
+    Medium = { FontFace = function() return Fonts.Medium end },
+    Mono = { FontFace = function() return Fonts.Mono end },
+}
+
 local function Text(parent, props)
-    local label = New("TextLabel", {
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        FontFace = FONT_BOLD,
-        TextSize = 14,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Center,
-        TextTruncate = Enum.TextTruncate.AtEnd,
-    }, nil)
-    for k, v in pairs(props) do label[k] = v end
-    label.Parent = parent
-    -- Bind to the font role it was built with, so a later font change reaches it.
-    local role = "Bold"
-    if label.FontFace == FONT_MONO then
-        role = "Mono"
-    elseif label.FontFace == FONT_MEDIUM then
-        role = "Medium"
+    local label = Instance.new("TextLabel")
+    for k, v in pairs(TEXT_DEFAULTS) do
+        if props[k] == nil then label[k] = v end
     end
-    Themed(label, { FontFace = function() return Fonts[role] end })
+    for k, v in pairs(props) do
+        if k ~= "FontFace" then label[k] = v end
+    end
+    local font = props.FontFace
+    Themed(label, FONT_BOUND[if font == FONT_MONO then "Mono" elseif font == FONT_MEDIUM then "Medium" else "Bold"])
+    label.Parent = parent
     return label
 end
 

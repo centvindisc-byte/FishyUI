@@ -7,43 +7,24 @@
 local SLIDER_TRACK, SLIDER_KNOB = 20, 16
 local SLIDER_RADIUS, SLIDER_KNOB_RADIUS = 7, 5
 
-function Container:AddSlider(idx, info)
-    info = info or {}
-    local W = self.W
-    local Slider = {
-        Type = "Slider",
-        Min = info.Min or 0,
-        Max = info.Max or 100,
-        Rounding = info.Rounding or 0,
-        Suffix = info.Suffix or "",
-        Prefix = info.Prefix or "",
-        Text = info.Text or tostring(idx),
-        Compact = info.Compact == true,
-        Disabled = info.Disabled == true,
-        Tooltip = info.Tooltip,
-        Callback = info.Callback,
-        Changed = nil,
-    }
-
+-- Builds the view of `Slider` and returns what its methods need to draw with.
+local function buildSlider(container, Slider, info, idx, order, format)
+    local W, host = container.W, container.Host
     local compact = Slider.Compact
+    local first, last = info.Min or 0, info.Max or 100 -- the range it was added with
     local holder = New("Frame", {
         Name = "Slider",
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, compact and 26 or 44),
-        LayoutOrder = self:NextOrder(),
-    }, self.Frame)
-
-    local function format(value)
-        local text = Slider.Rounding > 0 and string.format("%." .. Slider.Rounding .. "f", value) or tostring(math.floor(value + 0.5))
-        return Slider.Prefix .. text .. Slider.Suffix
-    end
+        LayoutOrder = order,
+    })
 
     -- A compact slider is one line: name, track, value. The name and the value keep the room their
     -- longest text needs, so the value never sits on the track and the track doesn't move while dragged.
     local trackLeft, trackRight = 0, 0
     if compact then
-        local longest = math.max(textWidth(format(Slider.Min), 11, Enum.Font.GothamBold), textWidth(format(Slider.Max), 11, Enum.Font.GothamBold))
-        trackLeft = math.max(62, textWidth(Slider.Text, 13, Enum.Font.GothamMedium) + 10)
+        local longest = math.max(textWidth(format(first), 11, Enum.Font.GothamBold), textWidth(format(last), 11, Enum.Font.GothamBold))
+        trackLeft = math.max(62, textWidth(info.Text or tostring(idx), 13, Enum.Font.GothamMedium) + 10)
         trackRight = longest + 16 + 8
     end
 
@@ -64,9 +45,7 @@ function Container:AddSlider(idx, info)
         TextXAlignment = Enum.TextXAlignment.Center,
         AnchorPoint = Vector2.new(1, compact and 0.5 or 0),
         Position = compact and UDim2.new(1, 0, 0.5, 0) or UDim2.new(1, 0, 0, 0),
-        Size = UDim2.fromOffset(0, 18),
         BackgroundTransparency = 0.9,
-        BorderSizePixel = 0,
         ZIndex = 2,
     }), { TextColor3 = "TextPrimary", BackgroundColor3 = "LensTint" })
     Corner(chip, 6)
@@ -85,7 +64,7 @@ function Container:AddSlider(idx, info)
         ZIndex = 2,
     }, holder), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
     Corner(tube, SLIDER_RADIUS)
-    local rim = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.78 }, tube), { Color = trackRim })
+    Themed(New("UIStroke", { Thickness = 1, Transparency = 0.78 }, tube), { Color = trackRim })
     local fill = AccentFill(tube, SLIDER_RADIUS, 3)
     local pixels = PixelField(fill, 4, pixelColor, 0.25)
     local knob = GlassKnob(tube, SLIDER_KNOB, SLIDER_KNOB_RADIUS, 6)
@@ -94,7 +73,7 @@ function Container:AddSlider(idx, info)
 
     -- Tick marks for coarse sliders
     local ticks = {}
-    local steps = (Slider.Max - Slider.Min)
+    local steps = last - first
     if Slider.Rounding == 0 and steps >= 2 and steps <= 12 then
         for i = 1, steps - 1 do
             local pct = i / steps
@@ -110,12 +89,16 @@ function Container:AddSlider(idx, info)
         end
     end
 
+    local shownText, chipWidth
     local function showValue(text)
+        if text == shownText then return end
+        shownText = text
+        chipWidth = textWidth(text, 11, Enum.Font.GothamBold) + 16
         chip.Text = text
-        chip.Size = UDim2.fromOffset(textWidth(text, 11, Enum.Font.GothamBold) + 16, 18)
+        chip.Size = UDim2.fromOffset(chipWidth, 18)
         if bubble then
             bubble.Text = text
-            bubble.Size = UDim2.fromOffset(chip.Size.X.Offset, 20)
+            bubble.Size = UDim2.fromOffset(chipWidth, 20)
         end
     end
 
@@ -125,12 +108,12 @@ function Container:AddSlider(idx, info)
             if not visible then return end
             bubble = Themed(Text(tube, {
                 Name = "Bubble",
-                Text = format(Slider.Value),
+                Text = shownText,
                 TextSize = 11,
                 TextTruncate = Enum.TextTruncate.None,
                 TextXAlignment = Enum.TextXAlignment.Center,
                 AnchorPoint = Vector2.new(0.5, 1),
-                Size = UDim2.fromOffset(chip.Size.X.Offset, 20),
+                Size = UDim2.fromOffset(chipWidth, 20),
                 BackgroundTransparency = 0,
                 BorderSizePixel = 0,
                 ZIndex = 8,
@@ -151,30 +134,22 @@ function Container:AddSlider(idx, info)
         ZIndex = 10,
     }, tube)
 
-    local function round(value)
-        local multiplier = 10 ^ Slider.Rounding
-        return math.floor(value * multiplier + 0.5) / multiplier
-    end
-
-    local function percentOf(value)
-        if Slider.Max == Slider.Min then return 0 end
-        return math.clamp((value - Slider.Min) / (Slider.Max - Slider.Min), 0, 1)
-    end
-
     -- Ticks only change when the level crosses one (or the theme has changed since they were painted).
     local paintTick = PropertyCache()
 
     local hovered, dragging = false, false
     local level, levelVelocity = 0, 0
+    -- The track's width in screen pixels, kept up to date by its own signal: reading it back after a write
+    -- makes the engine lay the whole window out again on the spot, once per step of a drag.
+    local tubeWidth = 0
     local function draw()
         local stretch = math.min(7, math.abs(levelVelocity) * 3)
         local size = SLIDER_KNOB + (dragging and 3 or (hovered and 1 or 0))
         -- The knob keeps 2 px inside the track at both ends, and the fill ends 2 px past the knob.
         -- Whole pixels, because UDim2 cuts offsets down and the pixels would come out up to 1 px off.
         local inset = math.floor(SLIDER_TRACK * (1 - level) + 0.5)
-        local width = tube.AbsoluteSize.X / W.Scale.Scale
         fill.Size = UDim2.new(level, inset, 1, 0)
-        pixels:Fit(level * width + inset)
+        pixels:Fit(level * (tubeWidth / W.Scale.Scale) + inset)
         knob.Position = UDim2.new(level, inset - SLIDER_TRACK / 2, 0.5, 0)
         knob.Size = UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35))
         if bubble then bubble.Position = UDim2.new(level, inset - SLIDER_TRACK / 2, 0, -5) end
@@ -184,42 +159,32 @@ function Container:AddSlider(idx, info)
             paintTick(tick.Frame, "BackgroundTransparency", lit and 0.35 or 0.7)
         end
     end
-    tube:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)
+    host:Track(tube, function(width)
+        tubeWidth = width
+        return draw
+    end)
     if compact then
         -- In a narrow card the name gives way first, so there is always a track to drag.
-        local function share()
-            local room = holder.AbsoluteSize.X / W.Scale.Scale
+        host:Track(holder, function(width)
+            local room = width / W.Scale.Scale
             local left = math.floor(math.clamp(room - trackRight - 56, 0, trackLeft))
-            label.Size = UDim2.new(0, math.max(0, left - 8), 1, 0)
-            tube.Position = UDim2.new(0, left, 0.5, 0)
-            tube.Size = UDim2.new(1, -left - trackRight, 0, SLIDER_TRACK)
-        end
-        holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(share)
-        share()
+            return function()
+                label.Size = UDim2.new(0, math.max(0, left - 8), 1, 0)
+                tube.Position = UDim2.new(0, left, 0.5, 0)
+                tube.Size = UDim2.new(1, -left - trackRight, 0, SLIDER_TRACK)
+            end
+        end, true)
     end
-    local levelSpring = Spring(420, 0.72, 0, function(value, velocity)
+
+    local function percentOf(value)
+        if Slider.Max == Slider.Min then return 0 end
+        return math.clamp((value - Slider.Min) / (Slider.Max - Slider.Min), 0, 1)
+    end
+    level = percentOf(Slider.Value)
+    local levelSpring = Spring(420, 0.72, level, function(value, velocity)
         level, levelVelocity = math.clamp(value, 0, 1), velocity
         draw()
     end, 0.0005)
-
-    function Slider:SetValue(value)
-        value = tonumber(value)
-        if not value then return end
-        value = round(math.clamp(value, Slider.Min, Slider.Max))
-        local changed = value ~= Slider.Value
-        Slider.Value = value
-        showValue(format(value))
-        levelSpring:Set(percentOf(value))
-        if changed then
-            if W.Holder.Visible then pixels:Wake(1.5) end
-            if dragging and value == Slider.Max then PixelBurst(knob, 9) end
-            if dragging then playSound("Tick") end -- a fine grain of glass per step while sliding
-            Library:SafeCallback(Slider.Callback, value)
-            Library:SafeCallback(Slider.Changed, value)
-            Library:SafeCallback(Slider.Mirror, value) -- a pinned satellite showing this slider
-            Library:UpdateDependencyBoxes()
-        end
-    end
 
     local function setFromScreenX(x)
         local left, width = tube.AbsolutePosition.X, tube.AbsoluteSize.X
@@ -243,6 +208,8 @@ function Container:AddSlider(idx, info)
         if not Slider.Disabled then pixels:Wake(0.9) end
         playSound("Hover")
         draw()
+        local tip = Slider.Disabled and info.DisabledTooltip or Slider.Tooltip
+        if tip and tip ~= "" then W:ShowTooltip(hit, tip) end
     end)
     hit.MouseButton2Click:Connect(function()
         if Slider.Disabled or not W.PinControl then return end
@@ -251,6 +218,7 @@ function Container:AddSlider(idx, info)
     hit.MouseLeave:Connect(function()
         hovered = false
         draw()
+        W:HideTooltip(hit)
     end)
     hit.InputBegan:Connect(function(input)
         if not isPointer(input) or Slider.Disabled then return end
@@ -267,10 +235,77 @@ function Container:AddSlider(idx, info)
             setDragging(false)
         end)
     end)
-    bindTooltip(W, hit, function()
-        if Slider.Disabled and info.DisabledTooltip then return info.DisabledTooltip end
-        return Slider.Tooltip
-    end)
+
+    local view = { Holder = holder, Label = label }
+    -- Shows the slider's value: at once when nobody is looking, else on its spring.
+    function view.show(seen)
+        showValue(format(Slider.Value))
+        if seen then
+            levelSpring:Set(percentOf(Slider.Value))
+        elseif levelSpring.value ~= percentOf(Slider.Value) or levelSpring.velocity ~= 0 then
+            levelSpring:Snap(percentOf(Slider.Value))
+        end
+    end
+    function view.changed(seen)
+        if seen then pixels:Wake(1.5) end
+        if dragging and Slider.Value == Slider.Max then PixelBurst(knob, 9) end
+        if dragging then playSound("Tick") end -- a fine grain of glass per step while sliding
+    end
+    function view.disable(disabled)
+        label.TextTransparency = disabled and 0.5 or 0
+        chip.TextTransparency = disabled and 0.5 or 0
+        fill.BackgroundTransparency = disabled and 0.5 or 0
+        knob.BackgroundTransparency = disabled and 0.45 or 0
+    end
+    return view
+end
+
+function Container:AddSlider(idx, info)
+    info = info or {}
+    local host = self.Host
+    local Slider = self:Control({
+        Type = "Slider",
+        Min = info.Min or 0,
+        Max = info.Max or 100,
+        Rounding = info.Rounding or 0,
+        Suffix = info.Suffix or "",
+        Prefix = info.Prefix or "",
+        Text = info.Text or tostring(idx),
+        Compact = info.Compact == true,
+        Disabled = info.Disabled == true,
+        Tooltip = info.Tooltip,
+        Callback = info.Callback,
+        Changed = nil,
+    })
+    local order, visible = self:NextOrder(), info.Visible ~= false
+    local view
+
+    local function format(value)
+        local text = Slider.Rounding > 0 and string.format("%." .. Slider.Rounding .. "f", value) or tostring(math.floor(value + 0.5))
+        return Slider.Prefix .. text .. Slider.Suffix
+    end
+
+    local function round(value)
+        local multiplier = 10 ^ Slider.Rounding
+        return math.floor(value * multiplier + 0.5) / multiplier
+    end
+
+    function Slider:SetValue(value)
+        value = tonumber(value)
+        if not value then return end
+        value = round(math.clamp(value, Slider.Min, Slider.Max))
+        local changed = value ~= Slider.Value
+        Slider.Value = value
+        local seen = view and host:Seen()
+        if view then view.show(seen) end
+        if changed then
+            if view then view.changed(seen) end
+            Library:SafeCallback(Slider.Callback, value)
+            Library:SafeCallback(Slider.Changed, value)
+            Library:SafeCallback(Slider.Mirror, value) -- a pinned satellite showing this slider
+            Library:UpdateDependencyBoxes()
+        end
+    end
 
     function Slider:OnChanged(callback)
         Slider.Changed = callback
@@ -288,27 +323,27 @@ function Container:AddSlider(idx, info)
 
     function Slider:SetText(text)
         Slider.Text = text
-        label.Text = text
+        if view then view.Label.Text = text end
     end
 
     function Slider:SetDisabled(disabled)
         Slider.Disabled = disabled
-        label.TextTransparency = disabled and 0.5 or 0
-        chip.TextTransparency = disabled and 0.5 or 0
-        fill.BackgroundTransparency = disabled and 0.5 or 0
-        knob.BackgroundTransparency = disabled and 0.45 or 0
+        if view then view.disable(disabled) end
     end
 
-    function Slider:SetVisible(visible)
-        holder.Visible = visible
+    function Slider:SetVisible(value)
+        visible = value
+        if view then view.Holder.Visible = value end
     end
 
-    local start = round(math.clamp(tonumber(info.Default) or Slider.Min, Slider.Min, Slider.Max))
-    Slider.Value = start
-    showValue(format(start))
-    levelSpring:Snap(percentOf(start))
-    Slider:SetDisabled(Slider.Disabled)
-    if info.Visible == false then holder.Visible = false end
+    Slider.Value = round(math.clamp(tonumber(info.Default) or Slider.Min, Slider.Min, Slider.Max))
+    self:Mount(function()
+        view = buildSlider(self, Slider, info, idx, order, format)
+        view.show(false)
+        if Slider.Disabled then view.disable(true) end
+        if not visible then view.Holder.Visible = false end
+        view.Holder.Parent = self.Frame
+    end)
 
     if idx then Library.Options[idx] = Slider end
     return Slider

@@ -72,8 +72,7 @@ function Library:CreateWindow(info)
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
         DisplayOrder = info.AlwaysOnTop and 1000 or 100,
     }, nil)
-    mountGui(ScreenGui)
-    self.ScreenGui = ScreenGui
+    self.ScreenGui = ScreenGui -- joins the game further down, in one piece
 
     -- Holder carries position, size and scale; the pane inside it clips. Shadow and overlays sit outside the clip.
     local Holder = New("Frame", {
@@ -189,31 +188,34 @@ function Library:CreateWindow(info)
         end
     end
 
-    local Tooltip = New("Frame", {
-        Name = "Tooltip",
-        Size = UDim2.fromOffset(0, 0),
-        AutomaticSize = Enum.AutomaticSize.XY,
-        Visible = false,
-        ZIndex = 50,
-    }, Overlay)
-    PopupMaterial(Tooltip, 8, 20)
-    New("UIPadding", {
-        PaddingTop = UDim.new(0, 6),
-        PaddingBottom = UDim.new(0, 6),
-        PaddingLeft = UDim.new(0, 9),
-        PaddingRight = UDim.new(0, 9),
-    }, Tooltip)
-    local TooltipText = Themed(Text(Tooltip, {
-        FontFace = FONT_MEDIUM,
-        TextSize = 12,
-        TextWrapped = true,
-        TextTruncate = Enum.TextTruncate.None,
-        AutomaticSize = Enum.AutomaticSize.XY,
-        Size = UDim2.fromOffset(0, 0),
-        ZIndex = 51,
-    }), { TextColor3 = "TextSecondary" })
-    New("UISizeConstraint", { MaxSize = Vector2.new(240, 400) }, TooltipText)
-    local TooltipScale = New("UIScale", { Scale = 1 }, Tooltip)
+    local Tooltip, TooltipText, TooltipScale -- built for the first tooltip shown
+    local function buildTooltip()
+        Tooltip = New("Frame", {
+            Name = "Tooltip",
+            Size = UDim2.fromOffset(0, 0),
+            AutomaticSize = Enum.AutomaticSize.XY,
+            Visible = false,
+            ZIndex = 50,
+        }, Overlay)
+        PopupMaterial(Tooltip, 8, 20)
+        New("UIPadding", {
+            PaddingTop = UDim.new(0, 6),
+            PaddingBottom = UDim.new(0, 6),
+            PaddingLeft = UDim.new(0, 9),
+            PaddingRight = UDim.new(0, 9),
+        }, Tooltip)
+        TooltipText = Themed(Text(Tooltip, {
+            FontFace = FONT_MEDIUM,
+            TextSize = 12,
+            TextWrapped = true,
+            TextTruncate = Enum.TextTruncate.None,
+            AutomaticSize = Enum.AutomaticSize.XY,
+            Size = UDim2.fromOffset(0, 0),
+            ZIndex = 51,
+        }), { TextColor3 = "TextSecondary" })
+        New("UISizeConstraint", { MaxSize = Vector2.new(240, 400) }, TooltipText)
+        TooltipScale = New("UIScale", { Scale = 1 }, Tooltip)
+    end
 
     local tooltipTarget, tooltipToken = nil, 0
     function W:ShowTooltip(target, text)
@@ -222,6 +224,7 @@ function Library:CreateWindow(info)
         local token = tooltipToken
         task.delay(0.35, function()
             if token ~= tooltipToken or tooltipTarget ~= target or not target.Parent then return end
+            if not Tooltip then buildTooltip() end
             TooltipText.Text = text
             local topLeft = W:ToLocal(target.AbsolutePosition)
             local targetSize = target.AbsoluteSize / Scale.Scale
@@ -239,7 +242,7 @@ function Library:CreateWindow(info)
         if target and target ~= tooltipTarget then return end
         tooltipTarget = nil
         tooltipToken += 1
-        Tooltip.Visible = false
+        if Tooltip then Tooltip.Visible = false end
     end
 
     ---------------------------------------------------------------------------------------------------
@@ -633,7 +636,12 @@ function Library:CreateWindow(info)
     ---------------------------------------------------------------------------------------------------
     -- Keybind list and scale
     ---------------------------------------------------------------------------------------------------
-    self.KeybindFrame = BuildKeybindFrame(ScreenGui)
+    -- Most menus never show the keybind list, so it is built when a script first reaches for it.
+    setmetatable(self, { __index = function(library, key)
+        if key ~= "KeybindFrame" or library.Unloaded then return nil end
+        library.KeybindFrame = BuildKeybindFrame(ScreenGui)
+        return rawget(library, "KeybindFrame")
+    end })
 
     function W:FitScale()
         local vp = viewportSize()
@@ -653,7 +661,9 @@ function Library:CreateWindow(info)
     -- time something asks for them: the header button, pinning a control, or a script reaching for W.Pods.
     if info.Satellites then
         local function build()
-            if not rawget(W, "Pods") then BuildSatellites(W) end
+            if rawget(W, "Pods") then return end
+            BuildSatellites(W)
+            Telemetry.CountFrames("pods", true)
         end
         W.OpenAttachments = function(anchor) build() W.OpenAttachments(anchor) end
         W.PinControl = function(spec) build() return W.PinControl(spec) end
@@ -666,6 +676,8 @@ function Library:CreateWindow(info)
     BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
     W.OpenCursors = function() end
     BuildRail(W)
+
+    mountGui(ScreenGui)
 
     local camera = Workspace.CurrentCamera
     if camera then

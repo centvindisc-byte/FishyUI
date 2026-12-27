@@ -1,6 +1,7 @@
 -------------------------------------------------------------------------------------------------------
 -- Telemetry: live session and network numbers shared by the bubble and the satellite pods. Samples once
--- a second; listeners registered with OnTick run right after each sample.
+-- a second; listeners registered with OnTick run right after each sample. Frames are only counted while
+-- something that shows the frame rate is on screen, so an open or closed menu runs nothing per frame.
 -------------------------------------------------------------------------------------------------------
 local Telemetry = {
     SessionStart = os.clock(),
@@ -45,6 +46,12 @@ function Telemetry.OnTick(callback)
     table.insert(Telemetry.Listeners, callback)
 end
 
+function Telemetry.Tell()
+    for _, listener in ipairs(Telemetry.Listeners) do
+        Library:SafeCallback(listener)
+    end
+end
+
 function Telemetry.Start()
     if Telemetry.Running then return end
     Telemetry.Running = true
@@ -68,19 +75,44 @@ function Telemetry.Start()
         Telemetry.Ping = readPingMs()
         table.insert(Telemetry.PingSamples, Telemetry.Ping or 0)
         if #Telemetry.PingSamples > TELEMETRY_SAMPLES then table.remove(Telemetry.PingSamples, 1) end
-        for _, listener in ipairs(Telemetry.Listeners) do
-            Library:SafeCallback(listener)
-        end
+        Telemetry.Tell()
     end
-
-    local frames, elapsed = 0, 0
-    Library:GiveSignal(RunService.Heartbeat:Connect(function(dt)
-        frames += 1
-        elapsed += dt
-        if elapsed < 1 then return end
-        Telemetry.Fps = math.floor(frames / elapsed + 0.5)
-        frames, elapsed = 0, 0
+    local function tick()
+        if Library.Unloaded then return end
         sample()
-    end))
-    task.defer(sample)
+        Telemetry.Timer = task.delay(1, tick)
+    end
+    task.defer(tick)
+end
+
+-- Counts frames for as long as `wanted(what)` says somebody shows them. The first figure comes after a
+-- quarter of a second, before a readout has faded in, then one every second.
+local fpsWanted, fpsConnection = {}, nil
+function Telemetry.CountFrames(what, wanted)
+    fpsWanted[what] = wanted or nil
+    if next(fpsWanted) == nil then
+        if fpsConnection then fpsConnection:Disconnect() end
+        fpsConnection = nil
+    elseif not fpsConnection then
+        local frames, elapsed, every = 0, 0, 0.25
+        fpsConnection = RunService.Heartbeat:Connect(function(dt)
+            frames += 1
+            elapsed += dt
+            if elapsed < every then return end
+            Telemetry.Fps = math.floor(frames / elapsed + 0.5)
+            frames, elapsed = 0, 0
+            if every < 1 then
+                every = 1
+                Telemetry.Tell()
+            end
+        end)
+    end
+end
+
+function Telemetry.Stop()
+    table.clear(fpsWanted)
+    if fpsConnection then fpsConnection:Disconnect() end
+    fpsConnection = nil
+    if Telemetry.Timer then task.cancel(Telemetry.Timer) end
+    Telemetry.Timer = nil
 end

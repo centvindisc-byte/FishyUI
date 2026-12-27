@@ -144,6 +144,16 @@ A click puts one away and the pointer resting on one holds it.
 
 Both degrade gracefully: without executor file functions they simply no-op, so the UI still runs in Studio.
 
+## Speed
+
+A tab's page and controls are built the first time it is opened. Until then a control is only its state: `SetValue`,
+callbacks, configs and keybinds all work, and reading a field that holds an instance (`Toggle.Container`,
+`Label.Instance`, `Groupbox.Frame`, `Tab.Page`, ...) builds that tab on the spot. Nothing runs per frame at rest.
+
+`bash tools/speed/run.sh` counts what a version asks of the engine, next to `main` and the limits in
+`tools/speed/limits.txt`, and fails when one is passed. `bash tools/speed/run.sh look` compares what is on screen
+through about 200 moments. Both run outside Roblox, so neither says anything about frame rate.
+
 ## Layout
 
 | Path | What |

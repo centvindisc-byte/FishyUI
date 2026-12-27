@@ -31,24 +31,29 @@ BuildTabs = function(W)
         return tab.Entry.Position.Y.Offset
     end)
 
-    local SlotTrack = New("Frame", {
-        Name = "DropSlot",
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, L.TabHeight),
-        ZIndex = 5,
-    }, Sidebar)
-    local SlotBody = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ZIndex = 5,
-    }, SlotTrack), { BackgroundColor3 = "LensTint" })
-    Corner(SlotBody, L.TabRadius)
-    local SlotRim = Themed(New("UIStroke", { Thickness = 1, Transparency = 1 }, SlotBody), { Color = "Rim" })
-    local DropSlot = LiquidMover(SlotTrack, SlotBody, Springs.Slot)
-    DropSlot:SetTarget(function() return TabDrag and TabDrag.tab.SlotY or 0 end)
+    -- The gap a carried tab will land in; built the first time a tab is picked up.
+    local SlotBody, SlotRim, DropSlot
+    local function buildDropSlot()
+        if DropSlot then return end
+        local SlotTrack = New("Frame", {
+            Name = "DropSlot",
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, L.TabHeight),
+            ZIndex = 5,
+        }, Sidebar)
+        SlotBody = Themed(New("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromScale(1, 1),
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            ZIndex = 5,
+        }, SlotTrack), { BackgroundColor3 = "LensTint" })
+        Corner(SlotBody, L.TabRadius)
+        SlotRim = Themed(New("UIStroke", { Thickness = 1, Transparency = 1 }, SlotBody), { Color = "Rim" })
+        DropSlot = LiquidMover(SlotTrack, SlotBody, Springs.Slot)
+        DropSlot:SetTarget(function() return TabDrag and TabDrag.tab.SlotY or 0 end)
+    end
 
     ---------------------------------------------------------------------------------------------------
     -- Layout
@@ -64,6 +69,7 @@ BuildTabs = function(W)
 
     -- Stacks tabs with each open drawer pushing the rest down. A `floating` tab (being carried) keeps a
     -- tab-height gap reserved but its entry is left where it is.
+    local canvasHeight = nil
     local function layout(animate, order, floating, tweenInfo)
         local y = 0
         for _, tab in ipairs(order or Window.Tabs) do
@@ -72,23 +78,31 @@ BuildTabs = function(W)
                 y += L.TabHeight + L.TabGap
             else
                 local drawer = drawerHeight(tab)
-                local entryGoal = { Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.new(1, 0, 0, L.TabHeight + drawer) }
-                local drawerGoal = { Size = UDim2.new(1, 0, 0, drawer) }
-                if tab.EntryTween then
-                    tab.EntryTween:Cancel()
+                local moving = tab.EntryTween
+                if moving and moving.PlaybackState == Enum.PlaybackState.Completed then moving = nil end
+                -- A tab already resting where it belongs is left alone.
+                if moving or tab.RestY ~= y or tab.RestDrawer ~= drawer then
+                    tab.RestY, tab.RestDrawer = y, drawer
+                    local entryGoal = { Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.new(1, 0, 0, L.TabHeight + drawer) }
+                    local drawerGoal = { Size = UDim2.new(1, 0, 0, drawer) }
+                    if moving then moving:Cancel() end
                     tab.EntryTween = nil
-                end
-                if animate then
-                    tab.EntryTween = Tween(tab.Entry, tweenInfo or Motion.Reflow, entryGoal)
-                    Tween(tab.Drawer, tweenInfo or Motion.Reflow, drawerGoal)
-                else
-                    tab.Entry.Position, tab.Entry.Size = entryGoal.Position, entryGoal.Size
-                    tab.Drawer.Size = drawerGoal.Size
+                    if animate then
+                        tab.EntryTween = Tween(tab.Entry, tweenInfo or Motion.Reflow, entryGoal)
+                        Tween(tab.Drawer, tweenInfo or Motion.Reflow, drawerGoal)
+                    else
+                        tab.Entry.Position, tab.Entry.Size = entryGoal.Position, entryGoal.Size
+                        tab.Drawer.Size = drawerGoal.Size
+                    end
                 end
                 y += L.TabHeight + drawer + L.TabGap
             end
         end
-        Sidebar.CanvasSize = UDim2.fromOffset(0, math.max(0, y - L.TabGap))
+        local canvas = math.max(0, y - L.TabGap)
+        if canvas ~= canvasHeight then
+            canvasHeight = canvas
+            Sidebar.CanvasSize = UDim2.fromOffset(0, canvas)
+        end
         if animate then Indicator:Wake(0.7) else Indicator:Snap() end
     end
 
@@ -114,6 +128,7 @@ BuildTabs = function(W)
         tab.EffectToken += 1
         local token = tab.EffectToken
         Tween(tab.Chevron, Motion.Settle, { Rotation = 90 })
+        tab.BuildDrawer()
         Tween(tab.Rail, Motion.FadeIn, { BackgroundTransparency = 0.8 })
         for i, section in ipairs(tab.Sections) do
             local label = section.Label
@@ -136,6 +151,7 @@ BuildTabs = function(W)
     local function closeDrawerEffects(tab)
         tab.EffectToken += 1
         Tween(tab.Chevron, Motion.Settle, { Rotation = 0 })
+        if not tab.Rail then return end
         Tween(tab.Rail, Motion.FadeOut, { BackgroundTransparency = 1 })
         Tween(tab.BeadBody, Motion.FadeOut, { BackgroundTransparency = 1 })
         Tween(tab.BeadGlow, Motion.FadeOut, { ImageTransparency = 1 })
@@ -151,7 +167,7 @@ BuildTabs = function(W)
         tab.IntroToken += 1
         local token = tab.IntroToken
         for i, section in ipairs(tab.Sections) do
-            local card = section.Card
+            local card = section.Box.Card
             local stroke = card:FindFirstChildOfClass("UIStroke")
             -- Rest values come from the theme tokens, never from the card's current transparency: a
             -- second intro starting while the first is still tweening would otherwise capture a
@@ -176,6 +192,7 @@ BuildTabs = function(W)
         local previous = tab.ActiveSection
         if previous == section then return end
         tab.ActiveSection = section
+        if not tab.Bead then return end -- the drawer is drawn from this when it is built
         if previous then Tween(previous.Label, Motion.Hover, { TextColor3 = Glass.TextMuted }) end
         tab.Bead:SetTarget(beadY(section.Index))
         if instant then
@@ -267,10 +284,14 @@ BuildTabs = function(W)
             Tween(tab.Chevron, Motion.Settle, { Rotation = 0 })
         end
         -- A rotated frame stops clipping its children, so the drawer's contents are hidden outright.
-        tab.Rail.BackgroundTransparency = 1
-        tab.BeadBody.BackgroundTransparency = 1
-        tab.BeadGlow.ImageTransparency = 1
-        for _, section in ipairs(tab.Sections) do section.Label.TextTransparency = 1 end
+        if tab.Rail then
+            tab.Rail.BackgroundTransparency = 1
+            tab.BeadBody.BackgroundTransparency = 1
+            tab.BeadGlow.ImageTransparency = 1
+            for _, section in ipairs(tab.Sections) do section.Label.TextTransparency = 1 end
+        end
+        buildDropSlot()
+        tab.RestY = nil -- it leaves its place
         tab.Drawer.Size = UDim2.new(1, 0, 0, 0)
         if tab.EntryTween then
             tab.EntryTween:Cancel()
@@ -285,6 +306,10 @@ BuildTabs = function(W)
         tab.Entry.Size = UDim2.fromOffset(CHIP_WIDTH, L.TabHeight)
         tab.Entry.Position = UDim2.fromOffset(start.X + CHIP_WIDTH / 2, start.Y)
 
+        if not tab.EntryScale then
+            tab.EntryScale = New("UIScale", { Scale = 1 }, tab.Entry)
+            tab.LiftShadow = GlassShadow(tab.Entry, 14, 1, 8)
+        end
         Tween(tab.EntryScale, Motion.Pop, { Scale = L.LiftScale })
         Tween(tab.LiftShadow, Motion.Pop, { ImageTransparency = 0.35 })
         tab.LiftRim = tab.LiftRim or Themed(New("UIStroke", {
@@ -396,7 +421,10 @@ BuildTabs = function(W)
             icon, description, name = name.Icon, name.Description, name.Name
         end
 
-        local Tab = { Name = name, Description = description, Sections = {}, Open = false, EffectToken = 0, IntroToken = 0, SlotY = 0, CardOrder = 0 }
+        -- What the page holds is built the first time the tab is opened (see 10_containers.lua).
+        local host = newHost(W)
+        local Tab = setmetatable({ Name = name, Description = description, Sections = {}, Open = false, EffectToken = 0, IntroToken = 0, SlotY = 0, CardOrder = 0 }, host.Meta)
+        Tab.Host = host
         local function isActive() return Window.ActiveTab == Tab end
 
         -----------------------------------------------------------------------------------------------
@@ -409,8 +437,6 @@ BuildTabs = function(W)
             Size = UDim2.new(1, 0, 0, L.TabHeight),
             ZIndex = 10,
         }, Sidebar)
-        Tab.EntryScale = New("UIScale", { Scale = 1 }, Entry)
-        Tab.LiftShadow = GlassShadow(Entry, 14, 1, 8)
 
         -- The button is also the plate that lights up under the pointer and while the tab is carried.
         local Button = Themed(New("TextButton", {
@@ -481,148 +507,111 @@ BuildTabs = function(W)
             Size = UDim2.new(1, 0, 0, 0),
             ZIndex = 10,
         }, Entry)
-        Tab.Rail = Themed(New("Frame", {
-            Name = "Rail",
-            AnchorPoint = Vector2.new(0.5, 0),
-            Position = UDim2.fromOffset(L.RailX, 0),
-            Size = UDim2.fromOffset(1, 0),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ZIndex = 10,
-        }, Drawer), { BackgroundColor3 = "Rim" })
-
-        local BeadTrack = New("Frame", {
-            Name = "Bead",
-            BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(L.RailX - L.BeadWidth / 2, 0),
-            Size = UDim2.fromOffset(L.BeadWidth, L.BeadHeight),
-            ZIndex = 11,
-        }, Drawer)
-        Tab.BeadGlow = Themed(New("ImageLabel", {
-            Name = "Glow",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.new(1, 18, 1, 16),
-            BackgroundTransparency = 1,
-            Image = Assets.Spark,
-            ImageTransparency = 1,
-            ZIndex = 11,
-        }, BeadTrack), { ImageColor3 = "Accent" })
-        Tab.BeadBody = Themed(New("Frame", {
-            Name = "Body",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ZIndex = 12,
-        }, BeadTrack), { BackgroundColor3 = "Accent" })
-        Corner(Tab.BeadBody, 2)
-        Tab.Bead = LiquidMover(BeadTrack, Tab.BeadBody, Springs.Bead)
-
         Tab.Entry, Tab.Button, Tab.Hover, Tab.Drawer = Entry, Button, Hover, Drawer
 
         -----------------------------------------------------------------------------------------------
         -- Page: header, warning box, two columns of cards
         -----------------------------------------------------------------------------------------------
-        local Page = New("Frame", {
-            Name = "Page_" .. name,
-            BackgroundTransparency = 1,
-            Size = UDim2.fromScale(1, 1),
-            Visible = false,
-            ZIndex = 5,
-        }, Content)
-        local PageHeader = New("Frame", {
-            Name = "Header",
-            BackgroundTransparency = 1,
-            Active = true,
-            Size = UDim2.new(1, 0, 0, L.PageHeaderHeight),
-            ZIndex = 5,
-        }, Page)
-        W:BindDrag(PageHeader)
-        Themed(Text(PageHeader, {
-            Text = name,
-            TextSize = 20,
-            Position = UDim2.fromOffset(L.PagePadding + 4, description and 12 or 0),
-            -- Clears the header buttons (attachments, palette, themes, minimise) on the right.
-            Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, description and 24 or L.PageHeaderHeight),
-            ZIndex = 6,
-        }), { TextColor3 = "TextPrimary" })
-        if description then
-            Themed(Text(PageHeader, {
-                Text = description,
-                FontFace = FONT_MEDIUM,
-                TextSize = 12,
-                Position = UDim2.fromOffset(L.PagePadding + 4, 36),
-                Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, 16),
-                ZIndex = 6,
-            }), { TextColor3 = "TextMuted" })
-        end
-
-        local Scroller = New("ScrollingFrame", {
-            Name = "Scroller",
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Position = UDim2.fromOffset(0, L.PageHeaderHeight),
-            Size = UDim2.new(1, 0, 1, -L.PageHeaderHeight),
-            CanvasSize = UDim2.new(),
-            AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            ScrollBarThickness = 3,
-            ScrollBarImageTransparency = 0.5,
-            ScrollingDirection = Enum.ScrollingDirection.Y,
-            ZIndex = 5,
-        }, Page)
-        Themed(Scroller, { ScrollBarImageColor3 = "Accent" })
-        New("UIPadding", {
-            PaddingTop = UDim.new(0, 2),
-            PaddingBottom = UDim.new(0, L.PagePadding),
-            PaddingLeft = UDim.new(0, L.PagePadding),
-            PaddingRight = UDim.new(0, L.PagePadding),
-        }, Scroller)
-        New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, Scroller)
-
-        local WarningBox, warningStroke, warningGlyph, warningTitle, warningText -- built when first used
-
-        local Columns = New("Frame", {
-            Name = "Columns",
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            LayoutOrder = 2,
-        }, Scroller)
-        local function column(side)
-            local frame = New("Frame", {
-                Name = side,
-                BackgroundTransparency = 1,
-                Position = UDim2.new(side == "Left" and 0 or 0.5, side == "Left" and 0 or L.ColumnGap / 2, 0, 0),
-                Size = UDim2.new(0.5, -L.ColumnGap / 2, 0, 0),
-                AutomaticSize = Enum.AutomaticSize.Y,
-            }, Columns)
-            New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, frame)
-            return frame
-        end
-        local LeftColumn, RightColumn = column("Left"), column("Right")
-        Tab.Page, Tab.Scroller = Page, Scroller
-
-        -- Scroll spy: the sub-tab bead follows whichever card has reached the top of the page.
+        local Page, Scroller, LeftColumn, RightColumn
         local programmaticScroll = 0
-        Scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
-            if os.clock() < programmaticScroll or #Tab.Sections == 0 then return end
-            -- Runs on every scrolled frame: each card's position is read once, not once per comparison.
-            local top, scale = Scroller.AbsolutePosition.Y, Scale.Scale
-            local current = Tab.Sections[1]
-            local currentY = current.Card.AbsolutePosition.Y
-            for _, section in ipairs(Tab.Sections) do
-                local y = if section == Tab.Sections[1] then currentY else section.Card.AbsolutePosition.Y
-                if (y - top) / scale <= 48 and y >= currentY then
-                    current, currentY = section, y
-                end
+        host:Mount(function()
+            Page = New("Frame", {
+                Name = "Page_" .. name,
+                BackgroundTransparency = 1,
+                Size = UDim2.fromScale(1, 1),
+                Visible = Window.ActiveTab == Tab,
+                ZIndex = 5,
+            })
+            local PageHeader = New("Frame", {
+                Name = "Header",
+                BackgroundTransparency = 1,
+                Active = true,
+                Size = UDim2.new(1, 0, 0, L.PageHeaderHeight),
+                ZIndex = 5,
+            }, Page)
+            W:BindDrag(PageHeader)
+            Themed(Text(PageHeader, {
+                Text = name,
+                TextSize = 20,
+                Position = UDim2.fromOffset(L.PagePadding + 4, description and 12 or 0),
+                -- Clears the header buttons (attachments, palette, themes, minimise) on the right.
+                Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, description and 24 or L.PageHeaderHeight),
+                ZIndex = 6,
+            }), { TextColor3 = "TextPrimary" })
+            if description then
+                Themed(Text(PageHeader, {
+                    Text = description,
+                    FontFace = FONT_MEDIUM,
+                    TextSize = 12,
+                    Position = UDim2.fromOffset(L.PagePadding + 4, 36),
+                    Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, 16),
+                    ZIndex = 6,
+                }), { TextColor3 = "TextMuted" })
             end
-            selectSection(Tab, current, false)
+
+            Scroller = New("ScrollingFrame", {
+                Name = "Scroller",
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                Position = UDim2.fromOffset(0, L.PageHeaderHeight),
+                Size = UDim2.new(1, 0, 1, -L.PageHeaderHeight),
+                CanvasSize = UDim2.new(),
+                AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                ScrollBarThickness = 3,
+                ScrollBarImageTransparency = 0.5,
+                ScrollingDirection = Enum.ScrollingDirection.Y,
+                ZIndex = 5,
+            }, Page)
+            Themed(Scroller, { ScrollBarImageColor3 = "Accent" })
+            New("UIPadding", {
+                PaddingTop = UDim.new(0, 2),
+                PaddingBottom = UDim.new(0, L.PagePadding),
+                PaddingLeft = UDim.new(0, L.PagePadding),
+                PaddingRight = UDim.new(0, L.PagePadding),
+            }, Scroller)
+            New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, Scroller)
+
+            local Columns = New("Frame", {
+                Name = "Columns",
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                LayoutOrder = 2,
+            }, Scroller)
+            local function column(side)
+                local frame = New("Frame", {
+                    Name = side,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(side == "Left" and 0 or 0.5, side == "Left" and 0 or L.ColumnGap / 2, 0, 0),
+                    Size = UDim2.new(0.5, -L.ColumnGap / 2, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                }, Columns)
+                New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, frame)
+                return frame
+            end
+            LeftColumn, RightColumn = column("Left"), column("Right")
+            Tab.Page, Tab.Scroller = Page, Scroller
+
+            -- Scroll spy: the sub-tab bead follows whichever card has reached the top of the page.
+            Scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+                if os.clock() < programmaticScroll or #Tab.Sections == 0 then return end
+                -- Runs on every scrolled frame: each card's position is read once, not once per comparison.
+                local top, scale = Scroller.AbsolutePosition.Y, Scale.Scale
+                local current = Tab.Sections[1]
+                local currentY = current.Box.Card.AbsolutePosition.Y
+                for _, section in ipairs(Tab.Sections) do
+                    local y = if section == Tab.Sections[1] then currentY else section.Box.Card.AbsolutePosition.Y
+                    if (y - top) / scale <= 48 and y >= currentY then
+                        current, currentY = section, y
+                    end
+                end
+                selectSection(Tab, current, false)
+            end)
         end)
+        host.Attach = function() Page.Parent = Content end
 
         local function scrollToSection(section)
-            local offset = (section.Card.AbsolutePosition.Y - Scroller.AbsolutePosition.Y) / Scale.Scale + Scroller.CanvasPosition.Y - 2
+            local offset = (section.Box.Card.AbsolutePosition.Y - Scroller.AbsolutePosition.Y) / Scale.Scale + Scroller.CanvasPosition.Y - 2
             local maxScroll = math.max(0, Scroller.AbsoluteCanvasSize.Y / Scale.Scale - Scroller.AbsoluteSize.Y / Scale.Scale)
             programmaticScroll = os.clock() + Motion.Scroll.Time + 0.05
             Tween(Scroller, Motion.Scroll, { CanvasPosition = Vector2.new(0, math.clamp(offset, 0, maxScroll)) })
@@ -644,6 +633,10 @@ BuildTabs = function(W)
                 return
             end
 
+            local previous = Window.ActiveTab
+            host.Scope.hidden = false
+            host:Build()
+            freshenScope(host.Scope)
             Window.ActiveTab = Tab
             playSound("Tab")
             for _, other in ipairs(Window.Tabs) do
@@ -651,8 +644,12 @@ BuildTabs = function(W)
                     other.Open = false
                     closeDrawerEffects(other)
                 end
-                other.Page.Visible = other == Tab
             end
+            if previous then
+                previous.Host.Scope.hidden = true
+                if previous.Host.Built then previous.Page.Visible = false end
+            end
+            Page.Visible = true
             Scroller.Position = UDim2.fromOffset(0, L.PageHeaderHeight + 10)
             Tween(Scroller, Motion.Settle, { Position = UDim2.fromOffset(0, L.PageHeaderHeight) })
             playPageIntro(Tab)
@@ -661,7 +658,8 @@ BuildTabs = function(W)
                 openDrawerEffects(Tab)
             end
             layout(true)
-            paintTabs()
+            if previous then paintTab(previous) end
+            paintTab(Tab)
             if W.WakeAmbient then W.WakeAmbient() end
         end
 
@@ -680,6 +678,7 @@ BuildTabs = function(W)
         end)
         Button.MouseButton1Down:Connect(function()
             if Window.ActiveTab == Tab and not TabDrag then Indicator:SetPressed(true) end
+            host:Build() -- a press is a click about to happen: have the page ready for it
         end)
         Button.MouseButton1Up:Connect(function() Indicator:SetPressed(false) end)
         Button.MouseButton1Click:Connect(function()
@@ -720,48 +719,101 @@ BuildTabs = function(W)
         -----------------------------------------------------------------------------------------------
         -- Sections (sub-tabs)
         -----------------------------------------------------------------------------------------------
-        local function addSection(sectionName, card)
-            local index = #Tab.Sections + 1
-            local Section = { Name = sectionName, Index = index, Card = card }
-
+        local function buildSubTab(section)
             local SubButton = New("TextButton", {
-                Name = "Sub_" .. sectionName,
+                Name = "Sub_" .. section.Name,
                 Text = "",
                 AutoButtonColor = false,
                 BackgroundTransparency = 1,
-                Position = UDim2.fromOffset(0, L.DrawerPadTop + (index - 1) * L.SubHeight),
+                Position = UDim2.fromOffset(0, L.DrawerPadTop + (section.Index - 1) * L.SubHeight),
                 Size = UDim2.new(1, 0, 0, L.SubHeight),
                 ZIndex = 11,
             }, Drawer)
-            Section.Label = Themed(Text(SubButton, {
+            section.Label = Themed(Text(SubButton, {
                 Name = "Label",
-                Text = sectionName,
+                Text = section.Title,
                 FontFace = FONT_MEDIUM,
                 TextSize = 13,
                 TextTransparency = Tab.Open and 0 or 1,
                 Position = UDim2.fromOffset(L.SubLabelX, 0),
                 Size = UDim2.new(1, -(L.SubLabelX + 8), 1, 0),
                 ZIndex = 12,
-            }), { TextColor3 = function() return Tab.ActiveSection == Section and Glass.TextPrimary or Glass.TextMuted end })
+            }), { TextColor3 = function() return Tab.ActiveSection == section and Glass.TextPrimary or Glass.TextMuted end })
 
             SubButton.MouseEnter:Connect(function()
-                if Tab.ActiveSection ~= Section then Tween(Section.Label, Motion.Hover, { TextColor3 = Glass.TextSecondary }) end
+                if Tab.ActiveSection ~= section then Tween(section.Label, Motion.Hover, { TextColor3 = Glass.TextSecondary }) end
             end)
             SubButton.MouseLeave:Connect(function()
-                if Tab.ActiveSection ~= Section then Tween(Section.Label, Motion.Hover, { TextColor3 = Glass.TextMuted }) end
+                if Tab.ActiveSection ~= section then Tween(section.Label, Motion.Hover, { TextColor3 = Glass.TextMuted }) end
             end)
             SubButton.MouseButton1Click:Connect(function()
-                selectSection(Tab, Section, false)
-                scrollToSection(Section)
+                selectSection(Tab, section, false)
+                scrollToSection(section)
             end)
+        end
 
+        -- The rail, the bead and the sub-tabs, built the first time the drawer opens.
+        function Tab.BuildDrawer()
+            if Tab.Rail then return end
+            Tab.Rail = Themed(New("Frame", {
+                Name = "Rail",
+                AnchorPoint = Vector2.new(0.5, 0),
+                Position = UDim2.fromOffset(L.RailX, 0),
+                Size = UDim2.fromOffset(1, L.DrawerPadTop + (#Tab.Sections - 0.5) * L.SubHeight),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ZIndex = 10,
+            }, Drawer), { BackgroundColor3 = "Rim" })
+
+            local BeadTrack = New("Frame", {
+                Name = "Bead",
+                BackgroundTransparency = 1,
+                Position = UDim2.fromOffset(L.RailX - L.BeadWidth / 2, 0),
+                Size = UDim2.fromOffset(L.BeadWidth, L.BeadHeight),
+                ZIndex = 11,
+            }, Drawer)
+            Tab.BeadGlow = Themed(New("ImageLabel", {
+                Name = "Glow",
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.new(1, 18, 1, 16),
+                BackgroundTransparency = 1,
+                Image = Assets.Spark,
+                ImageTransparency = 1,
+                ZIndex = 11,
+            }, BeadTrack), { ImageColor3 = "Accent" })
+            Tab.BeadBody = Themed(New("Frame", {
+                Name = "Body",
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.fromScale(1, 1),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ZIndex = 12,
+            }, BeadTrack), { BackgroundColor3 = "Accent" })
+            Corner(Tab.BeadBody, 2)
+            Tab.Bead = LiquidMover(BeadTrack, Tab.BeadBody, Springs.Bead)
+            for _, section in ipairs(Tab.Sections) do buildSubTab(section) end
+            if Tab.ActiveSection then
+                Tab.Bead:SetTarget(beadY(Tab.ActiveSection.Index))
+                Tab.Bead:Snap()
+            end
+        end
+
+        local function addSection(sectionName, box)
+            local index = #Tab.Sections + 1
+            local Section = { Name = sectionName, Title = sectionName, Index = index, Box = box }
             table.insert(Tab.Sections, Section)
-            Tab.Rail.Size = UDim2.fromOffset(1, L.DrawerPadTop + (index - 0.5) * L.SubHeight)
             Tab.Chevron.Visible = true
+            if not Tab.ActiveSection then Tab.ActiveSection = Section end
 
-            if not Tab.ActiveSection then selectSection(Tab, Section, true) end
+            if Tab.Rail then
+                buildSubTab(Section)
+                Tab.Rail.Size = UDim2.fromOffset(1, L.DrawerPadTop + (index - 0.5) * L.SubHeight)
+            end
             if Window.ActiveTab == Tab and not Tab.Open then
                 Tab.Open = true
+                Tab.BuildDrawer()
                 Tab.Chevron.Rotation = 90
                 Tab.Rail.BackgroundTransparency = 0.8
                 Tab.BeadBody.BackgroundTransparency = 0
@@ -778,83 +830,84 @@ BuildTabs = function(W)
         end
 
         function Tab:AddLeftGroupbox(groupName, groupIcon)
-            local groupbox = newGroupbox(W, LeftColumn, groupName, groupIcon, nextCardOrder())
-            addSection(groupName, groupbox.Card)
+            local groupbox = newGroupbox(W, host, function() return LeftColumn end, groupName, groupIcon, nextCardOrder())
+            addSection(groupName, groupbox)
             return groupbox
         end
 
         function Tab:AddRightGroupbox(groupName, groupIcon)
-            local groupbox = newGroupbox(W, RightColumn, groupName, groupIcon, nextCardOrder())
-            addSection(groupName, groupbox.Card)
+            local groupbox = newGroupbox(W, host, function() return RightColumn end, groupName, groupIcon, nextCardOrder())
+            addSection(groupName, groupbox)
             return groupbox
         end
 
-        local function addTabbox(columnFrame, tabboxName)
-            local tabbox = newTabbox(W, columnFrame, nextCardOrder())
-            local section = addSection(tabboxName or "Tabbox", tabbox.Card)
+        local function addTabbox(getColumn, tabboxName)
+            local tabbox = newTabbox(W, host, getColumn, nextCardOrder())
+            local section = addSection(tabboxName or "Tabbox", tabbox)
             local addTab = tabbox.AddTab
             function tabbox:AddTab(tabName)
                 local tab = addTab(tabbox, tabName)
                 if not tabboxName then
                     local names = {}
                     for _, t in ipairs(tabbox.Tabs) do table.insert(names, t.Name) end
-                    section.Label.Text = table.concat(names, " / ")
+                    section.Title = table.concat(names, " / ")
+                    if section.Label then section.Label.Text = section.Title end
                 end
                 return tab
             end
             return tabbox
         end
 
-        function Tab:AddLeftTabbox(tabboxName) return addTabbox(LeftColumn, tabboxName) end
-        function Tab:AddRightTabbox(tabboxName) return addTabbox(RightColumn, tabboxName) end
+        function Tab:AddLeftTabbox(tabboxName) return addTabbox(function() return LeftColumn end, tabboxName) end
+        function Tab:AddRightTabbox(tabboxName) return addTabbox(function() return RightColumn end, tabboxName) end
 
-        function Tab:UpdateWarningBox(warning)
-            warning = warning or {}
+        local WarningBox, warningStroke, warningGlyph, warningTitle, warningText -- built when first used
+        local function showWarning(warning)
             if not WarningBox then
                 if warning.Visible == false then return end
-            WarningBox = New("Frame", {
-                Name = "WarningBox",
-                Size = UDim2.new(1, 0, 0, 0),
-                AutomaticSize = Enum.AutomaticSize.Y,
-                BackgroundColor3 = Glass.Warning,
-                BackgroundTransparency = 0.9,
-                BorderSizePixel = 0,
-                LayoutOrder = 1,
-                Visible = false,
-            }, Scroller)
-            Corner(WarningBox, L.CardRadius)
-            warningStroke = New("UIStroke", { Color = Glass.Warning, Transparency = 0.45, Thickness = 1 }, WarningBox)
-            New("UIPadding", {
-                PaddingTop = UDim.new(0, 10),
-                PaddingBottom = UDim.new(0, 12),
-                PaddingLeft = UDim.new(0, 40),
-                PaddingRight = UDim.new(0, 12),
-            }, WarningBox)
-            stackLayout(WarningBox, 2)
-            warningGlyph = New("TextLabel", {
-                BackgroundColor3 = Glass.Warning,
-                BorderSizePixel = 0,
-                Position = UDim2.new(0, -28, 0, 1),
-                Size = UDim2.fromOffset(18, 18),
-                Text = "!",
-                FontFace = FONT_BOLD,
-                TextSize = 13,
-                TextColor3 = Color3.fromRGB(30, 20, 5),
-                ZIndex = 3,
-            }, WarningBox)
-            Corner(warningGlyph, 9)
-            warningTitle = Text(WarningBox, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
-            warningText = Themed(Text(WarningBox, {
-                FontFace = FONT_MEDIUM,
-                TextSize = 12,
-                RichText = true,
-                TextWrapped = true,
-                TextTruncate = Enum.TextTruncate.None,
-                TextYAlignment = Enum.TextYAlignment.Top,
-                Size = UDim2.new(1, 0, 0, 0),
-                AutomaticSize = Enum.AutomaticSize.Y,
-                LayoutOrder = 2,
-            }), { TextColor3 = "TextSecondary" })
+                WarningBox = New("Frame", {
+                    Name = "WarningBox",
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundColor3 = Glass.Warning,
+                    BackgroundTransparency = 0.9,
+                    BorderSizePixel = 0,
+                    LayoutOrder = 1,
+                    Visible = false,
+                }, Scroller)
+                Corner(WarningBox, L.CardRadius)
+                warningStroke = New("UIStroke", { Color = Glass.Warning, Transparency = 0.45, Thickness = 1 }, WarningBox)
+                New("UIPadding", {
+                    PaddingTop = UDim.new(0, 10),
+                    PaddingBottom = UDim.new(0, 12),
+                    PaddingLeft = UDim.new(0, 40),
+                    PaddingRight = UDim.new(0, 12),
+                }, WarningBox)
+                stackLayout(WarningBox, 2)
+                warningGlyph = New("TextLabel", {
+                    BackgroundColor3 = Glass.Warning,
+                    BorderSizePixel = 0,
+                    Position = UDim2.new(0, -28, 0, 1),
+                    Size = UDim2.fromOffset(18, 18),
+                    Text = "!",
+                    FontFace = FONT_BOLD,
+                    TextSize = 13,
+                    TextColor3 = Color3.fromRGB(30, 20, 5),
+                    ZIndex = 3,
+                }, WarningBox)
+                Corner(warningGlyph, 9)
+                warningTitle = Text(WarningBox, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
+                warningText = Themed(Text(WarningBox, {
+                    FontFace = FONT_MEDIUM,
+                    TextSize = 12,
+                    RichText = true,
+                    TextWrapped = true,
+                    TextTruncate = Enum.TextTruncate.None,
+                    TextYAlignment = Enum.TextYAlignment.Top,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    LayoutOrder = 2,
+                }), { TextColor3 = "TextSecondary" })
             end
             WarningBox.Visible = warning.Visible ~= false
             local tone = warning.IsNormal and Glass.Accent or Glass.Warning
@@ -867,9 +920,21 @@ BuildTabs = function(W)
             warningText.Text = warning.Text or ""
         end
 
+        local lastWarning
+        function Tab:UpdateWarningBox(warning)
+            local queued = lastWarning ~= nil
+            lastWarning = warning or {}
+            if host.Built then
+                showWarning(lastWarning)
+            elseif not queued then
+                host:Mount(function() showWarning(lastWarning) end)
+            end
+        end
+
         function Tab:SelectSection(sectionName)
             for _, section in ipairs(Tab.Sections) do
                 if section.Name == sectionName then
+                    host:Build()
                     selectSection(Tab, section, false)
                     scrollToSection(section)
                     return
@@ -880,7 +945,8 @@ BuildTabs = function(W)
         table.insert(Window.Tabs, Tab)
         if not Window.ActiveTab then
             Window.ActiveTab = Tab
-            Page.Visible = true
+            host.Scope.hidden = false
+            host:Schedule()
             IndicatorTrack.Visible = true
         end
         layout(false)

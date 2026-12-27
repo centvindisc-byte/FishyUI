@@ -73,6 +73,7 @@ local function BuildAmbient(W)
                 Sway = randomBetween(0.003, 0.012),
                 Phase = math.random() * math.pi * 2,
                 Base = base,
+                Clear = base, -- what the frame was last given
                 Spin = if petal then randomBetween(-20, 20) else 0,
             }
         end
@@ -162,7 +163,12 @@ local function BuildAmbient(W)
                 particle.Frame.Rotation = particle.Rotation
             end
             -- Gentle breathing so the field never looks static.
-            particle.Frame.BackgroundTransparency = math.clamp(particle.Base + math.sin(clock * 1.3 + particle.Phase) * 0.18, 0.3, 0.97)
+            -- Steps too small to see on a speck this size are not sent.
+            local clear = math.clamp(particle.Base + math.sin(clock * 1.3 + particle.Phase) * 0.18, 0.3, 0.97)
+            if math.abs(clear - particle.Clear) >= 1 / 128 then
+                particle.Clear = clear
+                particle.Frame.BackgroundTransparency = clear
+            end
         end
         for _, band in ipairs(bands) do
             local x = band.X + band.Speed * dt

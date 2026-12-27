@@ -10,14 +10,125 @@
 --   W:ClosePopup()
 --   W:PlacePopup(frame, anchor, gap)  position a popup under an element, flipping above if needed
 --   W:ShowTooltip(target, text) / W:HideTooltip(target)
+--
+-- A control is two things: its state and methods, which exist as soon as a script adds it, and its view, the
+-- instances on screen, which its tab builds the first time it is opened. A menu nobody has clicked through
+-- yet holds one tab's worth of instances, and a saved config sets values without touching any. So a method
+-- may only touch the view once it is built; the build itself draws the control from its state.
 -------------------------------------------------------------------------------------------------------
 local Elements = {}
-local Container = {}
-Container.__index = Container
 
-local function newContainer(W, frame)
-    return setmetatable({ W = W, Frame = frame, Order = 0 }, Container)
+-- One per tab: the queue of views still to be built, and whether anybody can see the tab.
+local Host = {}
+Host.__index = Host
+
+-- Fields scripts may read an instance from. Reading one early builds the tab it is on.
+local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Button = true, Label = true }
+
+local function newHost(W)
+    local host = setmetatable({
+        W = W,
+        Built = false,
+        Queue = {},
+        Tracks = {}, -- sizes to read once the views are in place
+        Scope = { hidden = true, stale = false },
+    }, Host)
+    host.Meta = { __index = function(object, key)
+        if not VIEW_FIELDS[key] or host.Built then return nil end
+        host:Build()
+        return rawget(object, key)
+    end }
+    return host
 end
+
+-- Runs `build` now when the tab has been built, else keeps it for then. The open tab is built at the end of
+-- the frame's scripts, so a script that adds forty controls in a row gets them all in one go.
+function Host:Mount(build)
+    if self.Built then
+        local outer = themeScope
+        themeScope = self.Scope
+        local ok, err = pcall(build)
+        themeScope = outer
+        if not ok then error(err, 0) end
+        return
+    end
+    table.insert(self.Queue, build)
+    if not self.Scope.hidden then self:Schedule() end
+end
+
+function Host:Schedule()
+    if self.Built or self.Scheduled then return end
+    self.Scheduled = true
+    task.defer(function()
+        self.Scheduled = false
+        if not self.Scope.hidden and not Library.Unloaded then self:Build() end
+    end)
+end
+
+function Host:Build()
+    if self.Built or Library.Unloaded then return end
+    self.Built = true
+    local queue, outer = self.Queue, themeScope
+    self.Queue, self.Building = nil, true
+    themeScope = self.Scope
+    for _, build in ipairs(queue) do
+        local ok, err = xpcall(build, debug.traceback)
+        if not ok then warn("[FishyUI] could not build a control: " .. tostring(err)) end
+    end
+    self.Attach()
+    themeScope, self.Building = outer, false
+    -- Every size is read before anything is changed by one, first for what decides the size of something else:
+    -- a read after a write makes the engine lay the window out again on the spot.
+    local tracks = self.Tracks
+    self.Tracks = nil
+    for _, early in ipairs({ true, false }) do
+        local changes = {}
+        for _, track in ipairs(tracks) do
+            if track.Early == early then
+                track.Width = track.Inst.AbsoluteSize.X
+                table.insert(changes, track.Read(track.Width))
+            end
+        end
+        for _, change in ipairs(changes) do change() end
+    end
+end
+
+-- Follows the width of `inst`, in screen pixels: `read` is given it and returns what to do about it.
+function Host:Track(inst, read, early)
+    local track = { Inst = inst, Read = read, Early = early == true }
+    local function follow()
+        local width = inst.AbsoluteSize.X
+        if width == track.Width then return end
+        track.Width = width
+        read(width)()
+    end
+    inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(follow)
+    if self.Building then table.insert(self.Tracks, track) else follow() end
+end
+
+-- Can anybody see this tab right now? Changes made out of sight need no animation.
+function Host:Seen()
+    return self.Built and not self.Scope.hidden and self.W.Holder.Visible
+end
+
+local Container = {}
+Container.__index = function(self, key)
+    local method = Container[key]
+    if method ~= nil then return method end
+    local host = rawget(self, "Host")
+    if not VIEW_FIELDS[key] or not host or host.Built then return nil end
+    host:Build()
+    return rawget(self, key)
+end
+
+local function newContainer(W, host)
+    return setmetatable({ W = W, Host = host, Order = 0 }, Container)
+end
+
+function Container:Mount(build) self.Host:Mount(build) end
+
+-- The object a script gets back for a control.
+function Container:Control(state) return setmetatable(state, self.Host.Meta) end
 
 function Container:NextOrder()
     self.Order += 1
@@ -40,55 +151,76 @@ local function bindTooltip(W, target, getText)
     target.MouseLeave:Connect(function() W:HideTooltip(target) end)
 end
 
--- A row with the label on the left and an accessory strip on the right that keypickers, colour orbs
--- and the element's own control share. The label gives up width as accessories are added.
-local function AccessoryRow(container, height)
+-- A row with the label on the left and, on the right, the element's own control and whatever keycaps and
+-- colour orbs are added to it. The control sits in the row by itself until something joins it; then the
+-- two share a strip, and the label gives up width as the strip grows.
+local function AccessoryRow(container, height, order)
     local row = New("Frame", {
         Name = "Row",
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, height),
-        LayoutOrder = container:NextOrder(),
-    }, container.Frame)
-    local accessories = New("Frame", {
-        Name = "Accessories",
-        BackgroundTransparency = 1,
-        AnchorPoint = Vector2.new(1, 0.5),
-        Position = UDim2.new(1, 0, 0.5, 0),
-        Size = UDim2.fromScale(0, 1),
-        AutomaticSize = Enum.AutomaticSize.X,
-        ZIndex = 3,
-    }, row)
-    New("UIListLayout", {
-        FillDirection = Enum.FillDirection.Horizontal,
-        HorizontalAlignment = Enum.HorizontalAlignment.Right,
-        VerticalAlignment = Enum.VerticalAlignment.Center,
-        SortOrder = Enum.SortOrder.LayoutOrder,
-        Padding = UDim.new(0, 6),
-    }, accessories)
+        LayoutOrder = order,
+    })
     local label = Themed(Text(row, {
         Name = "Label",
         FontFace = FONT_MEDIUM,
         TextSize = 13,
         RichText = true,
-        Size = UDim2.fromScale(1, 1),
+        Size = UDim2.new(1, -10, 1, 0),
         ZIndex = 2,
     }), { TextColor3 = "TextSecondary" })
-    local W = container.W
-    local function fit()
-        label.Size = UDim2.new(1, -(accessories.AbsoluteSize.X / W.Scale.Scale) - 10, 1, 0)
+    local view = { Row = row, Label = label }
+    local control, strip
+
+    function view.SetControl(inst, width)
+        control = inst
+        inst.AnchorPoint, inst.Position = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5)
+        inst.Parent = row
+        label.Size = UDim2.new(1, -width - 10, 1, 0)
     end
-    accessories:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
-    fit()
-    return { Row = row, Label = label, Accessories = accessories }
+
+    function view.Strip()
+        if strip then return strip end
+        strip = New("Frame", {
+            Name = "Accessories",
+            BackgroundTransparency = 1,
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, 0, 0.5, 0),
+            Size = UDim2.fromScale(0, 1),
+            AutomaticSize = Enum.AutomaticSize.X,
+            ZIndex = 3,
+        })
+        New("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Right,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 6),
+        }, strip)
+        if control then
+            control.AnchorPoint, control.Position = Vector2.zero, UDim2.new()
+            control.Parent = strip
+        end
+        strip.Parent = row
+        local W = container.W
+        container.Host:Track(strip, function(width)
+            width /= W.Scale.Scale
+            return function() label.Size = UDim2.new(1, -width - 10, 1, 0) end
+        end)
+        return strip
+    end
+    return view
 end
 
-local function attachAccessories(element, container, accessories)
+-- `view()` is the element's AccessoryRow once it is built.
+local function attachAccessories(element, container, view)
+    local function strip() return view().Strip() end
     function element:AddKeyPicker(idx, info)
-        Elements.KeyPicker(container, accessories, element, idx, info)
+        Elements.KeyPicker(container, strip, element, idx, info)
         return element
     end
     function element:AddColorPicker(idx, info)
-        Elements.ColorPicker(container, accessories, element, idx, info)
+        Elements.ColorPicker(container, strip, element, idx, info)
         return element
     end
 end
@@ -170,61 +302,48 @@ local function newCard(column, name, order)
     return card, card
 end
 
-local function newGroupbox(W, column, title, icon, order)
-    local card, body = newCard(column, "Groupbox_" .. title, order)
-    CardHeader(body, title, icon)
-    local content = New("Frame", {
-        Name = "Content",
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 0),
-        AutomaticSize = Enum.AutomaticSize.Y,
-        LayoutOrder = 3,
-    }, body)
-    stackLayout(content, L.ElementGap)
-    local groupbox = newContainer(W, content)
-    groupbox.Card = card
+local function newGroupbox(W, host, getColumn, title, icon, order)
+    local groupbox = newContainer(W, host)
     groupbox.Name = title
+    host:Mount(function()
+        local card, body = newCard(nil, "Groupbox_" .. title, order)
+        CardHeader(body, title, icon)
+        local content = New("Frame", {
+            Name = "Content",
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            LayoutOrder = 3,
+        }, body)
+        stackLayout(content, L.ElementGap)
+        groupbox.Card, groupbox.Frame = card, content
+        card.Parent = getColumn()
+    end)
     return groupbox
 end
 
 -------------------------------------------------------------------------------------------------------
 -- Tabbox: a card whose header is a segmented glass track; a liquid lens slides between the segments.
 -------------------------------------------------------------------------------------------------------
-local function newTabbox(W, column, order)
-    local card, body = newCard(column, "Tabbox", order)
-    local track = New("Frame", {
-        Name = "Segments",
-        Size = UDim2.new(1, 0, 0, 30),
-        LayoutOrder = 1,
-    }, body)
-    FieldMaterial(track, 9)
-
-    local lensTrack = New("Frame", {
-        Name = "Lens",
-        BackgroundTransparency = 1,
-        Position = UDim2.new(0, 0, 0, 3),
-        Size = UDim2.new(0, 0, 1, -6),
-        ZIndex = 3,
-    }, track)
-    local lensBody = GlassLens(lensTrack, 7, 3)
-    local lens = LiquidMover(lensTrack, lensBody, {
-        Axis = "X", Width = 0, Stiffness = 260, Damping = 0.8, MaxStretch = 16, StretchPerSpeed = 0.04,
-        Squash = 2, PressX = 0, PressY = 0,
-    })
-
-    local tabbox = { Card = card, Tabs = {}, ActiveTab = nil, Name = "Tabbox" }
+local function newTabbox(W, host, getColumn, order)
+    local tabbox = setmetatable({ Tabs = {}, ActiveTab = nil, Name = "Tabbox" }, host.Meta)
+    local track, body, lensTrack, lens
+    local trackWidth = 0
 
     local function segmentGeometry(index)
-        local inner = track.AbsoluteSize.X / W.Scale.Scale - 6
+        local inner = trackWidth / W.Scale.Scale - 6
         local width = inner / math.max(1, #tabbox.Tabs)
         return 3 + (index - 1) * width, width
     end
 
     local function relayout(instant)
         for i, tab in ipairs(tabbox.Tabs) do
-            local x, width = segmentGeometry(i)
-            tab.Button.Position = UDim2.fromOffset(x, 0)
-            tab.Button.Size = UDim2.new(0, width, 1, 0)
+            local button = rawget(tab, "Button")
+            if button then
+                local x, width = segmentGeometry(i)
+                button.Position = UDim2.fromOffset(x, 0)
+                button.Size = UDim2.new(0, width, 1, 0)
+            end
         end
         local active = tabbox.ActiveTab
         if active then
@@ -234,55 +353,84 @@ local function newTabbox(W, column, order)
             if instant then lens:Snap() end
         end
     end
-    track:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() relayout(true) end)
+    local function snapLayout() relayout(true) end
+
+    host:Mount(function()
+        local card
+        card, body = newCard(nil, "Tabbox", order)
+        track = New("Frame", {
+            Name = "Segments",
+            Size = UDim2.new(1, 0, 0, 30),
+            LayoutOrder = 1,
+        }, body)
+        FieldMaterial(track, 9)
+        lensTrack = New("Frame", {
+            Name = "Lens",
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, 0, 0, 3),
+            Size = UDim2.new(0, 0, 1, -6),
+            ZIndex = 3,
+        }, track)
+        lens = LiquidMover(lensTrack, GlassLens(lensTrack, 7, 3), {
+            Axis = "X", Width = 0, Stiffness = 260, Damping = 0.8, MaxStretch = 16, StretchPerSpeed = 0.04,
+            Squash = 2, PressX = 0, PressY = 0,
+        })
+        tabbox.Card = card
+        card.Parent = getColumn()
+        host:Track(track, function(width)
+            trackWidth = width
+            return snapLayout
+        end)
+    end)
 
     function tabbox:AddTab(name)
-        local content = New("Frame", {
-            Name = "Tab_" .. name,
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            LayoutOrder = 3,
-            Visible = false,
-        }, body)
-        stackLayout(content, L.ElementGap)
-        local tab = newContainer(W, content)
+        local tab = newContainer(W, host)
         tab.Name = name
-
-        tab.Button = New("TextButton", {
-            Name = name,
-            Text = "",
-            AutoButtonColor = false,
-            BackgroundTransparency = 1,
-            ZIndex = 4,
-        }, track)
-        tab.Label = Themed(Text(tab.Button, {
-            Text = name,
-            TextSize = 12,
-            TextXAlignment = Enum.TextXAlignment.Center,
-            Size = UDim2.fromScale(1, 1),
-            ZIndex = 5,
-        }), { TextColor3 = function() return tabbox.ActiveTab == tab and Glass.TextPrimary or Glass.TextMuted end })
 
         function tab:Show()
             if tabbox.ActiveTab == tab then return end
             tabbox.ActiveTab = tab
             playSound("Tab")
+            if not track then return end
             for _, other in ipairs(tabbox.Tabs) do
-                other.Frame.Visible = other == tab
-                Tween(other.Label, Motion.Hover, { TextColor3 = other == tab and Glass.TextPrimary or Glass.TextMuted })
+                if rawget(other, "Frame") then
+                    other.Frame.Visible = other == tab
+                    Tween(other.Label, Motion.Hover, { TextColor3 = other == tab and Glass.TextPrimary or Glass.TextMuted })
+                end
             end
             relayout(false)
         end
-        tab.Button.MouseButton1Click:Connect(function() tab:Show() end)
 
         table.insert(tabbox.Tabs, tab)
-        if not tabbox.ActiveTab then
-            tabbox.ActiveTab = tab
-            content.Visible = true
-            tab.Label.TextColor3 = Glass.TextPrimary
-        end
-        relayout(true)
+        if not tabbox.ActiveTab then tabbox.ActiveTab = tab end
+        host:Mount(function()
+            local content = New("Frame", {
+                Name = "Tab_" .. name,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                LayoutOrder = 3,
+                Visible = tabbox.ActiveTab == tab,
+            }, body)
+            stackLayout(content, L.ElementGap)
+            tab.Frame = content
+            tab.Button = New("TextButton", {
+                Name = name,
+                Text = "",
+                AutoButtonColor = false,
+                BackgroundTransparency = 1,
+                ZIndex = 4,
+            }, track)
+            tab.Label = Themed(Text(tab.Button, {
+                Text = name,
+                TextSize = 12,
+                TextXAlignment = Enum.TextXAlignment.Center,
+                Size = UDim2.fromScale(1, 1),
+                ZIndex = 5,
+            }), { TextColor3 = function() return tabbox.ActiveTab == tab and Glass.TextPrimary or Glass.TextMuted end })
+            tab.Button.MouseButton1Click:Connect(function() tab:Show() end)
+            if not host.Building then relayout(true) end
+        end)
         return tab
     end
 
@@ -293,25 +441,32 @@ end
 -- Dependency boxes: containers that only show while other elements hold given values.
 -------------------------------------------------------------------------------------------------------
 function Container:AddDependencyBox()
-    local frame = New("Frame", {
-        Name = "DependencyBox",
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 0),
-        AutomaticSize = Enum.AutomaticSize.Y,
-        LayoutOrder = self:NextOrder(),
-    }, self.Frame)
-    stackLayout(frame, L.ElementGap)
-    local box = newContainer(self.W, frame)
+    local parent, order = self, self:NextOrder()
+    local box = newContainer(self.W, self.Host)
     box.Dependencies = {}
+
+    -- Every control change re-checks every box (a slider does it on each step of a drag), so the frame is
+    -- only touched when the answer actually flips.
+    local shown = nil
+    local frame
+    self:Mount(function()
+        frame = New("Frame", {
+            Name = "DependencyBox",
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
+            LayoutOrder = order,
+            Visible = shown ~= false,
+        }, parent.Frame)
+        stackLayout(frame, L.ElementGap)
+        box.Frame = frame
+    end)
 
     function box:SetupDependencies(dependencies)
         box.Dependencies = dependencies
         box:Update()
     end
 
-    -- Every control change re-checks every box (a slider does it on each step of a drag), so the frame is
-    -- only touched when the answer actually flips.
-    local shown = nil
     function box:Update()
         local visible = true
         for _, dependency in ipairs(box.Dependencies) do
@@ -323,7 +478,7 @@ function Container:AddDependencyBox()
         end
         if visible ~= shown then
             shown = visible
-            frame.Visible = visible
+            if frame then frame.Visible = visible end
         end
     end
 
@@ -348,39 +503,45 @@ function Container:AddLabel(first, second)
         info = { Text = first, DoesWrap = second }
     end
 
-    local Label = { Type = "Label", Text = info.Text or "" }
-    local textInst
-    if info.DoesWrap then
-        textInst = Themed(Text(self.Frame, {
-            Name = "Label",
-            Text = Label.Text,
-            FontFace = FONT_MEDIUM,
-            TextSize = 13,
-            RichText = true,
-            TextWrapped = true,
-            TextTruncate = Enum.TextTruncate.None,
-            TextYAlignment = Enum.TextYAlignment.Top,
-            Size = UDim2.new(1, 0, 0, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            LineHeight = 1.15,
-            LayoutOrder = self:NextOrder(),
-        }), { TextColor3 = "TextSecondary" })
-        Label.Instance = textInst
-    else
-        local row = AccessoryRow(self, 22)
-        textInst = row.Label
-        textInst.Text = Label.Text
-        Label.Instance = row.Row
-        attachAccessories(Label, self, row.Accessories)
-    end
+    local Label = self:Control({ Type = "Label", Text = info.Text or "" })
+    local order, visible = self:NextOrder(), true
+    local textInst, row
+    self:Mount(function()
+        if info.DoesWrap then
+            textInst = Themed(Text(nil, {
+                Name = "Label",
+                Text = Label.Text,
+                FontFace = FONT_MEDIUM,
+                TextSize = 13,
+                RichText = true,
+                TextWrapped = true,
+                TextTruncate = Enum.TextTruncate.None,
+                TextYAlignment = Enum.TextYAlignment.Top,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                LineHeight = 1.15,
+                LayoutOrder = order,
+            }), { TextColor3 = "TextSecondary" })
+            Label.Instance = textInst
+        else
+            row = AccessoryRow(self, 22, order)
+            textInst = row.Label
+            textInst.Text = Label.Text
+            Label.Instance = row.Row
+        end
+        if not visible then Label.Instance.Visible = false end
+        Label.Instance.Parent = self.Frame
+    end)
+    if not info.DoesWrap then attachAccessories(Label, self, function() return row end) end
 
     function Label:SetText(text)
         Label.Text = text
-        textInst.Text = text
+        if textInst then textInst.Text = text end
     end
 
-    function Label:SetVisible(visible)
-        Label.Instance.Visible = visible
+    function Label:SetVisible(value)
+        visible = value
+        if textInst then Label.Instance.Visible = value end
     end
 
     if idx then Library.Labels[idx] = Label end
@@ -390,13 +551,13 @@ end
 -------------------------------------------------------------------------------------------------------
 -- Divider: two hairlines drawing in toward a small glass diamond.
 -------------------------------------------------------------------------------------------------------
-function Container:AddDivider()
+local function buildDivider(parent, order)
     local row = New("Frame", {
         Name = "Divider",
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, 10),
-        LayoutOrder = self:NextOrder(),
-    }, self.Frame)
+        LayoutOrder = order,
+    }, parent)
     for side = 0, 1 do
         local line = Themed(New("Frame", {
             AnchorPoint = Vector2.new(side, 0.5),
@@ -424,6 +585,11 @@ function Container:AddDivider()
     Corner(diamond, 1)
 end
 
+function Container:AddDivider()
+    local order = self:NextOrder()
+    self:Mount(function() buildDivider(self.Frame, order) end)
+end
+
 -------------------------------------------------------------------------------------------------------
 -- Button: a glass key. It dips under the finger, sends a pulse of light through itself, and a
 -- DoubleClick button asks for a second press while a fuse burns down underneath.
@@ -440,35 +606,40 @@ function Container:AddButton(first, second)
         info = { Text = first, Func = second }
     end
 
-    local W = self.W
-    local strip = New("Frame", {
-        Name = "Buttons",
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 32),
-        LayoutOrder = self:NextOrder(),
-    }, self.Frame)
-    New("UIListLayout", {
-        FillDirection = Enum.FillDirection.Horizontal,
-        SortOrder = Enum.SortOrder.LayoutOrder,
-        Padding = UDim.new(0, 8),
-    }, strip)
+    local W, host = self.W, self.Host
+    local order = self:NextOrder()
+    local strip
+    self:Mount(function()
+        strip = New("Frame", {
+            Name = "Buttons",
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 32),
+            LayoutOrder = order,
+        }, self.Frame)
+        New("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 8),
+        }, strip)
+    end)
 
-    local buttons = {}
+    local buttons, hidden = {}, {}
     -- Width is shared between the buttons that are actually showing, so hiding one lets the rest
     -- expand to fill the strip instead of leaving a gap.
     local function relayout()
-        local visible = {}
+        local count = 0
         for _, button in ipairs(buttons) do
-            if button.Holder.Visible then table.insert(visible, button) end
+            if not hidden[button] then count += 1 end
         end
-        local count = math.max(1, #visible)
-        for _, button in ipairs(visible) do
-            button.Holder.Size = UDim2.new(1 / count, -(8 * (count - 1)) / count, 1, 0)
+        for _, button in ipairs(buttons) do
+            local holder = not hidden[button] and rawget(button, "Holder")
+            if holder then holder.Size = UDim2.new(1 / count, -(8 * (count - 1)) / count, 1, 0) end
         end
+        strip.Visible = count > 0
     end
 
     local function makeButton(buttonInfo)
-        local Button = {
+        local Button = self:Control({
             Type = "Button",
             Text = buttonInfo.Text or "Button",
             Func = buttonInfo.Func or buttonInfo.Callback,
@@ -476,128 +647,134 @@ function Container:AddButton(first, second)
             Risky = buttonInfo.Risky == true,
             DoubleClick = buttonInfo.DoubleClick == true,
             Tooltip = buttonInfo.Tooltip,
-        }
-        local tone = function() return Button.Risky and Glass.Danger or Glass.Rim end
-
-        local holder = Themed(New("TextButton", {
-            Name = "Button",
-            Text = "",
-            AutoButtonColor = false,
-            BackgroundTransparency = 0.88,
-            BorderSizePixel = 0,
-            LayoutOrder = #buttons + 1,
-            ClipsDescendants = true,
-        }, strip), { BackgroundColor3 = "LensTint" })
-        local scale = New("UIScale", { Scale = 1 }, holder)
-        Corner(holder, 9)
-        New("UIGradient", {
-            Rotation = 90,
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0),
-                NumberSequenceKeypoint.new(1, 0.5),
-            }),
-        }, holder)
-        local rim = Themed(New("UIStroke", {
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Thickness = 1,
-            Transparency = 0.68,
-        }, holder), { Color = tone })
-
-        local label = Themed(Text(holder, {
-            Text = Button.Text,
-            TextSize = 13,
-            TextXAlignment = Enum.TextXAlignment.Center,
-            Size = UDim2.new(1, -12, 1, 0),
-            Position = UDim2.fromOffset(6, 0),
-            ZIndex = 4,
-        }), { TextColor3 = function() return Button.Risky and Glass.Danger or Glass.TextPrimary end })
-
-        -- The strip that burns down while a DoubleClick button waits for its second press.
-        local fuse = Button.DoubleClick and Themed(New("Frame", {
-            Name = "Fuse",
-            AnchorPoint = Vector2.new(0.5, 1),
-            Position = UDim2.new(0.5, 0, 1, 0),
-            Size = UDim2.new(0, 0, 0, 2),
-            BorderSizePixel = 0,
-            ZIndex = 4,
-        }, holder), { BackgroundColor3 = "Warning" })
-
-        local armedToken
-        local function disarm()
-            armedToken = nil
-            label.Text = Button.Text
-            Tween(label, Motion.Hover, { TextColor3 = Button.Risky and Glass.Danger or Glass.TextPrimary })
-            if fuse then Tween(fuse, Motion.FadeOut, { Size = UDim2.new(0, 0, 0, 2) }) end
-        end
+        })
+        local place = #buttons + 1
+        local label, rim, armedToken
 
         local function paintDisabled()
             label.TextTransparency = Button.Disabled and 0.55 or 0
             rim.Transparency = Button.Disabled and 0.85 or 0.68
         end
-        paintDisabled()
 
-        holder.MouseEnter:Connect(function()
-            if Button.Disabled then return end
-            Tween(holder, Motion.Hover, { BackgroundTransparency = 0.78 })
-            Tween(rim, Motion.Hover, { Transparency = 0.3 })
-            playSound("Hover")
-        end)
-        holder.MouseLeave:Connect(function()
-            Tween(holder, Motion.Hover, { BackgroundTransparency = 0.88 })
-            Tween(rim, Motion.Hover, { Transparency = Button.Disabled and 0.85 or 0.68 })
-            Tween(scale, Motion.Pop, { Scale = 1 })
-        end)
-        holder.MouseButton1Down:Connect(function()
-            if Button.Disabled then return end
-            Tween(scale, Motion.Press, { Scale = 0.965 })
-        end)
-        holder.MouseButton1Up:Connect(function() Tween(scale, Motion.Pop, { Scale = 1 }) end)
-        holder.MouseButton1Click:Connect(function()
-            if Button.Disabled then return end
-            Pulse(holder, 3)
-            playSound(Button.Risky and "Close" or "Press")
-            if Button.DoubleClick and not armedToken then
-                local token = {}
-                armedToken = token
-                label.Text = "Click again to confirm"
-                Tween(label, Motion.Hover, { TextColor3 = Glass.Warning })
-                fuse.Size = UDim2.new(1, 0, 0, 2)
-                Tween(fuse, TweenInfo.new(CONFIRM_WINDOW, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
-                task.delay(CONFIRM_WINDOW, function()
-                    if armedToken == token then disarm() end
-                end)
-                return
+        local function build()
+            local holder = Themed(New("TextButton", {
+                Name = "Button",
+                Text = "",
+                AutoButtonColor = false,
+                BackgroundTransparency = 0.88,
+                BorderSizePixel = 0,
+                LayoutOrder = place,
+                ClipsDescendants = true,
+                Visible = not hidden[Button],
+            }), { BackgroundColor3 = "LensTint" })
+            Corner(holder, 9)
+            New("UIGradient", {
+                Rotation = 90,
+                Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0, 0),
+                    NumberSequenceKeypoint.new(1, 0.5),
+                }),
+            }, holder)
+            rim = Themed(New("UIStroke", {
+                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                Thickness = 1,
+            }, holder), { Color = Button.Risky and "Danger" or "Rim" })
+
+            label = Themed(Text(holder, {
+                Text = Button.Text,
+                TextSize = 13,
+                TextXAlignment = Enum.TextXAlignment.Center,
+                Size = UDim2.new(1, -12, 1, 0),
+                Position = UDim2.fromOffset(6, 0),
+                ZIndex = 4,
+            }), { TextColor3 = Button.Risky and "Danger" or "TextPrimary" })
+            paintDisabled()
+
+            -- Only a pressed button needs a scale, and only a waiting DoubleClick one a fuse: the strip that
+            -- burns down until its second press.
+            local scale, fuse
+            local function press(info, value)
+                if not scale then
+                    if value == 1 then return end
+                    scale = New("UIScale", { Scale = 1 }, holder)
+                end
+                Tween(scale, info, { Scale = value })
             end
-            if armedToken then disarm() end
-            Library:SafeCallback(Button.Func)
-        end)
-        bindTooltip(W, holder, function()
-            if Button.Disabled and buttonInfo.DisabledTooltip then return buttonInfo.DisabledTooltip end
-            return Button.Tooltip
-        end)
 
-        Button.Holder = holder
+            local function disarm()
+                armedToken = nil
+                label.Text = Button.Text
+                Tween(label, Motion.Hover, { TextColor3 = Button.Risky and Glass.Danger or Glass.TextPrimary })
+                Tween(fuse, Motion.FadeOut, { Size = UDim2.new(0, 0, 0, 2) })
+            end
+
+            holder.MouseEnter:Connect(function()
+                local tip = Button.Disabled and buttonInfo.DisabledTooltip or Button.Tooltip
+                if not Button.Disabled then
+                    Tween(holder, Motion.Hover, { BackgroundTransparency = 0.78 })
+                    Tween(rim, Motion.Hover, { Transparency = 0.3 })
+                    playSound("Hover")
+                end
+                if tip and tip ~= "" then W:ShowTooltip(holder, tip) end
+            end)
+            holder.MouseLeave:Connect(function()
+                Tween(holder, Motion.Hover, { BackgroundTransparency = 0.88 })
+                Tween(rim, Motion.Hover, { Transparency = Button.Disabled and 0.85 or 0.68 })
+                press(Motion.Pop, 1)
+                W:HideTooltip(holder)
+            end)
+            holder.MouseButton1Down:Connect(function()
+                if Button.Disabled then return end
+                press(Motion.Press, 0.965)
+            end)
+            holder.MouseButton1Up:Connect(function() press(Motion.Pop, 1) end)
+            holder.MouseButton1Click:Connect(function()
+                if Button.Disabled then return end
+                Pulse(holder, 3)
+                playSound(Button.Risky and "Close" or "Press")
+                if Button.DoubleClick and not armedToken then
+                    local token = {}
+                    armedToken = token
+                    label.Text = "Click again to confirm"
+                    Tween(label, Motion.Hover, { TextColor3 = Glass.Warning })
+                    fuse = fuse or Themed(New("Frame", {
+                        Name = "Fuse",
+                        AnchorPoint = Vector2.new(0.5, 1),
+                        Position = UDim2.new(0.5, 0, 1, 0),
+                        BorderSizePixel = 0,
+                        ZIndex = 4,
+                    }, holder), { BackgroundColor3 = "Warning" })
+                    fuse.Size = UDim2.new(1, 0, 0, 2)
+                    Tween(fuse, TweenInfo.new(CONFIRM_WINDOW, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
+                    task.delay(CONFIRM_WINDOW, function()
+                        if armedToken == token then disarm() end
+                    end)
+                    return
+                end
+                if armedToken then disarm() end
+                Library:SafeCallback(Button.Func)
+            end)
+            Button.Holder = holder
+            holder.Parent = strip
+            relayout()
+        end
+
         function Button:SetText(text)
             Button.Text = text
-            if not armedToken then label.Text = text end
+            if label and not armedToken then label.Text = text end
         end
         function Button:SetDisabled(disabled)
             Button.Disabled = disabled
-            paintDisabled()
+            if label then paintDisabled() end
         end
         function Button:SetVisible(visible)
             -- Buttons share one horizontal strip, so hiding a sub-button must not take its siblings
             -- with it; the strip itself only disappears once every button in it is hidden.
-            holder.Visible = visible
-            local anyVisible = false
-            for _, other in ipairs(buttons) do
-                if other.Holder.Visible then
-                    anyVisible = true
-                    break
-                end
+            hidden[Button] = not visible or nil
+            if label then
+                Button.Holder.Visible = visible
+                relayout()
             end
-            strip.Visible = anyVisible
-            relayout()
         end
         function Button:AddButton(a, b)
             local subInfo = typeof(a) == "table" and a or (typeof(b) == "table" and b or { Text = a, Func = b })
@@ -605,7 +782,7 @@ function Container:AddButton(first, second)
         end
 
         table.insert(buttons, Button)
-        relayout()
+        host:Mount(build)
         return Button
     end
 
