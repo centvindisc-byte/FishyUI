@@ -157,7 +157,6 @@ BuildRail = function(W)
         Grabber.Position = UDim2.new(side == "Left" and 1 or 0, side == "Left" and -6 or 6, 0.5, 0)
 
         Holder.Visible = false
-        if W.OnWindowVisibility then W.OnWindowVisibility(false) end
 
         Rail.Visible = true
         Rail.Position = UDim2.new(0, hiddenX(), 0.5, 0)

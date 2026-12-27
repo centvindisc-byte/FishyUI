@@ -190,7 +190,7 @@ do
             W:HideTooltip()
 
             local home = { Position = Holder.Position, Scale = Scale.Scale }
-            local undo, unseen, seenTab = {}, Library:_unseen(), Window.ActiveTab
+            local undo = {}
             local pageFrame, pageRender, current, step, saveToken
             local ringTarget
             local closed = false
@@ -204,8 +204,7 @@ do
                 local tokens, painted = Looks.Resolve(Looks.Current)
                 Looks.Painted = painted
                 for key, value in pairs(tokens) do Glass[key] = value end
-                if Window.ActiveTab ~= seenTab then seenTab, unseen = Window.ActiveTab, Library:_unseen() end
-                applyTheme(true, unseen)
+                applyTheme(true)
                 if pageRender then pageRender() end
             end
             local function queueRepaint()
@@ -220,7 +219,7 @@ do
                 table.insert(undo, Looks.Copy(Looks.Current))
                 if #undo > 40 then table.remove(undo, 1) end
             end
-            -- The end of an edit: the tabs nobody was looking at catch up, and the look is saved.
+            -- The end of an edit: what scripts can read catches up, and the look is saved.
             local function settle()
                 Looks.Current.mine, Looks.Current.name = true, nil
                 Library.Theme = Looks.DEFAULT_NAME
@@ -229,7 +228,6 @@ do
                     step = nil
                 end
                 repaint()
-                applyTheme(true)
                 syncScheme()
                 Library:UpdateKeybindFrame()
                 saveToken = {}
@@ -243,7 +241,6 @@ do
             local function wear(look, mine)
                 Library:_showLook(look, 0.3)
                 look.mine = mine
-                unseen = Library:_unseen()
                 if pageRender then pageRender(true) end
                 Looks.Save()
             end
@@ -723,7 +720,12 @@ do
                 CardMaterial(holder, L.CardRadius)
                 New("UIPadding", { PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 16), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, holder)
                 stackLayout(holder, 14)
-                return newContainer(context, holder)
+                -- The controls are collected first and built in one go by host:Build().
+                local host = newHost(context)
+                host.Scope.hidden, host.Attach, host.Schedule = false, function() end, function() end
+                local container = newContainer(context, host)
+                container.Frame = holder
+                return container
             end
             local function settings(frame, rows)
                 local container = controls(frame)
@@ -738,16 +740,14 @@ do
                             if not saveToken then remember() end
                             Looks.Current.set[key] = value
                             if row[4] then
-                                if key == "WindowCorner" then
-                                    Window:SetCornerRadius(value)
-                                    W.Customizing.Corner(value)
-                                end
+                                if key == "WindowCorner" then Window:SetCornerRadius(value) end
                                 Shape.Apply()
                             end
                             settle()
                         end,
                     })
                 end
+                container.Host:Build()
                 pageRender = function(restart)
                     if not restart then return end
                     quiet = true
@@ -839,6 +839,7 @@ do
                 end
                 local moving = switch("Moving pixels", "still", true)
                 local readable = switch("Keep text readable", "raw", true)
+                rest.Host:Build()
                 pageRender = function(restart)
                     local kind = now()
                     for name, ring in pairs(rings) do
@@ -1251,47 +1252,53 @@ end
 -------------------------------------------------------------------------------------------------------
 function Container:AddPalette(idx, info)
     info = info or {}
-    local W = self.W
-    local Palette = { Type = "Palette", Text = info.Text or "Accent Gradient" }
+    local W, order, visible, holder = self.W, self:NextOrder(), true, nil
+    local Palette = self:Control({ Type = "Palette", Text = info.Text or "Accent Gradient" })
 
-    local holder = New("Frame", {
-        Name = "Palette",
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 46),
-        LayoutOrder = self:NextOrder(),
-    }, self.Frame)
-    Themed(Text(holder, {
-        Name = "Label",
-        Text = Palette.Text,
-        FontFace = FONT_MEDIUM,
-        TextSize = 13,
-        Size = UDim2.new(1, 0, 0, 18),
-    }), { TextColor3 = "TextSecondary" })
-    local ramp = New("TextButton", {
-        Name = "Ramp",
-        Text = "",
-        AutoButtonColor = false,
-        AnchorPoint = Vector2.new(0, 1),
-        Position = UDim2.new(0, 0, 1, 0),
-        Size = UDim2.new(1, 0, 0, 20),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
-        ZIndex = 2,
-    }, holder)
-    Shape.Bind(New("UICorner", {}, ramp), sliderCorner)
-    Themed(New("UIGradient", {}, ramp), { Color = accentSequence })
-    local rim = Themed(Shape.Border(ramp, 0.6), { Color = "Rim" })
-    ramp.MouseEnter:Connect(function()
-        Tween(rim, Motion.Hover, { Transparency = 0.25 })
-        playSound("Hover")
+    self:Mount(function()
+        holder = New("Frame", {
+            Name = "Palette",
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 46),
+            LayoutOrder = order,
+            Visible = visible,
+        })
+        Themed(Text(holder, {
+            Name = "Label",
+            Text = Palette.Text,
+            FontFace = FONT_MEDIUM,
+            TextSize = 13,
+            Size = UDim2.new(1, 0, 0, 18),
+        }), { TextColor3 = "TextSecondary" })
+        local ramp = New("TextButton", {
+            Name = "Ramp",
+            Text = "",
+            AutoButtonColor = false,
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, 0, 1, 0),
+            Size = UDim2.new(1, 0, 0, 20),
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0,
+            ZIndex = 2,
+        }, holder)
+        Shape.Bind(New("UICorner", {}, ramp), sliderCorner)
+        Themed(New("UIGradient", {}, ramp), { Color = accentSequence })
+        local rim = Themed(Shape.Border(ramp, 0.6), { Color = "Rim" })
+        ramp.MouseEnter:Connect(function()
+            Tween(rim, Motion.Hover, { Transparency = 0.25 })
+            playSound("Hover")
+        end)
+        ramp.MouseLeave:Connect(function() Tween(rim, Motion.Hover, { Transparency = 0.6 }) end)
+        ramp.MouseButton1Click:Connect(function() Palette:Open() end)
+        bindTooltip(W, ramp, function() return info.Tooltip or "Change the accent" end)
+        holder.Parent = self.Frame
     end)
-    ramp.MouseLeave:Connect(function() Tween(rim, Motion.Hover, { Transparency = 0.6 }) end)
 
     function Palette:Open() Library:OpenCustomize("Paint", "Accent") end
-    ramp.MouseButton1Click:Connect(function() Palette:Open() end)
-    bindTooltip(W, ramp, function() return info.Tooltip or "Change the accent" end)
-
-    function Palette:SetVisible(visible) holder.Visible = visible end
+    function Palette:SetVisible(value)
+        visible = value
+        if holder then holder.Visible = value end
+    end
     if idx then Library.Options[idx] = Palette end
     return Palette
 end

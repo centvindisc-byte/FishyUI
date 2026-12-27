@@ -17,22 +17,12 @@ function Library:Toggle(value)
 end
 
 -- Shows a look: morphs the palette to it over `seconds`, or at once. In-between frames only repaint what
--- moved; the last one repaints everything, so the end state is exactly what a full apply produces. Tabs
--- that aren't open skip the in-between frames.
-function Library:_unseen()
-    local unseen = {}
-    if self.Window then
-        for _, tab in ipairs(self.Window.Tabs) do
-            if not (tab.Page.Visible and self.Window._W.Holder.Visible) then
-                for _, inst in ipairs(tab.Page:GetDescendants()) do unseen[inst] = true end
-            end
-        end
-    end
-    return unseen
-end
-
+-- moved; the last one repaints everything, so the end state is exactly what a full apply produces. Closed
+-- tabs are painted when they open, and nothing on a tab needs an in-between frame while the window is hidden.
 function Library:_showLook(look, seconds)
     if self.Unloaded then return end
+    local reshaped = false
+    for key in pairs(Looks.Settings) do reshaped = reshaped or look.set[key] ~= Looks.Current.set[key] end
     Looks.Current = look
     local tokens, painted = Looks.Resolve(look)
     if self.ThemeMorph then
@@ -48,13 +38,13 @@ function Library:_showLook(look, seconds)
         syncScheme()
         self:UpdateKeybindFrame()
     end
-    Shape.Apply()
     local window = self.Window
     local W = window and window._W
-    if W then window:SetCornerRadius(look.set.WindowCorner or W.Info.OwnCornerRadius) end
+    if reshaped then Shape.Apply() end
+    if W and reshaped then window:SetCornerRadius(look.set.WindowCorner or W.Info.OwnCornerRadius) end
 
     if seconds and seconds > 0 then
-        local from, unseen, elapsed = {}, self:_unseen(), 0
+        local from, elapsed = {}, 0
         for key in pairs(tokens) do from[key] = Glass[key] end
         -- Painted gradients cross over as five samples of the old one moving to the new one.
         local parts = {}
@@ -93,7 +83,7 @@ function Library:_showLook(look, seconds)
                     Angle = mix.a.Angle + (mix.b.Angle - mix.a.Angle) * alpha,
                 }
             end
-            applyTheme(true, unseen)
+            applyTheme(true, not (W and W.Holder.Visible))
         end)
     else
         finish()
@@ -223,9 +213,11 @@ end
 
 function Library:Unload()
     if self.Unloaded then return end
+    if self.Window and self.Window._W.Customizing then self.Window._W.Customizing.Close(true) end
     self.Unloaded = true
     if self.ThemeMorph then self.ThemeMorph:Disconnect() end
     Animator.Stop()
+    Telemetry.Stop()
     FieldDriver.Stop()
     for _, connection in ipairs(self.Signals) do
         pcall(function() connection:Disconnect() end)
@@ -246,6 +238,8 @@ function Library:Unload()
     end
     table.clear(self.Registry)
     table.clear(ThemeWritten)
+    table.clear(ThemeScopeOf)
+    table.clear(Shape.Bound)
 end
 
 ENV.Library = Library

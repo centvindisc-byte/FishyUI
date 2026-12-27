@@ -55,43 +55,49 @@ end
 Elements.ColorPicker = function(container, accessories, parent, idx, info)
     info = info or {}
     local W = container.W
-    local ColorPicker = {
+    local ColorPicker = container:Control({
         Type = "ColorPicker",
         Value = info.Default or Color3.new(1, 1, 1),
         Transparency = info.Transparency,
         Title = info.Title or (parent and parent.Text) or tostring(idx),
         Callback = info.Callback,
         Changed = nil,
-    }
+    })
     local hue, saturation, brightness = ColorPicker.Value:ToHSV()
 
-    local orbButton = New("TextButton", {
-        Name = "ColorOrb",
-        Text = "",
-        AutoButtonColor = false,
-        BackgroundTransparency = 1,
-        Size = UDim2.fromOffset(22, 22),
-        LayoutOrder = 600,
-        ZIndex = 4,
-    }, accessories)
-    local orb = New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(18, 18),
-        BackgroundColor3 = ColorPicker.Value,
-        BorderSizePixel = 0,
-        ZIndex = 4,
-    }, orbButton)
-    Corner(orb, 6)
-    Themed(New("UIStroke", { Thickness = 1.5, Transparency = 0.35 }, orb), { Color = "Rim" })
-    New("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 214, 222)) }, orb)
-    local orbScale = New("UIScale", { Scale = 1 }, orb)
-    orbButton.MouseEnter:Connect(function() Tween(orbScale, Motion.Pop, { Scale = 1.12 }) end)
-    orbButton.MouseLeave:Connect(function() Tween(orbScale, Motion.Pop, { Scale = 1 }) end)
+    local orbButton, orb, openPanel -- the orb is built with its tab
+    container:Mount(function()
+        orbButton = New("TextButton", {
+            Name = "ColorOrb",
+            Text = "",
+            AutoButtonColor = false,
+            BackgroundTransparency = 1,
+            Size = UDim2.fromOffset(22, 22),
+            LayoutOrder = 600,
+            ZIndex = 4,
+        }, accessories())
+        orb = New("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(18, 18),
+            BackgroundColor3 = ColorPicker.Value,
+            BorderSizePixel = 0,
+            ZIndex = 4,
+        }, orbButton)
+        Corner(orb, 6)
+        Themed(New("UIStroke", { Thickness = 1.5, Transparency = 0.35 }, orb), { Color = "Rim" })
+        New("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 214, 222)) }, orb)
+        local orbScale = New("UIScale", { Scale = 1 }, orb)
+        orbButton.MouseEnter:Connect(function() Tween(orbScale, Motion.Pop, { Scale = 1.12 }) end)
+        orbButton.MouseLeave:Connect(function() Tween(orbScale, Motion.Pop, { Scale = 1 }) end)
+        orb.BackgroundTransparency = ColorPicker.Transparency or 0
+        orbButton.MouseButton1Click:Connect(function() openPanel() end)
+    end)
 
     local panelRefs -- live widgets while the panel is open
 
     local function render()
+        if not orb then return end
         orb.BackgroundColor3 = ColorPicker.Value
         orb.BackgroundTransparency = ColorPicker.Transparency or 0
         if not panelRefs then return end
@@ -115,7 +121,8 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         Library:SafeCallback(ColorPicker.Changed, ColorPicker.Value)
     end
 
-    local function openPanel()
+    function openPanel()
+        container.Host:Build()
         local hasAlpha = ColorPicker.Transparency ~= nil
         local height = 12 + 18 + 8 + PICKER_FIELD_HEIGHT + 12 + 12 + (hasAlpha and 22 or 0) + 12 + 30 + 12
         local panel = New("Frame", { Name = "ColorPanel", Size = UDim2.fromOffset(PICKER_WIDTH, 0), ClipsDescendants = true }, nil)
@@ -252,7 +259,6 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         end)
         Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(PICKER_WIDTH, height) })
     end
-    orbButton.MouseButton1Click:Connect(openPanel)
     ColorPicker.Open = openPanel
 
     function ColorPicker:SetValueRGB(color, transparency)
@@ -271,7 +277,6 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         ColorPicker.Changed = callback
     end
 
-    render()
     if idx then Library.Options[idx] = ColorPicker end
     return ColorPicker
 end

@@ -249,7 +249,7 @@ BuildSetupFlow = function(W, onDone)
                 local tokens, painted = Looks.Resolve(Looks.Current)
                 Looks.Painted = painted
                 for key, value in pairs(tokens) do Glass[key] = value end
-                applyTheme(true, Library:_unseen())
+                applyTheme(true, not W.Holder.Visible)
             end)
         end
         local field = ColorField(content, 0, 14, gridW, 7, 503, paint, paint, function()
