@@ -1,7 +1,8 @@
 -------------------------------------------------------------------------------------------------------
 -- Slider: a thick squircle track. Accent light fills it up to the knob, with small pixels that move
--- while the slider is in use, then rest; past the knob the track is plain. The knob stretches as it's dragged and settles with a small snap, a value bubble floats above it while
--- held, and reaching the top end throws a few pixels. Small step counts get tick marks.
+-- while the slider is in use, then rest; past the knob the track is plain. The knob stretches as it's
+-- dragged and settles with a small snap, a value bubble floats above it while held, and reaching the top
+-- end throws a few pixels. Small step counts get tick marks.
 -------------------------------------------------------------------------------------------------------
 local SLIDER_TRACK, SLIDER_KNOB = 20, 16
 local SLIDER_RADIUS, SLIDER_KNOB_RADIUS = 7, 5
@@ -169,7 +170,8 @@ function Container:AddSlider(idx, info)
         local stretch = math.min(7, math.abs(levelVelocity) * 3)
         local size = SLIDER_KNOB + (dragging and 3 or (hovered and 1 or 0))
         -- The knob keeps 2 px inside the track at both ends, and the fill ends 2 px past the knob.
-        local inset = SLIDER_TRACK * (1 - level)
+        -- Whole pixels, because UDim2 cuts offsets down and the pixels would come out up to 1 px off.
+        local inset = math.floor(SLIDER_TRACK * (1 - level) + 0.5)
         local width = tube.AbsoluteSize.X / W.Scale.Scale
         fill.Size = UDim2.new(level, inset, 1, 0)
         pixels:Fit(level * width + inset)

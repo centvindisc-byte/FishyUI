@@ -2633,7 +2633,7 @@ local level, levelVelocity = 0, 0
 local function draw()
 local stretch = math.min(7, math.abs(levelVelocity) * 3)
 local size = SLIDER_KNOB + (dragging and 3 or (hovered and 1 or 0))
-local inset = SLIDER_TRACK * (1 - level)
+local inset = math.floor(SLIDER_TRACK * (1 - level) + 0.5)
 local width = tube.AbsoluteSize.X / W.Scale.Scale
 fill.Size = UDim2.new(level, inset, 1, 0)
 pixels:Fit(level * width + inset)
