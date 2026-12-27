@@ -4,6 +4,7 @@
 -- Active binds are listed in Library.KeybindFrame.
 -------------------------------------------------------------------------------------------------------
 local KeybindEntries = {}
+local keybindInput = false -- whether the shared listeners are connected
 local MOUSE_BIND_NAMES = {
     [Enum.UserInputType.MouseButton1] = "MB1",
     [Enum.UserInputType.MouseButton2] = "MB2",
@@ -57,7 +58,8 @@ end
 
 local function refreshKeybindFrame()
     keybindQueued = false
-    local frame = Library.KeybindFrame
+    local frame = rawget(Library, "KeybindFrame")
+    if not frame then keybindDirty = true end
     if Library.Unloaded or not frame or not frame:FindFirstChild("Rows") then return end
     -- Hidden: nothing to show. The list is brought up to date the moment it is made visible.
     if not frame.Visible then
@@ -156,10 +158,10 @@ end
 
 Elements.KeyPicker = function(container, accessories, parent, idx, info)
     info = info or {}
-    local W = container.W
+    local W, host = container.W, container.Host
     local default = info.Default
     if typeof(default) == "EnumItem" then default = default.Name end
-    local KeyPicker = {
+    local KeyPicker = container:Control({
         Type = "KeyPicker",
         Value = default or "None",
         Mode = info.Mode or "Toggle",
@@ -172,9 +174,40 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         Toggled = false,
         Changed = nil,
         Clicked = nil,
-    }
+    })
 
-    local cap = New("TextButton", {
+    local cap, face, faceStroke, capLabel -- the view, once it is built
+    local listening, listenStart = false, 0
+    local breathe, shownKey
+    local function showKey(text)
+        if not cap or text == shownKey then return end
+        shownKey = text
+        capLabel.Text = text
+        cap.Size = UDim2.fromOffset(math.max(34, textWidth(text, 11, Enum.Font.GothamBold) + 16), 22)
+    end
+
+    local function tap()
+        if not cap or not host:Seen() then return end
+        Tween(face, Motion.Press, { Position = UDim2.fromOffset(0, 2) })
+        task.delay(0.1, function() Tween(face, Motion.Pop, { Position = UDim2.fromOffset(0, 0) }) end)
+    end
+
+    local function stopListening()
+        listening = false
+        if breathe then breathe:Cancel() end
+        faceStroke.Transparency = 0.55
+        faceStroke.Color = Glass.Rim
+        showKey(keyDisplayName(KeyPicker.Value))
+    end
+
+    -- A glass keycap, and the menu a right click opens on it.
+    local function build(accessories)
+        showKey(keyDisplayName(KeyPicker.Value))
+    end
+
+    -- A glass keycap, and the menu a right click opens on it.
+    local function build(accessories)
+    cap = New("TextButton", {
         Name = "Keycap",
         Text = "",
         AutoButtonColor = false,
@@ -191,7 +224,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         ZIndex = 4,
     }, cap), { BackgroundColor3 = "Shadow" })
     Corner(base, 6)
-    local face = Themed(New("Frame", {
+    face = Themed(New("Frame", {
         Name = "Face",
         Size = UDim2.new(1, 0, 1, -3),
         BackgroundTransparency = 0.84,
@@ -206,8 +239,8 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
             NumberSequenceKeypoint.new(1, 0.5),
         }),
     }, face)
-    local faceStroke = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.55 }, face), { Color = "Rim" })
-    local capLabel = Themed(Text(face, {
+    faceStroke = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.55 }, face), { Color = "Rim" })
+    capLabel = Themed(Text(face, {
         TextSize = 11,
         TextXAlignment = Enum.TextXAlignment.Center,
         TextTruncate = Enum.TextTruncate.None,
@@ -215,58 +248,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         ZIndex = 6,
     }), { TextColor3 = "TextPrimary" })
 
-    local listening, listenStart = false, 0
-    local function showKey(text)
-        capLabel.Text = text
-        cap.Size = UDim2.fromOffset(math.max(34, textWidth(text, 11, Enum.Font.GothamBold) + 16), 22)
-    end
-
-    local function tap()
-        Tween(face, Motion.Press, { Position = UDim2.fromOffset(0, 2) })
-        task.delay(0.1, function() Tween(face, Motion.Pop, { Position = UDim2.fromOffset(0, 0) }) end)
-    end
-
-    function KeyPicker:GetState()
-        if KeyPicker.Mode == "Always" then return true end
-        if KeyPicker.SyncToggleState and parent and parent.Type == "Toggle" then return parent.Value end
-        return KeyPicker.Toggled
-    end
-
-    local function fire(state)
-        KeyPicker.Toggled = state
-        if KeyPicker.SyncToggleState and parent and parent.Type == "Toggle" and parent.Value ~= state then
-            parent:SetValue(state)
-        end
-        tap()
-        Library:SafeCallback(KeyPicker.Callback, state)
-        Library:SafeCallback(KeyPicker.Clicked, state)
-        Library:UpdateKeybindFrame()
-    end
-
-    function KeyPicker:SetValue(data)
-        local key, mode = data, nil
-        if typeof(data) == "table" then key, mode = data[1], data[2] end
-        if typeof(key) == "EnumItem" then key = key.Name end
-        KeyPicker.Value = key or "None"
-        if mode and table.find(KeyPicker.Modes, mode) then KeyPicker.Mode = mode end
-        showKey(keyDisplayName(KeyPicker.Value))
-        Library:SafeCallback(KeyPicker.ChangedCallback, KeyPicker.Value)
-        Library:SafeCallback(KeyPicker.Changed, KeyPicker.Value)
-        Library:UpdateKeybindFrame()
-    end
-
-    function KeyPicker:OnClick(callback) KeyPicker.Clicked = callback end
-    function KeyPicker:OnChanged(callback) KeyPicker.Changed = callback end
-
     -- Listening: the rim breathes until a key or mouse button arrives. Escape cancels, Backspace clears.
-    local breathe
-    local function stopListening()
-        listening = false
-        if breathe then breathe:Cancel() end
-        faceStroke.Transparency = 0.55
-        faceStroke.Color = Glass.Rim
-        showKey(keyDisplayName(KeyPicker.Value))
-    end
     cap.MouseButton1Click:Connect(function()
         if listening then return end
         listening = true
@@ -318,9 +300,43 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(width, height) })
     end)
 
-    Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
-        local name = inputBindName(input)
-        if not name then return end
+    showKey(keyDisplayName(KeyPicker.Value))
+    end
+
+    function KeyPicker:GetState()
+        if KeyPicker.Mode == "Always" then return true end
+        if KeyPicker.SyncToggleState and parent and parent.Type == "Toggle" then return parent.Value end
+        return KeyPicker.Toggled
+    end
+
+    local function fire(state)
+        KeyPicker.Toggled = state
+        if KeyPicker.SyncToggleState and parent and parent.Type == "Toggle" and parent.Value ~= state then
+            parent:SetValue(state)
+        end
+        tap()
+        Library:SafeCallback(KeyPicker.Callback, state)
+        Library:SafeCallback(KeyPicker.Clicked, state)
+        Library:UpdateKeybindFrame()
+    end
+
+    function KeyPicker:SetValue(data)
+        local key, mode = data, nil
+        if typeof(data) == "table" then key, mode = data[1], data[2] end
+        if typeof(key) == "EnumItem" then key = key.Name end
+        KeyPicker.Value = key or "None"
+        if mode and table.find(KeyPicker.Modes, mode) then KeyPicker.Mode = mode end
+        showKey(keyDisplayName(KeyPicker.Value))
+        Library:SafeCallback(KeyPicker.ChangedCallback, KeyPicker.Value)
+        Library:SafeCallback(KeyPicker.Changed, KeyPicker.Value)
+        Library:UpdateKeybindFrame()
+    end
+
+    function KeyPicker:OnClick(callback) KeyPicker.Clicked = callback end
+    function KeyPicker:OnChanged(callback) KeyPicker.Changed = callback end
+
+    -- What a key or mouse button does here. Called by the shared listener for the pickers it concerns.
+    function KeyPicker._began(name)
         if listening then
             -- Left click is how the keycap was opened, so the opening click itself must be ignored, or
             -- every click in the UI would fire this keybind. A later left click means the user clicked
@@ -340,19 +356,38 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
             end
             return
         end
-        if UserInputService:GetFocusedTextBox() or name ~= KeyPicker.Value then return end
+        if UserInputService:GetFocusedTextBox() then return end
         if KeyPicker.Mode == "Toggle" then
             fire(not KeyPicker:GetState())
         elseif KeyPicker.Mode == "Hold" then
             fire(true)
         end
-    end))
-    Library:GiveSignal(UserInputService.InputEnded:Connect(function(input)
-        if listening or KeyPicker.Mode ~= "Hold" then return end
-        if inputBindName(input) == KeyPicker.Value then fire(false) end
-    end))
+    end
+    function KeyPicker._ended()
+        if not listening and KeyPicker.Mode == "Hold" then fire(false) end
+    end
+    function KeyPicker._listening() return listening end
 
-    showKey(keyDisplayName(KeyPicker.Value))
+    -- One pair of listeners serves every keybind, however many a menu has.
+    if not keybindInput then
+        keybindInput = true
+        Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
+            local name = inputBindName(input)
+            if not name then return end
+            for _, picker in ipairs(table.clone(KeybindEntries)) do
+                if picker.Value == name or picker._listening() then task.spawn(picker._began, name) end
+            end
+        end))
+        Library:GiveSignal(UserInputService.InputEnded:Connect(function(input)
+            local name = inputBindName(input)
+            if not name then return end
+            for _, picker in ipairs(table.clone(KeybindEntries)) do
+                if picker.Value == name then task.spawn(picker._ended) end
+            end
+        end))
+    end
+
+    host:Mount(function() build(accessories()) end)
     table.insert(KeybindEntries, KeyPicker)
     Library:UpdateKeybindFrame()
     if idx then Library.Options[idx] = KeyPicker end

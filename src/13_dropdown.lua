@@ -10,7 +10,7 @@ local DROPDOWN_SEARCH_AFTER = 8
 function Container:AddDropdown(idx, info)
     info = info or {}
     local W = self.W
-    local Dropdown = {
+    local Dropdown = self:Control({
         Type = "Dropdown",
         Values = info.Values or {},
         Multi = info.Multi == true,
@@ -21,7 +21,8 @@ function Container:AddDropdown(idx, info)
         Tooltip = info.Tooltip,
         Callback = info.Callback,
         Changed = nil,
-    }
+    })
+    local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
     Dropdown.Value = Dropdown.Multi and {} or nil
 
     -- Values may be an array, or a dictionary (key -> display text). Special types list live players/teams.
@@ -52,80 +53,40 @@ function Container:AddDropdown(idx, info)
         return list
     end
 
-    local holder = New("Frame", {
-        Name = "Dropdown",
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, Dropdown.Text and 54 or 32),
-        LayoutOrder = self:NextOrder(),
-    }, self.Frame)
-
-    local label
-    if Dropdown.Text then
-        label = Themed(Text(holder, {
-            Text = Dropdown.Text,
-            FontFace = FONT_MEDIUM,
-            TextSize = 13,
-            Size = UDim2.new(1, 0, 0, 18),
-        }), { TextColor3 = "TextSecondary" })
-    end
-
-    local field = New("TextButton", {
-        Name = "Field",
-        Text = "",
-        AutoButtonColor = false,
-        AnchorPoint = Vector2.new(0, 1),
-        Position = UDim2.new(0, 0, 1, 0),
-        Size = UDim2.new(1, 0, 0, 32),
-        ZIndex = 2,
-    }, holder)
-    local fieldStroke = FieldMaterial(field, 9)
-
-    local display = Text(field, {
-        Text = "",
-        FontFace = FONT_MEDIUM,
-        TextSize = 13,
-        Position = UDim2.fromOffset(12, 0),
-        Size = UDim2.new(1, -60, 1, 0),
-        ZIndex = 3,
-    })
-    local countBadge = Themed(New("Frame", {
-        Name = "Count",
-        AnchorPoint = Vector2.new(1, 0.5),
-        Position = UDim2.new(1, -30, 0.5, 0),
-        Size = UDim2.fromOffset(24, 16),
-        BorderSizePixel = 0,
-        Visible = false,
-        ZIndex = 3,
-    }, field), { BackgroundColor3 = "Accent" })
-    Corner(countBadge, 5)
-    local countText = Themed(Text(countBadge, {
-        TextSize = 10,
-        TextXAlignment = Enum.TextXAlignment.Center,
-        Size = UDim2.fromScale(1, 1),
-        ZIndex = 4,
-    }), { TextColor3 = onAccent })
-
-    local chevron, chevronLines = Chevron(field, 3)
-    chevron.Position = UDim2.new(1, -14, 0.5, 0)
-    chevron.Rotation = 90
-    for _, line in ipairs(chevronLines) do Themed(line, { BackgroundColor3 = "TextSecondary" }) end
-
     local function isSelected(key)
         if Dropdown.Multi then return Dropdown.Value[key] == true end
         return Dropdown.Value == key
     end
 
-    local function refreshDisplay()
-        local names, hidden = {}, 0
-        for _, entry in ipairs(entries()) do
-            if isSelected(entry.Key) then table.insert(names, entry.Label) end
+    -- The words for what is selected, in the list's order.
+    local function selectedLabels()
+        if Dropdown.Multi or Dropdown.SpecialType or #Dropdown.Values == 0 then
+            local names = {}
+            for _, entry in ipairs(entries()) do
+                if isSelected(entry.Key) then table.insert(names, entry.Label) end
+            end
+            return names
         end
+        -- One pick from a plain list, by far the most common: no need to walk through it.
+        local value = Dropdown.Value
+        if value == nil or not table.find(Dropdown.Values, value) then return {} end
+        return { tostring(value) }
+    end
+
+    -- The view, once it is built
+    local holder, label, field, fieldStroke, display, chevron
+    local countBadge, countText -- built the first time not every name fits
+    local fieldWidth = 0
+
+    local function refreshDisplay()
+        if not display then return end
+        local names, hidden = selectedLabels(), 0
         if #names == 0 then
             display.Text = info.Placeholder or "Select..."
             display.TextColor3 = Glass.TextMuted
         else
             -- Whole names as far as they fit, then how many more there are.
-            local room = field.AbsoluteSize.X / W.Scale.Scale - 74
+            local room = fieldWidth / W.Scale.Scale - 74
             local text, fitted = names[1], 1
             while fitted < #names do
                 local longer = text .. ", " .. names[fitted + 1]
@@ -136,12 +97,28 @@ function Container:AddDropdown(idx, info)
             display.TextColor3 = Glass.TextPrimary
             hidden = #names - fitted
         end
-        countBadge.Visible = hidden > 0
-        countText.Text = "+" .. hidden
+        if hidden > 0 and not countBadge then
+            countBadge = Themed(New("Frame", {
+                Name = "Count",
+                AnchorPoint = Vector2.new(1, 0.5),
+                Position = UDim2.new(1, -30, 0.5, 0),
+                Size = UDim2.fromOffset(24, 16),
+                BorderSizePixel = 0,
+                ZIndex = 3,
+            }, field), { BackgroundColor3 = "Accent" })
+            Corner(countBadge, 5)
+            countText = Themed(Text(countBadge, {
+                TextSize = 10,
+                TextXAlignment = Enum.TextXAlignment.Center,
+                Size = UDim2.fromScale(1, 1),
+                ZIndex = 4,
+            }), { TextColor3 = onAccent })
+        end
+        if countBadge then
+            countBadge.Visible = hidden > 0
+            countText.Text = "+" .. hidden
+        end
     end
-    Themed(display, { TextColor3 = function()
-        return display.Text == (info.Placeholder or "Select...") and Glass.TextMuted or Glass.TextPrimary
-    end })
 
     local remark -- redraws the marks of an open list after its value changed
     local function fire()
@@ -253,16 +230,20 @@ function Container:AddDropdown(idx, info)
             })
 
             -- A chosen row carries a bar of accent on its left, the same mark a card title has.
-            local mark = New("Frame", {
-                Name = "Mark",
-                AnchorPoint = Vector2.new(0, 0.5),
-                Position = UDim2.new(0, 2, 0.5, 0),
-                Size = UDim2.fromOffset(3, 14),
-                BackgroundColor3 = Glass.Accent,
-                BorderSizePixel = 0,
-                ZIndex = 4,
-            }, item)
-            Corner(mark, 2)
+            local mark
+            local function buildMark()
+                mark = New("Frame", {
+                    Name = "Mark",
+                    AnchorPoint = Vector2.new(0, 0.5),
+                    Position = UDim2.new(0, 2, 0.5, 0),
+                    Size = UDim2.fromOffset(3, 14),
+                    BackgroundColor3 = Glass.Accent,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    ZIndex = 4,
+                }, item)
+                Corner(mark, 2)
+            end
             local draw
             if Dropdown.Multi then
                 local box = New("Frame", {
@@ -295,10 +276,12 @@ function Container:AddDropdown(idx, info)
                 if on == chosen then return end
                 chosen = on
                 local clear, color = on and 0 or 1, on and Glass.TextPrimary or Glass.TextSecondary
+                if on and not mark then buildMark() end
                 if snap then
-                    mark.BackgroundTransparency, itemLabel.TextColor3 = clear, color
+                    if mark then mark.BackgroundTransparency = clear end
+                    itemLabel.TextColor3 = color
                 else
-                    Tween(mark, Motion.Hover, { BackgroundTransparency = clear })
+                    if mark then Tween(mark, Motion.Hover, { BackgroundTransparency = clear }) end
                     Tween(itemLabel, Motion.Hover, { TextColor3 = color })
                 end
                 if draw then draw(on, snap) end
@@ -390,20 +373,6 @@ function Container:AddDropdown(idx, info)
         Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(width, height) })
     end
 
-    field.MouseButton1Click:Connect(function()
-        if open then W:ClosePopup() else openDrawer() end
-    end)
-    field.MouseEnter:Connect(function()
-        if not open then Tween(fieldStroke, Motion.Hover, { Transparency = 0.6 }) end
-    end)
-    field.MouseLeave:Connect(function()
-        if not open then Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 }) end
-    end)
-    bindTooltip(W, field, function()
-        if Dropdown.Disabled and info.DisabledTooltip then return info.DisabledTooltip end
-        return Dropdown.Tooltip
-    end)
-
     -------------------------------------------------------------------------------------------------
     -- API
     -------------------------------------------------------------------------------------------------
@@ -462,11 +431,12 @@ function Container:AddDropdown(idx, info)
 
     function Dropdown:SetDisabled(disabled)
         Dropdown.Disabled = disabled
-        display.TextTransparency = disabled and 0.5 or 0
+        if display then display.TextTransparency = disabled and 0.5 or 0 end
     end
 
-    function Dropdown:SetVisible(visible)
-        holder.Visible = visible
+    function Dropdown:SetVisible(value)
+        visible = value
+        if holder then holder.Visible = value end
     end
 
     -- Defaults: an index into an array, a value, or for multi a set / array of values.
@@ -484,15 +454,80 @@ function Container:AddDropdown(idx, info)
     end
 
     if Dropdown.SpecialType then
-        local function refresh() refreshDisplay() end
-        Library:GiveSignal(Players.PlayerAdded:Connect(refresh))
-        Library:GiveSignal(Players.PlayerRemoving:Connect(refresh))
+        Library:GiveSignal(Players.PlayerAdded:Connect(refreshDisplay))
+        Library:GiveSignal(Players.PlayerRemoving:Connect(refreshDisplay))
     end
 
-    if Dropdown.Multi then field:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshDisplay) end
-    refreshDisplay()
-    Dropdown:SetDisabled(Dropdown.Disabled)
-    if info.Visible == false then holder.Visible = false end
+    -------------------------------------------------------------------------------------------------
+    -- View
+    -------------------------------------------------------------------------------------------------
+    local parent = self
+    self:Mount(function()
+        holder = New("Frame", {
+            Name = "Dropdown",
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, titled and 54 or 32),
+            LayoutOrder = order,
+            Visible = visible,
+        })
+        if titled then
+            label = Themed(Text(holder, {
+                Text = Dropdown.Text,
+                FontFace = FONT_MEDIUM,
+                TextSize = 13,
+                Size = UDim2.new(1, 0, 0, 18),
+            }), { TextColor3 = "TextSecondary" })
+        end
+        field = New("TextButton", {
+            Name = "Field",
+            Text = "",
+            AutoButtonColor = false,
+            AnchorPoint = Vector2.new(0, 1),
+            Position = UDim2.new(0, 0, 1, 0),
+            Size = UDim2.new(1, 0, 0, 32),
+            ZIndex = 2,
+        }, holder)
+        fieldStroke = FieldMaterial(field, 9)
+        display = Text(field, {
+            FontFace = FONT_MEDIUM,
+            TextSize = 13,
+            Position = UDim2.fromOffset(12, 0),
+            Size = UDim2.new(1, -60, 1, 0),
+            ZIndex = 3,
+        })
+        local lines
+        chevron, lines = Chevron(field, 3)
+        chevron.Position = UDim2.new(1, -14, 0.5, 0)
+        chevron.Rotation = 90
+        for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = "TextSecondary" }) end
+
+        field.MouseButton1Click:Connect(function()
+            if open then W:ClosePopup() else openDrawer() end
+        end)
+        field.MouseEnter:Connect(function()
+            if not open then Tween(fieldStroke, Motion.Hover, { Transparency = 0.6 }) end
+            local tip = Dropdown.Disabled and info.DisabledTooltip or Dropdown.Tooltip
+            if tip and tip ~= "" then W:ShowTooltip(field, tip) end
+        end)
+        field.MouseLeave:Connect(function()
+            if not open then Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 }) end
+            W:HideTooltip(field)
+        end)
+
+        if Dropdown.Multi then
+            parent.Host:Track(field, function(width)
+                fieldWidth = width
+                return refreshDisplay
+            end)
+        else
+            refreshDisplay()
+        end
+        Themed(display, { TextColor3 = function()
+            return display.Text == (info.Placeholder or "Select...") and Glass.TextMuted or Glass.TextPrimary
+        end })
+        if Dropdown.Disabled then display.TextTransparency = 0.5 end
+        holder.Parent = parent.Frame
+    end)
 
     if idx then Library.Options[idx] = Dropdown end
     return Dropdown

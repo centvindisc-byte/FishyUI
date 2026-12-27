@@ -171,6 +171,7 @@ BuildBubble = function(W)
     ContentAlpha:GetPropertyChangedSignal("Value"):Connect(function() wakeContent(false) end)
     ExtraAlpha:GetPropertyChangedSignal("Value"):Connect(function() wakeContent(false) end)
     BubbleHolder:GetPropertyChangedSignal("Visible"):Connect(function()
+        Telemetry.CountFrames("bubble", BubbleHolder.Visible)
         if BubbleHolder.Visible then wakeContent(true) end
     end)
     Library:OnUnload(rest)
@@ -244,7 +245,6 @@ BuildBubble = function(W)
     end
 
     local function notifyVisibility(visible)
-        if W.OnWindowVisibility then W.OnWindowVisibility(visible) end
         if visible then W.WakeAmbient() end
     end
 

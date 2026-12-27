@@ -2,3 +2,4 @@
 *.rbxl.lock
 *.rbxlx.lock
 build/
+tools/speed/.run*
