@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
-# Bundles src/*.lua (in filename order) into the single-file Library.lua that loadstring() consumes,
+# Bundles src/*.lua (in filename order, without comments) into the single-file Library.lua that loadstring() consumes,
 # then writes build/FishyUI_test.lua (library + examples/demo.lua) for pasting straight into an executor.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 out=Library.lua
+
+# Every script run downloads and compiles this file, so whole-line comments, blank lines and indentation
+# stay behind in src/. A line that only looks like a comment inside a multi-line string would be lost too,
+# so src/ has no such strings.
+slim() {
+  sed -E '/^[[:space:]]*--($|[^[])/d; /^[[:space:]]*$/d; s/^[[:space:]]+//' "$1"
+}
+
 {
   echo "-- FishyUI | generated from src/ by tools/build.sh. Edit the files in src/, not this one."
   for f in src/*.lua; do
     echo ""
     echo "-- ===== ${f#src/} ====="
-    cat "$f"
+    slim "$f"
   done
 } > "$out"
 
@@ -26,7 +34,7 @@ NumberRange NumberSequence NumberSequenceKeypoint OverlapParams PathWaypoint Phy
 Ray RaycastParams Rect Region3 Region3int16 TweenInfo UDim UDim2 Vector2 Vector2int16 Vector3
 Vector3int16 game plugin script shared workspace
 cloneref delfile delfolder getconnections getgenv gethui hookfunction http_request identifyexecutor
-isfile isfolder listfiles makefolder queue_on_teleport readfile request setclipboard writefile "
+getcustomasset isfile isfolder listfiles makefolder queue_on_teleport readfile request setclipboard writefile "
 
 check() {
   command -v luau-analyze >/dev/null || return 0

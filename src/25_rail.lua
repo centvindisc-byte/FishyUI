@@ -94,12 +94,14 @@ BuildRail = function(W)
                 glyph = Themed(New("ImageLabel", {
                     AnchorPoint = Vector2.new(0.5, 0.5),
                     Position = UDim2.fromScale(0.5, 0.5),
-                    Size = UDim2.fromOffset(L.IconSize, L.IconSize),
+                    Size = UDim2.fromOffset(L.IconSize + 2, L.IconSize + 2),
                     BackgroundTransparency = 1,
                     Image = tab.IconImage.Image,
+                    ImageRectOffset = tab.IconImage.ImageRectOffset,
+                    ImageRectSize = tab.IconImage.ImageRectSize,
                     ScaleType = Enum.ScaleType.Fit,
                     ZIndex = 21,
-                }, button), { ImageColor3 = function() return Window.ActiveTab == tab and Glass.TextPrimary or Glass.Glyph end })
+                }, button), { ImageColor3 = function() return Window.ActiveTab == tab and Glass.Accent or Glass.Glyph end })
             else
                 -- No icon: the tab's initial stands in for it.
                 glyph = Themed(Text(button, {

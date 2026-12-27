@@ -66,6 +66,9 @@ Beyond API parity, FishyUI adds a set of things most Roblox UI libraries don't h
   recolours every accent fill live.
 - **Sound design** — soft glass ticks on toggles, a grain per slider step, a low sweep on tab changes,
   with a master volume.
+- **Pixel sliders and switches** — small pixels run the whole length of a slider while it is used, then
+  rest. A menu nobody touches redraws nothing.
+- **Tab icons** — picked from the tab's name when a script gives none. A script's own icon always wins.
 - A per-theme ambient backdrop, and a first-run language → theme → font flow.
 
 ## API
@@ -127,6 +130,9 @@ Every element registers into `Library.Options` / `Library.Toggles` and exposes `
 `Library:SetSoundEnabled(bool)`, `Library:SetSoundVolume(0-1)`,
 `Library:FactoryReset()`.
 
+Notifications stack in the bottom corner (at the top on phones), four at a time; the rest wait their turn.
+A click puts one away and the pointer resting on one holds it.
+
 ## Addons
 
 **ThemeManager** — `SetLibrary`, `SetFolder`, `ApplyToTab`, `ApplyToGroupbox`, `ApplyTheme`,
@@ -147,7 +153,8 @@ Both degrade gracefully: without executor file functions they simply no-op, so t
 | `addons/SaveManager.lua` | Config save / load / autoload |
 | `examples/demo.lua` | Generic showcase of every element and setting |
 | `src/` | The library's actual source, split by concern |
-| `tools/build.sh` | Concatenates `src/*.lua` into `Library.lua` |
+| `tools/build.sh` | Concatenates `src/*.lua` into `Library.lua`, leaving comments and indentation behind |
+| `tools/art/` | Draws the one shared picture (pixels and icons) and writes it into `src/09_pixels.lua` |
 
 ## Building
 

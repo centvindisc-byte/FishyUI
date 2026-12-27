@@ -475,7 +475,7 @@ function Library:CreateWindow(info)
     ---------------------------------------------------------------------------------------------------
     -- Header buttons: minimise, and the theme gallery next to it
     ---------------------------------------------------------------------------------------------------
-    local MinimizeButton = HeaderButton(Main, "Minimize", -14)
+    local MinimizeButton = HeaderButton(Main, "Minimize", -14, true)
     local MinimizeBar = Themed(New("Frame", {
         Name = "Bar",
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -649,7 +649,20 @@ function Library:CreateWindow(info)
     Telemetry.Start()
     BuildTabs(W)
     BuildBubble(W)
-    if info.Satellites then BuildSatellites(W) end
+    -- The attachments are close to 300 objects that most sessions never open, so they are built the first
+    -- time something asks for them: the header button, pinning a control, or a script reaching for W.Pods.
+    if info.Satellites then
+        local function build()
+            if not rawget(W, "Pods") then BuildSatellites(W) end
+        end
+        W.OpenAttachments = function(anchor) build() W.OpenAttachments(anchor) end
+        W.PinControl = function(spec) build() return W.PinControl(spec) end
+        setmetatable(W, { __index = function(_, key)
+            if key ~= "Pods" then return nil end
+            build()
+            return rawget(W, "Pods")
+        end })
+    end
     BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
     W.OpenCursors = function() end
     BuildRail(W)

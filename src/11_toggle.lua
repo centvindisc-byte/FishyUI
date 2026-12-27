@@ -1,9 +1,10 @@
 -------------------------------------------------------------------------------------------------------
--- Toggle: a liquid capsule. The knob is a drop of glass that stretches as it slides across and lands
--- with a small bounce; the track floods with accent light behind it. Checkbox mode draws a check mark
--- stroke by stroke inside an etched well.
+-- Toggle: a squircle switch. The knob stretches as it slides across and lands with a small bounce; on,
+-- the track fills with accent light and the same moving pixels as a slider. Checkbox mode draws a check
+-- mark stroke by stroke inside an etched well.
 -------------------------------------------------------------------------------------------------------
-local CAPSULE_WIDTH, CAPSULE_HEIGHT, KNOB_SIZE = 40, 22, 16
+local SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_KNOB = 44, 24, 18
+local SWITCH_RADIUS, SWITCH_KNOB_RADIUS = 8, 6 -- plain arcs this size are within 0.2 px of a true squircle
 
 function Container:AddToggle(idx, info)
     info = info or {}
@@ -22,19 +23,12 @@ function Container:AddToggle(idx, info)
     local checkbox = info.Checkbox == true or Library.ForceCheckbox
     row.Label.Text = Toggle.Text
 
-    local hit = New("TextButton", {
+    -- The button doubles as the hover plate. It stays inside the card's padding and is round enough to
+    -- read as a lozenge: wider than the padding it would be clipped square by the card's own corner.
+    local hit = Themed(New("TextButton", {
         Name = "Hitbox",
         Text = "",
         AutoButtonColor = false,
-        BackgroundTransparency = 1,
-        Size = UDim2.fromScale(1, 1),
-        ZIndex = 1,
-    }, row.Row)
-    -- The hover plate has to stay inside the card's padding and be round enough to read as a lozenge:
-    -- a plate as tall as the row with a small radius looks like a hard-edged square pasted behind the row,
-    -- and one wider than the padding gets clipped square by the card's own rounded corner.
-    local hover = Themed(New("Frame", {
-        Name = "Hover",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.new(1, 8, 1, 6),
@@ -42,7 +36,7 @@ function Container:AddToggle(idx, info)
         BorderSizePixel = 0,
         ZIndex = 1,
     }, row.Row), { BackgroundColor3 = "LensTint" })
-    Corner(hover, 12)
+    Corner(hit, 11)
 
     Themed(row.Label, {
         TextColor3 = function()
@@ -51,7 +45,7 @@ function Container:AddToggle(idx, info)
         end,
     })
 
-    local render
+    local render, pixels
     if checkbox then
         local box = New("Frame", {
             Name = "Checkbox",
@@ -84,85 +78,34 @@ function Container:AddToggle(idx, info)
             reveal(on, instant)
         end
     else
-        local capsule = New("Frame", {
-            Name = "Capsule",
-            BackgroundTransparency = 1,
-            Size = UDim2.fromOffset(CAPSULE_WIDTH, CAPSULE_HEIGHT),
+        local track = Themed(New("Frame", {
+            Name = "Switch",
+            Size = UDim2.fromOffset(SWITCH_WIDTH, SWITCH_HEIGHT),
+            BorderSizePixel = 0,
             LayoutOrder = 1000,
             ZIndex = 3,
-        }, row.Accessories)
-        local glow = Themed(New("ImageLabel", {
-            Name = "Glow",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.new(1, 26, 1, 22),
-            BackgroundTransparency = 1,
-            Image = Assets.Spark,
-            ImageTransparency = 1,
-            ZIndex = 2,
-        }, capsule), { ImageColor3 = "Accent" })
-        local track = New("Frame", { Name = "Track", Size = UDim2.fromScale(1, 1), ZIndex = 3 }, capsule)
-        FieldMaterial(track, CAPSULE_HEIGHT / 2)
-        local fill = New("Frame", {
-            Name = "Fill",
-            Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = Color3.new(1, 1, 1),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ClipsDescendants = true,
-            ZIndex = 4,
-        }, capsule)
-        Corner(fill, CAPSULE_HEIGHT / 2)
-        Themed(New("UIGradient", { Rotation = 8 }, fill), { Color = accentSequence })
-        -- A diagonal gloss across the lit fill, and a soft top-lip shadow so it reads as a filled tube.
-        local fillGloss = New("Frame", {
-            Size = UDim2.fromScale(1, 0.5),
-            BackgroundColor3 = Color3.new(1, 1, 1),
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            ZIndex = 5,
-        }, fill)
-        -- Must carry the capsule's own radius. ClipsDescendants on the fill clips to a rectangle, not to
-        -- its rounded corner, so an unrounded gloss shows two hard square corners poking out of the top
-        -- of the pill — which reads as a stray square plate sitting behind the toggle.
-        Corner(fillGloss, CAPSULE_HEIGHT / 2)
-        New("UIGradient", {
-            Rotation = 90,
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0.55),
-                NumberSequenceKeypoint.new(1, 1),
-            }),
-        }, fillGloss)
-        local knob = Themed(New("Frame", {
-            Name = "Knob",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = UDim2.fromOffset(KNOB_SIZE, KNOB_SIZE),
-            BorderSizePixel = 0,
-            ZIndex = 6,
-        }, capsule), { BackgroundColor3 = "Knob" })
-        Corner(knob, KNOB_SIZE / 2)
-        New("UIGradient", {
-            Rotation = 90,
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0),
-                NumberSequenceKeypoint.new(1, 0.12),
-            }),
-        }, knob)
-        Themed(New("UIStroke", { Thickness = 1, Transparency = 0.55 }, knob), { Color = "Shadow" })
+        }, row.Accessories), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
+        Corner(track, SWITCH_RADIUS)
+        local rim = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.78 }, track), { Color = trackRim })
+        local fill = AccentFill(track, SWITCH_RADIUS, 4)
+        fill.Size = UDim2.fromScale(1, 1)
+        fill.BackgroundTransparency = 1
+        pixels = PixelField(fill, 5, pixelColor, 0.25)
+        pixels:Fit(SWITCH_WIDTH)
+        pixels.Label.Visible = false
+        local knob = GlassKnob(track, SWITCH_KNOB, SWITCH_KNOB_RADIUS, 6)
 
         -- The knob's shape comes from two springs: travel (0 = off, 1 = on) and press.
         local travel, travelVelocity, press = Toggle.Value and 1 or 0, 0, 0
         local function drawKnob()
             local stretch = math.min(8, math.abs(travelVelocity) * 1.6) + press * 5
-            local width = KNOB_SIZE + stretch
-            local height = KNOB_SIZE - math.min(3, stretch * 0.3)
-            local inset = (CAPSULE_HEIGHT - KNOB_SIZE) / 2
-            local left = inset + KNOB_SIZE / 2
-            local right = CAPSULE_WIDTH - inset - KNOB_SIZE / 2
-            local center = left + (right - left) * travel
+            local width = SWITCH_KNOB + stretch
+            local height = SWITCH_KNOB - math.min(3, stretch * 0.3)
+            local left = SWITCH_HEIGHT / 2
+            local center = left + (SWITCH_WIDTH - SWITCH_HEIGHT) * travel
             -- stretch toward the side the knob is heading, so it reads as being pulled across
-            center += (travel > 0.5 and -1 or 1) * (width - KNOB_SIZE) / 2 * (press > 0.01 and 1 or 0)
-            knob.Position = UDim2.fromOffset(center, CAPSULE_HEIGHT / 2)
+            center += (travel > 0.5 and -1 or 1) * (width - SWITCH_KNOB) / 2 * (press > 0.01 and 1 or 0)
+            knob.Position = UDim2.fromOffset(center, SWITCH_HEIGHT / 2)
             knob.Size = UDim2.fromOffset(width, height)
         end
         local travelSpring = Spring(520, 0.62, travel, function(value, velocity)
@@ -177,32 +120,38 @@ function Container:AddToggle(idx, info)
 
         render = function(instant)
             local on = Toggle.Value
+            pixels.Label.Visible = on
             if instant then
                 travelSpring:Snap(on and 1 or 0)
                 fill.BackgroundTransparency = on and 0 or 1
-                fillGloss.BackgroundTransparency = on and 0 or 1
-                glow.ImageTransparency = on and 0.5 or 1
+                rim.Transparency = on and 0.55 or 0.78
             else
                 travelSpring:Set(on and 1 or 0)
                 Tween(fill, Motion.Hover, { BackgroundTransparency = on and 0 or 1 })
-                Tween(fillGloss, Motion.Hover, { BackgroundTransparency = on and 0 or 1 })
-                Tween(glow, Motion.Settle, { ImageTransparency = on and 0.5 or 1 })
+                Tween(rim, Motion.Hover, { Transparency = on and 0.55 or 0.78 })
+                if on and W.Holder.Visible then pixels:Wake(1.5) end
             end
+        end
+        function Toggle._dim(dimmed)
+            fill.BackgroundTransparency = Toggle.Value and (dimmed and 0.5 or 0) or 1
+            knob.BackgroundTransparency = dimmed and 0.45 or 0
         end
     end
 
     local function paintDisabled()
         row.Label.TextTransparency = Toggle.Disabled and 0.5 or 0
+        if Toggle._dim then Toggle._dim(Toggle.Disabled) end
     end
 
     hit.MouseEnter:Connect(function()
         if not Toggle.Disabled then
-            Tween(hover, Motion.Hover, { BackgroundTransparency = 0.95 })
+            Tween(hit, Motion.Hover, { BackgroundTransparency = 0.94 })
+            if pixels and Toggle.Value then pixels:Wake(0.9) end
             playSound("Hover")
         end
     end)
     hit.MouseLeave:Connect(function()
-        Tween(hover, Motion.Hover, { BackgroundTransparency = 1 })
+        Tween(hit, Motion.Hover, { BackgroundTransparency = 1 })
         if Toggle._press then Toggle._press:Set(0) end
     end)
     hit.MouseButton1Down:Connect(function()

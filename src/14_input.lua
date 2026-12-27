@@ -149,7 +149,7 @@ function Container:AddInput(idx, info)
     box.FocusLost:Connect(function(enterPressed)
         Tween(focusLine, Motion.FadeOut, { Size = UDim2.new(0, 0, 0, 2) })
         Tween(focusGlow, Motion.FadeOut, { ImageTransparency = 1 })
-        Tween(fieldStroke, Motion.Hover, { Transparency = 0.82 })
+        Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 })
         if Input.Finished and enterPressed and box.Text ~= Input.Value then commit(box.Text) end
     end)
     bindTooltip(W, field, function()

@@ -112,9 +112,25 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
 end
 
 -- Popups sit over busy content, so they use the same glass nearly opaque.
+-- 0 on a dark theme, 1 on a pale one like Frost, whose wells and cards have to be lighter than its pane
+-- instead of darker.
+local function paleness()
+    local c = Glass.PaneMid
+    return math.clamp((c.R * 0.3 + c.G * 0.6 + c.B * 0.1 - 0.35) / 0.3, 0, 1)
+end
+
+local function cardTransparency()
+    local dark = math.min(Glass.CardTransparency, 0.9)
+    return dark + (0.36 - dark) * paleness()
+end
+
+-- The empty part of a switch or a slider.
+local function trackTransparency() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end
+local function trackRim() return Glass.Rim:Lerp(Glass.LensTint, paleness()) end
+
 local function PopupMaterial(frame, radius, edgeZ)
     local pane = PaneMaterial(frame, radius, edgeZ)
-    Themed(frame, { BackgroundTransparency = function() return math.min(Glass.PaneTransparency, 0.08) end })
+    Themed(frame, { BackgroundTransparency = function() return math.min(Glass.PaneTransparency, 0.04) end })
     return pane
 end
 
@@ -123,8 +139,8 @@ end
 local function CardMaterial(frame, radius)
     frame.BorderSizePixel = 0
     Themed(frame, {
-        BackgroundColor3 = "LensTint",
-        BackgroundTransparency = function() return math.min(Glass.CardTransparency, 0.9) end,
+        BackgroundColor3 = function() return Glass.LensTint:Lerp(Color3.new(1, 1, 1), paleness()) end,
+        BackgroundTransparency = cardTransparency,
     })
     Corner(frame, radius)
     New("UIGradient", {
@@ -134,33 +150,23 @@ local function CardMaterial(frame, radius)
             NumberSequenceKeypoint.new(1, 0.45),
         }),
     }, frame)
-    local stroke = Themed(New("UIStroke", {
+    return Themed(New("UIStroke", {
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
         Thickness = 1,
     }, frame), {
         Color = "Rim",
-        Transparency = function() return 0.6 + Glass.BorderTransparency * 0.5 end,
+        Transparency = function() return 0.68 + Glass.BorderTransparency * 0.3 end,
     })
-    New("UIGradient", {
-        Rotation = 100,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.1),
-            NumberSequenceKeypoint.new(0.5, 0.8),
-            NumberSequenceKeypoint.new(1, 0.45),
-        }),
-    }, stroke)
-    GlassEdge(frame, radius, function() return math.min(1, Glass.EdgeTransparency + 0.2) end, 2)
-    return stroke
 end
 
--- Etched well for inputs, dropdown fields and slider tubes: darker than its surroundings, shaded at the
--- top where the lip casts a shadow and catching a thin line of light along the bottom lip. Kept at least
--- half-opaque so the field stays visible over busy content on see-through themes.
+-- Etched well for inputs and dropdown fields: darker than its surroundings and shaded at the top, where
+-- the lip casts a shadow. Kept at least half-opaque so the field stays visible over busy content on
+-- see-through themes.
 local function FieldMaterial(frame, radius)
     frame.BorderSizePixel = 0
     Themed(frame, {
         BackgroundColor3 = "Field",
-        BackgroundTransparency = function() return math.min(Glass.FieldTransparency, 0.5) end,
+        BackgroundTransparency = function() return math.min(Glass.FieldTransparency, 0.5 + 0.4 * math.max(paleness(), Glass.Field.G)) end,
     })
     Corner(frame, radius)
     New("UIGradient", {
@@ -170,29 +176,44 @@ local function FieldMaterial(frame, radius)
             NumberSequenceKeypoint.new(1, 0.35),
         }),
     }, frame)
-    local stroke = Themed(New("UIStroke", {
+    return Themed(New("UIStroke", {
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
         Thickness = 1,
-        Transparency = 0.82,
-    }, frame), { Color = "Rim" })
-    local lip = New("Frame", {
-        Name = "Lip",
-        AnchorPoint = Vector2.new(0.5, 1),
-        Position = UDim2.new(0.5, 0, 1, 0),
-        Size = UDim2.new(1, -radius * 2, 0, 1),
+        Transparency = 0.78,
+    }, frame), { Color = trackRim })
+end
+
+-- The lit part of a slider or a switch: the accent running left to right, its last stretch the brightest.
+local function AccentFill(parent, radius, zIndex)
+    local fill = New("Frame", {
+        Name = "Fill",
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BackgroundTransparency = 0.88,
         BorderSizePixel = 0,
-        ZIndex = 2,
-    }, frame)
-    New("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.5, 0),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-    }, lip)
-    return stroke
+        ZIndex = zIndex,
+    }, parent)
+    Corner(fill, radius)
+    Themed(New("UIGradient", {}, fill), { Color = accentSequence })
+    return fill
+end
+
+-- The bright squircle a finger holds on to.
+local function GlassKnob(parent, size, radius, zIndex)
+    local knob = Themed(New("Frame", {
+        Name = "Knob",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Size = UDim2.fromOffset(size, size),
+        BorderSizePixel = 0,
+        ZIndex = zIndex,
+    }, parent), {
+        -- Themes with a pale accent have a dark Knob, which would vanish on an empty track.
+        BackgroundColor3 = function() return Glass.Knob.G > 0.5 and Glass.Knob or Color3.new(1, 1, 1) end,
+    })
+    Corner(knob, radius)
+    Themed(New("UIGradient", { Rotation = 90 }, knob), {
+        Color = function() return ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1):Lerp(Glass.AccentDeep, 0.14)) end,
+    })
+    Themed(New("UIStroke", { Thickness = 1, Transparency = 0.65 }, knob), { Color = "Shadow" })
+    return knob
 end
 
 -- Selection lens: nearly clear glass, brighter at the top, lit rim and a hairline specular.
@@ -252,8 +273,9 @@ local function Pulse(parent, zIndex)
     task.delay(0.6, function() ring:Destroy() end)
 end
 
--- Small round glass button for the window's top-right corner.
-local function HeaderButton(parent, name, rightOffset)
+-- Small squircle button for the window's top-right corner. A `bare` one shows its plate only when hovered.
+local function HeaderButton(parent, name, rightOffset, bare)
+    local plateRest, rimRest = bare and 1 or 0.9, bare and 1 or 0.7
     local button = New("TextButton", {
         Name = name,
         Text = "",
@@ -267,12 +289,12 @@ local function HeaderButton(parent, name, rightOffset)
     local plate = Themed(New("Frame", {
         Name = "Plate",
         Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 0.9,
+        BackgroundTransparency = plateRest,
         BorderSizePixel = 0,
         ZIndex = 20,
     }, button), { BackgroundColor3 = "LensTint" })
-    Corner(plate, L.HeaderButton / 2)
-    local rim = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.7 }, plate), { Color = "Rim" })
+    Corner(plate, 9)
+    local rim = Themed(New("UIStroke", { Thickness = 1, Transparency = rimRest }, plate), { Color = "Rim" })
     local scale = New("UIScale", { Scale = 1 }, button)
     button.MouseEnter:Connect(function()
         Tween(plate, Motion.Hover, { BackgroundTransparency = 0.8 })
@@ -281,8 +303,8 @@ local function HeaderButton(parent, name, rightOffset)
         playSound("Hover")
     end)
     button.MouseLeave:Connect(function()
-        Tween(plate, Motion.Hover, { BackgroundTransparency = 0.9 })
-        Tween(rim, Motion.Hover, { Transparency = 0.7 })
+        Tween(plate, Motion.Hover, { BackgroundTransparency = plateRest })
+        Tween(rim, Motion.Hover, { Transparency = rimRest })
         Tween(scale, Motion.Pop, { Scale = 1 })
     end)
     button.MouseButton1Down:Connect(function() Tween(scale, Motion.Press, { Scale = 0.9 }) end)
@@ -379,8 +401,15 @@ local function LiquidMover(track, body, config, flare)
         end
     end
 
+    -- The target can only move between frames (it follows tweens and layout), so a target function is
+    -- read once per frame rather than once per substep; the indicator's reads an instance property.
+    local targetFrame, frameTarget = -1, 0
+
     function mover:Step(dt)
-        local target = currentTarget()
+        if targetFrame ~= Animator.frame then
+            targetFrame, frameTarget = Animator.frame, currentTarget()
+        end
+        local target = frameTarget
         local damping = 2 * math.sqrt(config.Stiffness) * config.Damping
         self.velocity += (config.Stiffness * (target - self.value) - damping * self.velocity) * dt
         self.value += self.velocity * dt
@@ -397,12 +426,12 @@ local function LiquidMover(track, body, config, flare)
             and math.abs(self.pressTarget - self.press) < 0.002 and math.abs(self.pressVelocity) < 0.02 then
             self.value, self.velocity = target, 0
             self.press, self.pressVelocity = self.pressTarget, 0
-            render()
             return false
         end
-        render()
         return true
     end
+
+    mover.Render = render
 
     function mover:SetTarget(value)
         if typeof(value) == "function" then
@@ -410,6 +439,7 @@ local function LiquidMover(track, body, config, flare)
         else
             self.targetFn, self.target = nil, value
         end
+        targetFrame = -1 -- a new target takes effect on the very next step
         Animator.Wake(self)
     end
 
@@ -471,7 +501,7 @@ local function CheckGlyph(parent, zIndex)
         Rotation = 45,
         BorderSizePixel = 0,
         ZIndex = zIndex,
-    }, holder), { BackgroundColor3 = "Knob" })
+    }, holder), { BackgroundColor3 = onAccent })
     local long = Themed(New("Frame", {
         AnchorPoint = Vector2.new(0, 0.5),
         Position = UDim2.fromOffset(4.2, 9.2),
@@ -479,7 +509,7 @@ local function CheckGlyph(parent, zIndex)
         Rotation = -50,
         BorderSizePixel = 0,
         ZIndex = zIndex,
-    }, holder), { BackgroundColor3 = "Knob" })
+    }, holder), { BackgroundColor3 = onAccent })
     Corner(short, 1)
     Corner(long, 1)
     local token = 0

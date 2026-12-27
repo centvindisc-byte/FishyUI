@@ -92,18 +92,20 @@ BuildTabs = function(W)
         if animate then Indicator:Wake(0.7) else Indicator:Snap() end
     end
 
-    local function paintTabs()
-        for _, tab in ipairs(Window.Tabs) do
-            local on = tab == Window.ActiveTab
-            Tween(tab.Label, Motion.Hover, { TextColor3 = on and Glass.TextPrimary or Glass.TextSecondary })
-            if tab.IconImage then
-                Tween(tab.IconImage, Motion.Hover, { ImageColor3 = on and Glass.TextPrimary or Glass.Glyph })
-            end
-            for _, line in ipairs(tab.ChevronLines) do
-                Tween(line, Motion.Hover, { BackgroundColor3 = on and Glass.TextSecondary or Glass.TextMuted })
-            end
-            Tween(tab.Hover, Motion.Hover, { BackgroundTransparency = 1 })
+    local function paintTab(tab)
+        local on = tab == Window.ActiveTab
+        Tween(tab.Label, Motion.Hover, { TextColor3 = on and Glass.TextPrimary or Glass.TextSecondary })
+        if tab.IconImage then
+            Tween(tab.IconImage, Motion.Hover, { ImageColor3 = on and Glass.Accent or Glass.Glyph })
         end
+        for _, line in ipairs(tab.ChevronLines) do
+            Tween(line, Motion.Hover, { BackgroundColor3 = on and Glass.TextSecondary or Glass.TextMuted })
+        end
+        Tween(tab.Hover, Motion.Hover, { BackgroundTransparency = 1 })
+    end
+
+    local function paintTabs()
+        for _, tab in ipairs(Window.Tabs) do paintTab(tab) end
     end
 
     -- Drawer effects carry a per-tab token so delayed steps from an earlier open/close never land on top
@@ -154,18 +156,17 @@ BuildTabs = function(W)
             -- Rest values come from the theme tokens, never from the card's current transparency: a
             -- second intro starting while the first is still tweening would otherwise capture a
             -- mid-animation value and make that the card's permanent resting state.
-            local function restCard() return math.min(Glass.CardTransparency, 0.9) end
-            local function restStroke() return 0.6 + Glass.BorderTransparency * 0.5 end
+            local function restStroke() return 0.68 + Glass.BorderTransparency * 0.3 end
             card.BackgroundTransparency = 1
             if stroke then stroke.Transparency = 1 end
             task.delay(0.03 + (i - 1) * 0.045, function()
                 if tab.IntroToken ~= token then
                     -- Switched away before this card's turn: snap it back rather than strand it invisible.
-                    card.BackgroundTransparency = restCard()
+                    card.BackgroundTransparency = cardTransparency()
                     if stroke then stroke.Transparency = restStroke() end
                     return
                 end
-                Tween(card, Motion.Intro, { BackgroundTransparency = restCard() })
+                Tween(card, Motion.Intro, { BackgroundTransparency = cardTransparency() })
                 if stroke then Tween(stroke, Motion.Intro, { Transparency = restStroke() }) end
             end)
         end
@@ -209,12 +210,6 @@ BuildTabs = function(W)
         self.y += self.vy * dt
         local lean = math.clamp(self.vx * 0.01, -7, 7)
         self.rotation += (lean - self.rotation) * math.min(1, dt * 14)
-        if self.entry then
-            self.entry.Position = UDim2.fromOffset(self.x + CHIP_WIDTH / 2, self.y)
-            self.entry.Rotation = self.rotation
-        end
-        Indicator:Wake(0.1)
-        DropSlot:Wake(0.1)
 
         local settled = math.abs(self.tx - self.x) < 0.3 and math.abs(self.ty - self.y) < 0.3
             and math.abs(self.vx) < 3 and math.abs(self.vy) < 3 and math.abs(self.rotation) < 0.1
@@ -226,6 +221,17 @@ BuildTabs = function(W)
             if landed then landed() end
         end
         return false
+    end
+
+    -- Landing hands the entry back to the sidebar and clears `entry`, so a chip that just landed is left
+    -- where the sidebar put it.
+    function Carrier:Render()
+        if self.entry then
+            self.entry.Position = UDim2.fromOffset(self.x + CHIP_WIDTH / 2, self.y)
+            self.entry.Rotation = self.rotation
+        end
+        Indicator:Wake(0.1)
+        DropSlot:Wake(0.1)
     end
 
     local function showDropSlot(visible)
@@ -281,10 +287,12 @@ BuildTabs = function(W)
 
         Tween(tab.EntryScale, Motion.Pop, { Scale = L.LiftScale })
         Tween(tab.LiftShadow, Motion.Pop, { ImageTransparency = 0.35 })
-        Tween(tab.LiftPlate, Motion.Pop, { BackgroundTransparency = 0.84 })
+        tab.LiftRim = tab.LiftRim or Themed(New("UIStroke", {
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = 1,
+        }, tab.Button), { Color = "Rim" })
         Tween(tab.LiftRim, Motion.Pop, { Transparency = 0.35 })
         Tween(tab.Label, Motion.Hover, { TextColor3 = Glass.TextPrimary })
-        Tween(tab.Hover, Motion.Hover, { BackgroundTransparency = 1 })
+        Tween(tab.Button, Motion.Pop, { BackgroundTransparency = 0.84 })
         Indicator:SetPressed(false)
         Sidebar.ScrollingEnabled = false
         if Window.ActiveTab ~= tab then showDropSlot(true) end
@@ -351,7 +359,7 @@ BuildTabs = function(W)
             tab.Entry.Position = UDim2.new(0.5, 0, 0, tab.SlotY)
             Tween(tab.EntryScale, Motion.Drop, { Scale = 1 })
             Tween(tab.LiftShadow, Motion.Settle, { ImageTransparency = 1 })
-            Tween(tab.LiftPlate, Motion.Settle, { BackgroundTransparency = 1 })
+            Tween(tab.Button, Motion.Settle, { BackgroundTransparency = 1 })
             Tween(tab.LiftRim, Motion.Settle, { Transparency = 1 })
             showDropSlot(false)
             Sidebar.ScrollingEnabled = true
@@ -404,52 +412,44 @@ BuildTabs = function(W)
         Tab.EntryScale = New("UIScale", { Scale = 1 }, Entry)
         Tab.LiftShadow = GlassShadow(Entry, 14, 1, 8)
 
-        local Button = New("TextButton", {
+        -- The button is also the plate that lights up under the pointer and while the tab is carried.
+        local Button = Themed(New("TextButton", {
             Name = "Button",
             Text = "",
             AutoButtonColor = false,
             BackgroundTransparency = 1,
+            BorderSizePixel = 0,
             Size = UDim2.new(1, 0, 0, L.TabHeight),
             ZIndex = 10,
-        }, Entry)
+        }, Entry), { BackgroundColor3 = "LensTint" })
 
-        Tab.LiftPlate = Themed(New("Frame", {
-            Name = "LiftPlate",
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Size = UDim2.fromScale(1, 1),
-            ZIndex = 9,
-        }, Button), { BackgroundColor3 = "LensTint" })
-        Corner(Tab.LiftPlate, L.TabRadius)
-        Tab.LiftRim = Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = 1 }, Tab.LiftPlate), { Color = "Rim" })
+        Corner(Button, L.TabRadius)
+        local Hover = Button
 
-        local Hover = Themed(New("Frame", {
-            Name = "Hover",
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-            Size = UDim2.fromScale(1, 1),
-            ZIndex = 9,
-        }, Button), { BackgroundColor3 = "LensTint" })
-        Corner(Hover, L.TabRadius)
-
-        local image = resolveIcon(icon)
+        local image, spot = resolveIcon(icon), nil
+        if not image then
+            spot = sheetIcon(icon, name)
+            image = spot and sheet()
+        end
         if image then
             Tab.IconImage = Themed(New("ImageLabel", {
                 Name = "Icon",
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.new(0, L.RailX, 0.5, 0),
-                Size = UDim2.fromOffset(L.IconSize, L.IconSize),
+                Size = UDim2.fromOffset(L.IconSize + 2, L.IconSize + 2),
                 BackgroundTransparency = 1,
                 Image = image,
+                ImageRectOffset = spot or Vector2.zero,
+                ImageRectSize = spot and Vector2.new(ICON_CELL, ICON_CELL) or Vector2.zero,
                 ScaleType = Enum.ScaleType.Fit,
                 ZIndex = 11,
-            }, Button), { ImageColor3 = function() return isActive() and Glass.TextPrimary or Glass.Glyph end })
+            }, Button), { ImageColor3 = function() return isActive() and Glass.Accent or Glass.Glyph end })
         else
             local ring = New("Frame", {
                 Name = "Icon",
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.new(0, L.RailX, 0.5, 0),
-                Size = UDim2.fromOffset(6, 6),
+                Size = UDim2.fromOffset(7, 7),
                 BackgroundTransparency = 1,
                 ZIndex = 11,
             }, Button)
@@ -581,49 +581,7 @@ BuildTabs = function(W)
         }, Scroller)
         New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, Scroller)
 
-        local WarningBox = New("Frame", {
-            Name = "WarningBox",
-            Size = UDim2.new(1, 0, 0, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            BackgroundColor3 = Glass.Warning,
-            BackgroundTransparency = 0.9,
-            BorderSizePixel = 0,
-            LayoutOrder = 1,
-            Visible = false,
-        }, Scroller)
-        Corner(WarningBox, L.CardRadius)
-        local warningStroke = New("UIStroke", { Color = Glass.Warning, Transparency = 0.45, Thickness = 1 }, WarningBox)
-        New("UIPadding", {
-            PaddingTop = UDim.new(0, 10),
-            PaddingBottom = UDim.new(0, 12),
-            PaddingLeft = UDim.new(0, 40),
-            PaddingRight = UDim.new(0, 12),
-        }, WarningBox)
-        stackLayout(WarningBox, 2)
-        local warningGlyph = New("TextLabel", {
-            BackgroundColor3 = Glass.Warning,
-            BorderSizePixel = 0,
-            Position = UDim2.new(0, -28, 0, 1),
-            Size = UDim2.fromOffset(18, 18),
-            Text = "!",
-            FontFace = FONT_BOLD,
-            TextSize = 13,
-            TextColor3 = Color3.fromRGB(30, 20, 5),
-            ZIndex = 3,
-        }, WarningBox)
-        Corner(warningGlyph, 9)
-        local warningTitle = Text(WarningBox, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
-        local warningText = Themed(Text(WarningBox, {
-            FontFace = FONT_MEDIUM,
-            TextSize = 12,
-            RichText = true,
-            TextWrapped = true,
-            TextTruncate = Enum.TextTruncate.None,
-            TextYAlignment = Enum.TextYAlignment.Top,
-            Size = UDim2.new(1, 0, 0, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            LayoutOrder = 2,
-        }), { TextColor3 = "TextSecondary" })
+        local WarningBox, warningStroke, warningGlyph, warningTitle, warningText -- built when first used
 
         local Columns = New("Frame", {
             Name = "Columns",
@@ -650,13 +608,14 @@ BuildTabs = function(W)
         local programmaticScroll = 0
         Scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
             if os.clock() < programmaticScroll or #Tab.Sections == 0 then return end
-            local top = Scroller.AbsolutePosition.Y
+            -- Runs on every scrolled frame: each card's position is read once, not once per comparison.
+            local top, scale = Scroller.AbsolutePosition.Y, Scale.Scale
             local current = Tab.Sections[1]
+            local currentY = current.Card.AbsolutePosition.Y
             for _, section in ipairs(Tab.Sections) do
-                if (section.Card.AbsolutePosition.Y - top) / Scale.Scale <= 48 then
-                    if not current or section.Card.AbsolutePosition.Y >= current.Card.AbsolutePosition.Y then
-                        current = section
-                    end
+                local y = if section == Tab.Sections[1] then currentY else section.Card.AbsolutePosition.Y
+                if (y - top) / scale <= 48 and y >= currentY then
+                    current, currentY = section, y
                 end
             end
             selectSection(Tab, current, false)
@@ -703,6 +662,7 @@ BuildTabs = function(W)
             end
             layout(true)
             paintTabs()
+            if W.WakeAmbient then W.WakeAmbient() end
         end
 
         Button.MouseEnter:Connect(function()
@@ -850,6 +810,52 @@ BuildTabs = function(W)
 
         function Tab:UpdateWarningBox(warning)
             warning = warning or {}
+            if not WarningBox then
+                if warning.Visible == false then return end
+            WarningBox = New("Frame", {
+                Name = "WarningBox",
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundColor3 = Glass.Warning,
+                BackgroundTransparency = 0.9,
+                BorderSizePixel = 0,
+                LayoutOrder = 1,
+                Visible = false,
+            }, Scroller)
+            Corner(WarningBox, L.CardRadius)
+            warningStroke = New("UIStroke", { Color = Glass.Warning, Transparency = 0.45, Thickness = 1 }, WarningBox)
+            New("UIPadding", {
+                PaddingTop = UDim.new(0, 10),
+                PaddingBottom = UDim.new(0, 12),
+                PaddingLeft = UDim.new(0, 40),
+                PaddingRight = UDim.new(0, 12),
+            }, WarningBox)
+            stackLayout(WarningBox, 2)
+            warningGlyph = New("TextLabel", {
+                BackgroundColor3 = Glass.Warning,
+                BorderSizePixel = 0,
+                Position = UDim2.new(0, -28, 0, 1),
+                Size = UDim2.fromOffset(18, 18),
+                Text = "!",
+                FontFace = FONT_BOLD,
+                TextSize = 13,
+                TextColor3 = Color3.fromRGB(30, 20, 5),
+                ZIndex = 3,
+            }, WarningBox)
+            Corner(warningGlyph, 9)
+            warningTitle = Text(WarningBox, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
+            warningText = Themed(Text(WarningBox, {
+                FontFace = FONT_MEDIUM,
+                TextSize = 12,
+                RichText = true,
+                TextWrapped = true,
+                TextTruncate = Enum.TextTruncate.None,
+                TextYAlignment = Enum.TextYAlignment.Top,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                LayoutOrder = 2,
+            }), { TextColor3 = "TextSecondary" })
+            end
             WarningBox.Visible = warning.Visible ~= false
             local tone = warning.IsNormal and Glass.Accent or Glass.Warning
             WarningBox.BackgroundColor3 = tone
@@ -878,7 +884,9 @@ BuildTabs = function(W)
             IndicatorTrack.Visible = true
         end
         layout(false)
-        paintTabs()
+        -- Adding a tab never changes which one is active, so only the new tab needs painting. Repainting
+        -- them all made building N tabs start N² tweens.
+        paintTab(Tab)
         return Tab
     end
 

@@ -151,12 +151,7 @@ local function CardHeader(parent, title, icon)
     return header, label
 end
 
--- The card is a bare decorated surface; everything that stacks lives in Body.
---
--- Keeping the layout off the card itself matters: CardMaterial's lensed edge is sized to the whole card,
--- and a UIListLayout on the card would treat that edge as a stacked item. Its height would then feed back
--- into the card's AutomaticSize, growing the card, which grows the edge, and so on until the card settles
--- hundreds of pixels tall with its content stranded inside.
+-- The card stacks its own content: its material is all corner, gradient and stroke, which no layout moves.
 local function newCard(column, name, order)
     local card = New("Frame", {
         Name = name,
@@ -165,20 +160,14 @@ local function newCard(column, name, order)
         LayoutOrder = order,
     }, column)
     CardMaterial(card, L.CardRadius)
-    local body = New("Frame", {
-        Name = "Body",
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 0),
-        AutomaticSize = Enum.AutomaticSize.Y,
-    }, card)
     New("UIPadding", {
         PaddingTop = UDim.new(0, L.CardPadding),
         PaddingBottom = UDim.new(0, L.CardPadding + 2),
         PaddingLeft = UDim.new(0, L.CardPadding),
         PaddingRight = UDim.new(0, L.CardPadding),
-    }, body)
-    stackLayout(body, 9)
-    return card, body
+    }, card)
+    stackLayout(card, 9)
+    return card, card
 end
 
 local function newGroupbox(W, column, title, icon, order)
@@ -320,15 +309,22 @@ function Container:AddDependencyBox()
         box:Update()
     end
 
+    -- Every control change re-checks every box (a slider does it on each step of a drag), so the frame is
+    -- only touched when the answer actually flips.
+    local shown = nil
     function box:Update()
+        local visible = true
         for _, dependency in ipairs(box.Dependencies) do
             local element, expected = dependency[1], dependency[2]
             if element and element.Value ~= expected then
-                frame.Visible = false
-                return
+                visible = false
+                break
             end
         end
-        frame.Visible = true
+        if visible ~= shown then
+            shown = visible
+            frame.Visible = visible
+        end
     end
 
     table.insert(Library.DependencyBoxes, box)
@@ -483,46 +479,31 @@ function Container:AddButton(first, second)
         }
         local tone = function() return Button.Risky and Glass.Danger or Glass.Rim end
 
-        local holder = New("TextButton", {
+        local holder = Themed(New("TextButton", {
             Name = "Button",
             Text = "",
             AutoButtonColor = false,
-            BackgroundTransparency = 1,
-            LayoutOrder = #buttons + 1,
-            ClipsDescendants = false,
-        }, strip)
-        local scale = New("UIScale", { Scale = 1 }, holder)
-        local body = Themed(New("Frame", {
-            Name = "Body",
-            Size = UDim2.fromScale(1, 1),
-            BackgroundTransparency = 0.9,
+            BackgroundTransparency = 0.88,
             BorderSizePixel = 0,
+            LayoutOrder = #buttons + 1,
             ClipsDescendants = true,
-        }, holder), { BackgroundColor3 = "LensTint" })
-        Corner(body, 9)
+        }, strip), { BackgroundColor3 = "LensTint" })
+        local scale = New("UIScale", { Scale = 1 }, holder)
+        Corner(holder, 9)
         New("UIGradient", {
             Rotation = 90,
             Transparency = NumberSequence.new({
                 NumberSequenceKeypoint.new(0, 0),
                 NumberSequenceKeypoint.new(1, 0.5),
             }),
-        }, body)
+        }, holder)
         local rim = Themed(New("UIStroke", {
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
             Thickness = 1,
-            Transparency = 0.55,
-        }, body), { Color = tone })
-        New("UIGradient", {
-            Rotation = 100,
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0.05),
-                NumberSequenceKeypoint.new(0.5, 0.7),
-                NumberSequenceKeypoint.new(1, 0.3),
-            }),
-        }, rim)
-        Specular(body, 18, 0.5, 3)
+            Transparency = 0.68,
+        }, holder), { Color = tone })
 
-        local label = Themed(Text(body, {
+        local label = Themed(Text(holder, {
             Text = Button.Text,
             TextSize = 13,
             TextXAlignment = Enum.TextXAlignment.Center,
@@ -531,38 +512,39 @@ function Container:AddButton(first, second)
             ZIndex = 4,
         }), { TextColor3 = function() return Button.Risky and Glass.Danger or Glass.TextPrimary end })
 
-        local fuse = Themed(New("Frame", {
+        -- The strip that burns down while a DoubleClick button waits for its second press.
+        local fuse = Button.DoubleClick and Themed(New("Frame", {
             Name = "Fuse",
             AnchorPoint = Vector2.new(0.5, 1),
             Position = UDim2.new(0.5, 0, 1, 0),
             Size = UDim2.new(0, 0, 0, 2),
             BorderSizePixel = 0,
             ZIndex = 4,
-        }, body), { BackgroundColor3 = "Warning" })
+        }, holder), { BackgroundColor3 = "Warning" })
 
         local armedToken
         local function disarm()
             armedToken = nil
             label.Text = Button.Text
             Tween(label, Motion.Hover, { TextColor3 = Button.Risky and Glass.Danger or Glass.TextPrimary })
-            Tween(fuse, Motion.FadeOut, { Size = UDim2.new(0, 0, 0, 2) })
+            if fuse then Tween(fuse, Motion.FadeOut, { Size = UDim2.new(0, 0, 0, 2) }) end
         end
 
         local function paintDisabled()
             label.TextTransparency = Button.Disabled and 0.55 or 0
-            rim.Transparency = Button.Disabled and 0.8 or 0.55
+            rim.Transparency = Button.Disabled and 0.85 or 0.68
         end
         paintDisabled()
 
         holder.MouseEnter:Connect(function()
             if Button.Disabled then return end
-            Tween(body, Motion.Hover, { BackgroundTransparency = 0.8 })
+            Tween(holder, Motion.Hover, { BackgroundTransparency = 0.78 })
             Tween(rim, Motion.Hover, { Transparency = 0.3 })
             playSound("Hover")
         end)
         holder.MouseLeave:Connect(function()
-            Tween(body, Motion.Hover, { BackgroundTransparency = 0.9 })
-            Tween(rim, Motion.Hover, { Transparency = Button.Disabled and 0.8 or 0.55 })
+            Tween(holder, Motion.Hover, { BackgroundTransparency = 0.88 })
+            Tween(rim, Motion.Hover, { Transparency = Button.Disabled and 0.85 or 0.68 })
             Tween(scale, Motion.Pop, { Scale = 1 })
         end)
         holder.MouseButton1Down:Connect(function()
@@ -572,7 +554,7 @@ function Container:AddButton(first, second)
         holder.MouseButton1Up:Connect(function() Tween(scale, Motion.Pop, { Scale = 1 }) end)
         holder.MouseButton1Click:Connect(function()
             if Button.Disabled then return end
-            Pulse(body, 3)
+            Pulse(holder, 3)
             playSound(Button.Risky and "Close" or "Press")
             if Button.DoubleClick and not armedToken then
                 local token = {}

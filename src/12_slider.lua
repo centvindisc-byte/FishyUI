@@ -1,10 +1,11 @@
 -------------------------------------------------------------------------------------------------------
--- Slider: a liquid level. Accent light fills an etched tube and pools in a soft glow at its surface; a
--- glass bead rides the surface, stretching as it's dragged, and a value bubble floats above it while
--- held. Small step counts get tick marks that light up as the level passes them.
+-- Slider: a thick squircle track. Small pixels run through its whole length, faint on the empty part and
+-- bright where accent light fills it up to the knob; they move while the slider is in use, then rest. The
+-- knob stretches as it's dragged and settles with a small snap, a value bubble floats above it while
+-- held, and reaching the top end throws a few pixels. Small step counts get tick marks.
 -------------------------------------------------------------------------------------------------------
-local SLIDER_TUBE_HEIGHT = 6
-local SLIDER_BEAD = 14
+local SLIDER_TRACK, SLIDER_KNOB = 20, 16
+local SLIDER_RADIUS, SLIDER_KNOB_RADIUS = 7, 5
 
 function Container:AddSlider(idx, info)
     info = info or {}
@@ -32,180 +33,132 @@ function Container:AddSlider(idx, info)
         LayoutOrder = self:NextOrder(),
     }, self.Frame)
 
+    local function format(value)
+        local text = Slider.Rounding > 0 and string.format("%." .. Slider.Rounding .. "f", value) or tostring(math.floor(value + 0.5))
+        return Slider.Prefix .. text .. Slider.Suffix
+    end
+
+    -- A compact slider is one line: name, track, value. The name and the value keep the room their
+    -- longest text needs, so the value never sits on the track and the track doesn't move while dragged.
+    local trackLeft, trackRight = 0, 0
+    if compact then
+        local longest = math.max(textWidth(format(Slider.Min), 11, Enum.Font.GothamBold), textWidth(format(Slider.Max), 11, Enum.Font.GothamBold))
+        trackLeft = math.max(62, textWidth(Slider.Text, 13, Enum.Font.GothamMedium) + 10)
+        trackRight = longest + 16 + 8
+    end
+
     local label = Themed(Text(holder, {
         Name = "Label",
         Text = Slider.Text,
         FontFace = FONT_MEDIUM,
         TextSize = 13,
-        Size = compact and UDim2.new(0.36, 0, 1, 0) or UDim2.new(1, -90, 0, 18),
+        Size = compact and UDim2.new(0, trackLeft, 1, 0) or UDim2.new(1, -90, 0, 18),
         ZIndex = 2,
     }), { TextColor3 = "TextSecondary" })
 
-    -- Value chip
-    local chip = Themed(New("Frame", {
+    local chip = Themed(Text(holder, {
         Name = "Value",
-        AnchorPoint = Vector2.new(1, compact and 0.5 or 0),
-        Position = compact and UDim2.new(1, 0, 0.5, 0) or UDim2.new(1, 0, 0, 0),
-        Size = UDim2.fromOffset(0, 18),
-        AutomaticSize = Enum.AutomaticSize.X,
-        BackgroundTransparency = 0.9,
-        BorderSizePixel = 0,
-        ZIndex = 2,
-    }, holder), { BackgroundColor3 = "LensTint" })
-    Corner(chip, 9)
-    New("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, chip)
-    local chipRim = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.8 }, chip), { Color = "Rim" })
-    local chipText = Themed(Text(chip, {
-        Text = "",
         TextSize = 11,
         FontFace = FONT_BOLD,
         TextTruncate = Enum.TextTruncate.None,
-        AutomaticSize = Enum.AutomaticSize.X,
-        Size = UDim2.fromScale(0, 1),
-        ZIndex = 3,
-    }), { TextColor3 = "TextPrimary" })
-
-    -- Tube area
-    local area = New("Frame", {
-        Name = "Area",
-        BackgroundTransparency = 1,
-        AnchorPoint = Vector2.new(0, 1),
-        Position = compact and UDim2.new(0.36, 8, 1, -4) or UDim2.new(0, 0, 1, 0),
-        Size = compact and UDim2.new(0.64, -78, 0, 18) or UDim2.new(1, 0, 0, 20),
+        TextXAlignment = Enum.TextXAlignment.Center,
+        AnchorPoint = Vector2.new(1, compact and 0.5 or 0),
+        Position = compact and UDim2.new(1, 0, 0.5, 0) or UDim2.new(1, 0, 0, 0),
+        Size = UDim2.fromOffset(0, 18),
+        BackgroundTransparency = 0.9,
+        BorderSizePixel = 0,
         ZIndex = 2,
-    }, holder)
-    local tube = New("Frame", {
+    }), { TextColor3 = "TextPrimary", BackgroundColor3 = "LensTint" })
+    Corner(chip, 6)
+    local chipRim = Themed(New("UIStroke", {
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+        Thickness = 1,
+        Transparency = 0.8,
+    }, chip), { Color = "Rim" })
+
+    local tube = Themed(New("Frame", {
         Name = "Tube",
-        AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.new(0, SLIDER_BEAD / 2, 0.5, 0),
-        Size = UDim2.new(1, -SLIDER_BEAD, 0, SLIDER_TUBE_HEIGHT),
+        AnchorPoint = Vector2.new(0, compact and 0.5 or 1),
+        Position = compact and UDim2.new(0, trackLeft, 0.5, 0) or UDim2.new(0, 0, 1, 0),
+        Size = UDim2.new(1, -trackLeft - trackRight, 0, SLIDER_TRACK),
+        BorderSizePixel = 0,
         ZIndex = 2,
-    }, area)
-    FieldMaterial(tube, SLIDER_TUBE_HEIGHT / 2)
+    }, holder), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
+    Corner(tube, SLIDER_RADIUS)
+    local rim = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.78 }, tube), { Color = trackRim })
+    local fill = AccentFill(tube, SLIDER_RADIUS, 3)
+    local faint = PixelField(tube, 2, "Accent", 0.6)
+    local bright = PixelField(fill, 4, pixelColor, 0.25)
+    local function wakePixels(seconds)
+        faint:Wake(seconds)
+        bright:Wake(seconds)
+    end
+    local knob = GlassKnob(tube, SLIDER_KNOB, SLIDER_KNOB_RADIUS, 6)
 
-    local fill = New("Frame", {
-        Name = "Fill",
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
-        ClipsDescendants = true,
-        Size = UDim2.fromScale(0, 1),
-        ZIndex = 3,
-    }, tube)
-    Corner(fill, SLIDER_TUBE_HEIGHT / 2)
-    -- The gradient is drawn across the whole tube's width and revealed by the fill's clip, so the colour
-    -- ramp stays fixed as the level rises rather than squashing into the filled portion.
-    local fillGradient = New("Frame", {
-        Name = "Ramp",
-        Size = UDim2.new(0, 0, 1, 0),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
-        ZIndex = 3,
-    }, fill)
-    -- Same trap as the toggle: the fill clips to a rectangle rather than to its rounded corner, so every
-    -- opaque child inside it needs the tube's own radius or the level shows square ends.
-    Corner(fillGradient, SLIDER_TUBE_HEIGHT / 2)
-    Themed(New("UIGradient", {}, fillGradient), { Color = accentSequence })
-    local fillGloss = New("Frame", {
-        Size = UDim2.new(1, 0, 0.5, 0),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BackgroundTransparency = 0.55,
-        BorderSizePixel = 0,
-        ZIndex = 4,
-    }, fillGradient)
-    Corner(fillGloss, SLIDER_TUBE_HEIGHT / 2)
-    New("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.4),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-    }, fillGloss)
-
-    local surfaceGlow = Themed(New("ImageLabel", {
-        Name = "SurfaceGlow",
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Size = UDim2.fromOffset(34, 22),
-        BackgroundTransparency = 1,
-        Image = Assets.Spark,
-        ImageTransparency = 0.45,
-        ZIndex = 4,
-    }, tube), { ImageColor3 = "Accent" })
+    local bubble, bubbleScale
 
     -- Tick marks for coarse sliders
     local ticks = {}
     local steps = (Slider.Max - Slider.Min)
     if Slider.Rounding == 0 and steps >= 2 and steps <= 12 then
-        for i = 0, steps do
+        for i = 1, steps - 1 do
             local pct = i / steps
             local tick = New("Frame", {
                 AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(pct, 0, 0.5, 0),
-                Size = UDim2.fromOffset(2, 2),
+                Position = UDim2.new(pct, SLIDER_TRACK * (0.5 - pct), 0.5, 0),
+                Size = UDim2.fromOffset(2, 6),
                 BorderSizePixel = 0,
-                ZIndex = 4,
+                ZIndex = 5,
             }, tube)
             Corner(tick, 1)
             table.insert(ticks, { Frame = tick, Pct = pct })
         end
     end
 
-    local bead = Themed(New("Frame", {
-        Name = "Bead",
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Size = UDim2.fromOffset(SLIDER_BEAD, SLIDER_BEAD),
-        BorderSizePixel = 0,
-        ZIndex = 6,
-    }, tube), { BackgroundColor3 = "Knob" })
-    Corner(bead, SLIDER_BEAD / 2)
-    Themed(New("UIStroke", { Thickness = 1.5, Transparency = 0.1 }, bead), { Color = "Accent" })
-    local beadCore = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(4, 4),
-        BorderSizePixel = 0,
-        ZIndex = 7,
-    }, bead), { BackgroundColor3 = "Accent" })
-    Corner(beadCore, 2)
+    local function showValue(text)
+        chip.Text = text
+        chip.Size = UDim2.fromOffset(textWidth(text, 11, Enum.Font.GothamBold) + 16, 18)
+        if bubble then
+            bubble.Text = text
+            bubble.Size = UDim2.fromOffset(chip.Size.X.Offset, 20)
+        end
+    end
 
-    -- Floating value bubble
-    local bubble = Themed(New("Frame", {
-        Name = "Bubble",
-        AnchorPoint = Vector2.new(0.5, 1),
-        Size = UDim2.fromOffset(0, 20),
-        AutomaticSize = Enum.AutomaticSize.X,
-        BorderSizePixel = 0,
-        ZIndex = 8,
-    }, tube), { BackgroundColor3 = "Accent" })
-    Corner(bubble, 6)
-    New("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7) }, bubble)
-    local bubbleScale = New("UIScale", { Scale = 0 }, bubble)
-    local bubbleText = Themed(Text(bubble, {
-        Text = "",
-        TextSize = 11,
-        TextTruncate = Enum.TextTruncate.None,
-        AutomaticSize = Enum.AutomaticSize.X,
-        Size = UDim2.fromScale(0, 1),
-        ZIndex = 9,
-    }), { TextColor3 = "Knob" })
+    -- The value bubble is only built the first time the slider is held.
+    local function showBubble(visible)
+        if not bubble then
+            if not visible then return end
+            bubble = Themed(Text(tube, {
+                Name = "Bubble",
+                Text = format(Slider.Value),
+                TextSize = 11,
+                TextTruncate = Enum.TextTruncate.None,
+                TextXAlignment = Enum.TextXAlignment.Center,
+                AnchorPoint = Vector2.new(0.5, 1),
+                Size = UDim2.fromOffset(chip.Size.X.Offset, 20),
+                BackgroundTransparency = 0,
+                BorderSizePixel = 0,
+                ZIndex = 8,
+            }), { BackgroundColor3 = "Accent", TextColor3 = onAccent })
+            Corner(bubble, 6)
+            bubbleScale = New("UIScale", { Scale = 0 }, bubble)
+        end
+        Tween(bubbleScale, visible and Motion.Pop or Motion.FadeOut, { Scale = visible and 1 or 0 })
+    end
 
     local hit = New("TextButton", {
         Name = "Hitbox",
         Text = "",
         AutoButtonColor = false,
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(0, -6),
-        Size = UDim2.new(1, 0, 1, 12),
+        Position = UDim2.fromOffset(0, -4),
+        Size = UDim2.new(1, 0, 1, 8),
         ZIndex = 10,
-    }, area)
+    }, tube)
 
     local function round(value)
         local multiplier = 10 ^ Slider.Rounding
         return math.floor(value * multiplier + 0.5) / multiplier
-    end
-
-    local function format(value)
-        local text = Slider.Rounding > 0 and string.format("%." .. Slider.Rounding .. "f", value) or tostring(math.floor(value + 0.5))
-        return Slider.Prefix .. text .. Slider.Suffix
     end
 
     local function percentOf(value)
@@ -213,25 +166,44 @@ function Container:AddSlider(idx, info)
         return math.clamp((value - Slider.Min) / (Slider.Max - Slider.Min), 0, 1)
     end
 
+    -- Ticks only change when the level crosses one (or the theme has changed since they were painted).
+    local paintTick = PropertyCache()
+
     local hovered, dragging = false, false
     local level, levelVelocity = 0, 0
     local function draw()
         local stretch = math.min(7, math.abs(levelVelocity) * 3)
-        local size = SLIDER_BEAD + (dragging and 4 or (hovered and 2 or 0))
-        fill.Size = UDim2.fromScale(level, 1)
-        fillGradient.Size = UDim2.new(0, math.max(1, tube.AbsoluteSize.X / W.Scale.Scale), 1, 0)
-        surfaceGlow.Position = UDim2.fromScale(level, 0.5)
-        bead.Position = UDim2.fromScale(level, 0.5)
-        bead.Size = UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35))
-        bubble.Position = UDim2.new(level, 0, 0, -12)
+        local size = SLIDER_KNOB + (dragging and 3 or (hovered and 1 or 0))
+        -- The knob keeps 2 px inside the track at both ends, and the fill ends 2 px past the knob.
+        local inset = SLIDER_TRACK * (1 - level)
+        local width = tube.AbsoluteSize.X / W.Scale.Scale
+        fill.Size = UDim2.new(level, inset, 1, 0)
+        faint:Fit(width)
+        bright:Fit(level * width + inset)
+        knob.Position = UDim2.new(level, inset - SLIDER_TRACK / 2, 0.5, 0)
+        knob.Size = UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35))
+        if bubble then bubble.Position = UDim2.new(level, inset - SLIDER_TRACK / 2, 0, -5) end
         for _, tick in ipairs(ticks) do
             local lit = tick.Pct <= level + 0.001
-            tick.Frame.BackgroundColor3 = lit and Glass.Knob or Glass.Rim
-            tick.Frame.BackgroundTransparency = lit and 0.25 or 0.55
+            paintTick(tick.Frame, "BackgroundColor3", lit and Glass.Knob or Glass.Rim)
+            paintTick(tick.Frame, "BackgroundTransparency", lit and 0.35 or 0.7)
         end
     end
-    local levelSpring = Spring(420, 0.85, 0, function(value, velocity)
-        level, levelVelocity = value, velocity
+    tube:GetPropertyChangedSignal("AbsoluteSize"):Connect(draw)
+    if compact then
+        -- In a narrow card the name gives way first, so there is always a track to drag.
+        local function share()
+            local room = holder.AbsoluteSize.X / W.Scale.Scale
+            local left = math.floor(math.clamp(room - trackRight - 56, 0, trackLeft))
+            label.Size = UDim2.new(0, math.max(0, left - 8), 1, 0)
+            tube.Position = UDim2.new(0, left, 0.5, 0)
+            tube.Size = UDim2.new(1, -left - trackRight, 0, SLIDER_TRACK)
+        end
+        holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(share)
+        share()
+    end
+    local levelSpring = Spring(420, 0.72, 0, function(value, velocity)
+        level, levelVelocity = math.clamp(value, 0, 1), velocity
         draw()
     end, 0.0005)
 
@@ -241,10 +213,11 @@ function Container:AddSlider(idx, info)
         value = round(math.clamp(value, Slider.Min, Slider.Max))
         local changed = value ~= Slider.Value
         Slider.Value = value
-        chipText.Text = format(value)
-        bubbleText.Text = format(value)
+        showValue(format(value))
         levelSpring:Set(percentOf(value))
         if changed then
+            if W.Holder.Visible then wakePixels(1.5) end
+            if dragging and value == Slider.Max then PixelBurst(knob, 9) end
             if dragging then playSound("Tick") end -- a fine grain of glass per step while sliding
             Library:SafeCallback(Slider.Callback, value)
             Library:SafeCallback(Slider.Changed, value)
@@ -256,20 +229,24 @@ function Container:AddSlider(idx, info)
     local function setFromScreenX(x)
         local left, width = tube.AbsolutePosition.X, tube.AbsoluteSize.X
         if width <= 0 then return end
-        local pct = math.clamp((x - left) / width, 0, 1)
+        local edge = SLIDER_TRACK / 2 * W.Scale.Scale
+        local pct = math.clamp((x - left - edge) / math.max(1, width - edge * 2), 0, 1)
         Slider:SetValue(Slider.Min + (Slider.Max - Slider.Min) * pct)
     end
 
     local function setDragging(active)
         dragging = active
         playSound(active and "Press" or "ToggleOff")
-        Tween(bubbleScale, active and Motion.Pop or Motion.FadeOut, { Scale = active and 1 or 0 })
+        faint:Hold(active)
+        bright:Hold(active)
+        showBubble(active)
         Tween(chipRim, Motion.Hover, { Transparency = active and 0.35 or 0.8 })
         draw()
     end
 
     hit.MouseEnter:Connect(function()
         hovered = true
+        if not Slider.Disabled then wakePixels(0.9) end
         playSound("Hover")
         draw()
     end)
@@ -323,7 +300,9 @@ function Container:AddSlider(idx, info)
     function Slider:SetDisabled(disabled)
         Slider.Disabled = disabled
         label.TextTransparency = disabled and 0.5 or 0
-        chipText.TextTransparency = disabled and 0.5 or 0
+        chip.TextTransparency = disabled and 0.5 or 0
+        fill.BackgroundTransparency = disabled and 0.5 or 0
+        knob.BackgroundTransparency = disabled and 0.45 or 0
     end
 
     function Slider:SetVisible(visible)
@@ -332,8 +311,7 @@ function Container:AddSlider(idx, info)
 
     local start = round(math.clamp(tonumber(info.Default) or Slider.Min, Slider.Min, Slider.Max))
     Slider.Value = start
-    chipText.Text = format(start)
-    bubbleText.Text = format(start)
+    showValue(format(start))
     levelSpring:Snap(percentOf(start))
     Slider:SetDisabled(Slider.Disabled)
     if info.Visible == false then holder.Visible = false end

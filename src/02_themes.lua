@@ -129,8 +129,13 @@ local Themes = {
 
 local ThemeOrder = { "Amethyst", "Glacier", "Sakura", "Aurora", "Onyx", "Frost", "Neon", "Ember", "Midnight", "Smoke" }
 
--- Small grey text has to stay readable over a sharp game.
-for _, theme in pairs(Themes) do theme.TextMuted = theme.TextMuted:Lerp(theme.TextSecondary, 0.6) end
+-- Grey text has to stay readable over a sharp game, so both greys move toward the main text colour.
+for _, theme in pairs(Themes) do
+    local dark = theme.PaneMid.G < 0.5
+    local secondary, muted = theme.TextSecondary, theme.TextMuted
+    theme.TextSecondary = secondary:Lerp(theme.TextPrimary, dark and 0.6 or 0.25)
+    theme.TextMuted = dark and secondary:Lerp(theme.TextPrimary, 0.42) or muted:Lerp(theme.TextPrimary, 0.5)
+end
 
 -- Live palette: the current theme's tokens plus a few fixed status colours. SetTheme morphs it in place.
 local Glass = {
@@ -175,6 +180,13 @@ end
 -- asks for and makes up the lost light with a haze of the theme's own tint.
 local function windowTransparency()
     return math.min(Glass.PaneTransparency * 0.5, 0.16)
+end
+
+-- Text and marks on the accent: dark on a pale accent, white on a strong one.
+local function onAccent()
+    local accent = Glass.Accent
+    local pale = 0.3 * accent.R + 0.59 * accent.G + 0.11 * accent.B > 0.55
+    return pale and Glass.PaneBottom:Lerp(Color3.new(), 0.3) or Color3.new(1, 1, 1)
 end
 
 local function windowGradientColor()

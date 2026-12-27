@@ -92,18 +92,18 @@ function Container:AddDropdown(idx, info)
         Name = "Count",
         AnchorPoint = Vector2.new(1, 0.5),
         Position = UDim2.new(1, -30, 0.5, 0),
-        Size = UDim2.fromOffset(18, 16),
+        Size = UDim2.fromOffset(24, 16),
         BorderSizePixel = 0,
         Visible = false,
         ZIndex = 3,
     }, field), { BackgroundColor3 = "Accent" })
-    Corner(countBadge, 8)
+    Corner(countBadge, 5)
     local countText = Themed(Text(countBadge, {
         TextSize = 10,
         TextXAlignment = Enum.TextXAlignment.Center,
         Size = UDim2.fromScale(1, 1),
         ZIndex = 4,
-    }), { TextColor3 = "Knob" })
+    }), { TextColor3 = onAccent })
 
     local chevron, chevronLines = Chevron(field, 3)
     chevron.Position = UDim2.new(1, -14, 0.5, 0)
@@ -116,7 +116,7 @@ function Container:AddDropdown(idx, info)
     end
 
     local function refreshDisplay()
-        local names = {}
+        local names, hidden = {}, 0
         for _, entry in ipairs(entries()) do
             if isSelected(entry.Key) then table.insert(names, entry.Label) end
         end
@@ -124,18 +124,29 @@ function Container:AddDropdown(idx, info)
             display.Text = info.Placeholder or "Select..."
             display.TextColor3 = Glass.TextMuted
         else
-            display.Text = table.concat(names, ", ")
+            -- Whole names as far as they fit, then how many more there are.
+            local room = field.AbsoluteSize.X / W.Scale.Scale - 74
+            local text, fitted = names[1], 1
+            while fitted < #names do
+                local longer = text .. ", " .. names[fitted + 1]
+                if textWidth(longer, 13, Enum.Font.GothamMedium) > room then break end
+                text, fitted = longer, fitted + 1
+            end
+            display.Text = text
             display.TextColor3 = Glass.TextPrimary
+            hidden = #names - fitted
         end
-        countBadge.Visible = Dropdown.Multi and #names > 1
-        countText.Text = tostring(#names)
+        countBadge.Visible = hidden > 0
+        countText.Text = "+" .. hidden
     end
     Themed(display, { TextColor3 = function()
         return display.Text == (info.Placeholder or "Select...") and Glass.TextMuted or Glass.TextPrimary
     end })
 
+    local remark -- redraws the marks of an open list after its value changed
     local function fire()
         refreshDisplay()
+        if remark then remark() end
         Library:SafeCallback(Dropdown.Callback, Dropdown.Value)
         Library:SafeCallback(Dropdown.Changed, Dropdown.Value)
         Library:UpdateDependencyBoxes()
@@ -209,109 +220,156 @@ function Container:AddDropdown(idx, info)
         local lensBody = GlassLens(lensTrack, 7, 2)
         local lens = LiquidMover(lensTrack, lensBody, Springs.ListLens)
 
-        local rows = {}
+        -- Rows are built only as they scroll into view, plus a couple either side. Opening a long list used
+        -- to build every row at once (a multi-select row is ~18 instances) and each search keystroke rebuilt
+        -- them all, a visible hitch on a slow device; the rows on screen come out exactly the same.
+        local VIEW_HEIGHT = height - (10 + searchHeight)
+        local rows, shown, built, reveals = {}, {}, {}, {}
+        remark = function()
+            for _, reveal in pairs(reveals) do reveal() end
+        end
+
+        local function buildRow(index)
+            local entry = shown[index]
+            local rowY = (index - 1) * DROPDOWN_ITEM_HEIGHT
+            local item = New("TextButton", {
+                Name = entry.Label,
+                Text = "",
+                AutoButtonColor = false,
+                BackgroundTransparency = 1,
+                Position = UDim2.fromOffset(6, rowY),
+                Size = UDim2.new(1, -12, 0, DROPDOWN_ITEM_HEIGHT),
+                ZIndex = 3,
+            }, scroller)
+            table.insert(rows, item)
+            local itemLabel = Text(item, {
+                Text = entry.Label,
+                FontFace = FONT_MEDIUM,
+                TextSize = 13,
+                Position = UDim2.fromOffset(10, 0),
+                Size = UDim2.new(1, -40, 1, 0),
+                TextColor3 = isSelected(entry.Key) and Glass.TextPrimary or Glass.TextSecondary,
+                ZIndex = 4,
+            })
+
+            -- A chosen row carries a bar of accent on its left, the same mark a card title has.
+            local mark = New("Frame", {
+                Name = "Mark",
+                AnchorPoint = Vector2.new(0, 0.5),
+                Position = UDim2.new(0, 2, 0.5, 0),
+                Size = UDim2.fromOffset(3, 14),
+                BackgroundColor3 = Glass.Accent,
+                BorderSizePixel = 0,
+                ZIndex = 4,
+            }, item)
+            Corner(mark, 2)
+            local draw
+            if Dropdown.Multi then
+                local box = New("Frame", {
+                    AnchorPoint = Vector2.new(1, 0.5),
+                    Position = UDim2.new(1, -8, 0.5, 0),
+                    Size = UDim2.fromOffset(16, 16),
+                    ZIndex = 4,
+                }, item)
+                FieldMaterial(box, 5)
+                local fill = New("Frame", {
+                    Size = UDim2.fromScale(1, 1),
+                    BackgroundColor3 = Glass.Accent,
+                    BorderSizePixel = 0,
+                    ZIndex = 5,
+                }, box)
+                Corner(fill, 5)
+                local _, check = CheckGlyph(box, 6)
+                draw = function(on, snap)
+                    if snap then
+                        fill.BackgroundTransparency = on and 0 or 1
+                    else
+                        Tween(fill, Motion.Hover, { BackgroundTransparency = on and 0 or 1 })
+                    end
+                    check(on, snap)
+                end
+            end
+            local chosen
+            local function reveal(snap)
+                local on = isSelected(entry.Key)
+                if on == chosen then return end
+                chosen = on
+                local clear, color = on and 0 or 1, on and Glass.TextPrimary or Glass.TextSecondary
+                if snap then
+                    mark.BackgroundTransparency, itemLabel.TextColor3 = clear, color
+                else
+                    Tween(mark, Motion.Hover, { BackgroundTransparency = clear })
+                    Tween(itemLabel, Motion.Hover, { TextColor3 = color })
+                end
+                if draw then draw(on, snap) end
+            end
+            reveal(true)
+            reveals[index] = reveal
+
+            item.MouseEnter:Connect(function()
+                lensTrack.Visible = true
+                lens:SetTarget(rowY)
+                if not isSelected(entry.Key) then
+                    Tween(itemLabel, Motion.Hover, { TextColor3 = Glass.TextPrimary })
+                end
+            end)
+            item.MouseLeave:Connect(function()
+                if not isSelected(entry.Key) then
+                    Tween(itemLabel, Motion.Hover, { TextColor3 = Glass.TextSecondary })
+                end
+            end)
+            item.MouseButton1Click:Connect(function()
+                if Dropdown.Multi then
+                    Dropdown.Value[entry.Key] = (not Dropdown.Value[entry.Key]) or nil
+                    fire()
+                else
+                    if Dropdown.Value == entry.Key and Dropdown.AllowNull then
+                        Dropdown.Value = nil
+                    else
+                        Dropdown.Value = entry.Key
+                    end
+                    fire()
+                    W:ClosePopup()
+                end
+            end)
+        end
+
+        local function fillView()
+            local maxTop = math.max(0, #shown * DROPDOWN_ITEM_HEIGHT - VIEW_HEIGHT)
+            -- Clamped here too: after a filter shrinks the list the scroller may not have pulled its own
+            -- position back in yet, and the rows that will be in view must exist before that happens.
+            local top = math.clamp(scroller.CanvasPosition.Y, 0, maxTop)
+            local first = math.max(1, math.floor(top / DROPDOWN_ITEM_HEIGHT) - 1)
+            local last = math.min(#shown, math.ceil((top + VIEW_HEIGHT) / DROPDOWN_ITEM_HEIGHT) + 2)
+            for index = first, last do
+                if not built[index] then
+                    built[index] = true
+                    buildRow(index)
+                end
+            end
+        end
+
         local function build(filter)
             for _, row in ipairs(rows) do row:Destroy() end
             table.clear(rows)
-            local y = 0
+            table.clear(shown)
+            table.clear(built)
+            table.clear(reveals)
+            local needle = filter and filter ~= "" and filter:lower() or nil
             for _, entry in ipairs(list) do
-                if not filter or filter == "" or entry.Label:lower():find(filter:lower(), 1, true) then
-                    local rowY = y
-                    local item = New("TextButton", {
-                        Name = entry.Label,
-                        Text = "",
-                        AutoButtonColor = false,
-                        BackgroundTransparency = 1,
-                        Position = UDim2.fromOffset(6, rowY),
-                        Size = UDim2.new(1, -12, 0, DROPDOWN_ITEM_HEIGHT),
-                        ZIndex = 3,
-                    }, scroller)
-                    table.insert(rows, item)
-                    local itemLabel = Text(item, {
-                        Text = entry.Label,
-                        FontFace = FONT_MEDIUM,
-                        TextSize = 13,
-                        Position = UDim2.fromOffset(10, 0),
-                        Size = UDim2.new(1, -40, 1, 0),
-                        TextColor3 = isSelected(entry.Key) and Glass.TextPrimary or Glass.TextSecondary,
-                        ZIndex = 4,
-                    })
-
-                    local mark, reveal
-                    if Dropdown.Multi then
-                        mark = New("Frame", {
-                            AnchorPoint = Vector2.new(1, 0.5),
-                            Position = UDim2.new(1, -8, 0.5, 0),
-                            Size = UDim2.fromOffset(16, 16),
-                            ZIndex = 4,
-                        }, item)
-                        FieldMaterial(mark, 5)
-                        local markFill = New("Frame", {
-                            Size = UDim2.fromScale(1, 1),
-                            BackgroundColor3 = Glass.Accent,
-                            BackgroundTransparency = isSelected(entry.Key) and 0 or 1,
-                            BorderSizePixel = 0,
-                            ZIndex = 5,
-                        }, mark)
-                        Corner(markFill, 5)
-                        local _, draw = CheckGlyph(mark, 6)
-                        draw(isSelected(entry.Key), true)
-                        reveal = function(on)
-                            Tween(markFill, Motion.Hover, { BackgroundTransparency = on and 0 or 1 })
-                            draw(on)
-                        end
-                    else
-                        mark = New("Frame", {
-                            AnchorPoint = Vector2.new(1, 0.5),
-                            Position = UDim2.new(1, -12, 0.5, 0),
-                            Size = UDim2.fromOffset(6, 6),
-                            BackgroundColor3 = Glass.Accent,
-                            BackgroundTransparency = isSelected(entry.Key) and 0 or 1,
-                            BorderSizePixel = 0,
-                            ZIndex = 4,
-                        }, item)
-                        Corner(mark, 3)
-                        reveal = function(on) Tween(mark, Motion.Hover, { BackgroundTransparency = on and 0 or 1 }) end
-                    end
-
-                    item.MouseEnter:Connect(function()
-                        lensTrack.Visible = true
-                        lens:SetTarget(rowY)
-                        if not isSelected(entry.Key) then
-                            Tween(itemLabel, Motion.Hover, { TextColor3 = Glass.TextPrimary })
-                        end
-                    end)
-                    item.MouseLeave:Connect(function()
-                        if not isSelected(entry.Key) then
-                            Tween(itemLabel, Motion.Hover, { TextColor3 = Glass.TextSecondary })
-                        end
-                    end)
-                    item.MouseButton1Click:Connect(function()
-                        if Dropdown.Multi then
-                            Dropdown.Value[entry.Key] = (not Dropdown.Value[entry.Key]) or nil
-                            reveal(isSelected(entry.Key))
-                            fire()
-                        else
-                            if Dropdown.Value == entry.Key and Dropdown.AllowNull then
-                                Dropdown.Value = nil
-                            else
-                                Dropdown.Value = entry.Key
-                            end
-                            fire()
-                            W:ClosePopup()
-                        end
-                    end)
-
+                if not needle or entry.Label:lower():find(needle, 1, true) then
+                    table.insert(shown, entry)
                     if isSelected(entry.Key) and not lensTrack.Visible then
                         lensTrack.Visible = true
-                        lens:SetTarget(rowY)
+                        lens:SetTarget((#shown - 1) * DROPDOWN_ITEM_HEIGHT)
                         lens:Snap()
                     end
-                    y += DROPDOWN_ITEM_HEIGHT
                 end
             end
-            scroller.CanvasSize = UDim2.fromOffset(0, y)
+            scroller.CanvasSize = UDim2.fromOffset(0, #shown * DROPDOWN_ITEM_HEIGHT)
+            fillView()
         end
+        scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(fillView)
         build(nil)
         if search then
             search:GetPropertyChangedSignal("Text"):Connect(function()
@@ -323,8 +381,8 @@ function Container:AddDropdown(idx, info)
         Tween(fieldStroke, Motion.Hover, { Transparency = 0.35 })
         Tween(chevron, Motion.Settle, { Rotation = -90 })
         W:OpenPopup(panel, function()
-            open = false
-            Tween(fieldStroke, Motion.Hover, { Transparency = 0.82 })
+            open, remark = false, nil
+            Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 })
             Tween(chevron, Motion.Settle, { Rotation = 90 })
             Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(width, 0) })
             task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
@@ -339,7 +397,7 @@ function Container:AddDropdown(idx, info)
         if not open then Tween(fieldStroke, Motion.Hover, { Transparency = 0.6 }) end
     end)
     field.MouseLeave:Connect(function()
-        if not open then Tween(fieldStroke, Motion.Hover, { Transparency = 0.82 }) end
+        if not open then Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 }) end
     end)
     bindTooltip(W, field, function()
         if Dropdown.Disabled and info.DisabledTooltip then return info.DisabledTooltip end
@@ -431,6 +489,7 @@ function Container:AddDropdown(idx, info)
         Library:GiveSignal(Players.PlayerRemoving:Connect(refresh))
     end
 
+    if Dropdown.Multi then field:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshDisplay) end
     refreshDisplay()
     Dropdown:SetDisabled(Dropdown.Disabled)
     if info.Visible == false then holder.Visible = false end

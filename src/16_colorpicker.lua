@@ -82,22 +82,9 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         BorderSizePixel = 0,
         ZIndex = 4,
     }, orbButton)
-    Corner(orb, 9)
+    Corner(orb, 6)
     Themed(New("UIStroke", { Thickness = 1.5, Transparency = 0.35 }, orb), { Color = "Rim" })
-    local gloss = New("Frame", {
-        Size = UDim2.new(1, 0, 0.55, 0),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
-        ZIndex = 5,
-    }, orb)
-    Corner(gloss, 9)
-    New("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.45),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
-    }, gloss)
+    New("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 214, 222)) }, orb)
     local orbScale = New("UIScale", { Scale = 1 }, orb)
     orbButton.MouseEnter:Connect(function() Tween(orbScale, Motion.Pop, { Scale = 1.12 }) end)
     orbButton.MouseLeave:Connect(function() Tween(orbScale, Motion.Pop, { Scale = 1 }) end)

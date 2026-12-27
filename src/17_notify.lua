@@ -1,10 +1,14 @@
 -------------------------------------------------------------------------------------------------------
 -- Notifications: glass toasts that glide in from the notify side, carry a fuse of accent light that
--- burns down over their lifetime, then fold away. Toasts are short-lived, so they take the current
+-- burns down over their lifetime, then fold away. At most four show at once and the rest wait their turn.
+-- A click puts one away, and the pointer resting on one holds it open. Toasts are short-lived, so they take the current
 -- palette at creation instead of joining the theme registry.
 -------------------------------------------------------------------------------------------------------
 local NOTIFY_WIDTH = 292
+local NOTIFY_MAX = 4
+local NOTIFY_LEAST = 1.2 -- seconds a toast keeps the screen even while others wait
 local notifyStack, notifyGui
+local toastsShown, toastsWaiting = {}, {}
 
 local function getNotifyStack()
     if notifyStack and notifyStack.Parent then return notifyStack end
@@ -21,29 +25,38 @@ local function getNotifyStack()
         end
     end
     local right = Library.NotifySide ~= "Left"
+    -- The bottom corner leaves the window's own buttons free. On a phone that corner holds Roblox's jump
+    -- button, so there the stack stays at the top.
+    local low = not L.IsMobile
     notifyStack = New("Frame", {
         Name = "Notifications",
         BackgroundTransparency = 1,
-        AnchorPoint = Vector2.new(right and 1 or 0, 0),
-        Position = UDim2.new(right and 1 or 0, right and -16 or 16, 0, GuiService:GetGuiInset().Y + 16),
+        AnchorPoint = Vector2.new(right and 1 or 0, low and 1 or 0),
+        Position = if low then UDim2.new(right and 1 or 0, right and -16 or 16, 1, -16)
+            else UDim2.new(right and 1 or 0, right and -16 or 16, 0, GuiService:GetGuiInset().Y + 16),
         Size = UDim2.new(0, NOTIFY_WIDTH, 1, -32),
         ZIndex = 300,
     }, gui)
     New("UIListLayout", {
         Padding = UDim.new(0, 8),
         SortOrder = Enum.SortOrder.LayoutOrder,
+        VerticalAlignment = low and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top,
         HorizontalAlignment = right and Enum.HorizontalAlignment.Right or Enum.HorizontalAlignment.Left,
     }, notifyStack)
     return notifyStack
 end
 
-local notifyOrder = 0
-function Library:Notify(info, duration)
-    if typeof(info) ~= "table" then
-        info = { Title = "", Description = tostring(info), Time = duration }
+-- Hurries the oldest toast along. One given more than a minute is meant to stay, so it goes last.
+local function makeRoom()
+    local pick = toastsShown[1]
+    for _, toast in ipairs(toastsShown) do
+        if toast._lifetime <= 60 then pick = toast break end
     end
-    local lifetime = tonumber(info.Time or duration) or 4
-    self:Log(info.Title ~= nil and info.Title ~= "" and info.Title or info.Description)
+    if pick and pick._hurry then pick._hurry() end
+end
+
+local notifyOrder = 0
+local function showToast(self, info, lifetime, notification)
     local stack = getNotifyStack()
     local fromRight = self.NotifySide ~= "Left"
     notifyOrder += 1
@@ -54,7 +67,9 @@ function Library:Notify(info, duration)
         Size = UDim2.new(1, 0, 0, 0),
         LayoutOrder = notifyOrder,
     }, stack)
-    local toast = New("Frame", {
+    local toast = New("TextButton", {
+        Text = "",
+        AutoButtonColor = false,
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
         Position = UDim2.fromOffset(fromRight and NOTIFY_WIDTH + 40 or -(NOTIFY_WIDTH + 40), 0),
@@ -131,16 +146,23 @@ function Library:Notify(info, duration)
     Corner(fuse, 1)
 
     local closed = false
-    local notification = {}
+    local born, held, burn = os.clock(), false, nil
+    notification._lifetime = lifetime
+    table.insert(toastsShown, notification)
     function notification:Destroy()
         if closed then return end
         closed = true
+        local place = table.find(toastsShown, notification)
+        if place then table.remove(toastsShown, place) end
         Tween(toast, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
             Position = UDim2.fromOffset(fromRight and NOTIFY_WIDTH + 40 or -(NOTIFY_WIDTH + 40), 0),
         })
         Tween(fuse, Motion.FadeOut, { BackgroundTransparency = 1 })
         task.delay(0.22, function()
             Tween(slot, Motion.Reveal, { Size = UDim2.new(1, 0, 0, 0) })
+            local following = table.remove(toastsWaiting, 1)
+            if following then following() end
+            if #toastsWaiting > 0 then makeRoom() end
             task.delay(Motion.Reveal.Time, function() slot:Destroy() end)
         end)
     end
@@ -150,9 +172,52 @@ function Library:Notify(info, duration)
         local height = toast.AbsoluteSize.Y
         Tween(slot, Motion.Reveal, { Size = UDim2.new(1, 0, 0, height) })
         Tween(toast, Motion.Drop, { Position = UDim2.fromOffset(0, 0) })
-        Tween(fuse, TweenInfo.new(lifetime, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
-        task.delay(lifetime, function() notification:Destroy() end)
+        -- The fuse is the clock: it stops while the pointer rests on the toast.
+        local function light(seconds)
+            burn = Tween(fuse, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
+            burn.Completed:Connect(function(state)
+                if state == Enum.PlaybackState.Completed then notification:Destroy() end
+            end)
+        end
+        if not held then light(lifetime) end
+        toast.MouseEnter:Connect(function()
+            held = true
+            if burn then burn:Cancel() end
+        end)
+        toast.MouseLeave:Connect(function()
+            held = false
+            if not closed then light(math.max(0.3, lifetime * fuse.Size.X.Scale)) end
+        end)
+        -- Asked to make room: burn the rest of the fuse quickly, unless it's being read.
+        notification._hurry = function()
+            if closed or held then return end
+            local left = math.max(0.05, NOTIFY_LEAST - (os.clock() - born))
+            if burn then burn:Cancel() end
+            light(math.min(left, math.max(0.05, lifetime * fuse.Size.X.Scale)))
+        end
+        if #toastsWaiting > 0 then makeRoom() end
     end)
+    toast.MouseButton1Click:Connect(function() notification:Destroy() end)
+end
+
+function Library:Notify(info, duration)
+    if typeof(info) ~= "table" then
+        info = { Title = "", Description = tostring(info), Time = duration }
+    end
+    local lifetime = tonumber(info.Time or duration) or 4
+    self:Log(info.Title ~= nil and info.Title ~= "" and info.Title or info.Description)
+    local notification = {}
+    if #toastsShown < NOTIFY_MAX and #toastsWaiting == 0 then
+        showToast(self, info, lifetime, notification)
+        return notification
+    end
+    local function show() showToast(self, info, lifetime, notification) end
+    table.insert(toastsWaiting, show)
+    function notification:Destroy()
+        local place = table.find(toastsWaiting, show)
+        if place then table.remove(toastsWaiting, place) end
+    end
+    makeRoom()
     return notification
 end
 
@@ -161,5 +226,7 @@ function Library:SetNotifySide(side)
     if notifyStack then
         notifyStack:Destroy()
         notifyStack = nil
+        table.clear(toastsShown)
+        table.clear(toastsWaiting)
     end
 end

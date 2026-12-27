@@ -26,7 +26,18 @@ function Library:SetTheme(name)
     for key in pairs(theme) do from[key] = Glass[key] end
     if self.ThemeMorph then self.ThemeMorph:Disconnect() end
 
-    local function blend(alpha)
+    -- In-between frames only repaint what moved (the shared tokens and every font binding stay put); the
+    -- last frame repaints everything, so the end state is exactly what a full apply produces. Tabs that
+    -- aren't open skip the in-between frames.
+    local unseen = {}
+    if self.Window then
+        for _, tab in ipairs(self.Window.Tabs) do
+            if not (tab.Page.Visible and self.Window._W.Holder.Visible) then
+                for _, inst in ipairs(tab.Page:GetDescendants()) do unseen[inst] = true end
+            end
+        end
+    end
+    local function blend(alpha, final)
         for key, target in pairs(theme) do
             local start = from[key]
             if typeof(start) == "number" then
@@ -35,14 +46,14 @@ function Library:SetTheme(name)
                 Glass[key] = start:Lerp(target, alpha)
             end
         end
-        applyTheme()
+        applyTheme(not final, not final and unseen or nil)
     end
 
     local elapsed = 0
     self.ThemeMorph = RunService.Heartbeat:Connect(function(dt)
         elapsed += dt
         local t = math.min(1, elapsed / THEME_MORPH_TIME)
-        blend(TweenService:GetValue(t, Enum.EasingStyle.Quint, Enum.EasingDirection.Out))
+        blend(TweenService:GetValue(t, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), t >= 1)
         if t >= 1 then
             self.ThemeMorph:Disconnect()
             self.ThemeMorph = nil
@@ -128,6 +139,7 @@ function Library:Unload()
     self.Unloaded = true
     if self.ThemeMorph then self.ThemeMorph:Disconnect() end
     Animator.Stop()
+    FieldDriver.Stop()
     for _, connection in ipairs(self.Signals) do
         pcall(function() connection:Disconnect() end)
     end
@@ -135,9 +147,18 @@ function Library:Unload()
         task.spawn(callback)
     end
     if self.ScreenGui then pcall(function() self.ScreenGui:Destroy() end) end
+    table.clear(toastsShown)
+    table.clear(toastsWaiting)
     if notifyStack then pcall(function() notifyStack:Destroy() end) end
     if notifyGui then pcall(function() notifyGui:Destroy() end) end
+    -- The UI voices live in SoundService, outside the ScreenGui, so nothing above takes them with it;
+    -- every re-execution used to leave another set behind.
+    for name, sound in pairs(voiceSounds) do
+        pcall(function() sound:Destroy() end)
+        voiceSounds[name] = nil
+    end
     table.clear(self.Registry)
+    table.clear(ThemeWritten)
 end
 
 ENV.Library = Library
