@@ -102,10 +102,12 @@ do
         Switch = "Toggles", Checkbox = "Toggles", Tube = "Sliders", Field = "Fields", Segments = "Fields", Keycap = "Fields",
         SidePlate = "Sidebar", Indicator = "Tabs", Lens = "Tabs", LightLeak = "Accent", Bead = "Accent", Icon = "Icons",
         Title = "Titles", Label = "Text", Value = "Titles", Brand = "Small", Footer = "Small", Button = "Buttons",
+        Knob = "Knobs",
     }
     local function partOf(inst)
         local name = inst.Name
         if name == "Button" and inst.Parent.Name ~= "Buttons" then return nil end
+        if name == "Knob" and inst.Parent.Name ~= "Switch" and inst.Parent.Name ~= "Tube" then return nil end
         if name:sub(1, 9) == "Groupbox_" or name == "Tabbox" then return "Cards" end
         return PART_OF[name]
     end
@@ -124,6 +126,23 @@ do
     local function holds(inst, point)
         local topLeft, size = inst.AbsolutePosition, inst.AbsoluteSize
         return point.X >= topLeft.X and point.Y >= topLeft.Y and point.X <= topLeft.X + size.X and point.Y <= topLeft.Y + size.Y
+    end
+
+    -- The piece of `inst` that isn't cut off by the page it scrolls in: left, top, right, bottom.
+    local function shownArea(inst, root)
+        local topLeft, size = inst.AbsolutePosition, inst.AbsoluteSize
+        local left, top, right, bottom = topLeft.X, topLeft.Y, topLeft.X + size.X, topLeft.Y + size.Y
+        local parent = inst.Parent
+        while parent do
+            if parent.ClipsDescendants then
+                local from, extent = parent.AbsolutePosition, parent.AbsoluteSize
+                left, top = math.max(left, from.X), math.max(top, from.Y)
+                right, bottom = math.min(right, from.X + extent.X), math.min(bottom, from.Y + extent.Y)
+            end
+            if parent == root then break end
+            parent = parent.Parent
+        end
+        return left, top, right, bottom
     end
 
     -- What a part shows before anyone has painted it.
@@ -148,7 +167,7 @@ do
     local DIRECTIONS = { [0] = "Right", [45] = "Down right", [90] = "Down", [135] = "Down left", [180] = "Left", [225] = "Up left", [270] = "Up", [315] = "Up right" }
     local PAGES = {
         { Name = "Paint", Icon = "palette" }, { Name = "Glass", Icon = "sparkles" }, { Name = "Shape", Icon = "hexagon" },
-        { Name = "Extras", Icon = "settings" }, { Name = "Looks", Icon = "user" },
+        { Name = "Fonts" }, { Name = "Looks", Icon = "user" },
     }
 
     -- The accent as a word's colour: a little closer to the main text where the accent wouldn't read.
@@ -189,9 +208,11 @@ do
             W:ClosePopup()
             W:HideTooltip()
 
-            local home = { Position = Holder.Position, Scale = Scale.Scale }
+            -- Where the window goes back to. Reopened while it is still on its way back, it is the same place.
+            local home = W.CustomizeHome or Holder.Position
+            W.CustomizeHome = home
             local undo = {}
-            local pageFrame, pageRender, current, step, saveToken
+            local pageFrame, pageRender, current, step, saveToken, editing
             local ringTarget
             local closed = false
             local connections = {}
@@ -215,19 +236,31 @@ do
                     if not closed then repaint() end
                 end)
             end
-            local function remember()
+            -- Notes the look as it is, for Undo, before an edit. Several steps of one `edit`, like a slider being
+            -- dragged, are one thing to undo.
+            local function remember(edit)
+                if edit and edit == editing and saveToken then return end
+                editing = edit
                 table.insert(undo, Looks.Copy(Looks.Current))
                 if #undo > 40 then table.remove(undo, 1) end
             end
-            -- The end of an edit: what scripts can read catches up, and the look is saved.
+            -- The end of an edit: what scripts can read catches up, and the look is saved. A press that changed
+            -- nothing leaves no trace.
             local function settle()
-                Looks.Current.mine, Looks.Current.name = true, nil
-                Library.Theme = Looks.DEFAULT_NAME
                 if step then
                     step:Disconnect()
                     step = nil
                 end
+                if applyFonts() then Shape.Apply() end
                 repaint()
+                local before = undo[#undo]
+                if before and Looks.Encode(before) == Looks.Encode(Looks.Current) then
+                    table.remove(undo)
+                    editing = nil
+                    return
+                end
+                Looks.Current.mine, Looks.Current.name = true, nil
+                Library.Theme = Looks.DEFAULT_NAME
                 syncScheme()
                 Library:UpdateKeybindFrame()
                 saveToken = {}
@@ -238,9 +271,9 @@ do
                     Looks.Save()
                 end)
             end
-            local function wear(look, mine)
+            local function wear(look)
+                editing = nil
                 Library:_showLook(look, 0.3)
-                look.mine = mine
                 if pageRender then pageRender(true) end
                 Looks.Save()
             end
@@ -275,7 +308,7 @@ do
                     Text = text, TextSize = size, FontFace = options.Bold and FONT_BOLD or FONT_MEDIUM,
                     TextXAlignment = options.Align or Enum.TextXAlignment.Left,
                     Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, options.Height or 18), ZIndex = options.Z or 8,
-                }), { TextColor3 = tone })
+                }, true), { TextColor3 = tone })
             end
             -- A word that can be pressed. Nothing sits behind it; it brightens under the pointer.
             local function link(parent, text, size, x, y, width, tone, onClick, options)
@@ -301,12 +334,13 @@ do
                 CardMaterial(frame, L.CardRadius)
                 return frame
             end
-            local function cardTitle(frame, text, width)
+            local function cardTitle(frame, text, x, y)
+                x, y = x or 14, y or 12
                 local bead = Themed(New("Frame", {
-                    Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(14, 23), Size = UDim2.fromOffset(4, 13), BorderSizePixel = 0, ZIndex = 8,
+                    Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(x, y + 11), Size = UDim2.fromOffset(4, 13), BorderSizePixel = 0, ZIndex = 8,
                 }, frame), { BackgroundColor3 = "Accent" })
                 Corner(bead, 2)
-                return words(frame, text, 15, 26, 12, width or 150, "TextPrimary", { Bold = true, Height = 22 })
+                return words(frame, text, 15, x + 12, y, 150, "TextPrimary", { Bold = true, Height = 22 })
             end
 
             local Head = New("Frame", { Name = "Head", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), ZIndex = 5 }, Body)
@@ -331,9 +365,17 @@ do
                     return
                 end
                 local whole = target == Holder
-                local topLeft = whole and Vector2.zero or W:ToLocal(target.AbsolutePosition)
-                local size = target.AbsoluteSize / Scale.Scale
-                local room = whole and 4 or 5
+                local room, topLeft, size = 4, Vector2.zero, Holder.AbsoluteSize / Scale.Scale
+                if not whole then
+                    local left, top, right, bottom = shownArea(target, W.Main)
+                    if right <= left or bottom <= top then
+                        Ring.Visible = false
+                        return
+                    end
+                    -- A card nearly fills its column, so its ring sits closer to stay off its neighbours.
+                    room = math.min(right - left, bottom - top) > 60 * Scale.Scale and 2 or 5
+                    topLeft, size = W:ToLocal(Vector2.new(left, top)), Vector2.new(right - left, bottom - top) / Scale.Scale
+                end
                 local goal = {
                     Position = UDim2.fromOffset(topLeft.X - room, topLeft.Y - room),
                     Size = UDim2.fromOffset(size.X + room * 2, size.Y + room * 2),
@@ -352,9 +394,9 @@ do
                 local best, bestArea
                 visitParts(W.Main, function(inst, of)
                     if of ~= part or math.min(inst.AbsoluteSize.X, inst.AbsoluteSize.Y) < 3 * Scale.Scale then return end
-                    local size, middle = inst.AbsoluteSize, inst.AbsolutePosition + inst.AbsoluteSize / 2
-                    local area = size.X * size.Y
-                    if (not best or area > bestArea) and holds(W.Main, middle) then best, bestArea = inst, area end
+                    local left, top, right, bottom = shownArea(inst, W.Main)
+                    local area = math.max(0, right - left) * math.max(0, bottom - top)
+                    if area > 0 and (not best or area > bestArea) then best, bestArea = inst, area end
                 end)
                 return best
             end
@@ -363,6 +405,19 @@ do
             -- Pages
             -------------------------------------------------------------------------------------------
             local build = {}
+
+            -- A gesture on a page that scrolls: the page holds still until it ends.
+            local function scrollSafe(region, onStart, onMove, onEnd)
+                local page
+                gesture(region, function(x, y)
+                    page = pageFrame
+                    page.ScrollingEnabled = false
+                    return onStart(x, y)
+                end, onMove, function()
+                    page.ScrollingEnabled = true
+                    onEnd()
+                end)
+            end
 
             build[1] = function(frame, height)
                 local width = box.width - CUSTOMIZE_PAD * 2
@@ -373,13 +428,14 @@ do
                 local cell = inner / FIELD_COLUMNS
                 local fieldY, rampGap, tileSize = small and 38 or 46, small and 8 or 12, small and 28 or 36
                 local fixed = fieldY + rampGap + tileSize + (small and 30 or 36)
-                local rows = math.clamp(math.floor((height - stripHeight - 8 - fixed) / cell), 4, 12)
+                local rows = math.clamp(math.floor((height - stripHeight - 8 - fixed) / cell), 4, 14)
                 local editor = card(frame, 0, math.floor(fixed + rows * cell + 0.5))
                 editor.Active = true
                 local title = cardTitle(editor, "")
                 local kept = {} -- a part's other colours, while it is switched to solid
                 local selected = 1
                 local part = Looks.PartNamed[lastPart]
+                local put = PropertyCache() -- while a colour is dragged this runs every frame, and little of it moves
 
                 local function stopsOf() -- the stops on show; reading them changes nothing
                     local paint = Looks.Current.paint[part.Key]
@@ -417,8 +473,8 @@ do
                     selected = 1
                     settle()
                 end
-                gradientLink = link(editor, "Gradient", 13, inner - 52, 8, 66, "TextPrimary", function() setGradient(true) end, { Align = Enum.TextXAlignment.Right })
-                solidLink = link(editor, "Solid", 13, inner - 106, 8, 40, "TextMuted", function() setGradient(false) end, { Align = Enum.TextXAlignment.Right })
+                gradientLink = link(editor, "Gradient", 13, inner - 60, 8, 74, "TextPrimary", function() setGradient(true) end, { Align = Enum.TextXAlignment.Right })
+                solidLink = link(editor, "Solid", 13, inner - 112, 8, 44, "TextMuted", function() setGradient(false) end, { Align = Enum.TextXAlignment.Right })
 
                 -- The colour field, with a knob for every colour of the gradient
                 local field
@@ -438,8 +494,6 @@ do
                         local dx, dy = (knob.Position.X.Scale - x) * size.X, (knob.Position.Y.Scale - y) * size.Y
                         if i ~= selected and dx * dx + dy * dy < (13 * PaneScale.Scale) ^ 2 then
                             selected = i
-                            table.remove(undo)
-                            remember()
                             pageRender()
                             return
                         end
@@ -494,7 +548,6 @@ do
                     remember()
                     selected = nearest
                     pageRender()
-                    return
                 end, function(x)
                     local stops = own()
                     local mine = stops[selected]
@@ -513,6 +566,7 @@ do
                     Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(74, 26), ZIndex = 9,
                 }, editor), { TextColor3 = "TextPrimary", FontFace = function() return Fonts.Bold end })
                 hexBox.FocusLost:Connect(function()
+                    if closed or not hexBox.Parent or current ~= 1 then return end
                     local hex = hexBox.Text:gsub("[#%s]", "")
                     if #hex == 3 then hex = hex:gsub("%x", "%0%0") end
                     if #hex == 6 and not hex:find("%X") then
@@ -572,7 +626,8 @@ do
                     CanvasSize = UDim2.fromOffset(#Looks.Parts * 62 + 12, 0), ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.X, ZIndex = 4,
                 }, strip)
                 local pickRing = Themed(New("UIStroke", { Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }), { Color = "Accent" })
-                local swatches = {}
+                local swatches, chipStrokes = {}, {}
+                local modeShown, picked -- what was drawn last
                 local function pick(key, target)
                     part, lastPart, selected = Looks.PartNamed[key], key, 1
                     moveRing(target or findTarget(key))
@@ -616,32 +671,38 @@ do
                     swatches[entry] = { Dab = dab, Name = name }
                 end
 
-                pageRender = function(restart)
-                    if restart then selected = 1 end
+                pageRender = function()
                     local stops, paint = stopsOf()
                     selected = math.clamp(selected, 1, #stops)
                     local many = #stops > 1
-                    title.Text = part.Name
-                    gradientLink.Visible, solidLink.Visible, modeLine.Visible = part.Fill == true, part.Fill == true, part.Fill == true
-                    Themed(gradientLink, { TextColor3 = many and "TextPrimary" or "TextMuted" })
-                    Themed(solidLink, { TextColor3 = many and "TextMuted" or "TextPrimary" })
-                    modeLine.Position = many and UDim2.fromOffset(14 + inner - 56, 33) or UDim2.fromOffset(14 + inner - 114, 33)
-                    modeLine.Size = UDim2.fromOffset(many and 56 or 34, 2)
+                    local fill = part.Fill == true
+                    put(title, "Text", part.Name)
+                    put(gradientLink, "Visible", fill)
+                    put(solidLink, "Visible", fill)
+                    put(modeLine, "Visible", fill)
+                    if fill and modeShown ~= many then
+                        modeShown = many
+                        Themed(gradientLink, { TextColor3 = many and "TextPrimary" or "TextMuted" })
+                        Themed(solidLink, { TextColor3 = many and "TextMuted" or "TextPrimary" })
+                        modeLine.Position = many and UDim2.fromOffset(14 + inner - 56, 33) or UDim2.fromOffset(14 + inner - 104, 33)
+                        modeLine.Size = UDim2.fromOffset(many and 56 or 36, 2)
+                    end
 
                     local sequence = Looks.Sequence(stops)
                     rampGradient.Color, tileGradient.Color = sequence, sequence
                     local angle = paint and paint.angle or 90
                     if not paint and (part.Key == "Accent" or part.Key == "Toggles" or part.Key == "Sliders") then angle = 0 end
-                    tileGradient.Rotation, arrow.Rotation = angle, angle
-                    tile.Visible = many
-                    ramp.Size = UDim2.fromOffset(many and inner - tileSize - 14 or inner, 26)
-                    local middle = Looks.Sample(stops, 0.5)
-                    for _, line in ipairs(arrowParts) do line.BackgroundColor3 = Looks.Luminance(middle) > 0.45 and BLACK or WHITE end
+                    put(tileGradient, "Rotation", angle)
+                    put(arrow, "Rotation", angle)
+                    put(tile, "Visible", many)
+                    put(ramp, "Size", UDim2.fromOffset(many and inner - tileSize - 14 or inner, 26))
+                    local ink = Looks.Luminance(Looks.Sample(stops, 0.5)) > 0.45 and BLACK or WHITE
+                    for _, line in ipairs(arrowParts) do put(line, "BackgroundColor3", ink) end
 
                     for i = #knobs, #stops + 1, -1 do
                         knobs[i]:Destroy()
                         chips[i]:Destroy()
-                        knobs[i], chips[i] = nil, nil
+                        knobs[i], chips[i], chipStrokes[i] = nil, nil, nil
                     end
                     for i, stop in ipairs(stops) do
                         if not knobs[i] then
@@ -650,30 +711,36 @@ do
                             New("UIStroke", { Color = WHITE, Thickness = 3 }, knobs[i])
                             chips[i] = New("Frame", { Name = "Stop", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), BorderSizePixel = 0, ZIndex = 6 }, ramp)
                             Corner(chips[i], 6)
-                            New("UIStroke", { Color = WHITE }, chips[i])
+                            chipStrokes[i] = New("UIStroke", { Color = WHITE }, chips[i])
                         end
                         local on = i == selected
                         local x, y = fieldPlace(stop.color)
                         if on and dragged then x, y = dragged[1], dragged[2] end
                         local knob, chip = knobs[i], chips[i]
-                        knob.BackgroundColor3, chip.BackgroundColor3 = stop.color, stop.color
-                        knob.Position = UDim2.fromScale(x, y)
-                        knob.Size = on and UDim2.fromOffset(30, 30) or UDim2.fromOffset(22, 22)
-                        knob.ZIndex = on and 10 or 9
-                        chip.Position = UDim2.new(stop.position, 13 * (1 - 2 * stop.position), 0.5, 0)
-                        chip:FindFirstChildOfClass("UIStroke").Thickness = on and 3 or 1.5
-                        chip.Visible = many
+                        put(knob, "BackgroundColor3", stop.color)
+                        put(chip, "BackgroundColor3", stop.color)
+                        put(knob, "Position", UDim2.fromScale(x, y))
+                        put(knob, "Size", on and UDim2.fromOffset(30, 30) or UDim2.fromOffset(22, 22))
+                        put(knob, "ZIndex", on and 10 or 9)
+                        put(chip, "Position", UDim2.new(stop.position, 13 * (1 - 2 * stop.position), 0.5, 0))
+                        put(chip, "ZIndex", on and 7 or 6)
+                        put(chipStrokes[i], "Thickness", on and 3 or 1.5)
+                        put(chip, "Visible", many)
                     end
 
                     if not hexBox:IsFocused() then hexBox.Text = "#" .. stops[selected].color:ToHex():upper() end
-                    addLink.Visible, flipLink.Visible = part.Fill == true and #stops < Looks.MAX_STOPS, many
-                    removeLink.Visible = #stops > 2
-                    resetLink.Visible = paint ~= nil
-                    directionLabel.Text = DIRECTIONS[math.floor(angle + 0.5)] or ""
-                    directionLabel.Visible = many
-                    pickRing.Parent = swatches[part].Dab
-                    for entry, bits in pairs(swatches) do
-                        bits.Name.TextColor3 = part == entry and Glass.TextPrimary or Glass.TextMuted
+                    put(addLink, "Visible", fill and #stops < Looks.MAX_STOPS)
+                    put(flipLink, "Visible", many)
+                    put(removeLink, "Visible", #stops > 2)
+                    put(resetLink, "Visible", paint ~= nil)
+                    put(directionLabel, "Text", DIRECTIONS[math.floor(angle + 0.5)] or "")
+                    put(directionLabel, "Visible", many)
+                    if picked ~= part then
+                        picked = part
+                        pickRing.Parent = swatches[part].Dab
+                        for entry, bits in pairs(swatches) do
+                            bits.Name.TextColor3 = part == entry and Glass.TextPrimary or Glass.TextMuted
+                        end
                     end
                 end
 
@@ -684,12 +751,18 @@ do
                     for _, tab in ipairs(Window.Tabs) do
                         if tab ~= Window.ActiveTab and holds(tab.Button, point) and holds(W.Sidebar, point) then
                             tab:Show()
+                            -- The ring goes along to the tab that opened.
+                            task.delay(Motion.Intro.Time, function()
+                                if not closed and current == 1 then moveRing(findTarget(part.Key)) end
+                            end)
                             return
                         end
                     end
                     local best, bestPart, bestArea
                     visitParts(W.Main, function(inst, of)
-                        if not holds(inst, point) then return end
+                        if of == "Knobs" then return end -- too small to mean; the swatch picks it
+                        local left, top, right, bottom = shownArea(inst, W.Main)
+                        if point.X < left or point.Y < top or point.X > right or point.Y > bottom then return end
                         local size = inst.AbsoluteSize
                         local area = size.X * size.Y
                         if not best or area <= bestArea then best, bestPart, bestArea = inst, of, area end
@@ -713,22 +786,26 @@ do
             end
 
             -- A page of the library's own controls in one card
-            local function controls(frame)
+            local function controls(frame, title, gap)
                 local holder = New("Frame", {
                     Name = "Card", Position = UDim2.fromOffset(CUSTOMIZE_PAD, 0), Size = UDim2.new(1, -CUSTOMIZE_PAD * 2, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3,
                 }, frame)
                 CardMaterial(holder, L.CardRadius)
-                New("UIPadding", { PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 16), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, holder)
-                stackLayout(holder, 14)
+                New("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 14), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, holder)
+                stackLayout(holder, gap)
                 -- The controls are collected first and built in one go by host:Build().
                 local host = newHost(context)
                 host.Scope.hidden, host.Attach, host.Schedule = false, function() end, function() end
                 local container = newContainer(context, host)
                 container.Frame = holder
+                local head = New("Frame", { Name = "Title", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = container:NextOrder() }, holder)
+                cardTitle(head, title, 0, 0)
                 return container
             end
-            local function settings(frame, rows)
-                local container = controls(frame)
+            -- Sliders for a list of settings, spread over the height the page has.
+            local function settings(frame, title, height, rows, extra)
+                local gap = math.clamp(math.floor((height - 26 - 22 - #rows * 44 - (extra and 30 or 0)) / (#rows + (extra and 1 or 0))), 10, 16)
+                local container = controls(frame, title, gap)
                 local sliders, quiet = {}, false
                 for _, row in ipairs(rows) do
                     local key, range = row[1], Looks.Settings[row[1]]
@@ -737,7 +814,7 @@ do
                         Text = row[2], Min = range[1], Max = range[2], Default = first, Suffix = row[3],
                         Callback = function(value)
                             if quiet or Looks.Current.set[key] == value then return end
-                            if not saveToken then remember() end
+                            remember(key)
                             Looks.Current.set[key] = value
                             if row[4] then
                                 if key == "WindowCorner" then Window:SetCornerRadius(value) end
@@ -747,112 +824,268 @@ do
                         end,
                     })
                 end
+                local refreshExtra = extra and extra(container)
                 container.Host:Build()
                 pageRender = function(restart)
                     if not restart then return end
                     quiet = true
                     for key, slider in pairs(sliders) do slider:SetValue(Looks.Setting(key) or Library.CornerRadius) end
                     quiet = false
+                    if refreshExtra then refreshExtra() end
+                end
+            end
+            -- A switch for one of the look's yes-or-no choices, which are kept as what is turned off.
+            local function choice(container, text, key)
+                local quiet = false
+                local toggle = container:AddToggle(nil, { Text = text, Default = not Looks.Current[key], Callback = function(on)
+                    if quiet then return end
+                    remember()
+                    Looks.Current[key] = not on or nil
+                    settle()
+                end })
+                return function()
+                    quiet = true
+                    toggle:SetValue(not Looks.Current[key])
+                    quiet = false
                 end
             end
 
-            build[2] = function(frame)
-                settings(frame, {
+            build[2] = function(frame, height)
+                settings(frame, "Glass", height, {
                     { "Clear", "See-through", "%" }, { "Cards", "Card strength", "%" }, { "Edge", "Edge light", "%" },
                     { "Shine", "Shine", "%" }, { "Shadow", "Shadow", "%" }, { "Popups", "See-through popups", "%" },
                 })
             end
-            build[3] = function(frame)
-                settings(frame, {
+            build[3] = function(frame, height)
+                settings(frame, "Shape", height, {
                     { "WindowCorner", "Window corners", " px", true }, { "CardCorner", "Card corners", " px", true }, { "ButtonCorner", "Button corners", " px", true },
                     { "SwitchCorner", "Switch corners", " px", true }, { "SliderHeight", "Slider height", " px", true }, { "Border", "Border width", " px", true },
-                })
+                }, function(container) return choice(container, "Moving pixels", "still") end)
             end
 
-            build[4] = function(frame)
+            -- A row of choices in a well, with the lens over the one in use.
+            local function segments(parent, x, y, width, height, list, fontOf, onPick)
+                local well = New("Frame", { Name = "Segments", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), ZIndex = 4 }, parent)
+                FieldMaterial(well, 8)
+                local each = (width - 6) / #list
+                local lens = New("Frame", { Name = "Choice", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(each, height - 6), ZIndex = 5 }, well)
+                GlassLens(lens, 6, 5)
+                local labels, on = {}, 1
+                for i, text in ipairs(list) do
+                    local button = New("TextButton", {
+                        Name = "Segment", Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+                        Position = UDim2.fromOffset(3 + (i - 1) * each, 0), Size = UDim2.new(0, each, 1, 0), ZIndex = 8,
+                    }, well)
+                    labels[i] = words(button, text, 12, 0, 0, each, function() return on == i and Glass.TextPrimary or Glass.TextMuted end, { Align = Enum.TextXAlignment.Center, Height = height })
+                    if fontOf then Themed(labels[i], { FontFace = function() return fontOf(i) end }) end
+                    button.MouseButton1Click:Connect(function()
+                        playSound("Tab")
+                        onPick(i)
+                    end)
+                end
+                return well, function(index, instant)
+                    lens.Visible = index ~= nil
+                    on = index
+                    for i, label in ipairs(labels) do label.TextColor3 = on == i and Glass.TextPrimary or Glass.TextMuted end
+                    if not index then return end
+                    local goal = { Position = UDim2.fromOffset(3 + (index - 1) * each, 3) }
+                    if instant then lens.Position = goal.Position else Tween(lens, Motion.Reflow, goal) end
+                end
+            end
+
+            local TEXT_PARTS = { "Titles", "Text", "Small" }
+            build[4] = function(frame, height)
                 local width = box.width - CUSTOMIZE_PAD * 2
-                local tileWidth = math.floor((width - 28 - 20) / 3)
-                local effects = card(frame, 0, 46 + 2 * 82 + 4)
-                cardTitle(effects, "Background")
-                local names = { none = "None", motes = "Dots", snow = "Snow", petals = "Petals", stars = "Stars", aurora = "Aurora" }
-                local rings = {}
-                local function now() return Looks.Current.effect or AmbientKinds[Looks.Current.base] or "none" end
-                for i = 1, 6 do
-                    local kind = Looks.Effects[i]
-                    local tile = New("TextButton", {
-                        Name = kind, Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, BorderSizePixel = 0, ClipsDescendants = true,
-                        Position = UDim2.fromOffset(14 + (i - 1) % 3 * (tileWidth + 10), 44 + (i - 1) // 3 * 82), Size = UDim2.fromOffset(tileWidth, 54), ZIndex = 4,
-                    }, effects)
-                    Shape.Corner(tile, 10, "CardCorner", 12)
-                    Themed(New("UIGradient", {}, tile), { Color = windowGradientColor, Rotation = paintBinding("Window", 115).Rotation })
-                    rings[kind] = Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile), { Color = function() return now() == kind and Glass.Accent or Glass.Rim end })
-                    if kind == "aurora" then
-                        for j = 0, 1 do
-                            local band = New("Frame", { BackgroundColor3 = WHITE, BorderSizePixel = 0, Position = UDim2.new(0, 0, 0, 14 + j * 16), Size = UDim2.new(1, 0, 0, 9), ZIndex = 5 }, tile)
-                            Themed(New("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.15 + j * 0.3), NumberSequenceKeypoint.new(1, 1) }) }, band), { Color = accentSequence })
-                        end
-                    elseif kind ~= "none" then
-                        local size = ({ motes = 4, snow = 5, petals = 7, stars = 2 })[kind]
-                        for j = 1, 7 do
-                            Themed(New("Frame", {
-                                BorderSizePixel = 0, BackgroundTransparency = (j % 3) * 0.22,
-                                Position = UDim2.new((j * 0.37) % 0.9 + 0.04, 0, (j * 0.29) % 0.78 + 0.1, 0), Size = UDim2.fromOffset(size, kind == "petals" and 4 or size), ZIndex = 5,
-                            }, tile), { BackgroundColor3 = kind == "snow" and "TextPrimary" or "Accent" })
-                        end
-                    end
-                    words(effects, names[kind], 12, tile.Position.X.Offset, tile.Position.Y.Offset + 57, tileWidth, function() return now() == kind and Glass.TextPrimary or Glass.TextMuted end, { Align = Enum.TextXAlignment.Center })
+                local inner = width - 28
+                local alive = true
+
+                -- Every font, written in itself
+                local columns, tileGap = 4, 6
+                local tileWidth = math.floor((inner - (columns - 1) * tileGap) / columns)
+                local tileHeight = 42
+                local rows = math.ceil(#FontFamilies / columns)
+                local fonts = card(frame, 0, 40 + rows * (tileHeight + tileGap) + 6)
+                cardTitle(fonts, "Font")
+                local rings, samples = {}, {}
+                for i, entry in ipairs(FontFamilies) do
+                    local tile = Themed(New("TextButton", {
+                        Name = "Face", Text = "", AutoButtonColor = false, BackgroundTransparency = 0.92, BorderSizePixel = 0,
+                        Position = UDim2.fromOffset(14 + (i - 1) % columns * (tileWidth + tileGap), 40 + (i - 1) // columns * (tileHeight + tileGap)),
+                        Size = UDim2.fromOffset(tileWidth, tileHeight), ZIndex = 4,
+                    }, fonts), { BackgroundColor3 = "LensTint" })
+                    Shape.Corner(tile, 9, "ButtonCorner", 9)
+                    rings[entry.Name] = Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile), {
+                        Color = function() return Library.FontFamily == entry.Name and Glass.Accent or Glass.Rim end,
+                    })
+                    samples[i] = words(tile, "Aa", 18, 0, 3, tileWidth, "TextPrimary", { Align = Enum.TextXAlignment.Center, Height = 22 })
+                    Themed(samples[i], { FontFace = function() return familyFont(entry, math.min(900, Looks.Setting("Weight") + 200)) end })
+                    local name = words(tile, entry.Name, entry.Label or 10, 0, 25, tileWidth, "TextMuted", { Align = Enum.TextXAlignment.Center, Height = 13 })
+                    Themed(name, { FontFace = function() return familyFont(entry, 500) end })
+                    tile.MouseEnter:Connect(function() Tween(tile, Motion.Hover, { BackgroundTransparency = 0.84 }) end)
+                    tile.MouseLeave:Connect(function() Tween(tile, Motion.Hover, { BackgroundTransparency = 0.92 }) end)
                     tile.MouseButton1Click:Connect(function()
-                        remember()
-                        Looks.Current.effect = kind
                         playSound("Press")
-                        W:OnThemeChanged()
+                        remember()
+                        Looks.Current.font = entry.Name
                         settle()
+                        pageRender(true)
                     end)
                 end
 
-                local rest = controls(frame)
-                local restCard = rest.Frame
-                restCard.Position = UDim2.fromOffset(CUSTOMIZE_PAD, effects.Size.Y.Offset + 10)
-                local fontRow = New("Frame", { Name = "Font", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = rest:NextOrder() }, restCard)
-                words(fontRow, "Font", 13, 0, 5, 80, "TextSecondary")
-                local fontName
-                local function turnFont(by)
-                    local at = 1
-                    for i, family in ipairs(FontFamilies) do
-                        if family.Name == Library.FontFamily then at = i end
+                -- How bold, and how big. Only the weights the font really comes in are offered.
+                local style = card(frame, fonts.Size.Y.Offset + 8, 82)
+                words(style, "Boldness", 13, 14, 12, 74, "TextSecondary", { Height = 28 })
+                local weightWell, showWeight, weightsShown
+                local function family() return Looks.Fonts[Library.FontFamily] end
+                local function drawWeights()
+                    local entry = family()
+                    if weightsShown ~= entry.Weights then
+                        weightsShown = entry.Weights
+                        if weightWell then weightWell:Destroy() end
+                        local names = {}
+                        for i, weight in ipairs(entry.Weights) do names[i] = #entry.Weights <= 4 and WEIGHTS[weight] or "Aa" end
+                        weightWell, showWeight = segments(style, 90, 11, inner - 76, 30, names, function(i) return familyFont(entry, entry.Weights[i]) end, function(i)
+                            remember()
+                            Looks.Current.set.Weight = entry.Weights[i]
+                            settle()
+                            pageRender(true)
+                        end)
                     end
-                    Library:SetFontFamily(FontFamilies[(at - 1 + by) % #FontFamilies + 1].Name)
-                    fontName.Text = Library.FontFamily
+                    local want, nearest = Looks.Setting("Weight"), 1
+                    for i, weight in ipairs(entry.Weights) do
+                        if math.abs(weight - want) < math.abs(entry.Weights[nearest] - want) then nearest = i end
+                    end
+                    showWeight(nearest)
                 end
-                local rowWidth = width - 28
-                link(fontRow, "‹", 20, rowWidth - 156, 0, 28, accentText, function() turnFont(-1) end, { Align = Enum.TextXAlignment.Center })
-                fontName = words(fontRow, Library.FontFamily, 13, rowWidth - 128, 5, 100, "TextPrimary", { Bold = true, Align = Enum.TextXAlignment.Center })
-                link(fontRow, "›", 20, rowWidth - 28, 0, 28, accentText, function() turnFont(1) end, { Align = Enum.TextXAlignment.Center })
-                local quiet = false
-                local function switch(text, key, inverted)
-                    return rest:AddToggle(nil, { Text = text, Default = (Looks.Current[key] ~= true) == inverted, Callback = function(on)
-                        if quiet then return end
-                        remember()
-                        Looks.Current[key] = (on ~= inverted) or nil
-                        settle()
-                    end })
+                -- Until the engine has answered, the list is the weights this font is sure to have.
+                local function askWeights()
+                    local entry = family()
+                    if entry.Learned then return end
+                    task.spawn(function()
+                        if learnWeights(entry) and alive and not closed and family() == entry then drawWeights() end
+                    end)
                 end
-                local moving = switch("Moving pixels", "still", true)
-                local readable = switch("Keep text readable", "raw", true)
-                rest.Host:Build()
+
+                local sizes = {}
+                for percent = Looks.Settings.TextSize[1], Looks.Settings.TextSize[2], 5 do table.insert(sizes, percent) end
+                words(style, "Size", 13, 14, 44, 74, "TextSecondary", { Height = 28 })
+                local sizeText = words(style, "", 12, 14 + inner - 44, 44, 44, "TextPrimary", { Bold = true, Align = Enum.TextXAlignment.Right, Height = 28 })
+                local track = Themed(New("Frame", {
+                    Name = "Size", Position = UDim2.fromOffset(92, 48), Size = UDim2.fromOffset(inner - 78 - 54, 20), BorderSizePixel = 0, Active = true, ZIndex = 4,
+                }, style), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
+                Shape.Bind(New("UICorner", {}, track), function(corner) corner.CornerRadius = UDim.new(0, 7) end)
+                Themed(New("UIStroke", { Transparency = 0.78 }, track), { Color = trackRim })
+                local fill = AccentFill(track, 5, sliderSequence, "Sliders")
+                Corner(fill, 7)
+                local knob = GlassKnob(track, 16, 5, 7)
+                local function pickSize(x)
+                    local percent = sizes[math.clamp(math.floor(x * (#sizes - 1) + 0.5) + 1, 1, #sizes)]
+                    if Looks.Setting("TextSize") == percent then return end
+                    remember("TextSize")
+                    Looks.Current.set.TextSize = percent
+                    playSound("Tick")
+                    Shape.Apply()
+                    settle()
+                    pageRender(true)
+                end
+                scrollSafe(track, pickSize, pickSize, function() end)
+
+                -- Text colours are the same three parts the Paint page has, or all of them at once.
+                local cell = inner / FIELD_COLUMNS
+                local above = fonts.Size.Y.Offset + 82 + 16
+                local fieldRows = math.clamp(math.floor((height - above - 46 - 38) / cell), 3, 8)
+                local color = card(frame, above, math.floor(46 + fieldRows * cell + 0.5) + 38)
+                cardTitle(color, "Text color")
+                local chosen = 1
+                local targets = { "All", "Titles", "Text", "Small" }
+                local _, showTarget = segments(color, 14 + inner - 206, 9, 206, 28, targets, nil, function(i)
+                    chosen = i
+                    pageRender(true)
+                end)
+                local field, dot, dragged
+                local function paintText(tone, x, y)
+                    dragged = { x, y }
+                    for i, key in ipairs(TEXT_PARTS) do
+                        if chosen == 1 or chosen == i + 1 then Looks.Current.paint[key] = { stops = { { color = tone, position = 0 } }, angle = 90 } end
+                    end
+                    queueRepaint()
+                end
+                field = ColorField(color, 14, 46, inner, fieldRows, 4, function(tone, x, y)
+                    frame.ScrollingEnabled = false
+                    remember()
+                    playSound("Press")
+                    paintText(tone, x, y)
+                end, paintText, function()
+                    frame.ScrollingEnabled = true
+                    dragged = nil
+                    settle()
+                end)
+                dot = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 24), BorderSizePixel = 0, ZIndex = 9 }, field)
+                Corner(dot, 8)
+                New("UIStroke", { Color = WHITE, Thickness = 3 }, dot)
+                local foot = 46 + math.floor(fieldRows * cell + 0.5) + 4
+                local reset = link(color, "Reset", 13, 14 + inner - 44, foot, 44, "TextMuted", function()
+                    remember()
+                    for i, key in ipairs(TEXT_PARTS) do
+                        if chosen == 1 or chosen == i + 1 then Looks.Current.paint[key] = nil end
+                    end
+                    settle()
+                end, { Height = 30, Align = Enum.TextXAlignment.Right })
+                -- (a check mark's turned strokes would not be cut off at the end of a scrolled page)
+                -- Keeping text readable, as a small switch beside its words
+                local readable = New("TextButton", { Name = "Readable", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(14, foot), Size = UDim2.fromOffset(206, 30), ZIndex = 9 }, color)
+                local mark = New("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(32, 18), ZIndex = 9 }, readable)
+                FieldMaterial(mark, 7)
+                local markFill = AccentFill(mark, 10, toggleSequence, "Toggles")
+                markFill.Size = UDim2.fromScale(1, 1)
+                Shape.Corner(markFill, 7, "SwitchCorner", 8)
+                local markKnob = GlassKnob(mark, 14, 6, 11)
+                words(readable, "Keep text readable", 13, 42, 0, 164, "TextSecondary", { Height = 30, Z = 9 })
+                readable.MouseButton1Click:Connect(function()
+                    remember()
+                    Looks.Current.raw = not Looks.Current.raw or nil
+                    playSound(Looks.Current.raw and "ToggleOff" or "ToggleOn")
+                    settle()
+                end)
+
+                local checked
                 pageRender = function(restart)
-                    local kind = now()
-                    for name, ring in pairs(rings) do
-                        ring.Thickness = name == kind and 2.5 or 1
-                        ring.Transparency = name == kind and 0 or 0.7
+                    if restart then
+                        drawWeights()
+                        askWeights()
+                        for name, ring in pairs(rings) do
+                            local on = Library.FontFamily == name
+                            ring.Thickness, ring.Transparency = on and 2 or 1, on and 0 or 0.75
+                            ring.Color = on and Glass.Accent or Glass.Rim
+                        end
+                        showTarget(chosen)
+                        local percent = Looks.Setting("TextSize")
+                        local x = (percent - sizes[1]) / (sizes[#sizes] - sizes[1])
+                        sizeText.Text = percent .. "%"
+                        fill.Size = UDim2.new(x, math.floor(20 * (1 - x) + 0.5), 1, 0)
+                        knob.Position = UDim2.new(x, math.floor(20 * (1 - x) + 0.5) - 10, 0.5, 0)
                     end
-                    if not restart then return end
-                    quiet = true
-                    moving:SetValue(not Looks.Current.still)
-                    readable:SetValue(not Looks.Current.raw)
-                    quiet = false
+                    local key = TEXT_PARTS[chosen == 1 and 2 or chosen - 1]
+                    local paint = Looks.Current.paint[key]
+                    local tone = paint and paint.stops[1].color or restingStops(key)[1].color
+                    local x, y = fieldPlace(tone)
+                    if dragged then x, y = dragged[1], dragged[2] end
+                    dot.Position, dot.BackgroundColor3 = UDim2.fromScale(x, y), tone
+                    local painted = false
+                    for i, part in ipairs(TEXT_PARTS) do
+                        if (chosen == 1 or chosen == i + 1) and Looks.Current.paint[part] then painted = true end
+                    end
+                    reset.Visible = painted
+                    local on = not Looks.Current.raw
+                    if checked ~= on then
+                        markFill.BackgroundTransparency = on and 0 or 1
+                        local place = UDim2.new(0, on and 23 or 9, 0.5, 0)
+                        if checked == nil then markKnob.Position = place else Tween(markKnob, Motion.Settle, { Position = place }) end
+                        checked = on
+                    end
                 end
-                pageRender()
+                pageRender(true)
+                return function() alive = false end
             end
 
             build[5] = function(frame)
@@ -869,29 +1102,37 @@ do
                         Name = "Look", Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, BorderSizePixel = 0, Position = at, Size = UDim2.fromOffset(tileWidth, tileHeight), ZIndex = 4,
                     }, frame)
                     Shape.Corner(tile, 12, "CardCorner", 12)
-                    New("UIGradient", {
+                    -- The first one is the look in use, so it follows the palette.
+                    local wash = New("UIGradient", {
                         Rotation = painted.Window and painted.Window.Angle or 115,
-                        Color = mine and windowGradientColor() or painted.Window and painted.Window.Sequence or ColorSequence.new({
+                        Color = painted.Window and painted.Window.Sequence or ColorSequence.new({
                             ColorSequenceKeypoint.new(0, tokens.PaneTop), ColorSequenceKeypoint.new(0.5, tokens.PaneMid), ColorSequenceKeypoint.new(1, tokens.PaneBottom),
                         }),
                     }, tile)
                     if mine then
+                        Themed(wash, { Color = windowGradientColor, Rotation = paintBinding("Window", 115).Rotation })
                         Themed(New("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile), { Color = "Accent" })
                     else
                         New("UIStroke", { Color = tokens.Rim, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile)
                     end
-                    local function bit(x, y2, w, h, color, transparency, radius)
-                        local f = New("Frame", { Position = UDim2.fromScale(x, y2), Size = UDim2.fromScale(w, h), BackgroundColor3 = color, BackgroundTransparency = transparency, BorderSizePixel = 0, ZIndex = 5 }, tile)
+                    local function bit(x, y2, w, h, token, transparency, radius)
+                        local f = New("Frame", { Position = UDim2.fromScale(x, y2), Size = UDim2.fromScale(w, h), BackgroundColor3 = tokens[token] or WHITE, BackgroundTransparency = transparency, BorderSizePixel = 0, ZIndex = 5 }, tile)
+                        if mine and tokens[token] then Themed(f, { BackgroundColor3 = token }) end
                         if radius then Corner(f, radius) end
                         return f
                     end
-                    for j = 0, 2 do bit(0.06, 0.14 + j * 0.17, 0.17, 0.08, j == 0 and tokens.LensTint or tokens.Glyph, j == 0 and 0.4 or 0.7, 3) end
-                    bit(0.29, 0.1, 0.65, 0.8, painted.Cards and painted.Cards.Color or tokens.Deep, 0.5, 8)
-                    local bar = bit(0.34, 0.24, 0.4, 0.13, WHITE, 0, 4)
-                    New("UIGradient", { Color = accent }, bar)
-                    local knob = bit(0.8, 0.24, 0.1, 0.13, WHITE, 0, 4)
-                    New("UIGradient", { Color = accent }, knob)
-                    for j = 0, 1 do bit(0.34, 0.5 + j * 0.16, 0.34 - j * 0.1, 0.06, tokens.TextPrimary, 0.35, 2) end
+                    for j = 0, 2 do bit(0.06, 0.14 + j * 0.17, 0.17, 0.08, j == 0 and "LensTint" or "Glyph", j == 0 and 0.4 or 0.7, 3) end
+                    local plate = bit(0.29, 0.1, 0.65, 0.8, "Deep", 0.5, 8)
+                    if mine then
+                        Themed(plate, { BackgroundColor3 = function() return Looks.Painted.Cards and Looks.Painted.Cards.Color or Glass.Deep end })
+                    elseif painted.Cards then
+                        plate.BackgroundColor3 = painted.Cards.Color
+                    end
+                    for _, spot in ipairs({ { 0.34, 0.4 }, { 0.8, 0.1 } }) do
+                        local light = New("UIGradient", { Color = accent }, bit(spot[1], 0.24, spot[2], 0.13, nil, 0, 4))
+                        if mine then Themed(light, { Color = accentSequence }) end
+                    end
+                    for j = 0, 1 do bit(0.34, 0.5 + j * 0.16, 0.34 - j * 0.1, 0.06, "TextPrimary", 0.35, 2) end
                     local caption = words(frame, entry.name, 13, at.X.Offset + 2, at.Y.Offset + tileHeight + 6, tileWidth - 62, "TextPrimary", { Bold = true })
                     table.insert(shown, tile)
                     table.insert(shown, caption)
@@ -902,9 +1143,8 @@ do
                             remember()
                             playSound("Open")
                             local look = Looks.Copy(entry.look)
-                            wear(look, true)
-                            look.name = entry.name
-                            Library.Theme = entry.name
+                            look.name, look.mine = entry.name, true
+                            wear(look)
                         end)
                         table.insert(shown, link(frame, "Delete", 12, at.X.Offset + tileWidth - 62, at.Y.Offset + tileHeight + 2, 60, "TextMuted", function()
                             local _, index = Looks.Find(entry.name)
@@ -921,23 +1161,29 @@ do
                 local function row(y, name, placeholder, action, onClick)
                     local box2 = Themed(New("TextBox", {
                         Name = name, BackgroundTransparency = 1, ClearTextOnFocus = false, Text = "", PlaceholderText = placeholder, TextSize = 13,
-                        TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true, Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(inner - 96, 36), ZIndex = 8,
+                        TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true, Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(inner - 112, 36), ZIndex = 8,
                     }, tools), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = function() return Fonts.Medium end })
                     local button
-                    button = link(tools, action, 13, 14 + inner - 90, y, 90, accentText, function() onClick(box2, button) end, { Align = Enum.TextXAlignment.Right, Height = 36 })
+                    button = link(tools, action, 13, 14 + inner - 108, y, 108, accentText, function() onClick(box2, button) end, { Align = Enum.TextXAlignment.Right, Height = 36 })
                     Themed(New("Frame", { Position = UDim2.fromOffset(14, y + 37), Size = UDim2.new(1, -28, 0, 1), BackgroundTransparency = 0.85, BorderSizePixel = 0, Visible = y < 80, ZIndex = 5 }, tools), { BackgroundColor3 = "Rim" })
                     return box2, button
                 end
+                -- A button says what happened for a moment, then has its own words back.
+                local ownWords, answers = {}, {}
                 local function answer(button, text)
-                    local old = button.Text
-                    button.Text = text
-                    task.delay(1.6, function() if button.Parent then button.Text = old end end)
+                    ownWords[button] = ownWords[button] or button.Text
+                    local token = {}
+                    answers[button], button.Text = token, text
+                    task.delay(1.6, function() if answers[button] == token and button.Parent then button.Text = ownWords[button] end end)
                 end
                 row(10, "NewName", "Name this look", "Save", function(input, button)
                     local paint = Looks.Current.paint.Window
                     local name = Looks.CleanName(input.Text)
-                    if name == "" then name = paint and Looks.Describe(paint.stops) or "Look " .. (#Looks.Saved + 1) end
-                    if name == Looks.DEFAULT_NAME then name ..= " 2" end
+                    if name == "" then
+                        name = Looks.FreeName(paint and Looks.Describe(paint.stops) or "Look")
+                    elseif name == Looks.DEFAULT_NAME or rawget(Themes, name) then
+                        name = Looks.FreeName(name)
+                    end
                     local entry = Looks.Find(name)
                     if entry then
                         entry.look = Looks.Copy(Looks.Current)
@@ -952,8 +1198,7 @@ do
                     pageRender(true)
                     answer(button, "Saved")
                 end)
-                local codeBox
-                local _, copyButton = row(50, "MyCode", "Share this look with a code", "Copy my code", function(input, button)
+                row(50, "MyCode", "Share this look with a code", "Copy my code", function(input, button)
                     local code = Looks.Encode(Looks.Current)
                     local copy = typeof(setclipboard) == "function" and setclipboard or typeof(toclipboard) == "function" and toclipboard
                     if copy and pcall(copy, code) then
@@ -962,12 +1207,13 @@ do
                         input.Text = code -- no clipboard here: the code is there to select
                     end
                 end)
-                codeBox = row(90, "Paste", "Paste a friend's code here", "Use it", function(input, button)
+                row(90, "Paste", "Paste a friend's code here", "Use it", function(input, button)
                     local look = Looks.Decode(input.Text)
                     if not look then return answer(button, "Not a code") end
                     remember()
                     input.Text = ""
-                    wear(look, true)
+                    look.mine = true
+                    wear(look)
                     answer(button, "Done")
                 end)
 
@@ -995,6 +1241,7 @@ do
                 end
                 if not PAGES[index] then index = 1 end
                 if part and Looks.PartNamed[part] then lastPart = part end
+                if index == 1 then W:ClosePopup() end
                 if leavePage then leavePage() end
                 leavePage, pageRender = nil, nil
                 if pageFrame then pageFrame:Destroy() end
@@ -1011,7 +1258,7 @@ do
                 leavePage = build[index](pageFrame, height)
                 for i, tab in ipairs(tabLabels) do
                     local on = i == index
-                    if tab.Icon then Themed(tab.Icon, { ImageColor3 = on and "Accent" or "Glyph" }) end
+                    if tab.Icon then Themed(tab.Icon, { [tab.Icon:IsA("TextLabel") and "TextColor3" or "ImageColor3"] = on and "Accent" or "Glyph" }) end
                     if tab.Label then Themed(tab.Label, { TextColor3 = on and "TextPrimary" or "TextMuted" }) end
                 end
                 tabLens:SetTarget(CUSTOMIZE_PAD + (index - 1) * tabLens.length)
@@ -1059,7 +1306,12 @@ do
                         Name = page.Name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
                         Position = UDim2.fromOffset(CUSTOMIZE_PAD + (i - 1) * each, y), Size = UDim2.fromOffset(each, high), ZIndex = 8,
                     }, Head)
-                    local tab = { Icon = icon(button, page.Icon, 19, 9, "Glyph") }
+                    -- The Fonts page shows the font itself.
+                    local tab = { Icon = page.Icon and icon(button, page.Icon, 19, 9, "Glyph") }
+                    if not page.Icon then
+                        tab.Icon = words(button, "Aa", 16, 0, 0, 40, "Glyph", { Align = Enum.TextXAlignment.Center, Bold = true, Height = 20, Z = 9 })
+                        tab.Icon.AnchorPoint = Vector2.new(0.5, 0.5)
+                    end
                     if tab.Icon then tab.Icon.Position = UDim2.new(0.5, 0, side and 0.5 or 0, side and 0 or 17) end
                     if not (side and tab.Icon) then
                         tab.Label = words(button, page.Name, 12, 0, 0, each, "TextMuted", { Align = Enum.TextXAlignment.Center, Bold = true, Z = 9 })
@@ -1078,12 +1330,12 @@ do
 
                 link(Foot, "Undo", 13, CUSTOMIZE_PAD + 4, 8, 44, "TextPrimary", function()
                     local before = table.remove(undo)
-                    if before then wear(before, before.mine) end
+                    if before then wear(before) end
                 end, { Height = 36 })
-                link(Foot, "Surprise me", 13, CUSTOMIZE_PAD + 60, 8, 90, "TextPrimary", function()
+                link(Foot, "Surprise me", 13, CUSTOMIZE_PAD + 60, 8, 104, "TextPrimary", function()
                     remember()
                     local look = Looks.Copy(Looks.Current)
-                    look.name = nil
+                    look.name, look.mine = nil, true
                     local hue, turn = math.random(), (math.random() < 0.5 and -1 or 1) * (0.06 + math.random() * 0.14)
                     local bright = math.random() < 0.2
                     local sat, value = bright and 0.12 + math.random() * 0.2 or 0.55 + math.random() * 0.4, bright and 0.97 or 0.4 + math.random() * 0.6
@@ -1097,7 +1349,7 @@ do
                             { color = Color3.fromHSV((spark + 0.07) % 1, bright and 0.75 or 0.5, bright and 0.92 or 1), position = 1 },
                         } },
                     }
-                    wear(look, true)
+                    wear(look)
                 end, { Height = 36 })
                 local done = Themed(New("TextButton", {
                     Name = "Done", Text = "Done", TextSize = 14, AutoButtonColor = false, BorderSizePixel = 0, BackgroundColor3 = WHITE,
@@ -1117,8 +1369,7 @@ do
             -- Where the window and the editor go
             -------------------------------------------------------------------------------------------
             function place(instant)
-                local screen = viewportSize()
-                local top = GuiService:GetGuiInset().Y
+                local screen, top = screenArea(), screenTop()
                 local wide, tall = Holder.Size.X.Offset, Holder.Size.Y.Offset
                 local paneHeight = math.clamp(tall, 560, 640)
                 local fit = math.min(1, screen.X * 0.96 / (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH), screen.Y * L.ViewportFill / math.max(tall, paneHeight)) * Library.DPIScale
@@ -1169,6 +1420,7 @@ do
                     if ringTarget then task.defer(function() if not closed then moveRing(ringTarget) end end) end
                 end,
                 Show = show,
+                Refresh = function() if pageRender then pageRender(true) end end,
                 Corner = function(radius)
                     material.Corner.CornerRadius, sheenCorner.CornerRadius = UDim.new(0, radius), UDim.new(0, radius)
                     material.Specular.Size = UDim2.new(1, -radius * 4, 0, 1)
@@ -1177,8 +1429,12 @@ do
                 Close = function(instant)
                     if closed then return end
                     closed = true
-                    W.Customizing = nil
-                    if step then step:Disconnect() end
+                    W.Customizing, pageRender = nil, nil
+                    if step then -- closed in the middle of a drag
+                        step:Disconnect()
+                        step = nil
+                        repaint()
+                    end
                     if leavePage then leavePage() end
                     for _, connection in ipairs(connections) do connection:Disconnect() end
                     if saveToken then
@@ -1188,12 +1444,19 @@ do
                     Cover:Destroy()
                     Ring:Destroy()
                     local scale = W:FitScale()
+                    local back = W:KeepOnScreen(home, scale) -- the phone may have been turned since
                     if instant then
-                        Holder.Position, Scale.Scale = home.Position, scale
+                        W.CustomizeHome = nil
+                        Tween(Holder, TweenInfo.new(0), { Position = back })
+                        Tween(Scale, TweenInfo.new(0), { Scale = scale })
+                        Holder.Position, Scale.Scale = back, scale
                         Pane:Destroy()
                         return
                     end
-                    Tween(Holder, Motion.Settle, { Position = home.Position })
+                    task.delay(Motion.Settle.Time, function()
+                        if not W.Customizing then W.CustomizeHome = nil end
+                    end)
+                    Tween(Holder, Motion.Settle, { Position = back })
                     Tween(Scale, Motion.Settle, { Scale = scale })
                     Tween(PaneScale, Motion.Outro, { Scale = PaneScale.Scale * 0.9 })
                     Tween(Pane, Motion.Outro, { Position = Pane.Position + (box.kind == "tall" and UDim2.fromOffset(0, box.height + 40) or UDim2.fromOffset(box.width + 60, 0)) })

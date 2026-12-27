@@ -172,7 +172,8 @@ function Container:AddDropdown(idx, info)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 ClearTextOnFocus = false,
                 ZIndex = 3,
-            }, well), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted" })
+            }, well), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
+            sized(search)
         end
 
         local scroller = New("ScrollingFrame", {
@@ -519,6 +520,7 @@ function Container:AddDropdown(idx, info)
                 fieldWidth = width
                 return refreshDisplay
             end)
+            Shape.Bind(display, function() if fieldWidth > 0 then refreshDisplay() end end)
         else
             refreshDisplay()
         end

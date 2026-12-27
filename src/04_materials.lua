@@ -450,6 +450,64 @@ local function LiquidMover(track, body, config, flare)
     return mover
 end
 
+-- Roblox doesn't cut off a turned object at the edge of a scrolling frame: an arrow scrolled out of the sidebar
+-- would go on being drawn over the title and out in the open. `Turned` hides such a piece while any of it is past
+-- the edge. It looks when the list scrolls or changes size, and once after the piece is made.
+local Turned = { New = {}, Lists = {} } -- Lists: scrolling frame -> its pieces
+
+function Turned.Clip(scroller)
+    local pieces = Turned.Lists[scroller]
+    local top = scroller.AbsolutePosition.Y
+    local bottom = top + scroller.AbsoluteWindowSize.Y
+    for i = #pieces, 1, -1 do
+        local piece = pieces[i]
+        if not piece.Parent then
+            table.remove(pieces, i)
+        else
+            local size = piece.AbsoluteSize
+            local middle, reach = piece.AbsolutePosition.Y + size.Y / 2, math.max(size.X, size.Y) / 2
+            local inside = middle - reach >= top - 0.5 and middle + reach <= bottom + 0.5
+            if piece.Visible ~= inside then piece.Visible = inside end
+        end
+    end
+end
+
+function Turned.Sort()
+    Turned.Due = false
+    local touched, waiting = {}, {}
+    for _, piece in ipairs(Turned.New) do
+        local scroller = piece:FindFirstAncestorWhichIsA("ScrollingFrame")
+        if scroller then
+            local pieces = Turned.Lists[scroller]
+            if not pieces then
+                pieces = {}
+                Turned.Lists[scroller] = pieces
+                local function look()
+                    if #Turned.New > 0 then Turned.Sort() end
+                    if Turned.Lists[scroller] then Turned.Clip(scroller) end
+                end
+                for _, property in ipairs({ "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" }) do
+                    scroller:GetPropertyChangedSignal(property):Connect(look)
+                end
+                scroller.Destroying:Connect(function() Turned.Lists[scroller] = nil end)
+            end
+            table.insert(pieces, piece)
+            touched[scroller] = true
+        elseif piece.Parent and not piece:FindFirstAncestorWhichIsA("ScreenGui") then
+            table.insert(waiting, piece) -- not in the window yet
+        end
+    end
+    Turned.New = waiting
+    for scroller in pairs(touched) do Turned.Clip(scroller) end
+end
+
+function Turned.Add(piece)
+    table.insert(Turned.New, piece)
+    if Turned.Due then return end
+    Turned.Due = true
+    task.delay(0, Turned.Sort)
+end
+
 -- Right-pointing chevron drawn from two hairlines; rotate the returned frame to 90 to point down.
 local function Chevron(parent, zIndex)
     local holder = New("Frame", {
@@ -469,11 +527,12 @@ local function Chevron(parent, zIndex)
             BorderSizePixel = 0,
             ZIndex = zIndex,
         }, holder)
+        Turned.Add(lines[i])
     end
     return holder, lines
 end
 
--- Check mark drawn from a short and a long stroke; `reveal(visible)` draws or erases it.
+-- Check mark drawn from a short and a long stroke, which turn about their middles and meet at the bottom; `reveal(visible)` draws or erases it.
 local function CheckGlyph(parent, zIndex)
     local holder = New("Frame", {
         Name = "Check",
@@ -484,16 +543,16 @@ local function CheckGlyph(parent, zIndex)
         ZIndex = zIndex,
     }, parent)
     local short = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.fromOffset(1.5, 6.5),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromOffset(2.9, 7.3),
         Size = UDim2.fromOffset(0, 2),
         Rotation = 45,
         BorderSizePixel = 0,
         ZIndex = zIndex,
     }, holder), { BackgroundColor3 = onAccent })
     local long = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.fromOffset(4.2, 9.2),
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromOffset(7.0, 5.9),
         Size = UDim2.fromOffset(0, 2),
         Rotation = -50,
         BorderSizePixel = 0,
@@ -501,6 +560,8 @@ local function CheckGlyph(parent, zIndex)
     }, holder), { BackgroundColor3 = onAccent })
     Corner(short, 1)
     Corner(long, 1)
+    Turned.Add(short)
+    Turned.Add(long)
     local token = 0
     local function reveal(visible, instant)
         token += 1

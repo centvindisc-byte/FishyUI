@@ -659,7 +659,6 @@ BuildTabs = function(W)
             layout(true)
             if previous then paintTab(previous) end
             paintTab(Tab)
-            if W.WakeAmbient then W.WakeAmbient() end
         end
 
         Button.MouseEnter:Connect(function()

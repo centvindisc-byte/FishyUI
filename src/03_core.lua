@@ -116,7 +116,7 @@ local Library = {
     Themes = Themes,
     ThemeOrder = ThemeOrder,
     Theme = Looks.DEFAULT_NAME,
-    Language = "en",
+    Language = "en", -- the interface is in English; scripts may still read this
     FontFamily = "Gotham",
     AccentGradient = nil, -- the ColorSequence a script last gave SetAccentGradient
     Registry = {}, -- instance -> { property = token name | function }
@@ -201,7 +201,21 @@ function Shape.Border(parent, transparency)
     }, parent), borderWidth)
 end
 
+-- Text grows and shrinks with the look too. `Sized` holds the size each label was designed at.
+local Sized = {}
+local function textScale() return Shape.Get("TextSize", 100) / 100 end
+local function sized(inst)
+    local size = inst.TextSize
+    Sized[inst] = size
+    if textScale() ~= 1 then inst.TextSize = size * textScale() end
+    return inst
+end
+
 function Shape.Apply()
+    local scale = textScale()
+    for inst, size in pairs(Sized) do
+        if inst.Parent == nil then Sized[inst] = nil else inst.TextSize = size * scale end
+    end
     for inst, apply in pairs(Shape.Bound) do
         if inst.Parent == nil then Shape.Bound[inst] = nil else apply(inst) end
     end
@@ -220,6 +234,11 @@ end
 -- and costs the same whether or not the value is new, and most of what a palette edit or a theme morph
 -- frame would write is unchanged (fonts, the tokens two themes share), so repaints check here first.
 local ThemeWritten = {}
+
+-- What belongs to one tab. While the tab is closed a repaint only marks it stale, and it catches up in one go
+-- when it opens. Whatever is bound while `themeScope` is set belongs to that scope.
+local themeScope = nil -- { hidden = bool, stale = bool }
+local ThemeScopeOf = {} -- instance -> scope
 
 -- Destroyed instances are only pruned when the registry is walked, and some UI is rebuilt constantly
 -- (notifications, dropdown rows, popups), so without a periodic sweep the registry grows for the whole
@@ -240,12 +259,10 @@ local function pruneRegistry()
     for inst in pairs(Shape.Bound) do
         if inst.Parent == nil then Shape.Bound[inst] = nil end
     end
+    for inst in pairs(Sized) do
+        if inst.Parent == nil then Sized[inst] = nil end
+    end
 end
-
--- What belongs to one tab. While the tab is closed a repaint only marks it stale, and it catches up in one go
--- when it opens. Whatever is bound while `themeScope` is set belongs to that scope.
-local themeScope = nil -- { hidden = bool, stale = bool }
-local ThemeScopeOf = {} -- instance -> scope
 
 -- Binds instance properties to the live palette. Each property maps to a token name, or to a function
 -- for values that also depend on state (the active tab's label, a toggle that is on, ...).
@@ -409,7 +426,8 @@ local FONT_BOUND = {
     Mono = { FontFace = function() return Fonts.Mono end },
 }
 
-local function Text(parent, props)
+-- `fixed` keeps a label at its own size whatever the look says, for places with no room to give.
+local function Text(parent, props, fixed)
     local label = Instance.new("TextLabel")
     for k, v in pairs(TEXT_DEFAULTS) do
         if props[k] == nil then label[k] = v end
@@ -419,12 +437,16 @@ local function Text(parent, props)
     end
     local font = props.FontFace
     Themed(label, FONT_BOUND[if font == FONT_MONO then "Mono" elseif font == FONT_MEDIUM then "Medium" else "Bold"])
+    if not fixed then sized(label) end
     label.Parent = parent
     return label
 end
 
+-- How wide a text comes out at a design size. The engine only measures its older fonts at once, so this
+-- measures Gotham and leaves the room the look's own font, weight and size may need on top.
 local function textWidth(text, size, font)
-    return TextService:GetTextSize(text, size, font, Vector2.new(4000, 200)).X
+    local width = TextService:GetTextSize(text, size, font, Vector2.new(4000, 200)).X
+    return math.ceil(width * textScale() * Fonts.Room)
 end
 
 local function merge(defaults, overrides)
@@ -440,6 +462,22 @@ local function without(list, excluded)
         if item ~= excluded then table.insert(out, item) end
     end
     return out
+end
+
+-- The part of the screen the menu may use: all of it, less a phone's notch and home bar.
+local function screenArea()
+    local gui = Library.ScreenGui
+    local size = gui and gui.Parent and gui.AbsoluteSize
+    if size and size.X > 0 then return size end
+    local cam = Workspace.CurrentCamera
+    return cam and cam.ViewportSize or Vector2.new(1280, 720)
+end
+
+-- Where that part starts below Roblox's own top bar, measured inside the gui.
+local function screenTop()
+    local gui = Library.ScreenGui
+    if gui and gui.Parent then return math.max(0, -gui.AbsolutePosition.Y) end
+    return GuiService:GetGuiInset().Y
 end
 
 local function viewportSize()

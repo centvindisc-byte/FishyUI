@@ -583,6 +583,7 @@ local function buildDivider(parent, order)
         BorderSizePixel = 0,
     }, row), { BackgroundColor3 = "Accent" })
     Corner(diamond, 1)
+    Turned.Add(diamond)
 end
 
 function Container:AddDivider()

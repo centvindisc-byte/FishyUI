@@ -32,4 +32,4 @@ local FONT_MONO = Font.fromEnum(Enum.Font.RobotoMono)
 
 -- The live font roles. Every label built through Text() binds to its role, so picking a font in setup
 -- re-applies across the whole interface, including UI that already exists.
-local Fonts = { Bold = FONT_BOLD, Medium = FONT_MEDIUM, Mono = FONT_MONO }
+local Fonts = { Bold = FONT_BOLD, Medium = FONT_MEDIUM, Mono = FONT_MONO, Room = 1 }

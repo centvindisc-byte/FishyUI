@@ -11,14 +11,20 @@ BuildBubble = function(W)
     local bubbleText = info.BubbleText or ((info.Title ~= "" and info.Title) or "Menu")
     local signalWidth = L.SignalBarWidth * 3 + L.SignalBarGap * 2
     local labelX = 16 + signalWidth + 10
-    local dividerX = labelX + textWidth(bubbleText, 14, Enum.Font.GothamBold) + 12
-    local pingX = dividerX + 13
-    local regionX = pingX + textWidth("999 ms", 12, Enum.Font.GothamMedium) + 8
-    local collapsedWidth = regionX + textWidth("WW", 12, Enum.Font.GothamMedium) + 16
-    local extraDividerX = collapsedWidth - 4
-    local fpsX = extraDividerX + 13
-    local sessionX = fpsX + textWidth("240 fps", 12, Enum.Font.GothamMedium) + 10
-    local expandedWidth = sessionX + textWidth("00:00:00", 12, Enum.Font.RobotoMono) + 18
+    local dividerX, pingX, regionX, collapsedWidth, extraDividerX, fpsX, sessionX, expandedWidth
+    -- The pill's text keeps its size, so only how wide the font runs matters here.
+    local function measurePill()
+        local function room(text, size, font) return math.ceil(textWidth(text, size, font) / textScale()) end
+        dividerX = labelX + room(bubbleText, 14, Enum.Font.GothamBold) + 12
+        pingX = dividerX + 13
+        regionX = pingX + room("999 ms", 12, Enum.Font.GothamMedium) + 8
+        collapsedWidth = regionX + room("WW", 12, Enum.Font.GothamMedium) + 16
+        extraDividerX = collapsedWidth - 4
+        fpsX = extraDividerX + 13
+        sessionX = fpsX + room("240 fps", 12, Enum.Font.GothamMedium) + 10
+        expandedWidth = sessionX + room("00:00:00", 12, Enum.Font.RobotoMono) + 18
+    end
+    measurePill()
     local bubbleRadius = L.BubbleHeight / 2
 
     local BubbleHolder = New("Frame", {
@@ -81,7 +87,7 @@ BuildBubble = function(W)
             Position = UDim2.fromOffset(x, 0),
             Size = UDim2.new(0, width, 1, 0),
             ZIndex = 60,
-        }), { TextColor3 = token })
+        }, true), { TextColor3 = token })
     end
 
     local Label = Themed(Text(Body, {
@@ -92,13 +98,24 @@ BuildBubble = function(W)
         Position = UDim2.fromOffset(labelX, 0),
         Size = UDim2.new(0, dividerX - labelX - 6, 1, 0),
         ZIndex = 60,
-    }), { TextColor3 = "TextPrimary" })
+    }, true), { TextColor3 = "TextPrimary" })
     local Divider = divider(dividerX)
     local PingLabel = stat("Ping", "-- ms", pingX, regionX - pingX, FONT_MEDIUM, "TextPrimary")
     local RegionLabel = stat("Region", "--", regionX, collapsedWidth - regionX, FONT_MEDIUM, "TextSecondary")
     local ExtraDivider = divider(extraDividerX)
     local FpsLabel = stat("Fps", "0 fps", fpsX, sessionX - fpsX, FONT_MEDIUM, "TextSecondary")
     local SessionLabel = stat("Session", "00:00:00", sessionX, expandedWidth - sessionX, FONT_MONO, "TextPrimary")
+    Shape.Bind(Label, function()
+        local before = expandedWidth
+        measurePill()
+        if expandedWidth == before then return end
+        Label.Size = UDim2.new(0, dividerX - labelX - 6, 1, 0)
+        Divider.Position, ExtraDivider.Position = UDim2.new(0, dividerX, 0.5, 0), UDim2.new(0, extraDividerX, 0.5, 0)
+        for _, spot in ipairs({ { PingLabel, pingX, regionX }, { RegionLabel, regionX, collapsedWidth }, { FpsLabel, fpsX, sessionX }, { SessionLabel, sessionX, expandedWidth } }) do
+            spot[1].Position, spot[1].Size = UDim2.fromOffset(spot[2], 0), UDim2.new(0, spot[3] - spot[2], 1, 0)
+        end
+        BubbleHolder.Size = UDim2.fromOffset(collapsedWidth, L.BubbleHeight)
+    end)
 
     local Hitbox = New("TextButton", {
         Name = "Hitbox",
@@ -244,10 +261,6 @@ BuildBubble = function(W)
         Tween(ExtraAlpha, on and Motion.FadeIn or Motion.FadeOut, { Value = on and 1 or 0 })
     end
 
-    local function notifyVisibility(visible)
-        if visible then W.WakeAmbient() end
-    end
-
     function Window:_setVisible(visible)
         morphToken += 1
         local token = morphToken
@@ -262,7 +275,6 @@ BuildBubble = function(W)
                 Scale.Scale = W:FitScale()
             end
             Holder.Visible = visible
-            notifyVisibility(visible)
             return
         end
 
@@ -282,7 +294,6 @@ BuildBubble = function(W)
             end
             refresh()
             Holder.Visible = false
-            notifyVisibility(false)
             BubbleHolder.Visible = true
             shape(clampCenter(bubbleCenter, expandedWidth), Vector2.new(expandedWidth, L.BubbleHeight), bubbleRadius, Motion.Collapse)
             task.delay(Motion.Collapse.Time * 0.55, function()
@@ -310,7 +321,6 @@ BuildBubble = function(W)
                 Scale.Scale = target * 0.985
                 Holder.Visible = true
                 Tween(Scale, Motion.Hover, { Scale = target })
-                notifyVisibility(true)
             end)
         end
     end
