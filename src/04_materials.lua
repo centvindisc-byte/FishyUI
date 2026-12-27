@@ -134,6 +134,77 @@ local function PopupMaterial(frame, radius, edgeZ)
     return pane
 end
 
+-- Solid glass, for what floats over the game on its own (the pill, the keybind list, notifications): the
+-- window's colors with the light a see-through pane would have let in. `t` runs from its top to its bottom.
+local function glassAt(t)
+    local tint, dark = Glass.LensTint, 1 - paleness()
+    local haze = Color3.new(tint.R * 0.54, tint.G * 0.56, tint.B * 0.76)
+    local top, mid = Glass.PaneTop:Lerp(haze, 0.42 * dark), Glass.PaneMid:Lerp(haze, 0.3 * dark)
+    local low = Glass.PaneBottom:Lerp(haze, 0.2 * dark):Lerp(Glass.AccentDeep, 0.08)
+    if t < 0.5 then return top:Lerp(mid, t * 2) end
+    return mid:Lerp(low, t * 2 - 1)
+end
+local function solidGlass()
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0, glassAt(0)),
+        ColorSequenceKeypoint.new(0.5, glassAt(0.5)),
+        ColorSequenceKeypoint.new(1, glassAt(1)),
+    })
+end
+local SOLID_RIM = 0.38
+
+-- Joins: the hollow curves where a piece of solid glass meets the edge of the screen it is stuck to. Each is
+-- a square window onto a ring: the ring's hole is the curve, the ring itself is the glass.
+local SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT = 1, 2, 3, 4
+local function EdgeJoin(parent, zIndex)
+    local join = { t = -1 }
+    join.Clip = New("Frame", { Name = "Join", BackgroundTransparency = 1, ClipsDescendants = true, Visible = false, ZIndex = zIndex }, parent)
+    join.Ring = New("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5) }, join.Clip)
+    local function ring(z, inside)
+        local circle = New("Frame", {
+            BackgroundTransparency = 1, Position = UDim2.fromOffset(inside, inside), Size = UDim2.new(1, -inside * 2, 1, -inside * 2), ZIndex = z,
+        }, join.Ring)
+        New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, circle)
+        return New("UIStroke", { Thickness = 1 }, circle)
+    end
+    join.GlassStroke, join.RimStroke = ring(1, 0), ring(2, 1)
+    join.RimStroke.Transparency = SOLID_RIM
+    Themed(join.RimStroke, { Color = "Rim" })
+    Themed(join.GlassStroke, { Color = function() return glassAt(math.max(0, join.t)) end })
+
+    -- Puts it at one end of a body that spans x0, y0 to x1, y1 in `parent`: `last` picks the end further
+    -- along the edge, clockwise. `n` is its size, `height` that of `parent`.
+    function join.Place(put, side, last, n, x0, y0, x1, y1, height)
+        put(join.Clip, "Visible", n >= 1)
+        if n < 1 then return end
+        -- It laps a little over the body, so the light along the body's side doesn't show through the glass.
+        local lap = 3
+        local before = if side <= SIDE_RIGHT then not last else last -- lies left of, or above, the body
+        local cx, cy, mx, my
+        if side % 2 == 1 then
+            cx, cy = before and x0 - n or x1 - lap, side == SIDE_TOP and y0 or y1 - n
+            mx, my = before and 0 or n + lap, side == SIDE_TOP and n or 0
+            put(join.Clip, "Size", UDim2.fromOffset(n + lap, n))
+        else
+            cx, cy = side == SIDE_LEFT and x0 or x1 - n, before and y0 - n or y1 - lap
+            mx, my = side == SIDE_LEFT and n or 0, before and 0 or n + lap
+            put(join.Clip, "Size", UDim2.fromOffset(n, n + lap))
+        end
+        put(join.Clip, "Position", UDim2.fromOffset(cx, cy))
+        -- The ring's middle sits in the corner of the square that is away from both the body and the edge.
+        put(join.Ring, "Position", UDim2.fromOffset(mx, my))
+        put(join.Ring, "Size", UDim2.fromOffset(n * 2, n * 2))
+        put(join.GlassStroke, "Thickness", math.ceil(n * 0.45) + lap + 2)
+        -- Painted with the color the body has beside it.
+        local t = math.floor(math.clamp((cy + n / 2) / math.max(1, height), 0, 1) * 20 + 0.5) / 20
+        if t ~= join.t then
+            join.t = t
+            join.GlassStroke.Color = glassAt(t)
+        end
+    end
+    return join
+end
+
 -- Groupbox card: a lighter layer of glass sitting on the pane. Floored a little so a card always reads
 -- as a distinct surface rather than dissolving into a transparent pane.
 local function CardMaterial(frame, radius)

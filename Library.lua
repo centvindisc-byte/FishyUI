@@ -766,6 +766,65 @@ local pane = PaneMaterial(frame, radius, edgeZ)
 Themed(frame, { BackgroundTransparency = function() return math.min(Glass.PaneTransparency, 0.04) end })
 return pane
 end
+local function glassAt(t)
+local tint, dark = Glass.LensTint, 1 - paleness()
+local haze = Color3.new(tint.R * 0.54, tint.G * 0.56, tint.B * 0.76)
+local top, mid = Glass.PaneTop:Lerp(haze, 0.42 * dark), Glass.PaneMid:Lerp(haze, 0.3 * dark)
+local low = Glass.PaneBottom:Lerp(haze, 0.2 * dark):Lerp(Glass.AccentDeep, 0.08)
+if t < 0.5 then return top:Lerp(mid, t * 2) end
+return mid:Lerp(low, t * 2 - 1)
+end
+local function solidGlass()
+return ColorSequence.new({
+ColorSequenceKeypoint.new(0, glassAt(0)),
+ColorSequenceKeypoint.new(0.5, glassAt(0.5)),
+ColorSequenceKeypoint.new(1, glassAt(1)),
+})
+end
+local SOLID_RIM = 0.38
+local SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT = 1, 2, 3, 4
+local function EdgeJoin(parent, zIndex)
+local join = { t = -1 }
+join.Clip = New("Frame", { Name = "Join", BackgroundTransparency = 1, ClipsDescendants = true, Visible = false, ZIndex = zIndex }, parent)
+join.Ring = New("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5) }, join.Clip)
+local function ring(z, inside)
+local circle = New("Frame", {
+BackgroundTransparency = 1, Position = UDim2.fromOffset(inside, inside), Size = UDim2.new(1, -inside * 2, 1, -inside * 2), ZIndex = z,
+}, join.Ring)
+New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, circle)
+return New("UIStroke", { Thickness = 1 }, circle)
+end
+join.GlassStroke, join.RimStroke = ring(1, 0), ring(2, 1)
+join.RimStroke.Transparency = SOLID_RIM
+Themed(join.RimStroke, { Color = "Rim" })
+Themed(join.GlassStroke, { Color = function() return glassAt(math.max(0, join.t)) end })
+function join.Place(put, side, last, n, x0, y0, x1, y1, height)
+put(join.Clip, "Visible", n >= 1)
+if n < 1 then return end
+local lap = 3
+local before = if side <= SIDE_RIGHT then not last else last -- lies left of, or above, the body
+local cx, cy, mx, my
+if side % 2 == 1 then
+cx, cy = before and x0 - n or x1 - lap, side == SIDE_TOP and y0 or y1 - n
+mx, my = before and 0 or n + lap, side == SIDE_TOP and n or 0
+put(join.Clip, "Size", UDim2.fromOffset(n + lap, n))
+else
+cx, cy = side == SIDE_LEFT and x0 or x1 - n, before and y0 - n or y1 - lap
+mx, my = side == SIDE_LEFT and n or 0, before and 0 or n + lap
+put(join.Clip, "Size", UDim2.fromOffset(n, n + lap))
+end
+put(join.Clip, "Position", UDim2.fromOffset(cx, cy))
+put(join.Ring, "Position", UDim2.fromOffset(mx, my))
+put(join.Ring, "Size", UDim2.fromOffset(n * 2, n * 2))
+put(join.GlassStroke, "Thickness", math.ceil(n * 0.45) + lap + 2)
+local t = math.floor(math.clamp((cy + n / 2) / math.max(1, height), 0, 1) * 20 + 0.5) / 20
+if t ~= join.t then
+join.t = t
+join.GlassStroke.Color = glassAt(t)
+end
+end
+return join
+end
 local function CardMaterial(frame, radius)
 frame.BorderSizePixel = 0
 Themed(frame, {
@@ -1649,22 +1708,24 @@ out[#out + 1] = values[d] and bytes or bytes:sub(1, values[c] and 2 or 1)
 end
 return table.concat(out)
 end
-local function sheet()
-if sheetImage == nil then
-sheetImage = false
+local function carriedPicture(file, data)
+local image = false
 if typeof(getcustomasset) == "function" and typeof(writefile) == "function" and typeof(isfile) == "function" then
 pcall(function()
-if not isfile(SHEET_FILE) then
+if not isfile(file) then
 if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder(THEME_FILE_FOLDER) then
 makefolder(THEME_FILE_FOLDER)
 end
-writefile(SHEET_FILE, decodeBase64(SHEET_PNG))
+writefile(file, decodeBase64(data))
 end
-local id = getcustomasset(SHEET_FILE)
-if typeof(id) == "string" and id ~= "" then sheetImage = id end
+local id = getcustomasset(file)
+if typeof(id) == "string" and id ~= "" then image = id end
 end)
 end
+return image
 end
+local function sheet()
+if sheetImage == nil then sheetImage = carriedPicture(SHEET_FILE, SHEET_PNG) end
 return sheetImage
 end
 local function sheetIcon(given, title)
@@ -1789,6 +1850,57 @@ Position = UDim2.new(0.5, math.cos(angle) * (15 + i % 3 * 7), 0.5, math.sin(angl
 BackgroundTransparency = 1,
 })
 task.delay(Motion.Intro.Time, function() bit:Destroy() end)
+end
+end
+
+-- ===== 09_symbols.lua =====
+local SYMBOL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAhwAAAAwAgMAAAAnYUuLAAAADFBMVEX////////////////1pQ5zAAAABHRSTlMAWqr/q1J2EgAABAdJREFUeNrtmL9v5EQUxz/jdeLdbBEj5aQcnNgt0kCzIFFn5yT+AIrLSVClSIFEs/8AWZOKjqW/Is1Jp70mxdFdtEOkQ6IzQqIhxUqAbpFSuNgQZ+P4UYyd/ZF0NneRyJM8Hn+tsb+e+b437xnu7M4K2b1HeW/ps+vYG7NlkZ7tqUGqFzHc//j1jXHWGYiktlcXGS5iK3Je0gudfr/f7/eDBbh7ac+ePP1CQgv9/dXlAqYGVzOz3FvuFfpwERGR8QIskt2OoWVvilbpAubJRT6yNW7EBWaDpu1UF/Dzj+wMbX8Lv9YsZOTjYB5bnyw9WLEjfPxCWtm1p8P8uq4BKtGqAbAzMNBAJYJVM491Q9TAirc9biVFeBzO0YFWAFAPvSFAJQZoGcAL7TGLpUArLGVdFq1nANaiZA2gOgI4bgJEkMxjTgoc+wAcP3k9KsSjHrx43xleAZsGoBmkLoA7BIj9PFL4FqsYYh9UDMRrAJx2Js1CPNyHn77z0M+B2pld7aPuK4CmcbQKpDrLo2lwfaQK1RMgLSeUHS7r7Zrq5frIVvvSC7sAbauUBFgNwImANjgBJFA3kC1W0SgGE7N/Jp0reXQAnAs4CIA2ycZ6hJkd04Y0AJMHdVMOj/lrKw8Vw9D646S23UFlSzK7naicgiohnjrAmtJWavpKHtUhJE1AkL1dgwF8A+ICAkpfm4YPdu5/WYzHh8u9ZwDOC9g4xrpt5gca9s/sJ/sGJKO73LOYnj6pWDydW5daLg+awXU/0ABLNzyjXZI+fpp0HgGkRzqTB20D8soKYLtm52ET4JupLgUSf/qkiCgpxiMREwHQ6WXyoMvFAUdWjrt7GkC1AX7Uc8N9QNnX//7k9bOS9pf6OIseTpzvNJt440bIS/DGAI0QNu0+8xIqY7KmqLlAH3gMcFbL5KFisI6rcI9HPhrcE4ATP/dTNEiVLKiWwENt5SJMjzJ5VCOwjhvpo85k30nAPd0CHB8ibQAngdQBNqJy4roSEdG7du/OkjCDF1IZQ8OQpx42b4ugYagYKpHNPxgE5fCYyT/qYeaJGi9EJVAfgm09yyOcxWjEeFnyXO95w2L6mNo/2TbT3mPSQRTE6wAbQzh/DMDzWYyR17+XrAPwyc5362XmhTMXX8/lgNONZYqpgcj3Nnlux8Xywrad7+QGHodANwDncqGmmGIrck43KCM/valu6NqaJpmvG9i5f62WwLUxpWh+6vLHcwB+m0UPrAucAiPv6Q9Pf7Hw5+/uwQKWwKhZRjy9yaa+MVtDMkiv1ZoAqoQAom6Gt3LfgPf+5K8HWc74c1ZtzWAA2vAGbPqPQem3+N/hzv7X1hUZ34IGEUluQePckmW543FLeQQQ8/ab22L/AjOGnGRmZ3AhAAAAAElFTkSuQmCC"
+local SYMBOL_FILE = THEME_FILE_FOLDER .. "/symbols1.png"
+local SYMBOLS = { "keyboard", "check", "triangle-alert", "circle-x", "bell", "info", "search", "grip" }
+local TIMER_CELLS, TIMER_CELL = 27, 10
+local symbolImage
+local function symbols()
+if symbolImage == nil then symbolImage = carriedPicture(SYMBOL_FILE, SYMBOL_PNG) end
+return symbolImage
+end
+local function Symbol(parent, name, title, size, zIndex)
+local image, spot
+local place = table.find(SYMBOLS, name)
+if place then
+image, spot = symbols(), Vector2.new((place - 1) * ICON_CELL, 0)
+else
+spot = sheetIcon(name, title or "")
+image = spot and sheet()
+end
+if not image then return nil end
+return New("ImageLabel", {
+Name = "Icon", BackgroundTransparency = 1, Image = image, ImageRectOffset = spot, ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL),
+ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), ZIndex = zIndex,
+}, parent)
+end
+local function PixelTimer(parent, color, zIndex)
+local image = symbols()
+local holder = New("Frame", { Name = "Fuse", BackgroundTransparency = 1, Size = UDim2.fromOffset(TIMER_CELLS * TIMER_CELL, 4), ZIndex = zIndex }, parent)
+local function strip(tint, transparency)
+return New(image and "ImageLabel" or "Frame", {
+BorderSizePixel = 0,
+BackgroundColor3 = tint,
+BackgroundTransparency = image and 1 or transparency,
+Size = UDim2.fromScale(1, 1),
+ZIndex = zIndex,
+}, holder)
+end
+local empty, lit = strip(Glass.TextMuted, 0.78), strip(color, 0)
+if image then
+for _, label in ipairs({ empty, lit }) do
+label.Image, label.ImageRectOffset = image, Vector2.new(0, ICON_CELL)
+label.ImageRectSize = Vector2.new(TIMER_CELLS * TIMER_CELL * 2, 8)
+end
+empty.ImageColor3, empty.ImageTransparency, lit.ImageColor3 = Glass.TextMuted, 0.78, color
+end
+return holder, function(count)
+lit.Size = UDim2.new(0, count * TIMER_CELL, 1, 0)
+if image then lit.ImageRectSize = Vector2.new(count * TIMER_CELL * 2, 8) end
 end
 end
 
@@ -3667,38 +3779,28 @@ local function inputBindName(input)
 if input.UserInputType == Enum.UserInputType.Keyboard then return input.KeyCode.Name end
 return MOUSE_BIND_NAMES[input.UserInputType]
 end
-local keybindRows = {} -- picker -> { Row, State, Label, Mode }
+local function onAccent()
+local accent = Glass.Accent
+return if 0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B > 0.55 then Color3.fromRGB(22, 14, 34) else Color3.new(1, 1, 1)
+end
+local KEYS = { Width = 238, MaxWidth = 330, Head = 40, Row = 34, Foot = 10, Radius = 16, Join = 14, Pad = 14 }
+local keybindRows = {} -- picker -> { Row, Cap, Key, Label, Mode }
 local keybindDirty, keybindQueued = false, false
+local keybindPanel -- { Paint, Count, Resize }, once the list is built
 local function keybindRow(rows, picker)
 local existing = keybindRows[picker]
 if existing and existing.Row.Parent == rows then return existing end
-local row = New("Frame", {
-BackgroundTransparency = 1,
-Size = UDim2.new(1, 0, 0, 20),
-}, rows)
-local state = New("Frame", {
-Name = "State",
-AnchorPoint = Vector2.new(0, 0.5),
-Position = UDim2.new(0, 0, 0.5, 0),
-Size = UDim2.fromOffset(6, 6),
-BorderSizePixel = 0,
-}, row)
-Corner(state, 3)
-local label = Text(row, {
-FontFace = FONT_MEDIUM,
-TextSize = 12,
-Position = UDim2.fromOffset(14, 0),
-Size = UDim2.new(1, -60, 1, 0),
-})
+local row = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, KEYS.Row), ZIndex = 3 }, rows)
+local cap = New("Frame", { Name = "Cap", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), BorderSizePixel = 0, ZIndex = 3 }, row)
+Corner(cap, 6)
+local rim = New("UIStroke", { Thickness = 1 }, cap)
+local key = Text(cap, { TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None, Size = UDim2.fromScale(1, 1), ZIndex = 4 })
+local label = Text(row, { FontFace = FONT_MEDIUM, TextSize = 13, ZIndex = 3 })
 local mode = Text(row, {
-FontFace = FONT_MEDIUM,
-TextSize = 11,
-TextXAlignment = Enum.TextXAlignment.Right,
-AnchorPoint = Vector2.new(1, 0),
-Position = UDim2.new(1, 0, 0, 0),
-Size = UDim2.new(0, 50, 1, 0),
+FontFace = FONT_MEDIUM, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.None,
+AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 50, 1, 0), ZIndex = 3,
 })
-local entry = { Row = row, State = state, Label = label, Mode = mode, Paint = PropertyCache() }
+local entry = { Row = row, Cap = cap, Rim = rim, Key = key, Label = label, Mode = mode, Paint = PropertyCache() }
 keybindRows[picker] = entry
 return entry
 end
@@ -3713,21 +3815,35 @@ return
 end
 keybindDirty = false
 local rows = frame.Rows
-local listed, order = {}, 0
+local listed, order, lit, capWidth, nameWidth = {}, 0, 0, 27, 0
 for _, picker in ipairs(KeybindEntries) do
 if not picker.NoUI and picker.Value ~= "None" then
+listed[picker] = keyDisplayName(picker.Value)
+capWidth = math.max(capWidth, textWidth(listed[picker], 12, Enum.Font.GothamBold) + 14)
+nameWidth = math.max(nameWidth, textWidth(picker.Text, 13, Enum.Font.GothamMedium) * 1.06)
+end
+end
+for _, picker in ipairs(KeybindEntries) do
+if listed[picker] then
 order += 1
-listed[picker] = true
 local active = picker:GetState()
+if active then lit += 1 end
 local entry = keybindRow(rows, picker)
 local paint = entry.Paint
-paint(entry.Row, "LayoutOrder", order)
-paint(entry.State, "BackgroundColor3", active and Glass.Accent or Glass.Glyph)
-paint(entry.State, "BackgroundTransparency", active and 0 or 0.6)
-paint(entry.Label, "Text", string.format("[%s]  %s", keyDisplayName(picker.Value), picker.Text))
+paint(entry.Row, "Position", UDim2.fromOffset(0, (order - 1) * KEYS.Row))
+paint(entry.Cap, "Size", UDim2.fromOffset(capWidth, 24))
+paint(entry.Cap, "BackgroundColor3", active and Glass.Accent or Glass.LensTint)
+paint(entry.Cap, "BackgroundTransparency", active and 0 or 0.88)
+paint(entry.Rim, "Color", Glass.Rim)
+paint(entry.Rim, "Transparency", active and 0.4 or 0.7)
+paint(entry.Key, "Text", listed[picker])
+paint(entry.Key, "TextColor3", active and onAccent() or Glass.TextSecondary)
+paint(entry.Label, "Position", UDim2.fromOffset(capWidth + 10, 0))
+paint(entry.Label, "Size", UDim2.new(1, -capWidth - 62, 1, 0))
+paint(entry.Label, "Text", picker.Text)
 paint(entry.Label, "TextColor3", active and Glass.TextPrimary or Glass.TextSecondary)
-paint(entry.Mode, "Text", picker.Mode)
-paint(entry.Mode, "TextColor3", Glass.TextMuted)
+paint(entry.Mode, "Text", if active then "On" elseif picker.Mode == "Toggle" then "Off" else picker.Mode)
+paint(entry.Mode, "TextColor3", active and Glass.Accent or Glass.TextMuted)
 end
 end
 for picker, entry in pairs(keybindRows) do
@@ -3736,6 +3852,8 @@ entry.Row:Destroy()
 keybindRows[picker] = nil
 end
 end
+keybindPanel.Paint(keybindPanel.Count, "Text", lit > 0 and lit .. " on" or "")
+keybindPanel.Resize(math.clamp(math.ceil(KEYS.Pad * 2 + capWidth + nameWidth + 64), KEYS.Width, KEYS.MaxWidth), KEYS.Head + order * KEYS.Row + (order > 0 and KEYS.Foot or 0))
 end
 function Library:UpdateKeybindFrame()
 if keybindQueued then return end
@@ -3743,55 +3861,164 @@ keybindQueued = true
 task.defer(refreshKeybindFrame)
 end
 local function BuildKeybindFrame(screenGui)
+local put = PropertyCache()
 local frame = New("Frame", {
 Name = "Keybinds",
-Position = UDim2.new(0, 16, 0.4, 0),
-Size = UDim2.fromOffset(210, 0),
-AutomaticSize = Enum.AutomaticSize.Y,
+BackgroundTransparency = 1,
+Position = UDim2.new(0, 0, 0.4, 0),
+Size = UDim2.fromOffset(KEYS.Width, KEYS.Head),
 Visible = false,
 ZIndex = 150,
 }, screenGui)
-PopupMaterial(frame, 12, 20)
-New("UIPadding", {
-PaddingTop = UDim.new(0, 10),
-PaddingBottom = UDim.new(0, 10),
-PaddingLeft = UDim.new(0, 12),
-PaddingRight = UDim.new(0, 12),
+local body = New("TextButton", { Name = "Body", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, frame)
+Corner(body, KEYS.Radius)
+Themed(New("UIGradient", { Rotation = 90 }, body), { Color = solidGlass })
+Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = SOLID_RIM }, body), { Color = "Rim" })
+GlassEdge(body, KEYS.Radius, 0.8, 2)
+local shadow = GlassShadow(body, 21, "ShadowTransparency", 0)
+shadow.Parent = frame
+local joins = { EdgeJoin(frame, 2), EdgeJoin(frame, 2) }
+local icon = Symbol(frame, "keyboard", nil, 17, 3)
+if icon then
+icon.Position = UDim2.fromOffset(25, 22)
+Themed(icon, { ImageColor3 = "TextMuted" })
+end
+Themed(Text(frame, { Text = "Keybinds", TextSize = 14, Position = UDim2.fromOffset(icon and 42 or KEYS.Pad, 12), Size = UDim2.new(1, -110, 0, 20), ZIndex = 3 }), { TextColor3 = "TextPrimary" })
+local count = Themed(Text(frame, {
+FontFace = FONT_MEDIUM, TextSize = 12, Text = "", TextXAlignment = Enum.TextXAlignment.Right,
+AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -KEYS.Pad, 0, 12), Size = UDim2.fromOffset(60, 20), ZIndex = 3,
+}), { TextColor3 = "TextMuted" })
+New("Frame", {
+Name = "Rows", BackgroundTransparency = 1, Position = UDim2.fromOffset(KEYS.Pad, KEYS.Head), Size = UDim2.new(1, -KEYS.Pad * 2, 1, -KEYS.Head), ZIndex = 3,
 }, frame)
-stackLayout(frame, 6)
-local title = Themed(Text(frame, {
-Text = "Keybinds",
-TextSize = 12,
-Size = UDim2.new(1, 0, 0, 18),
-LayoutOrder = 1,
-}), { TextColor3 = "TextPrimary" })
-title.Active = true
-local rows = New("Frame", {
-Name = "Rows",
-BackgroundTransparency = 1,
-Size = UDim2.new(1, 0, 0, 0),
-AutomaticSize = Enum.AutomaticSize.Y,
-LayoutOrder = 2,
-}, frame)
-stackLayout(rows, 2)
+local screen, size = Vector2.zero, Vector2.new(KEYS.Width, KEYS.Head)
+local at = { x = 0, y = 0, vx = 0, vy = 0, toX = 0, toY = 0, join = KEYS.Join, side = SIDE_LEFT }
+local written -- the position this file last gave the frame, to notice one a script gives it
+local function settle() -- the resting place for where it is now
+screen = screenGui.AbsoluteSize
+local side = at.side
+at.toX, at.toY = math.clamp(at.toX, 0, math.max(0, screen.X - size.X)), math.clamp(at.toY, 0, math.max(0, screen.Y - size.Y))
+local low = KEYS.Join + 4 -- room for the joins
+if side == SIDE_LEFT or side == SIDE_RIGHT then
+at.toX = side == SIDE_LEFT and 0 or screen.X - size.X
+at.toY = math.clamp(at.toY, low, math.max(low, screen.Y - size.Y - low))
+elseif side then
+at.toY = side == SIDE_TOP and 0 or screen.Y - size.Y
+at.toX = math.clamp(at.toX, low, math.max(low, screen.X - size.X - low))
+end
+end
+function at:Step(dt)
+local moving = false
+for axis, to in pairs({ x = self.toX, y = self.toY }) do
+local speed = "v" .. axis
+local off = to - self[axis]
+if math.abs(off) > 0.2 or math.abs(self[speed]) > 4 then
+self[speed] += (900 * off - 52 * self[speed]) * dt
+self[axis] += self[speed] * dt
+moving = true
+else
+self[axis], self[speed] = to, 0
+end
+end
+local want = self.side and KEYS.Join or 0
+if math.abs(want - self.join) > 0.3 then
+self.join += (want - self.join) * math.min(1, dt * 22)
+moving = true
+else
+self.join = want
+end
+return moving
+end
+function at:Render()
+local x, y, side = math.floor(self.x + 0.5), math.floor(self.y + 0.5), self.side
+written = UDim2.fromOffset(x, y)
+put(frame, "Position", written)
+local over = KEYS.Radius + 1
+local l = side == SIDE_LEFT and x + over or 0
+local t = side == SIDE_TOP and y + over or 0
+local r = side == SIDE_RIGHT and screen.X - x - size.X + over or 0
+local b = side == SIDE_BOTTOM and screen.Y - y - size.Y + over or 0
+put(body, "Position", UDim2.fromOffset(-l, -t))
+put(body, "Size", UDim2.new(1, l + r, 1, t + b))
+put(shadow, "Position", UDim2.new(0.5, (r - l) / 2, 0.5, (b - t) / 2))
+put(shadow, "Size", UDim2.new(1, l + r + 42, 1, t + b + 42))
+local n = math.floor(self.join + 0.5)
+if side then
+for i, join in ipairs(joins) do
+join.Place(put, side, i == 2, n, side == SIDE_LEFT and -x or 0, side == SIDE_TOP and -y or 0,
+side == SIDE_RIGHT and screen.X - x or size.X, side == SIDE_BOTTOM and screen.Y - y or size.Y, size.Y)
+end
+else
+for _, join in ipairs(joins) do put(join.Clip, "Visible", false) end
+end
+end
+local function rest() -- there at once
+settle()
+at.x, at.y, at.vx, at.vy = at.toX, at.toY, 0, 0
+at.join = at.side and KEYS.Join or 0
+at:Render()
+end
+keybindPanel = { Paint = put, Count = count, Resize = function(width, height)
+if width == size.X and height == size.Y then return end
+local before = size
+size = Vector2.new(width, height)
+put(frame, "Size", UDim2.fromOffset(width, height))
+if at.side == SIDE_RIGHT then at.toX -= width - before.X elseif at.side == SIDE_BOTTOM then at.toY -= height - before.Y end
+rest()
+end }
+local function near(x, y, reach)
+local gaps = { y, screen.X - x - size.X, screen.Y - y - size.Y, x }
+local side = SIDE_LEFT
+for i, gap in ipairs(gaps) do if gap < gaps[side] then side = i end end
+return gaps[side] < reach and side or nil
+end
 frame:GetPropertyChangedSignal("Visible"):Connect(function()
-if frame.Visible and keybindDirty then refreshKeybindFrame() end
+if not frame.Visible then return end
+rest()
+if keybindDirty then refreshKeybindFrame() end
 end)
-title.InputBegan:Connect(function(input)
+frame:GetPropertyChangedSignal("Position"):Connect(function()
+if frame.Position == written then return end
+local p = frame.AbsolutePosition - screenGui.AbsolutePosition
+screen = screenGui.AbsoluteSize
+at.toX, at.toY, at.side = p.X, p.Y, near(p.X, p.Y, 6)
+put = PropertyCache() -- its position is not what was last written
+rest()
+end)
+screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+if not frame.Visible then return end
+local was = screen
+if at.side == SIDE_LEFT or at.side == SIDE_RIGHT then at.toY *= screenGui.AbsoluteSize.Y / math.max(1, was.Y) end
+rest()
+end)
+body.InputBegan:Connect(function(input)
 if not isPointer(input) then return end
-local start, origin = input.Position, frame.Position
+local start, x, y = input.Position, at.toX, at.toY
+local pulling = false
 local moveConnection, endConnection
 moveConnection = UserInputService.InputChanged:Connect(function(changed)
 if not isMove(changed) then return end
 local delta = changed.Position - start
-frame.Position = UDim2.new(origin.X.Scale, origin.X.Offset + delta.X, origin.Y.Scale, origin.Y.Offset + delta.Y)
+if not pulling and Vector2.new(delta.X, delta.Y).Magnitude < L.TapSlop then return end
+pulling = true
+local side = near(x + delta.X, y + delta.Y, at.side and 44 or 22)
+if side ~= at.side then
+if side == nil or at.side == nil then playSound("Tick") end
+at.side, at.join = side, 0
+end
+at.toX, at.toY = x + delta.X, y + delta.Y
+settle()
+Animator.Wake(at)
 end)
 endConnection = input.Changed:Connect(function()
-if input.UserInputState ~= Enum.UserInputState.End then return end
+if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
 moveConnection:Disconnect()
 endConnection:Disconnect()
 end)
 end)
+settle()
+at.toY = screen.Y * 0.4
+rest()
 return frame
 end
 Elements.KeyPicker = function(container, accessories, parent, idx, info)
@@ -3832,9 +4059,6 @@ listening = false
 if breathe then breathe:Cancel() end
 faceStroke.Transparency = 0.55
 faceStroke.Color = Glass.Rim
-showKey(keyDisplayName(KeyPicker.Value))
-end
-local function build(accessories)
 showKey(keyDisplayName(KeyPicker.Value))
 end
 local function build(accessories)
@@ -4268,9 +4492,15 @@ return ColorPicker
 end
 
 -- ===== 17_notify.lua =====
-local NOTIFY_WIDTH = 292
+local NOTIFY_WIDTH = TIMER_CELLS * TIMER_CELL + 26
 local NOTIFY_MAX = 4
 local NOTIFY_LEAST = 1.2 -- seconds a toast keeps the screen even while others wait
+local NOTIFY_KINDS = { -- what `Type` picks: an icon and the color of icon and timer
+success = { "check", "Accent" },
+warning = { "triangle-alert", "Warning" },
+error = { "circle-x", "Danger" },
+info = { "info", "Accent" },
+}
 local notifyStack, notifyGui
 local toastsShown, toastsWaiting = {}, {}
 local function getNotifyStack()
@@ -4285,24 +4515,21 @@ mountGui(gui)
 notifyGui = gui
 end
 end
-local right = Library.NotifySide ~= "Left"
-local low = not L.IsMobile
-notifyStack = New("Frame", {
-Name = "Notifications",
-BackgroundTransparency = 1,
-AnchorPoint = Vector2.new(right and 1 or 0, low and 1 or 0),
-Position = if low then UDim2.new(right and 1 or 0, right and -16 or 16, 1, -16)
-else UDim2.new(right and 1 or 0, right and -16 or 16, 0, GuiService:GetGuiInset().Y + 16),
-Size = UDim2.new(0, NOTIFY_WIDTH, 1, -32),
-ZIndex = 300,
-}, gui)
-New("UIListLayout", {
-Padding = UDim.new(0, 8),
-SortOrder = Enum.SortOrder.LayoutOrder,
-VerticalAlignment = low and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top,
-HorizontalAlignment = right and Enum.HorizontalAlignment.Right or Enum.HorizontalAlignment.Left,
-}, notifyStack)
+notifyStack = New("Frame", { Name = "Notifications", BackgroundTransparency = 1, ZIndex = 300 }, gui)
+New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, notifyStack)
 return notifyStack
+end
+local function placeStack(stack)
+local side = if Library.NotifySide == "Left" then 0 else 1
+local low = not Library.IsMobile
+if not low then side = 0.5 end
+local W = Library.Window and Library.Window._W
+local margin = if low and W and W.PillBeside(side == 0 and SIDE_LEFT or SIDE_RIGHT, 330) then 60 else 16
+stack.AnchorPoint = Vector2.new(side, low and 1 or 0)
+stack.Size = UDim2.new(0, NOTIFY_WIDTH, 1, low and -32 or -(GuiService:GetGuiInset().Y + 20))
+stack.Position = UDim2.new(side, margin * (1 - 2 * side), low and 1 or 0, low and -16 or GuiService:GetGuiInset().Y + 4)
+stack.UIListLayout.VerticalAlignment = low and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top
+return side
 end
 local function makeRoom()
 local pick = toastsShown[1]
@@ -4314,7 +4541,11 @@ end
 local notifyOrder = 0
 local function showToast(self, info, lifetime, notification)
 local stack = getNotifyStack()
-local fromRight = self.NotifySide ~= "Left"
+local side = placeStack(stack)
+local away = side == 0.5 and UDim2.fromOffset(0, -160) or UDim2.fromOffset((side * 2 - 1) * (NOTIFY_WIDTH + 40), 0)
+local kind = NOTIFY_KINDS[tostring(info.Type):lower()]
+local color = Glass[kind and kind[2] or "Accent"]
+local hasTitle, hasText = info.Title and info.Title ~= "", info.Description and info.Description ~= ""
 notifyOrder += 1
 local slot = New("Frame", {
 Name = "Toast",
@@ -4327,24 +4558,25 @@ Text = "",
 AutoButtonColor = false,
 Size = UDim2.new(1, 0, 0, 0),
 AutomaticSize = Enum.AutomaticSize.Y,
-Position = UDim2.fromOffset(fromRight and NOTIFY_WIDTH + 40 or -(NOTIFY_WIDTH + 40), 0),
+Position = away,
 BackgroundColor3 = Color3.new(1, 1, 1),
-BackgroundTransparency = math.min(Glass.PaneTransparency, 0.08),
 BorderSizePixel = 0,
 ZIndex = 2,
 }, slot)
-Corner(toast, 12)
-New("UIGradient", { Rotation = 115, Color = paneGradientColor() }, toast)
-New("UIStroke", { Color = Glass.Rim, Transparency = Glass.BorderTransparency, Thickness = 1 }, toast)
-local bar = New("Frame", {
-AnchorPoint = Vector2.new(0, 0.5),
-Position = UDim2.new(0, 8, 0.5, 0),
-Size = UDim2.new(0, 3, 1, -22),
-BackgroundColor3 = Glass.Accent,
-BorderSizePixel = 0,
-ZIndex = 3,
+Corner(toast, 14)
+New("UIGradient", { Rotation = 90, Color = solidGlass() }, toast)
+New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Glass.Rim, Transparency = SOLID_RIM, Thickness = 1 }, toast)
+GlassEdge(toast, 14, 0.8, 3)
+local icon = Symbol(toast, info.Icon, nil, 19, 5) or Symbol(toast, kind and kind[1], not kind and tostring(hasTitle and info.Title or info.Description) or nil, 19, 5)
+or Symbol(toast, "bell", nil, 19, 5)
+if icon then
+local plate = New("Frame", {
+Name = "Plate", Position = UDim2.fromOffset(13, 13), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = color, BackgroundTransparency = 0.82,
+BorderSizePixel = 0, ZIndex = 4,
 }, toast)
-Corner(bar, 2)
+Corner(plate, 10)
+icon.Position, icon.ImageColor3, icon.Parent = UDim2.fromScale(0.5, 0.5), color, plate
+end
 local body = New("Frame", {
 Name = "Body",
 BackgroundTransparency = 1,
@@ -4353,27 +4585,27 @@ AutomaticSize = Enum.AutomaticSize.Y,
 ZIndex = 3,
 }, toast)
 New("UIPadding", {
-PaddingTop = UDim.new(0, 11),
-PaddingBottom = UDim.new(0, 13),
-PaddingLeft = UDim.new(0, 20),
+PaddingTop = UDim.new(0, hasTitle and 13 or 22),
+PaddingBottom = UDim.new(0, hasTitle and 22 or 32),
+PaddingLeft = UDim.new(0, icon and 60 or 14),
 PaddingRight = UDim.new(0, 14),
 }, body)
-New("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, body)
-if info.Title and info.Title ~= "" then
+New("UIListLayout", { Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder }, body)
+if hasTitle then
 Text(body, {
 Text = info.Title,
-TextSize = 13,
+TextSize = 14,
 TextColor3 = Glass.TextPrimary,
-Size = UDim2.new(1, 0, 0, 18),
+Size = UDim2.new(1, 0, 0, hasText and 18 or 36),
 LayoutOrder = 1,
 ZIndex = 3,
 })
 end
-if info.Description and info.Description ~= "" then
+if hasText then
 Text(body, {
 Text = info.Description,
 FontFace = FONT_MEDIUM,
-TextSize = 12,
+TextSize = 13,
 RichText = true,
 TextColor3 = Glass.TextSecondary,
 TextWrapped = true,
@@ -4385,19 +4617,11 @@ LayoutOrder = 2,
 ZIndex = 3,
 })
 end
-local fuse = New("Frame", {
-Name = "Fuse",
-AnchorPoint = Vector2.new(0, 1),
-Position = UDim2.new(0, 0, 1, 0),
-Size = UDim2.new(1, 0, 0, 2),
-BackgroundColor3 = Glass.Accent,
-BackgroundTransparency = 0.2,
-BorderSizePixel = 0,
-ZIndex = 4,
-}, slot)
-Corner(fuse, 1)
+local fuse, light = PixelTimer(toast, color, 4)
+fuse.AnchorPoint, fuse.Position = Vector2.new(0, 1), UDim2.new(0, 13, 1, -9)
 local closed = false
-local born, held, burn = os.clock(), false, nil
+local born, held = os.clock(), false
+local left, pace, tick = TIMER_CELLS, math.clamp(lifetime / TIMER_CELLS, 0, 86400), nil -- pixels still lit, seconds each lasts
 notification._lifetime = lifetime
 table.insert(toastsShown, notification)
 function notification:Destroy()
@@ -4405,10 +4629,8 @@ if closed then return end
 closed = true
 local place = table.find(toastsShown, notification)
 if place then table.remove(toastsShown, place) end
-Tween(toast, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
-Position = UDim2.fromOffset(fromRight and NOTIFY_WIDTH + 40 or -(NOTIFY_WIDTH + 40), 0),
-})
-Tween(fuse, Motion.FadeOut, { BackgroundTransparency = 1 })
+if tick then pcall(task.cancel, tick) end
+Tween(toast, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Position = away })
 task.delay(0.22, function()
 Tween(slot, Motion.Reveal, { Size = UDim2.new(1, 0, 0, 0) })
 local following = table.remove(toastsWaiting, 1)
@@ -4422,26 +4644,32 @@ if closed then return end
 local height = toast.AbsoluteSize.Y
 Tween(slot, Motion.Reveal, { Size = UDim2.new(1, 0, 0, height) })
 Tween(toast, Motion.Drop, { Position = UDim2.fromOffset(0, 0) })
-local function light(seconds)
-burn = Tween(fuse, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
-burn.Completed:Connect(function(state)
-if state == Enum.PlaybackState.Completed then notification:Destroy() end
+local function burn()
+tick = task.delay(pace, function()
+left -= 1
+light(math.max(0, left))
+if left <= 0 then
+tick = nil
+notification:Destroy()
+else
+burn()
+end
 end)
 end
-if not held then light(lifetime) end
+if not held then burn() end
 toast.MouseEnter:Connect(function()
 held = true
-if burn then burn:Cancel() end
+if tick then pcall(task.cancel, tick) end
 end)
 toast.MouseLeave:Connect(function()
+if held and not closed then burn() end
 held = false
-if not closed then light(math.max(0.3, lifetime * fuse.Size.X.Scale)) end
 end)
 notification._hurry = function()
 if closed or held then return end
-local left = math.max(0.05, NOTIFY_LEAST - (os.clock() - born))
-if burn then burn:Cancel() end
-light(math.min(left, math.max(0.05, lifetime * fuse.Size.X.Scale)))
+if tick then pcall(task.cancel, tick) end
+pace = math.min(pace, math.max(0.05, NOTIFY_LEAST - (os.clock() - born)) / left)
+burn()
 end
 if #toastsWaiting > 0 then makeRoom() end
 end)
@@ -6504,7 +6732,7 @@ ListWidth = 196, ListHead = 46, ListFoot = 38, ListRow = 44, ListRadius = 18, Li
 FloatHeight = 46,
 Magnet = 72, Catch = 34, Pull = 84, TuckAfter = 4, HoverDelay = 0.12, LeaveDelay = 0.25,
 }
-local TOP, RIGHT, BOTTOM, LEFT = 1, 2, 3, 4
+local TOP, RIGHT, BOTTOM, LEFT = SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT
 local PILL_SIDES = { "Top", "Right", "Bottom", "Left" }
 BuildPill = function(W)
 local Window, Holder, Scale, info = W.Window, W.Holder, W.Scale, W.Info
@@ -6535,45 +6763,13 @@ ZIndex = 2,
 }, Shape)
 local put = PropertyCache()
 local BodyCorner = Corner(Body, size.Rest.Radius)
-local function glassAt(t)
-local tint, dark = Glass.LensTint, 1 - paleness()
-local haze = Color3.new(tint.R * 0.54, tint.G * 0.56, tint.B * 0.76)
-local top, mid = Glass.PaneTop:Lerp(haze, 0.42 * dark), Glass.PaneMid:Lerp(haze, 0.3 * dark)
-local low = Glass.PaneBottom:Lerp(haze, 0.2 * dark):Lerp(Glass.AccentDeep, 0.08)
-if t < 0.5 then return top:Lerp(mid, t * 2) end
-return mid:Lerp(low, t * 2 - 1)
-end
-Themed(New("UIGradient", { Rotation = 90 }, Body), {
-Color = function()
-return ColorSequence.new({
-ColorSequenceKeypoint.new(0, glassAt(0)),
-ColorSequenceKeypoint.new(0.5, glassAt(0.5)),
-ColorSequenceKeypoint.new(1, glassAt(1)),
-})
-end,
-})
-local RIM = 0.38
+Themed(New("UIGradient", { Rotation = 90 }, Body), { Color = solidGlass })
 local BodyEdge = GlassEdge(Body, size.Rest.Radius, 0.8, 3)
-local BodyRim = Themed(New("UIStroke", { Thickness = 1, Transparency = RIM }, Body), { Color = "Rim" })
+local BodyRim = Themed(New("UIStroke", { Thickness = 1, Transparency = SOLID_RIM }, Body), { Color = "Rim" })
 local joins = {}
 for i = 1, 2 do
-local join = { size = 0, t = i - 1, key = nil }
-join.Clip = New("Frame", {
-Name = "Join" .. i, BackgroundTransparency = 1, ClipsDescendants = true, Visible = false, ZIndex = 3,
-}, Shape)
-join.Ring = New("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5) }, join.Clip)
-local function ring(z, inside)
-local circle = New("Frame", {
-BackgroundTransparency = 1, Position = UDim2.fromOffset(inside, inside), Size = UDim2.new(1, -inside * 2, 1, -inside * 2), ZIndex = z,
-}, join.Ring)
-New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, circle)
-return New("UIStroke", { Thickness = 1 }, circle)
-end
-join.GlassStroke, join.RimStroke = ring(1, 0), ring(2, 1)
-join.RimStroke.Transparency = RIM
-Themed(join.RimStroke, { Color = "Rim" })
-Themed(join.GlassStroke, { Color = function() return glassAt(join.t) end })
-joins[i] = join
+joins[i] = EdgeJoin(Shape, 3)
+joins[i].size = 0
 end
 local Clip = New("Frame", { Name = "Clip", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, Shape)
 local Inner = New("Frame", { Name = "Inner", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, Clip)
@@ -6840,7 +7036,7 @@ end
 end
 return moving
 end
-local function placeJoin(join, side, last, x0, y0, x1, y1, r, shapeX, shapeY, shapeW, shapeH)
+local function placeJoin(join, side, last, x0, y0, x1, y1, r, shapeX, shapeY, shapeH)
 local key = side * 2 + (last and 1 or 0)
 if join.key ~= key then join.key, join.size = key, 0 end
 local room, trail, deep
@@ -6851,29 +7047,7 @@ else room, trail, deep = last and y0 or screen.Y - y1, last and speed[2] or -spe
 join.want = math.clamp(math.min(joinGoal + math.clamp(trail * 0.03, -5, 16), deep - r, room), 0, 40)
 if joinGoal == 0 then join.want = 0 end
 local n = math.floor(math.min(join.size, math.max(0, room)) + 0.5)
-put(join.Clip, "Visible", n >= 1)
-if n < 1 then return end
-local lap = 3
-local before = if side == TOP or side == RIGHT then not last else last -- lies left of, or above, the body
-local cx, cy, mx, my
-if side % 2 == 1 then
-cx, cy = before and x0 - n or x1 - lap, side == TOP and 0 or screen.Y - n
-mx, my = before and 0 or n + lap, side == TOP and n or 0
-put(join.Clip, "Size", UDim2.fromOffset(n + lap, n))
-else
-cx, cy = side == LEFT and 0 or screen.X - n, before and y0 - n or y1 - lap
-mx, my = side == LEFT and n or 0, before and 0 or n + lap
-put(join.Clip, "Size", UDim2.fromOffset(n, n + lap))
-end
-put(join.Clip, "Position", UDim2.fromOffset(cx - shapeX, cy - shapeY))
-put(join.Ring, "Position", UDim2.fromOffset(mx, my))
-put(join.Ring, "Size", UDim2.fromOffset(n * 2, n * 2))
-put(join.GlassStroke, "Thickness", math.ceil(n * 0.45) + lap + 2)
-local t = math.floor(math.clamp((cy + n / 2 - shapeY) / math.max(1, shapeH), 0, 1) * 20 + 0.5) / 20
-if t ~= join.t then
-join.t = t
-put(join.GlassStroke, "Color", glassAt(t))
-end
+join.Place(put, side, last, n, math.max(x0, 0) - shapeX, math.max(y0, 0) - shapeY, math.min(x1, screen.X) - shapeX, math.min(y1, screen.Y) - shapeY, shapeH)
 end
 function self:Render()
 local x0, y0, x1, y1 = math.floor(edge[1] + 0.5), math.floor(edge[2] + 0.5), math.floor(edge[3] + 0.5), math.floor(edge[4] + 0.5)
@@ -6906,8 +7080,8 @@ end
 else
 local a, b = walls[1], walls[2] or walls[1]
 if a == TOP and b == LEFT then a, b = b, a end -- clockwise, the left edge comes before the top one
-placeJoin(joins[1], a, false, x0, y0, x1, y1, r, bx0, by0, bx1 - bx0, by1 - by0)
-placeJoin(joins[2], b, true, x0, y0, x1, y1, r, bx0, by0, bx1 - bx0, by1 - by0)
+placeJoin(joins[1], a, false, x0, y0, x1, y1, r, bx0, by0, by1 - by0)
+placeJoin(joins[2], b, true, x0, y0, x1, y1, r, bx0, by0, by1 - by0)
 end
 if self.opening then self.opening(x0, y0, x1, y1) end
 local rest = arrived and self.mode ~= "Window" and math.abs(self.s - self.sGoal) < 3 and math.abs(self.sSpeed) < 40
@@ -7229,7 +7403,7 @@ local function fade(alpha, tweenInfo)
 for _, tween in ipairs(fading) do tween:Cancel() end
 table.clear(fading)
 for _, item in ipairs({
-{ Body, "BackgroundTransparency", 0 }, { BodyRim, "Transparency", RIM }, { BodyEdge, "ImageTransparency", 0.8 }, { Shadow, "ImageTransparency", Glass.ShadowTransparency },
+{ Body, "BackgroundTransparency", 0 }, { BodyRim, "Transparency", SOLID_RIM }, { BodyEdge, "ImageTransparency", 0.8 }, { Shadow, "ImageTransparency", Glass.ShadowTransparency },
 }) do
 local value = 1 - (1 - item[3]) * alpha
 if tweenInfo then
@@ -7315,6 +7489,9 @@ Telemetry.CountFrames("pill", false)
 Shape.Visible = false
 self.mode, self.opening, arrived = "Hidden", nil, nil
 end
+function self:Beside(side, height)
+return sideAt(self.sGoal) == side and goal[4] > screen.Y - height
+end
 function self:Retitle()
 Title.Text = titleText
 if List then List.Title.Text = titleText end
@@ -7355,6 +7532,10 @@ return pill
 end
 function W.HidePill()
 if pill then pill:Hide() end
+end
+function W.PillBeside(side, height)
+if not pill or not pill.docked or pill.mode == "Hidden" or pill.mode == "Window" then return false end
+return pill:Beside(side, height)
 end
 function W.RetitlePill(text)
 if info.BubbleText then return end

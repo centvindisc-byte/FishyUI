@@ -120,7 +120,8 @@ Every element registers into `Library.Options` / `Library.Toggles` and exposes `
 
 ### Library
 
-`Library:Notify({ Title, Description, Time })`, `Library:Toggle(bool)`, `Library:Unload()`,
+`Library:Notify({ Title, Description, Time, Type, Icon })` (`Type`: "Success", "Warning", "Error" or "Info"; `Icon`: a
+name from the tab icons; both optional), `Library:Toggle(bool)`, `Library:Unload()`,
 `Library:OnUnload(fn)`, `Library:SetTheme(name)`, `Library:SetAccentGradient(sequence)`,
 `Library:ApplyScheme(table)`, `Library:GetScheme()`, `Library:SetDPIScale(percent)`,
 `Library:SetNotifySide(side)`, `Library:SetLanguage(code)`, `Library:SetFontFamily(name)`,

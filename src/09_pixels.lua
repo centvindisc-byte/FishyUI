@@ -44,22 +44,27 @@ local function decodeBase64(text)
     return table.concat(out)
 end
 
-local function sheet()
-    if sheetImage == nil then
-        sheetImage = false
-        if typeof(getcustomasset) == "function" and typeof(writefile) == "function" and typeof(isfile) == "function" then
-            pcall(function()
-                if not isfile(SHEET_FILE) then
-                    if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder(THEME_FILE_FOLDER) then
-                        makefolder(THEME_FILE_FOLDER)
-                    end
-                    writefile(SHEET_FILE, decodeBase64(SHEET_PNG))
+-- Writes a picture next to the library's other files once and returns its content id, or false where an
+-- executor can't do that.
+local function carriedPicture(file, data)
+    local image = false
+    if typeof(getcustomasset) == "function" and typeof(writefile) == "function" and typeof(isfile) == "function" then
+        pcall(function()
+            if not isfile(file) then
+                if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder(THEME_FILE_FOLDER) then
+                    makefolder(THEME_FILE_FOLDER)
                 end
-                local id = getcustomasset(SHEET_FILE)
-                if typeof(id) == "string" and id ~= "" then sheetImage = id end
-            end)
-        end
+                writefile(file, decodeBase64(data))
+            end
+            local id = getcustomasset(file)
+            if typeof(id) == "string" and id ~= "" then image = id end
+        end)
     end
+    return image
+end
+
+local function sheet()
+    if sheetImage == nil then sheetImage = carriedPicture(SHEET_FILE, SHEET_PNG) end
     return sheetImage
 end
 

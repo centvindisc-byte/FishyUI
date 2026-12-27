@@ -16,42 +16,34 @@ local function inputBindName(input)
     return MOUSE_BIND_NAMES[input.UserInputType]
 end
 
+-- Text on an accent fill: dark on a light accent, white on a deep one.
+local function onAccent()
+    local accent = Glass.Accent
+    return if 0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B > 0.55 then Color3.fromRGB(22, 14, 34) else Color3.new(1, 1, 1)
+end
+
 -- One row per listed bind, kept between updates and repainted in place. The list used to be torn down and
 -- rebuilt on every keypress and every new keypicker, which made each press cost a handful of new
 -- instances and building a script with many binds quadratic.
-local keybindRows = {} -- picker -> { Row, State, Label, Mode }
+local KEYS = { Width = 238, MaxWidth = 330, Head = 40, Row = 34, Foot = 10, Radius = 16, Join = 14, Pad = 14 }
+local keybindRows = {} -- picker -> { Row, Cap, Key, Label, Mode }
 local keybindDirty, keybindQueued = false, false
+local keybindPanel -- { Paint, Count, Resize }, once the list is built
 
 local function keybindRow(rows, picker)
     local existing = keybindRows[picker]
     if existing and existing.Row.Parent == rows then return existing end
-    local row = New("Frame", {
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 20),
-    }, rows)
-    local state = New("Frame", {
-        Name = "State",
-        AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.new(0, 0, 0.5, 0),
-        Size = UDim2.fromOffset(6, 6),
-        BorderSizePixel = 0,
-    }, row)
-    Corner(state, 3)
-    local label = Text(row, {
-        FontFace = FONT_MEDIUM,
-        TextSize = 12,
-        Position = UDim2.fromOffset(14, 0),
-        Size = UDim2.new(1, -60, 1, 0),
-    })
+    local row = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, KEYS.Row), ZIndex = 3 }, rows)
+    local cap = New("Frame", { Name = "Cap", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), BorderSizePixel = 0, ZIndex = 3 }, row)
+    Corner(cap, 6)
+    local rim = New("UIStroke", { Thickness = 1 }, cap)
+    local key = Text(cap, { TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None, Size = UDim2.fromScale(1, 1), ZIndex = 4 })
+    local label = Text(row, { FontFace = FONT_MEDIUM, TextSize = 13, ZIndex = 3 })
     local mode = Text(row, {
-        FontFace = FONT_MEDIUM,
-        TextSize = 11,
-        TextXAlignment = Enum.TextXAlignment.Right,
-        AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, 0, 0, 0),
-        Size = UDim2.new(0, 50, 1, 0),
+        FontFace = FONT_MEDIUM, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.None,
+        AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 50, 1, 0), ZIndex = 3,
     })
-    local entry = { Row = row, State = state, Label = label, Mode = mode, Paint = PropertyCache() }
+    local entry = { Row = row, Cap = cap, Rim = rim, Key = key, Label = label, Mode = mode, Paint = PropertyCache() }
     keybindRows[picker] = entry
     return entry
 end
@@ -68,21 +60,35 @@ local function refreshKeybindFrame()
     end
     keybindDirty = false
     local rows = frame.Rows
-    local listed, order = {}, 0
+    local listed, order, lit, capWidth, nameWidth = {}, 0, 0, 27, 0
     for _, picker in ipairs(KeybindEntries) do
         if not picker.NoUI and picker.Value ~= "None" then
+            listed[picker] = keyDisplayName(picker.Value)
+            capWidth = math.max(capWidth, textWidth(listed[picker], 12, Enum.Font.GothamBold) + 14)
+            nameWidth = math.max(nameWidth, textWidth(picker.Text, 13, Enum.Font.GothamMedium) * 1.06)
+        end
+    end
+    for _, picker in ipairs(KeybindEntries) do
+        if listed[picker] then
             order += 1
-            listed[picker] = true
             local active = picker:GetState()
+            if active then lit += 1 end
             local entry = keybindRow(rows, picker)
             local paint = entry.Paint
-            paint(entry.Row, "LayoutOrder", order)
-            paint(entry.State, "BackgroundColor3", active and Glass.Accent or Glass.Glyph)
-            paint(entry.State, "BackgroundTransparency", active and 0 or 0.6)
-            paint(entry.Label, "Text", string.format("[%s]  %s", keyDisplayName(picker.Value), picker.Text))
+            paint(entry.Row, "Position", UDim2.fromOffset(0, (order - 1) * KEYS.Row))
+            paint(entry.Cap, "Size", UDim2.fromOffset(capWidth, 24))
+            paint(entry.Cap, "BackgroundColor3", active and Glass.Accent or Glass.LensTint)
+            paint(entry.Cap, "BackgroundTransparency", active and 0 or 0.88)
+            paint(entry.Rim, "Color", Glass.Rim)
+            paint(entry.Rim, "Transparency", active and 0.4 or 0.7)
+            paint(entry.Key, "Text", listed[picker])
+            paint(entry.Key, "TextColor3", active and onAccent() or Glass.TextSecondary)
+            paint(entry.Label, "Position", UDim2.fromOffset(capWidth + 10, 0))
+            paint(entry.Label, "Size", UDim2.new(1, -capWidth - 62, 1, 0))
+            paint(entry.Label, "Text", picker.Text)
             paint(entry.Label, "TextColor3", active and Glass.TextPrimary or Glass.TextSecondary)
-            paint(entry.Mode, "Text", picker.Mode)
-            paint(entry.Mode, "TextColor3", Glass.TextMuted)
+            paint(entry.Mode, "Text", if active then "On" elseif picker.Mode == "Toggle" then "Off" else picker.Mode)
+            paint(entry.Mode, "TextColor3", active and Glass.Accent or Glass.TextMuted)
         end
     end
     for picker, entry in pairs(keybindRows) do
@@ -91,6 +97,8 @@ local function refreshKeybindFrame()
             keybindRows[picker] = nil
         end
     end
+    keybindPanel.Paint(keybindPanel.Count, "Text", lit > 0 and lit .. " on" or "")
+    keybindPanel.Resize(math.clamp(math.ceil(KEYS.Pad * 2 + capWidth + nameWidth + 64), KEYS.Width, KEYS.MaxWidth), KEYS.Head + order * KEYS.Row + (order > 0 and KEYS.Foot or 0))
 end
 
 -- Several things can ask for an update in one go (a bind firing also flips its toggle, which fires
@@ -101,58 +109,178 @@ function Library:UpdateKeybindFrame()
     task.defer(refreshKeybindFrame)
 end
 
+-- The list of active binds. It sticks to an edge of the screen the way the pill does: dragged near one it
+-- takes hold, dragged away it lets go.
 local function BuildKeybindFrame(screenGui)
+    local put = PropertyCache()
     local frame = New("Frame", {
         Name = "Keybinds",
-        Position = UDim2.new(0, 16, 0.4, 0),
-        Size = UDim2.fromOffset(210, 0),
-        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 0, 0.4, 0),
+        Size = UDim2.fromOffset(KEYS.Width, KEYS.Head),
         Visible = false,
         ZIndex = 150,
     }, screenGui)
-    PopupMaterial(frame, 12, 20)
-    New("UIPadding", {
-        PaddingTop = UDim.new(0, 10),
-        PaddingBottom = UDim.new(0, 10),
-        PaddingLeft = UDim.new(0, 12),
-        PaddingRight = UDim.new(0, 12),
+    local body = New("TextButton", { Name = "Body", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, frame)
+    Corner(body, KEYS.Radius)
+    Themed(New("UIGradient", { Rotation = 90 }, body), { Color = solidGlass })
+    Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = SOLID_RIM }, body), { Color = "Rim" })
+    GlassEdge(body, KEYS.Radius, 0.8, 2)
+    local shadow = GlassShadow(body, 21, "ShadowTransparency", 0)
+    shadow.Parent = frame
+    local joins = { EdgeJoin(frame, 2), EdgeJoin(frame, 2) }
+
+    local icon = Symbol(frame, "keyboard", nil, 17, 3)
+    if icon then
+        icon.Position = UDim2.fromOffset(25, 22)
+        Themed(icon, { ImageColor3 = "TextMuted" })
+    end
+    Themed(Text(frame, { Text = "Keybinds", TextSize = 14, Position = UDim2.fromOffset(icon and 42 or KEYS.Pad, 12), Size = UDim2.new(1, -110, 0, 20), ZIndex = 3 }), { TextColor3 = "TextPrimary" })
+    local count = Themed(Text(frame, {
+        FontFace = FONT_MEDIUM, TextSize = 12, Text = "", TextXAlignment = Enum.TextXAlignment.Right,
+        AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -KEYS.Pad, 0, 12), Size = UDim2.fromOffset(60, 20), ZIndex = 3,
+    }), { TextColor3 = "TextMuted" })
+    New("Frame", {
+        Name = "Rows", BackgroundTransparency = 1, Position = UDim2.fromOffset(KEYS.Pad, KEYS.Head), Size = UDim2.new(1, -KEYS.Pad * 2, 1, -KEYS.Head), ZIndex = 3,
     }, frame)
-    stackLayout(frame, 6)
-    local title = Themed(Text(frame, {
-        Text = "Keybinds",
-        TextSize = 12,
-        Size = UDim2.new(1, 0, 0, 18),
-        LayoutOrder = 1,
-    }), { TextColor3 = "TextPrimary" })
-    title.Active = true
-    local rows = New("Frame", {
-        Name = "Rows",
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 0),
-        AutomaticSize = Enum.AutomaticSize.Y,
-        LayoutOrder = 2,
-    }, frame)
-    stackLayout(rows, 2)
+
+    -- Where it is: a top left corner on the screen, and the edge it holds on to, if any.
+    local screen, size = Vector2.zero, Vector2.new(KEYS.Width, KEYS.Head)
+    local at = { x = 0, y = 0, vx = 0, vy = 0, toX = 0, toY = 0, join = KEYS.Join, side = SIDE_LEFT }
+    local written -- the position this file last gave the frame, to notice one a script gives it
+
+    local function settle() -- the resting place for where it is now
+        screen = screenGui.AbsoluteSize
+        local side = at.side
+        at.toX, at.toY = math.clamp(at.toX, 0, math.max(0, screen.X - size.X)), math.clamp(at.toY, 0, math.max(0, screen.Y - size.Y))
+        local low = KEYS.Join + 4 -- room for the joins
+        if side == SIDE_LEFT or side == SIDE_RIGHT then
+            at.toX = side == SIDE_LEFT and 0 or screen.X - size.X
+            at.toY = math.clamp(at.toY, low, math.max(low, screen.Y - size.Y - low))
+        elseif side then
+            at.toY = side == SIDE_TOP and 0 or screen.Y - size.Y
+            at.toX = math.clamp(at.toX, low, math.max(low, screen.X - size.X - low))
+        end
+    end
+    function at:Step(dt)
+        local moving = false
+        for axis, to in pairs({ x = self.toX, y = self.toY }) do
+            local speed = "v" .. axis
+            local off = to - self[axis]
+            if math.abs(off) > 0.2 or math.abs(self[speed]) > 4 then
+                self[speed] += (900 * off - 52 * self[speed]) * dt
+                self[axis] += self[speed] * dt
+                moving = true
+            else
+                self[axis], self[speed] = to, 0
+            end
+        end
+        local want = self.side and KEYS.Join or 0
+        if math.abs(want - self.join) > 0.3 then
+            self.join += (want - self.join) * math.min(1, dt * 22)
+            moving = true
+        else
+            self.join = want
+        end
+        return moving
+    end
+    function at:Render()
+        local x, y, side = math.floor(self.x + 0.5), math.floor(self.y + 0.5), self.side
+        written = UDim2.fromOffset(x, y)
+        put(frame, "Position", written)
+        -- Stuck, the body runs on past the edge, so its round corners there don't show.
+        local over = KEYS.Radius + 1
+        local l = side == SIDE_LEFT and x + over or 0
+        local t = side == SIDE_TOP and y + over or 0
+        local r = side == SIDE_RIGHT and screen.X - x - size.X + over or 0
+        local b = side == SIDE_BOTTOM and screen.Y - y - size.Y + over or 0
+        put(body, "Position", UDim2.fromOffset(-l, -t))
+        put(body, "Size", UDim2.new(1, l + r, 1, t + b))
+        put(shadow, "Position", UDim2.new(0.5, (r - l) / 2, 0.5, (b - t) / 2))
+        put(shadow, "Size", UDim2.new(1, l + r + 42, 1, t + b + 42))
+        local n = math.floor(self.join + 0.5)
+        if side then
+            for i, join in ipairs(joins) do
+                join.Place(put, side, i == 2, n, side == SIDE_LEFT and -x or 0, side == SIDE_TOP and -y or 0,
+                    side == SIDE_RIGHT and screen.X - x or size.X, side == SIDE_BOTTOM and screen.Y - y or size.Y, size.Y)
+            end
+        else
+            for _, join in ipairs(joins) do put(join.Clip, "Visible", false) end
+        end
+    end
+    local function rest() -- there at once
+        settle()
+        at.x, at.y, at.vx, at.vy = at.toX, at.toY, 0, 0
+        at.join = at.side and KEYS.Join or 0
+        at:Render()
+    end
+    keybindPanel = { Paint = put, Count = count, Resize = function(width, height)
+        if width == size.X and height == size.Y then return end
+        local before = size
+        size = Vector2.new(width, height)
+        put(frame, "Size", UDim2.fromOffset(width, height))
+        -- It grows away from the edge it holds on to.
+        if at.side == SIDE_RIGHT then at.toX -= width - before.X elseif at.side == SIDE_BOTTOM then at.toY -= height - before.Y end
+        rest()
+    end }
+
+    local function near(x, y, reach)
+        local gaps = { y, screen.X - x - size.X, screen.Y - y - size.Y, x }
+        local side = SIDE_LEFT
+        for i, gap in ipairs(gaps) do if gap < gaps[side] then side = i end end
+        return gaps[side] < reach and side or nil
+    end
+
     frame:GetPropertyChangedSignal("Visible"):Connect(function()
-        if frame.Visible and keybindDirty then refreshKeybindFrame() end
+        if not frame.Visible then return end
+        rest()
+        if keybindDirty then refreshKeybindFrame() end
+    end)
+    -- A script may put the list somewhere itself. It sticks to the edge there, if there is one.
+    frame:GetPropertyChangedSignal("Position"):Connect(function()
+        if frame.Position == written then return end
+        local p = frame.AbsolutePosition - screenGui.AbsolutePosition
+        screen = screenGui.AbsoluteSize
+        at.toX, at.toY, at.side = p.X, p.Y, near(p.X, p.Y, 6)
+        put = PropertyCache() -- its position is not what was last written
+        rest()
+    end)
+    screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if not frame.Visible then return end
+        local was = screen
+        if at.side == SIDE_LEFT or at.side == SIDE_RIGHT then at.toY *= screenGui.AbsoluteSize.Y / math.max(1, was.Y) end
+        rest()
     end)
 
-    -- Drag by the title.
-    title.InputBegan:Connect(function(input)
+    body.InputBegan:Connect(function(input)
         if not isPointer(input) then return end
-        local start, origin = input.Position, frame.Position
+        local start, x, y = input.Position, at.toX, at.toY
+        local pulling = false
         local moveConnection, endConnection
         moveConnection = UserInputService.InputChanged:Connect(function(changed)
             if not isMove(changed) then return end
             local delta = changed.Position - start
-            frame.Position = UDim2.new(origin.X.Scale, origin.X.Offset + delta.X, origin.Y.Scale, origin.Y.Offset + delta.Y)
+            if not pulling and Vector2.new(delta.X, delta.Y).Magnitude < L.TapSlop then return end
+            pulling = true
+            local side = near(x + delta.X, y + delta.Y, at.side and 44 or 22)
+            if side ~= at.side then
+                if side == nil or at.side == nil then playSound("Tick") end
+                at.side, at.join = side, 0
+            end
+            at.toX, at.toY = x + delta.X, y + delta.Y
+            settle()
+            Animator.Wake(at)
         end)
         endConnection = input.Changed:Connect(function()
-            if input.UserInputState ~= Enum.UserInputState.End then return end
+            if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
             moveConnection:Disconnect()
             endConnection:Disconnect()
         end)
     end)
+
+    settle()
+    at.toY = screen.Y * 0.4
+    rest()
     return frame
 end
 
@@ -197,11 +325,6 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         if breathe then breathe:Cancel() end
         faceStroke.Transparency = 0.55
         faceStroke.Color = Glass.Rim
-        showKey(keyDisplayName(KeyPicker.Value))
-    end
-
-    -- A glass keycap, and the menu a right click opens on it.
-    local function build(accessories)
         showKey(keyDisplayName(KeyPicker.Value))
     end
 

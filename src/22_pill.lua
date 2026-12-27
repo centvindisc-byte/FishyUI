@@ -29,7 +29,7 @@ local PILL_TOUCH = {
     FloatHeight = 46,
     Magnet = 72, Catch = 34, Pull = 84, TuckAfter = 4, HoverDelay = 0.12, LeaveDelay = 0.25,
 }
-local TOP, RIGHT, BOTTOM, LEFT = 1, 2, 3, 4
+local TOP, RIGHT, BOTTOM, LEFT = SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT
 local PILL_SIDES = { "Top", "Right", "Bottom", "Left" }
 
 BuildPill = function(W)
@@ -67,50 +67,15 @@ BuildPill = function(W)
         local put = PropertyCache()
         local BodyCorner = Corner(Body, size.Rest.Radius)
 
-        -- The glass, top to bottom: the window's own colors with the light a see-through pane would have let
-        -- in. It is solid, so that body and joins read as one piece. The joins are painted with the color the
-        -- body has beside them.
-        local function glassAt(t)
-            local tint, dark = Glass.LensTint, 1 - paleness()
-            local haze = Color3.new(tint.R * 0.54, tint.G * 0.56, tint.B * 0.76)
-            local top, mid = Glass.PaneTop:Lerp(haze, 0.42 * dark), Glass.PaneMid:Lerp(haze, 0.3 * dark)
-            local low = Glass.PaneBottom:Lerp(haze, 0.2 * dark):Lerp(Glass.AccentDeep, 0.08)
-            if t < 0.5 then return top:Lerp(mid, t * 2) end
-            return mid:Lerp(low, t * 2 - 1)
-        end
-        Themed(New("UIGradient", { Rotation = 90 }, Body), {
-            Color = function()
-                return ColorSequence.new({
-                    ColorSequenceKeypoint.new(0, glassAt(0)),
-                    ColorSequenceKeypoint.new(0.5, glassAt(0.5)),
-                    ColorSequenceKeypoint.new(1, glassAt(1)),
-                })
-            end,
-        })
-        local RIM = 0.38
+        -- Solid, so that body and joins read as one piece.
+        Themed(New("UIGradient", { Rotation = 90 }, Body), { Color = solidGlass })
         local BodyEdge = GlassEdge(Body, size.Rest.Radius, 0.8, 3)
-        local BodyRim = Themed(New("UIStroke", { Thickness = 1, Transparency = RIM }, Body), { Color = "Rim" })
+        local BodyRim = Themed(New("UIStroke", { Thickness = 1, Transparency = SOLID_RIM }, Body), { Color = "Rim" })
 
-        -- A join is a square window onto a ring: the ring's hole is the curve, the ring itself is the glass.
         local joins = {}
         for i = 1, 2 do
-            local join = { size = 0, t = i - 1, key = nil }
-            join.Clip = New("Frame", {
-                Name = "Join" .. i, BackgroundTransparency = 1, ClipsDescendants = true, Visible = false, ZIndex = 3,
-            }, Shape)
-            join.Ring = New("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5) }, join.Clip)
-            local function ring(z, inside)
-                local circle = New("Frame", {
-                    BackgroundTransparency = 1, Position = UDim2.fromOffset(inside, inside), Size = UDim2.new(1, -inside * 2, 1, -inside * 2), ZIndex = z,
-                }, join.Ring)
-                New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, circle)
-                return New("UIStroke", { Thickness = 1 }, circle)
-            end
-            join.GlassStroke, join.RimStroke = ring(1, 0), ring(2, 1)
-            join.RimStroke.Transparency = RIM
-            Themed(join.RimStroke, { Color = "Rim" })
-            Themed(join.GlassStroke, { Color = function() return glassAt(join.t) end })
-            joins[i] = join
+            joins[i] = EdgeJoin(Shape, 3)
+            joins[i].size = 0
         end
 
         local Clip = New("Frame", { Name = "Clip", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, Shape)
@@ -411,7 +376,7 @@ BuildPill = function(W)
             return moving
         end
 
-        local function placeJoin(join, side, last, x0, y0, x1, y1, r, shapeX, shapeY, shapeW, shapeH)
+        local function placeJoin(join, side, last, x0, y0, x1, y1, r, shapeX, shapeY, shapeH)
             -- `last` picks the end of the body further along the edge, clockwise.
             local key = side * 2 + (last and 1 or 0)
             if join.key ~= key then join.key, join.size = key, 0 end
@@ -424,31 +389,8 @@ BuildPill = function(W)
             join.want = math.clamp(math.min(joinGoal + math.clamp(trail * 0.03, -5, 16), deep - r, room), 0, 40)
             if joinGoal == 0 then join.want = 0 end
             local n = math.floor(math.min(join.size, math.max(0, room)) + 0.5)
-            put(join.Clip, "Visible", n >= 1)
-            if n < 1 then return end
-            -- It laps a little over the body, so the light along the body's side doesn't show through the glass.
-            local lap = 3
-            local before = if side == TOP or side == RIGHT then not last else last -- lies left of, or above, the body
-            local cx, cy, mx, my
-            if side % 2 == 1 then
-                cx, cy = before and x0 - n or x1 - lap, side == TOP and 0 or screen.Y - n
-                mx, my = before and 0 or n + lap, side == TOP and n or 0
-                put(join.Clip, "Size", UDim2.fromOffset(n + lap, n))
-            else
-                cx, cy = side == LEFT and 0 or screen.X - n, before and y0 - n or y1 - lap
-                mx, my = side == LEFT and n or 0, before and 0 or n + lap
-                put(join.Clip, "Size", UDim2.fromOffset(n, n + lap))
-            end
-            put(join.Clip, "Position", UDim2.fromOffset(cx - shapeX, cy - shapeY))
-            -- The ring's middle sits in the corner of the square that is away from both the body and the edge.
-            put(join.Ring, "Position", UDim2.fromOffset(mx, my))
-            put(join.Ring, "Size", UDim2.fromOffset(n * 2, n * 2))
-            put(join.GlassStroke, "Thickness", math.ceil(n * 0.45) + lap + 2)
-            local t = math.floor(math.clamp((cy + n / 2 - shapeY) / math.max(1, shapeH), 0, 1) * 20 + 0.5) / 20
-            if t ~= join.t then
-                join.t = t
-                put(join.GlassStroke, "Color", glassAt(t))
-            end
+            -- `Shape` runs off the screen by as much as `shapeX`, `shapeY` say; the join sits on the screen's own edge.
+            join.Place(put, side, last, n, math.max(x0, 0) - shapeX, math.max(y0, 0) - shapeY, math.min(x1, screen.X) - shapeX, math.min(y1, screen.Y) - shapeY, shapeH)
         end
 
         function self:Render()
@@ -486,8 +428,8 @@ BuildPill = function(W)
             else
                 local a, b = walls[1], walls[2] or walls[1]
                 if a == TOP and b == LEFT then a, b = b, a end -- clockwise, the left edge comes before the top one
-                placeJoin(joins[1], a, false, x0, y0, x1, y1, r, bx0, by0, bx1 - bx0, by1 - by0)
-                placeJoin(joins[2], b, true, x0, y0, x1, y1, r, bx0, by0, bx1 - bx0, by1 - by0)
+                placeJoin(joins[1], a, false, x0, y0, x1, y1, r, bx0, by0, by1 - by0)
+                placeJoin(joins[2], b, true, x0, y0, x1, y1, r, bx0, by0, by1 - by0)
             end
             if self.opening then self.opening(x0, y0, x1, y1) end
             -- Close enough counts, or what it says would come back late.
@@ -844,7 +786,7 @@ BuildPill = function(W)
             for _, tween in ipairs(fading) do tween:Cancel() end
             table.clear(fading)
             for _, item in ipairs({
-                { Body, "BackgroundTransparency", 0 }, { BodyRim, "Transparency", RIM }, { BodyEdge, "ImageTransparency", 0.8 }, { Shadow, "ImageTransparency", Glass.ShadowTransparency },
+                { Body, "BackgroundTransparency", 0 }, { BodyRim, "Transparency", SOLID_RIM }, { BodyEdge, "ImageTransparency", 0.8 }, { Shadow, "ImageTransparency", Glass.ShadowTransparency },
             }) do
                 local value = 1 - (1 - item[3]) * alpha
                 if tweenInfo then
@@ -940,6 +882,10 @@ BuildPill = function(W)
             self.mode, self.opening, arrived = "Hidden", nil, nil
         end
 
+        function self:Beside(side, height)
+            return sideAt(self.sGoal) == side and goal[4] > screen.Y - height
+        end
+
         function self:Retitle()
             Title.Text = titleText
             if List then List.Title.Text = titleText end
@@ -985,6 +931,11 @@ BuildPill = function(W)
 
     function W.HidePill()
         if pill then pill:Hide() end
+    end
+    -- Whether it lies on that side of the screen, in the lowest `height` pixels.
+    function W.PillBeside(side, height)
+        if not pill or not pill.docked or pill.mode == "Hidden" or pill.mode == "Window" then return false end
+        return pill:Beside(side, height)
     end
     function W.RetitlePill(text)
         if info.BubbleText then return end

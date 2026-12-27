@@ -1,12 +1,18 @@
 -------------------------------------------------------------------------------------------------------
--- Notifications: glass toasts that glide in from the notify side, carry a fuse of accent light that
--- burns down over their lifetime, then fold away. At most four show at once and the rest wait their turn.
+-- Notifications: glass toasts with an icon that glide in from the notify side, count their time down in
+-- pixels, then fold away. At most four show at once and the rest wait their turn.
 -- A click puts one away, and the pointer resting on one holds it open. Toasts are short-lived, so they take the current
 -- palette at creation instead of joining the theme registry.
 -------------------------------------------------------------------------------------------------------
-local NOTIFY_WIDTH = 292
+local NOTIFY_WIDTH = TIMER_CELLS * TIMER_CELL + 26
 local NOTIFY_MAX = 4
 local NOTIFY_LEAST = 1.2 -- seconds a toast keeps the screen even while others wait
+local NOTIFY_KINDS = { -- what `Type` picks: an icon and the color of icon and timer
+    success = { "check", "Accent" },
+    warning = { "triangle-alert", "Warning" },
+    error = { "circle-x", "Danger" },
+    info = { "info", "Accent" },
+}
 local notifyStack, notifyGui
 local toastsShown, toastsWaiting = {}, {}
 
@@ -24,26 +30,25 @@ local function getNotifyStack()
             notifyGui = gui
         end
     end
-    local right = Library.NotifySide ~= "Left"
-    -- The bottom corner leaves the window's own buttons free. On a phone that corner holds Roblox's jump
-    -- button, so there the stack stays at the top.
-    local low = not L.IsMobile
-    notifyStack = New("Frame", {
-        Name = "Notifications",
-        BackgroundTransparency = 1,
-        AnchorPoint = Vector2.new(right and 1 or 0, low and 1 or 0),
-        Position = if low then UDim2.new(right and 1 or 0, right and -16 or 16, 1, -16)
-            else UDim2.new(right and 1 or 0, right and -16 or 16, 0, GuiService:GetGuiInset().Y + 16),
-        Size = UDim2.new(0, NOTIFY_WIDTH, 1, -32),
-        ZIndex = 300,
-    }, gui)
-    New("UIListLayout", {
-        Padding = UDim.new(0, 8),
-        SortOrder = Enum.SortOrder.LayoutOrder,
-        VerticalAlignment = low and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top,
-        HorizontalAlignment = right and Enum.HorizontalAlignment.Right or Enum.HorizontalAlignment.Left,
-    }, notifyStack)
+    notifyStack = New("Frame", { Name = "Notifications", BackgroundTransparency = 1, ZIndex = 300 }, gui)
+    New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, notifyStack)
     return notifyStack
+end
+
+-- Where the stack stands. The bottom corner leaves the window's own buttons free. On a phone that corner
+-- holds Roblox's jump button and the sides its other ones, so there it stands at the top, in the middle.
+-- Looked at for every toast, as the pill may have come to lie there.
+local function placeStack(stack)
+    local side = if Library.NotifySide == "Left" then 0 else 1
+    local low = not Library.IsMobile
+    if not low then side = 0.5 end
+    local W = Library.Window and Library.Window._W
+    local margin = if low and W and W.PillBeside(side == 0 and SIDE_LEFT or SIDE_RIGHT, 330) then 60 else 16
+    stack.AnchorPoint = Vector2.new(side, low and 1 or 0)
+    stack.Size = UDim2.new(0, NOTIFY_WIDTH, 1, low and -32 or -(GuiService:GetGuiInset().Y + 20))
+    stack.Position = UDim2.new(side, margin * (1 - 2 * side), low and 1 or 0, low and -16 or GuiService:GetGuiInset().Y + 4)
+    stack.UIListLayout.VerticalAlignment = low and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top
+    return side
 end
 
 -- Hurries the oldest toast along. One given more than a minute is meant to stay, so it goes last.
@@ -58,7 +63,12 @@ end
 local notifyOrder = 0
 local function showToast(self, info, lifetime, notification)
     local stack = getNotifyStack()
-    local fromRight = self.NotifySide ~= "Left"
+    local side = placeStack(stack)
+    -- Off to its side, or up and out of the top where it stands in the middle.
+    local away = side == 0.5 and UDim2.fromOffset(0, -160) or UDim2.fromOffset((side * 2 - 1) * (NOTIFY_WIDTH + 40), 0)
+    local kind = NOTIFY_KINDS[tostring(info.Type):lower()]
+    local color = Glass[kind and kind[2] or "Accent"]
+    local hasTitle, hasText = info.Title and info.Title ~= "", info.Description and info.Description ~= ""
     notifyOrder += 1
 
     local slot = New("Frame", {
@@ -72,25 +82,27 @@ local function showToast(self, info, lifetime, notification)
         AutoButtonColor = false,
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
-        Position = UDim2.fromOffset(fromRight and NOTIFY_WIDTH + 40 or -(NOTIFY_WIDTH + 40), 0),
+        Position = away,
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BackgroundTransparency = math.min(Glass.PaneTransparency, 0.08),
         BorderSizePixel = 0,
         ZIndex = 2,
     }, slot)
-    Corner(toast, 12)
-    New("UIGradient", { Rotation = 115, Color = paneGradientColor() }, toast)
-    New("UIStroke", { Color = Glass.Rim, Transparency = Glass.BorderTransparency, Thickness = 1 }, toast)
-    -- The accent bar is placed freely on the toast; the text stacks inside its own padded body.
-    local bar = New("Frame", {
-        AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.new(0, 8, 0.5, 0),
-        Size = UDim2.new(0, 3, 1, -22),
-        BackgroundColor3 = Glass.Accent,
-        BorderSizePixel = 0,
-        ZIndex = 3,
-    }, toast)
-    Corner(bar, 2)
+    Corner(toast, 14)
+    New("UIGradient", { Rotation = 90, Color = solidGlass() }, toast)
+    New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Glass.Rim, Transparency = SOLID_RIM, Thickness = 1 }, toast)
+    GlassEdge(toast, 14, 0.8, 3)
+
+    -- The icon: the one asked for, else the one for its type, else one that fits its words.
+    local icon = Symbol(toast, info.Icon, nil, 19, 5) or Symbol(toast, kind and kind[1], not kind and tostring(hasTitle and info.Title or info.Description) or nil, 19, 5)
+        or Symbol(toast, "bell", nil, 19, 5)
+    if icon then
+        local plate = New("Frame", {
+            Name = "Plate", Position = UDim2.fromOffset(13, 13), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = color, BackgroundTransparency = 0.82,
+            BorderSizePixel = 0, ZIndex = 4,
+        }, toast)
+        Corner(plate, 10)
+        icon.Position, icon.ImageColor3, icon.Parent = UDim2.fromScale(0.5, 0.5), color, plate
+    end
 
     local body = New("Frame", {
         Name = "Body",
@@ -100,28 +112,28 @@ local function showToast(self, info, lifetime, notification)
         ZIndex = 3,
     }, toast)
     New("UIPadding", {
-        PaddingTop = UDim.new(0, 11),
-        PaddingBottom = UDim.new(0, 13),
-        PaddingLeft = UDim.new(0, 20),
+        PaddingTop = UDim.new(0, hasTitle and 13 or 22),
+        PaddingBottom = UDim.new(0, hasTitle and 22 or 32),
+        PaddingLeft = UDim.new(0, icon and 60 or 14),
         PaddingRight = UDim.new(0, 14),
     }, body)
-    New("UIListLayout", { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder }, body)
+    New("UIListLayout", { Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder }, body)
 
-    if info.Title and info.Title ~= "" then
+    if hasTitle then
         Text(body, {
             Text = info.Title,
-            TextSize = 13,
+            TextSize = 14,
             TextColor3 = Glass.TextPrimary,
-            Size = UDim2.new(1, 0, 0, 18),
+            Size = UDim2.new(1, 0, 0, hasText and 18 or 36),
             LayoutOrder = 1,
             ZIndex = 3,
         })
     end
-    if info.Description and info.Description ~= "" then
+    if hasText then
         Text(body, {
             Text = info.Description,
             FontFace = FONT_MEDIUM,
-            TextSize = 12,
+            TextSize = 13,
             RichText = true,
             TextColor3 = Glass.TextSecondary,
             TextWrapped = true,
@@ -133,20 +145,12 @@ local function showToast(self, info, lifetime, notification)
             ZIndex = 3,
         })
     end
-    local fuse = New("Frame", {
-        Name = "Fuse",
-        AnchorPoint = Vector2.new(0, 1),
-        Position = UDim2.new(0, 0, 1, 0),
-        Size = UDim2.new(1, 0, 0, 2),
-        BackgroundColor3 = Glass.Accent,
-        BackgroundTransparency = 0.2,
-        BorderSizePixel = 0,
-        ZIndex = 4,
-    }, slot)
-    Corner(fuse, 1)
+    local fuse, light = PixelTimer(toast, color, 4)
+    fuse.AnchorPoint, fuse.Position = Vector2.new(0, 1), UDim2.new(0, 13, 1, -9)
 
     local closed = false
-    local born, held, burn = os.clock(), false, nil
+    local born, held = os.clock(), false
+    local left, pace, tick = TIMER_CELLS, math.clamp(lifetime / TIMER_CELLS, 0, 86400), nil -- pixels still lit, seconds each lasts
     notification._lifetime = lifetime
     table.insert(toastsShown, notification)
     function notification:Destroy()
@@ -154,10 +158,8 @@ local function showToast(self, info, lifetime, notification)
         closed = true
         local place = table.find(toastsShown, notification)
         if place then table.remove(toastsShown, place) end
-        Tween(toast, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
-            Position = UDim2.fromOffset(fromRight and NOTIFY_WIDTH + 40 or -(NOTIFY_WIDTH + 40), 0),
-        })
-        Tween(fuse, Motion.FadeOut, { BackgroundTransparency = 1 })
+        if tick then pcall(task.cancel, tick) end
+        Tween(toast, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Position = away })
         task.delay(0.22, function()
             Tween(slot, Motion.Reveal, { Size = UDim2.new(1, 0, 0, 0) })
             local following = table.remove(toastsWaiting, 1)
@@ -172,28 +174,34 @@ local function showToast(self, info, lifetime, notification)
         local height = toast.AbsoluteSize.Y
         Tween(slot, Motion.Reveal, { Size = UDim2.new(1, 0, 0, height) })
         Tween(toast, Motion.Drop, { Position = UDim2.fromOffset(0, 0) })
-        -- The fuse is the clock: it stops while the pointer rests on the toast.
-        local function light(seconds)
-            burn = Tween(fuse, TweenInfo.new(seconds, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) })
-            burn.Completed:Connect(function(state)
-                if state == Enum.PlaybackState.Completed then notification:Destroy() end
+        -- The pixels are the clock: one goes out at a time, and none while the pointer rests on the toast.
+        local function burn()
+            tick = task.delay(pace, function()
+                left -= 1
+                light(math.max(0, left))
+                if left <= 0 then
+                    tick = nil
+                    notification:Destroy()
+                else
+                    burn()
+                end
             end)
         end
-        if not held then light(lifetime) end
+        if not held then burn() end
         toast.MouseEnter:Connect(function()
             held = true
-            if burn then burn:Cancel() end
+            if tick then pcall(task.cancel, tick) end
         end)
         toast.MouseLeave:Connect(function()
+            if held and not closed then burn() end
             held = false
-            if not closed then light(math.max(0.3, lifetime * fuse.Size.X.Scale)) end
         end)
-        -- Asked to make room: burn the rest of the fuse quickly, unless it's being read.
+        -- Asked to make room: let the rest of its time run quickly, unless it's being read.
         notification._hurry = function()
             if closed or held then return end
-            local left = math.max(0.05, NOTIFY_LEAST - (os.clock() - born))
-            if burn then burn:Cancel() end
-            light(math.min(left, math.max(0.05, lifetime * fuse.Size.X.Scale)))
+            if tick then pcall(task.cancel, tick) end
+            pace = math.min(pace, math.max(0.05, NOTIFY_LEAST - (os.clock() - born)) / left)
+            burn()
         end
         if #toastsWaiting > 0 then makeRoom() end
     end)
