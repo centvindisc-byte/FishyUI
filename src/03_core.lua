@@ -34,7 +34,7 @@ local L = {
     FooterHeight = 28,
     ResizeGrip = 18,
     HeaderButton = 28,
-    HeaderButtons = 4, -- minimise, themes, palette, attachments
+    HeaderButtons = 3, -- minimise, themes, palette
     SliceBaseRadius = 18, -- GlassEdge / GlassGlow textures are authored for an 18px corner
     GlowRingInset = 28, -- GlassGlow's hollow centre starts this far in (at SliceScale 1)
 
@@ -65,7 +65,7 @@ local L = {
 
     BubbleHeight = 44,
     BubbleMargin = 12,
-    BubbleEdgeMagnet = 72, -- screen px: the bubble and floating pods dock onto an edge released this close
+    BubbleEdgeMagnet = 72, -- screen px: the bubble docks onto an edge released this close
     WindowEdgeMagnet = 72, -- the same for the window
     WindowMargin = 12,
     TapSlop = 6,
@@ -286,7 +286,7 @@ local function freshenScope(scope)
 end
 
 -- A write-through cache for properties that a single renderer owns. Per-frame renderers push the same
--- value most frames (a settled fade, a docked pod's rotation); this drops the writes that would change
+-- value most frames (a settled fade, a resting bar); this drops the writes that would change
 -- nothing. Only use it where nothing else ever sets that property, or the cache would go stale.
 local function PropertyCache()
     local last = {}
@@ -309,13 +309,6 @@ local function accentSequence()
     return Library.AccentGradient or ColorSequence.new(Glass.AccentDeep, Glass.Accent)
 end
 
--- A theme token nudged toward another one. Satellites float over the game rather than over the window's
--- own glass, so their muted text needs lifting toward the primary colour to stay readable on the flatter,
--- lower-contrast themes (Midnight, Onyx, Smoke).
-local function mixToken(from, to, alpha)
-    return function() return Glass[from]:Lerp(Glass[to], alpha) end
-end
-
 function Library:SetAccentGradient(sequence)
     self.AccentGradient = sequence
     -- The palette editor calls this on every pointer move while a stop is dragged; only accent-bound
@@ -323,7 +316,7 @@ function Library:SetAccentGradient(sequence)
     applyTheme(true)
 end
 
--- A short line for the Activity satellite. Notifications feed it too.
+-- A short line for the activity log, which scripts can read or listen to. Notifications feed it too.
 function Library:Log(title)
     table.insert(self.ActivityLog, 1, { time = os.date("%H:%M:%S"), title = tostring(title) })
     while #self.ActivityLog > 20 do table.remove(self.ActivityLog) end
@@ -561,7 +554,7 @@ local function Spring(stiffness, dampingRatio, value, onStep, epsilon)
     end
 
     function spring:Set(target)
-        -- Already resting there (a press released over and over, a mirror re-sent the same value): waking
+        -- Already resting there (a press released over and over, a value sent again): waking
         -- would only redraw what is already on screen.
         if target == self.target and self.value == target and self.velocity == 0 then return end
         self.target = target

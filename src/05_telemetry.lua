@@ -1,19 +1,16 @@
 -------------------------------------------------------------------------------------------------------
--- Telemetry: live session and network numbers shared by the bubble and the satellite pods. Samples once
--- a second; listeners registered with OnTick run right after each sample. Frames are only counted while
--- something that shows the frame rate is on screen, so an open or closed menu runs nothing per frame.
+-- Telemetry: live session and network numbers shown by the bubble. Samples once a second; listeners
+-- registered with OnTick run right after each sample. Frames are only counted while something that shows
+-- the frame rate is on screen, so an open or closed menu runs nothing per frame.
 -------------------------------------------------------------------------------------------------------
 local Telemetry = {
     SessionStart = os.clock(),
     Fps = 0,
     Ping = nil,
-    PingSamples = {},
     Region = "--",
-    Executor = "Unknown",
     Listeners = {},
     Running = false,
 }
-local TELEMETRY_SAMPLES = 32
 
 function Telemetry.Strength(ping)
     if not ping or ping <= 0 then return 0 end
@@ -34,14 +31,6 @@ function Telemetry.Clock(seconds)
     return string.format("%02d:%02d:%02d", math.floor(seconds / 3600), math.floor(seconds % 3600 / 60), seconds % 60)
 end
 
--- 2h 14m, or 14m 05s under an hour
-function Telemetry.Duration(seconds)
-    seconds = math.max(0, math.floor(seconds))
-    local hours, minutes = math.floor(seconds / 3600), math.floor(seconds % 3600 / 60)
-    if hours > 0 then return string.format("%dh %02dm", hours, minutes) end
-    return string.format("%dm %02ds", minutes, seconds % 60)
-end
-
 function Telemetry.OnTick(callback)
     table.insert(Telemetry.Listeners, callback)
 end
@@ -56,13 +45,6 @@ function Telemetry.Start()
     if Telemetry.Running then return end
     Telemetry.Running = true
 
-    if typeof(identifyexecutor) == "function" then
-        local ok, name = pcall(identifyexecutor)
-        if ok and name then Telemetry.Executor = tostring(name) end
-    elseif RunService:IsStudio() then
-        Telemetry.Executor = "Studio"
-    end
-
     -- The player's country/region as Roblox reports it. The server's region isn't visible to clients.
     task.spawn(function()
         local player = Players.LocalPlayer
@@ -73,8 +55,6 @@ function Telemetry.Start()
 
     local function sample()
         Telemetry.Ping = readPingMs()
-        table.insert(Telemetry.PingSamples, Telemetry.Ping or 0)
-        if #Telemetry.PingSamples > TELEMETRY_SAMPLES then table.remove(Telemetry.PingSamples, 1) end
         Telemetry.Tell()
     end
     local function tick()

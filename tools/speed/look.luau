@@ -131,12 +131,12 @@ local function play(sources, part)
 		drag(text("Combat"), 60, -80, 20) after("tab carried", 0, 0.3) C.up() after("tab dropped", 0.1, 0.4, 2)
 		C.leave() settle(6)
 		drag(text("Speed Hub"), -900, 0, 10) C.up() after("rail", 0.1, 0.4, 2)
-		local _, ry = middle(Library.ScreenGui.EdgeRail) C.move(20, ry) after("rail hovered", 0.5) C.leave() after("rail left", 0.5)
+		local rail = Library.ScreenGui:FindFirstChild("EdgeRail")
+		if rail then local _, ry = middle(rail) C.move(20, ry) after("rail hovered", 0.5) C.leave() after("rail left", 0.5) end
 		Library:Toggle() after("back from the rail", 0.1, 0.6, 2) settle(6) shot("back")
 		C.resize(900, 420) settle(1) shot("small screen") C.resize(1600, 900) settle(1)
 		Window:SetCornerRadius(6) Window:SetTitle("New title") Window:SetFooter("new footer") settle(1) shot("retitled")
-		tabs[1].Page.Parent.Parent.Attachments.Visible = true
-		Window._W.PinControl({ Kind = "Slider", Key = "x", Title = "Range", Object = Options.Farming1Range }) after("pinned", 0.1, 1) Options.Farming1Range:SetValue(12) after("pinned value", 0.5)
+		if tabs[1].Page.Parent.Parent:FindFirstChild("Attachments") then Window._W.PinControl({ Kind = "Slider", Key = "x", Title = "Range", Object = Options.Farming1Range }) after("pinned", 0.1, 1) Options.Farming1Range:SetValue(12) after("pinned value", 0.5) end
 		Library:Unload() settle(1) shot("unloaded")
 	end
 	if part == "demo" then

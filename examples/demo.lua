@@ -10,9 +10,8 @@
 --
 -- Things worth trying that no line of this file can show you:
 --   · press and pull a sidebar tab to carry it anywhere, then let go to snap it back
---   · right-click any toggle or slider to pop it out as its own floating attachment
 --   · shove the window into the left or right edge of the screen to collapse it into the icon rail
---   · the four buttons top-right: attachments, gradient palette, themes, minimise
+--   · the three buttons top-right: gradient palette, themes, minimise
 -------------------------------------------------------------------------------------------------------
 
 -- Works both ways: bundled after the library (the test build concatenates the two, so `Library` is
@@ -321,14 +320,7 @@ About:UpdateWarningBox({
 local FeatureBox = About:AddLeftGroupbox("Try these")
 FeatureBox:AddLabel("Magnetic tabs — press a sidebar tab and pull. It lifts out, the others part to leave a gap, and it flies back when you let go.", true)
 FeatureBox:AddDivider()
-FeatureBox:AddLabel("Pin a control — right-click any toggle or slider to pop it out as its own floating attachment. Build a HUD from the handful you actually use.", true)
-FeatureBox:AddDivider()
 FeatureBox:AddLabel("Edge rail — drag the window hard into the left or right edge of the screen and it collapses to a slim strip of icons. Double-tap the rail to bring it back.", true)
-
-local PodBox = About:AddRightGroupbox("Attachments")
-PodBox:AddLabel("The attachments button top-right opens a shelf of live miniatures: session clock, performance graph, server capacity, coordinates and a radar. Click one to dock it to the window, or drag it off the shelf to place it yourself.", true)
-PodBox:AddDivider()
-PodBox:AddLabel("Docked attachments follow the window on a spring and can sit on any of its four sides. If a side runs out of room they cross to the opposite one, and if neither fits they stay on screen with their connectors hidden rather than pointing at nothing.", true)
 
 local ApiBox = About:AddRightGroupbox("Reading values")
 ApiBox:AddLabel("Every element registers itself, so a script reads state without keeping its own copy.", true)

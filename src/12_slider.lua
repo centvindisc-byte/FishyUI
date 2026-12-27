@@ -211,10 +211,6 @@ local function buildSlider(container, Slider, info, idx, order, format)
         local tip = Slider.Disabled and info.DisabledTooltip or Slider.Tooltip
         if tip and tip ~= "" then W:ShowTooltip(hit, tip) end
     end)
-    hit.MouseButton2Click:Connect(function()
-        if Slider.Disabled or not W.PinControl then return end
-        W.PinControl({ Kind = "Slider", Key = tostring(idx or Slider.Text), Title = Slider.Text, Object = Slider })
-    end)
     hit.MouseLeave:Connect(function()
         hovered = false
         draw()
@@ -302,7 +298,6 @@ function Container:AddSlider(idx, info)
             if view then view.changed(seen) end
             Library:SafeCallback(Slider.Callback, value)
             Library:SafeCallback(Slider.Changed, value)
-            Library:SafeCallback(Slider.Mirror, value) -- a pinned satellite showing this slider
             Library:UpdateDependencyBoxes()
         end
     end

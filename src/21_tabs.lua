@@ -534,7 +534,7 @@ BuildTabs = function(W)
                 Text = name,
                 TextSize = 20,
                 Position = UDim2.fromOffset(L.PagePadding + 4, description and 12 or 0),
-                -- Clears the header buttons (attachments, palette, themes, minimise) on the right.
+                -- Clears the header buttons (palette, themes, minimise) on the right.
                 Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, description and 24 or L.PageHeaderHeight),
                 ZIndex = 6,
             }), { TextColor3 = "TextPrimary" })

@@ -245,7 +245,6 @@ BuildBubble = function(W)
     end
 
     local function notifyVisibility(visible)
-        if W.OnWindowVisibility then W.OnWindowVisibility(visible) end
         if visible then W.WakeAmbient() end
     end
 
