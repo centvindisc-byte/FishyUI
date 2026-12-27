@@ -168,8 +168,13 @@ BuildPill = function(W)
         local Title = Themed(Text(Inner, {
             Name = "Label", Text = titleText, TextSize = 14, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 41, 0.5, 0), Visible = false, ZIndex = 5,
         }), { TextColor3 = "TextPrimary" })
-        local titleWidth = math.min(180, math.ceil(textWidth(titleText, 14, Enum.Font.GothamBold) * 1.1) + 4)
-        Title.Size = UDim2.fromOffset(titleWidth, 20)
+        local titleWidth, floatWidth
+        local function fitTitle()
+            titleWidth = math.min(180, math.ceil(textWidth(titleText, 14, Enum.Font.GothamBold) * 1.1) + 4)
+            floatWidth = 41 + titleWidth + 14 + 11 + 8 + 34 + 8
+            put(Title, "Size", UDim2.fromOffset(titleWidth, 20))
+        end
+        fitTitle()
         local Sliver = New("Frame", { Name = "Sliver", BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5), Visible = false, ZIndex = 5 }, Inner)
         local slivers = {}
         for i = 1, 3 do
@@ -306,7 +311,6 @@ BuildPill = function(W)
             local rows = math.max(1, #Window.Tabs) * size.ListRow
             return math.min(size.ListHead + rows + size.ListFoot, screen.Y - 2 * size.ListJoin - 16)
         end
-        local floatWidth = 41 + titleWidth + 14 + 11 + 8 + 34 + 8
 
         -----------------------------------------------------------------------------------------------
         -- Motion
@@ -578,7 +582,7 @@ BuildPill = function(W)
             local head = New("TextButton", {
                 Name = "Head", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size.ListHead), ZIndex = 6,
             }, Frame)
-            Themed(Text(head, { Text = titleText, TextSize = 14, Position = UDim2.fromOffset(18, 2), Size = UDim2.new(1, -52, 1, 0), ZIndex = 7 }), { TextColor3 = "TextPrimary" })
+            local name = Themed(Text(head, { Text = titleText, TextSize = 14, Position = UDim2.fromOffset(18, 2), Size = UDim2.new(1, -52, 1, 0), ZIndex = 7 }), { TextColor3 = "TextPrimary" })
             local arrow, lines = Chevron(head, 7)
             arrow.Position = UDim2.new(1, -22, 0.5, 1)
             for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = "TextMuted" }) end
@@ -599,7 +603,7 @@ BuildPill = function(W)
             local fps = stat(UDim2.new(0.5, 14, 0, 0), 0.5, Enum.TextXAlignment.Center, "TextSecondary", FONT_MEDIUM)
             local time = stat(UDim2.new(1, -18, 0, 0), 1, Enum.TextXAlignment.Right, "TextSecondary", FONT_MEDIUM)
 
-            local list = { Frame = Frame }
+            local list = { Frame = Frame, Title = name }
             function list.Refresh(strength, pingText, repaint)
                 paintBars(strength, repaint)
                 local clock = Telemetry.Clock(os.clock() - Telemetry.SessionStart):gsub("^00:", "")
@@ -792,7 +796,7 @@ BuildPill = function(W)
             local wasList = self.mode == "List"
             local moved, ended
             moved = UserInputService.InputChanged:Connect(function(change)
-                if not isMove(change) or (touch and change ~= input) then return end
+                if not isMove(change) or (touch and change ~= input) or self.mode == "Window" or self.mode == "Hidden" then return end
                 local p = pointer(change)
                 if not press.moved then
                     if (p - press.start).Magnitude < (touch and 10 or L.TapSlop) then return end
@@ -808,7 +812,7 @@ BuildPill = function(W)
                 ended:Disconnect()
                 local was = press
                 press, self.press = nil, nil
-                if Library.Unloaded or not was then return end
+                if Library.Unloaded or self.mode == "Window" or self.mode == "Hidden" then return end -- a key opened the window meanwhile
                 if was.moved then
                     letGo()
                 elseif not wasList then
@@ -936,6 +940,16 @@ BuildPill = function(W)
             self.mode, self.opening, arrived = "Hidden", nil, nil
         end
 
+        function self:Retitle()
+            Title.Text = titleText
+            if List then List.Title.Text = titleText end
+            fitTitle()
+            if self.mode ~= "Hidden" then
+                layout()
+                wake()
+            end
+        end
+
         function self:Refit()
             local side, u = sideAt(self.sGoal)
             local t = u / math.max(1, sideLength(side))
@@ -957,6 +971,7 @@ BuildPill = function(W)
             Gui:Destroy()
         end)
 
+        W.ScreenGui:GetPropertyChangedSignal("DisplayOrder"):Connect(function() Gui.DisplayOrder = W.ScreenGui.DisplayOrder + 1 end)
         mountGui(Gui)
         place()
         self.Shape, self.Gui = Shape, Gui
@@ -966,6 +981,15 @@ BuildPill = function(W)
     local function thePill()
         if not pill and not Library.Unloaded then pill = build() end
         return pill
+    end
+
+    function W.HidePill()
+        if pill then pill:Hide() end
+    end
+    function W.RetitlePill(text)
+        if info.BubbleText then return end
+        titleText = text ~= "" and text or "Menu"
+        if pill then pill:Retitle() end
     end
 
     -- The window's place on the screen, whether or not it is showing.

@@ -682,6 +682,7 @@ function Library:CreateWindow(info)
 
     function Window:SetTitle(text)
         TitleLabel.Text = text
+        W.RetitlePill(text)
     end
 
     function Window:SetAlwaysOnTop(value)

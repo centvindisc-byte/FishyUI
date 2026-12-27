@@ -72,6 +72,7 @@ BuildSetupFlow = function(W, onDone)
         return
     end
 
+    W.HidePill()
     local rows = math.ceil(#ThemeOrder / SETUP_COLUMNS)
     local gridW = SETUP_COLUMNS * SETUP_CARD_W + (SETUP_COLUMNS - 1) * SETUP_GAP
     local designW = gridW + 72
