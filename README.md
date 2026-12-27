@@ -66,8 +66,8 @@ Beyond API parity, FishyUI adds a set of things most Roblox UI libraries don't h
   recolours every accent fill live.
 - **Sound design** — soft glass ticks on toggles, a grain per slider step, a low sweep on tab changes,
   with a master volume.
-- **Pixel sliders and switches** — small pixels run the whole length of a slider while it is used, then
-  rest. A menu nobody touches redraws nothing.
+- **Pixel sliders and switches** — small pixels move in the filled part of a slider while it is used,
+  then rest. A menu nobody touches redraws nothing.
 - **Tab icons** — picked from the tab's name when a script gives none. A script's own icon always wins.
 - A per-theme ambient backdrop, and a first-run language → theme → font flow.
 

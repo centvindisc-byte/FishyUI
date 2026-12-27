@@ -2563,12 +2563,7 @@ ZIndex = 2,
 Corner(tube, SLIDER_RADIUS)
 local rim = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.78 }, tube), { Color = trackRim })
 local fill = AccentFill(tube, SLIDER_RADIUS, 3)
-local faint = PixelField(tube, 2, "Accent", 0.6)
-local bright = PixelField(fill, 4, pixelColor, 0.25)
-local function wakePixels(seconds)
-faint:Wake(seconds)
-bright:Wake(seconds)
-end
+local pixels = PixelField(fill, 4, pixelColor, 0.25)
 local knob = GlassKnob(tube, SLIDER_KNOB, SLIDER_KNOB_RADIUS, 6)
 local bubble, bubbleScale
 local ticks = {}
@@ -2641,8 +2636,7 @@ local size = SLIDER_KNOB + (dragging and 3 or (hovered and 1 or 0))
 local inset = SLIDER_TRACK * (1 - level)
 local width = tube.AbsoluteSize.X / W.Scale.Scale
 fill.Size = UDim2.new(level, inset, 1, 0)
-faint:Fit(width)
-bright:Fit(level * width + inset)
+pixels:Fit(level * width + inset)
 knob.Position = UDim2.new(level, inset - SLIDER_TRACK / 2, 0.5, 0)
 knob.Size = UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35))
 if bubble then bubble.Position = UDim2.new(level, inset - SLIDER_TRACK / 2, 0, -5) end
@@ -2677,7 +2671,7 @@ Slider.Value = value
 showValue(format(value))
 levelSpring:Set(percentOf(value))
 if changed then
-if W.Holder.Visible then wakePixels(1.5) end
+if W.Holder.Visible then pixels:Wake(1.5) end
 if dragging and value == Slider.Max then PixelBurst(knob, 9) end
 if dragging then playSound("Tick") end -- a fine grain of glass per step while sliding
 Library:SafeCallback(Slider.Callback, value)
@@ -2696,15 +2690,14 @@ end
 local function setDragging(active)
 dragging = active
 playSound(active and "Press" or "ToggleOff")
-faint:Hold(active)
-bright:Hold(active)
+pixels:Hold(active)
 showBubble(active)
 Tween(chipRim, Motion.Hover, { Transparency = active and 0.35 or 0.8 })
 draw()
 end
 hit.MouseEnter:Connect(function()
 hovered = true
-if not Slider.Disabled then wakePixels(0.9) end
+if not Slider.Disabled then pixels:Wake(0.9) end
 playSound("Hover")
 draw()
 end)
