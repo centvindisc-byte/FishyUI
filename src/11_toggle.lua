@@ -61,7 +61,7 @@ function Container:AddToggle(idx, info)
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             ZIndex = 4,
-        }, box), { BackgroundColor3 = "Accent" })
+        }, box), { BackgroundColor3 = function() return Looks.Painted.Toggles and Looks.Painted.Toggles.Color or Glass.Accent end })
         Corner(fill, 6)
         local fillScale = New("UIScale", { Scale = 0.6 }, fill)
         local _, reveal = CheckGlyph(box, 5)
@@ -85,15 +85,17 @@ function Container:AddToggle(idx, info)
             LayoutOrder = 1000,
             ZIndex = 3,
         }, row.Accessories), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
-        Corner(track, SWITCH_RADIUS)
+        Shape.Corner(track, SWITCH_RADIUS, "SwitchCorner", SWITCH_RADIUS)
         local rim = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.78 }, track), { Color = trackRim })
-        local fill = AccentFill(track, SWITCH_RADIUS, 4)
+        local fill = AccentFill(track, 4, toggleSequence, "Toggles")
+        Shape.Corner(fill, SWITCH_RADIUS, "SwitchCorner", SWITCH_RADIUS)
         fill.Size = UDim2.fromScale(1, 1)
         fill.BackgroundTransparency = 1
-        pixels = PixelField(fill, 5, pixelColor, 0.25)
+        pixels = PixelField(fill, 5, togglePixels, 0.25)
         pixels:Fit(SWITCH_WIDTH)
         pixels.Label.Visible = false
-        local knob = GlassKnob(track, SWITCH_KNOB, SWITCH_KNOB_RADIUS, 6)
+        local knob = GlassKnob(track, SWITCH_KNOB, nil, 6)
+        Shape.Corner(knob, SWITCH_KNOB_RADIUS, "SwitchCorner", SWITCH_RADIUS)
 
         -- The knob's shape comes from two springs: travel (0 = off, 1 = on) and press.
         local travel, travelVelocity, press = Toggle.Value and 1 or 0, 0, 0

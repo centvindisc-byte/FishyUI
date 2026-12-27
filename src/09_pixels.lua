@@ -44,22 +44,27 @@ local function decodeBase64(text)
     return table.concat(out)
 end
 
-local function sheet()
-    if sheetImage == nil then
-        sheetImage = false
-        if typeof(getcustomasset) == "function" and typeof(writefile) == "function" and typeof(isfile) == "function" then
-            pcall(function()
-                if not isfile(SHEET_FILE) then
-                    if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder(THEME_FILE_FOLDER) then
-                        makefolder(THEME_FILE_FOLDER)
-                    end
-                    writefile(SHEET_FILE, decodeBase64(SHEET_PNG))
+-- Writes a picture next to the library's other files once and returns its content id, or false where an
+-- executor can't do that.
+local function carriedPicture(file, data)
+    local image = false
+    if typeof(getcustomasset) == "function" and typeof(writefile) == "function" and typeof(isfile) == "function" then
+        pcall(function()
+            if not isfile(file) then
+                if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder(THEME_FILE_FOLDER) then
+                    makefolder(THEME_FILE_FOLDER)
                 end
-                local id = getcustomasset(SHEET_FILE)
-                if typeof(id) == "string" and id ~= "" then sheetImage = id end
-            end)
-        end
+                writefile(file, decodeBase64(data))
+            end
+            local id = getcustomasset(file)
+            if typeof(id) == "string" and id ~= "" then image = id end
+        end)
     end
+    return image
+end
+
+local function sheet()
+    if sheetImage == nil then sheetImage = carriedPicture(SHEET_FILE, SHEET_PNG) end
     return sheetImage
 end
 
@@ -94,13 +99,17 @@ local function sheetIcon(given, title)
 end
 
 -- White cells on a dark or strong accent, deep ones on a pale accent such as Smoke's.
-local function pixelColor()
-    local accent = Glass.Accent
+local function pixelColor(part)
+    local paint = Looks.Painted[part]
+    local accent = paint and paint.Color or Glass.Accent
     if 0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B > 0.85 then
-        return Glass.PaneMid:Lerp(Glass.AccentDeep, 0.25)
+        return Glass.Ink:Lerp(Glass.AccentDeep, 0.25)
     end
     return Color3.new(1, 1, 1)
 end
+
+local function togglePixels() return pixelColor("Toggles") end
+local function sliderPixels() return pixelColor("Sliders") end
 
 local FieldDriver = { live = {}, frame = 0, connection = nil }
 
@@ -134,7 +143,7 @@ local function PixelField(parent, zIndex, color, rest)
         gradient = New("UIGradient", { Transparency = NumberSequence.new(points) }, label)
     end
 
-    local field = { Label = label, width = 0, restAt = 0, held = false, rest = rest }
+    local field = { Label = label, width = 0, height = FIELD_ROW / 2, restAt = 0, held = false, rest = rest }
 
     function field:Draw()
         if image then
@@ -144,16 +153,18 @@ local function PixelField(parent, zIndex, color, rest)
         end
     end
 
-    function field:Fit(width)
+    function field:Fit(width, height)
         width = math.max(0, math.floor(width - 5.5))
-        if width == self.width then return end
-        self.width = width
-        -- Past 512 px the cells stretch a little rather than run out.
-        if image then label.ImageRectSize = Vector2.new(math.min(width * 2, FIELD_WIDTH), FIELD_ROW) end
+        height = height or FIELD_ROW / 2
+        if width == self.width and height == self.height then return end
+        if height ~= self.height then label.Size = UDim2.new(1, -6, 0, height) end
+        self.width, self.height = width, height
+        -- The cells grow with the track. Past the end of the picture they stretch a little instead.
+        if image then label.ImageRectSize = Vector2.new(math.min(width * FIELD_ROW / height, FIELD_WIDTH), FIELD_ROW) end
     end
 
     function field:Wake(seconds)
-        if Library.Unloaded then return end
+        if Library.Unloaded or Looks.Current.still then return end
         self.restAt = math.max(self.restAt, os.clock() + seconds)
         if FieldDriver.live[self] then return end
         FieldDriver.live[self] = true

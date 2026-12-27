@@ -156,18 +156,17 @@ BuildTabs = function(W)
             -- Rest values come from the theme tokens, never from the card's current transparency: a
             -- second intro starting while the first is still tweening would otherwise capture a
             -- mid-animation value and make that the card's permanent resting state.
-            local function restStroke() return 0.68 + Glass.BorderTransparency * 0.3 end
             card.BackgroundTransparency = 1
             if stroke then stroke.Transparency = 1 end
             task.delay(0.03 + (i - 1) * 0.045, function()
                 if tab.IntroToken ~= token then
                     -- Switched away before this card's turn: snap it back rather than strand it invisible.
                     card.BackgroundTransparency = cardTransparency()
-                    if stroke then stroke.Transparency = restStroke() end
+                    if stroke then stroke.Transparency = cardRim() end
                     return
                 end
                 Tween(card, Motion.Intro, { BackgroundTransparency = cardTransparency() })
-                if stroke then Tween(stroke, Motion.Intro, { Transparency = restStroke() }) end
+                if stroke then Tween(stroke, Motion.Intro, { Transparency = cardRim() }) end
             end)
         end
     end
@@ -544,7 +543,7 @@ BuildTabs = function(W)
             Text = name,
             TextSize = 20,
             Position = UDim2.fromOffset(L.PagePadding + 4, description and 12 or 0),
-            -- Clears the header buttons (attachments, palette, themes, minimise) on the right.
+            -- Clears the header buttons (customize, minimise) on the right.
             Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, description and 24 or L.PageHeaderHeight),
             ZIndex = 6,
         }), { TextColor3 = "TextPrimary" })

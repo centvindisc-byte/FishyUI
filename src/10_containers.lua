@@ -429,6 +429,7 @@ end
 -- DoubleClick button asks for a second press while a fuse burns down underneath.
 -------------------------------------------------------------------------------------------------------
 local CONFIRM_WINDOW = 1.6
+local function buttonRest() return Looks.Painted.Buttons and 0.15 or 0.88 end
 
 function Container:AddButton(first, second)
     local info
@@ -483,25 +484,22 @@ function Container:AddButton(first, second)
             Name = "Button",
             Text = "",
             AutoButtonColor = false,
-            BackgroundTransparency = 0.88,
             BorderSizePixel = 0,
             LayoutOrder = #buttons + 1,
             ClipsDescendants = true,
-        }, strip), { BackgroundColor3 = "LensTint" })
+        }, strip), {
+            BackgroundColor3 = function() return Looks.Painted.Buttons and Color3.new(1, 1, 1) or Glass.LensTint end,
+            BackgroundTransparency = buttonRest,
+        })
         local scale = New("UIScale", { Scale = 1 }, holder)
-        Corner(holder, 9)
-        New("UIGradient", {
-            Rotation = 90,
+        Shape.Corner(holder, 9, "ButtonCorner", 9)
+        Themed(New("UIGradient", {
             Transparency = NumberSequence.new({
                 NumberSequenceKeypoint.new(0, 0),
                 NumberSequenceKeypoint.new(1, 0.5),
             }),
-        }, holder)
-        local rim = Themed(New("UIStroke", {
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Thickness = 1,
-            Transparency = 0.68,
-        }, holder), { Color = tone })
+        }, holder), paintBinding("Buttons", 90))
+        local rim = Themed(Shape.Border(holder, 0.68), { Color = tone })
 
         local label = Themed(Text(holder, {
             Text = Button.Text,
@@ -538,12 +536,12 @@ function Container:AddButton(first, second)
 
         holder.MouseEnter:Connect(function()
             if Button.Disabled then return end
-            Tween(holder, Motion.Hover, { BackgroundTransparency = 0.78 })
+            Tween(holder, Motion.Hover, { BackgroundTransparency = buttonRest() - 0.1 })
             Tween(rim, Motion.Hover, { Transparency = 0.3 })
             playSound("Hover")
         end)
         holder.MouseLeave:Connect(function()
-            Tween(holder, Motion.Hover, { BackgroundTransparency = 0.88 })
+            Tween(holder, Motion.Hover, { BackgroundTransparency = buttonRest() })
             Tween(rim, Motion.Hover, { Transparency = Button.Disabled and 0.85 or 0.68 })
             Tween(scale, Motion.Pop, { Scale = 1 })
         end)

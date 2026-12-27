@@ -11,24 +11,15 @@ function Library:Toggle(value)
         return
     end
     if value == nil then value = not self.Toggled end
+    if W and W.Customizing and not value then W.Customizing.Close(true) end
     self.Toggled = value
     self.Window:_setVisible(value)
 end
 
--- Morphs the whole palette to the named theme, colours and material alike, and remembers the choice.
-function Library:SetTheme(name)
-    local theme = Themes[name]
-    if not theme or self.Unloaded then return false end
-    self.Theme = name
-    self.AccentGradient = nil -- a new theme starts from its own accent; the palette can recustomise after
-
-    local from = {}
-    for key in pairs(theme) do from[key] = Glass[key] end
-    if self.ThemeMorph then self.ThemeMorph:Disconnect() end
-
-    -- In-between frames only repaint what moved (the shared tokens and every font binding stay put); the
-    -- last frame repaints everything, so the end state is exactly what a full apply produces. Tabs that
-    -- aren't open skip the in-between frames.
+-- Shows a look: morphs the palette to it over `seconds`, or at once. In-between frames only repaint what
+-- moved; the last one repaints everything, so the end state is exactly what a full apply produces. Tabs
+-- that aren't open skip the in-between frames.
+function Library:_unseen()
     local unseen = {}
     if self.Window then
         for _, tab in ipairs(self.Window.Tabs) do
@@ -37,47 +28,130 @@ function Library:SetTheme(name)
             end
         end
     end
-    local function blend(alpha, final)
-        for key, target in pairs(theme) do
-            local start = from[key]
-            if typeof(start) == "number" then
-                Glass[key] = start + (target - start) * alpha
-            else
-                Glass[key] = start:Lerp(target, alpha)
-            end
-        end
-        applyTheme(not final, not final and unseen or nil)
+    return unseen
+end
+
+function Library:_showLook(look, seconds)
+    if self.Unloaded then return end
+    Looks.Current = look
+    local tokens, painted = Looks.Resolve(look)
+    if self.ThemeMorph then
+        self.ThemeMorph:Disconnect()
+        self.ThemeMorph = nil
     end
+    self.Theme = look.name or Looks.DEFAULT_NAME
 
-    local elapsed = 0
-    self.ThemeMorph = RunService.Heartbeat:Connect(function(dt)
-        elapsed += dt
-        local t = math.min(1, elapsed / THEME_MORPH_TIME)
-        blend(TweenService:GetValue(t, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), t >= 1)
-        if t >= 1 then
-            self.ThemeMorph:Disconnect()
-            self.ThemeMorph = nil
-            syncScheme()
-            self:UpdateKeybindFrame()
-        end
-    end)
-
-    saveThemeChoice(name)
+    local function finish()
+        Looks.Painted = painted
+        for key, value in pairs(tokens) do Glass[key] = value end
+        applyTheme()
+        syncScheme()
+        self:UpdateKeybindFrame()
+    end
+    Shape.Apply()
     local window = self.Window
-    if window and window._W then
-        window._W:OnThemeChanged()
-        if window.OnThemeChanged then task.spawn(window.OnThemeChanged, name) end
+    local W = window and window._W
+    if W then window:SetCornerRadius(look.set.WindowCorner or W.Info.OwnCornerRadius) end
+
+    if seconds and seconds > 0 then
+        local from, unseen, elapsed = {}, self:_unseen(), 0
+        for key in pairs(tokens) do from[key] = Glass[key] end
+        -- Painted gradients cross over as five samples of the old one moving to the new one.
+        local parts = {}
+        for key in pairs(Looks.Painted) do parts[key] = true end
+        for key in pairs(painted) do parts[key] = true end
+        local mixes = {}
+        for key in pairs(parts) do
+            local a, b = Looks.Painted[key], painted[key]
+            if a and b then mixes[key] = { a = a, b = b } end
+        end
+        Looks.Painted = table.clone(painted)
+        self.ThemeMorph = RunService.Heartbeat:Connect(function(dt)
+            elapsed += dt
+            if elapsed >= seconds then
+                self.ThemeMorph:Disconnect()
+                self.ThemeMorph = nil
+                return finish()
+            end
+            local alpha = TweenService:GetValue(elapsed / seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+            for key, target in pairs(tokens) do
+                local start = from[key]
+                if typeof(start) == "number" then
+                    Glass[key] = start + (target - start) * alpha
+                elseif start then
+                    Glass[key] = start:Lerp(target, alpha)
+                end
+            end
+            for key, mix in pairs(mixes) do
+                local points = {}
+                for i = 0, 4 do
+                    local t = i / 4
+                    points[i + 1] = ColorSequenceKeypoint.new(t, Looks.Sample(mix.a.Stops, t):Lerp(Looks.Sample(mix.b.Stops, t), alpha))
+                end
+                Looks.Painted[key] = {
+                    Sequence = ColorSequence.new(points), Color = mix.b.Color, Stops = mix.b.Stops,
+                    Angle = mix.a.Angle + (mix.b.Angle - mix.a.Angle) * alpha,
+                }
+            end
+            applyTheme(true, unseen)
+        end)
+    else
+        finish()
     end
+    if W then
+        W:OnThemeChanged()
+        if window.OnThemeChanged then task.spawn(window.OnThemeChanged, self.Theme) end
+    end
+end
+
+-- A script may set the look until the player has made one. After that it only may in answer to a click or
+-- a tap in the window, such as the player picking from a theme list of the script's own.
+function Library:_mayRestyle()
+    return not Looks.Current.mine or self.PlayerActed == true
+end
+
+-- `name` is a look the player saved, or one of the library's own themes, which no menu lists any more but
+-- scripts can still ask for.
+function Library:SetTheme(name)
+    if self.Unloaded then return false end
+    local saved = Looks.Find(name)
+    if not saved and not rawget(Themes, name) then return name == Looks.DEFAULT_NAME end
+    if not self:_mayRestyle() then return true end
+    local look = saved and Looks.Copy(saved.look) or { base = name, paint = {}, set = {} }
+    look.name, look.mine = name, saved ~= nil
+    self.AccentGradient = nil
+    self:_showLook(look, THEME_MORPH_TIME)
+    Looks.Save()
     return true
 end
 
--- Wipes the saved language, font, theme and "don't show again" choices, then walks the setup flow again.
+-- The accent's gradient, as a ColorSequence; nil goes back to the look's own accent.
+function Library:SetAccentGradient(sequence)
+    self.AccentGradient = sequence
+    if not self:_mayRestyle() then return end
+    local stops
+    if sequence then
+        stops = {}
+        for _, point in ipairs(sequence.Keypoints) do
+            table.insert(stops, { color = point.Value, position = point.Time })
+        end
+    end
+    Looks.Current.paint.Accent = stops and { stops = stops, angle = 0 } or nil
+    local tokens, painted = Looks.Resolve(Looks.Current)
+    Looks.Painted = painted
+    Glass.Accent, Glass.AccentDeep = tokens.Accent, tokens.AccentDeep
+    applyTheme(true)
+end
+
+-- Wipes the language, font, look in use and "don't show again" choices, then walks the setup flow again.
+-- Looks the player saved by name are theirs, and stay.
 function Library:FactoryReset()
     clearPrefs()
     self.AccentGradient = nil
     self:SetLanguage("en")
     self:SetFontFamily("Gotham")
-    self:SetTheme("Amethyst")
+    self:_showLook({ base = "Amethyst", paint = {}, set = {} }, THEME_MORPH_TIME)
+    Looks.Save()
     local window = self.Window
     if window and window.ShowSetup then
         self:Toggle(false)
@@ -101,16 +175,28 @@ local SCHEME_TO_TOKEN = {
 
 function Library:ApplyScheme(scheme)
     if typeof(scheme) ~= "table" then return false end
+    if not self:_mayRestyle() then return true end
+    local look = Looks.Copy(Looks.Current)
+    look.tokens = look.tokens or {}
     for key, value in pairs(scheme) do
         local token = SCHEME_TO_TOKEN[key] or key
         local current = Glass[token]
         if current ~= nil and typeof(value) == typeof(current) then
-            Glass[token] = value
+            look.tokens[token] = value
         end
     end
-    applyTheme()
-    syncScheme()
-    self:UpdateKeybindFrame()
+    -- Files saved by an earlier version have no word for these; they follow from what they do have.
+    local given = look.tokens
+    if given.PaneMid and not scheme.Deep then
+        local dark = given.PaneMid.G < 0.5
+        given.Deep = dark and given.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1, 1)
+        given.CardFill = scheme.CardFill or (dark and 0.5 or 0.64)
+        given.Ink = (given.PaneBottom or Glass.PaneBottom):Lerp(Color3.new(), dark and 0.3 or 0.8)
+    end
+    if scheme.PaneTransparency and not scheme.WindowClear then
+        given.WindowClear, given.PopupClear = math.min(scheme.PaneTransparency * 0.5, 0.16), math.min(scheme.PaneTransparency, 0.04)
+    end
+    self:_showLook(look)
     return true
 end
 

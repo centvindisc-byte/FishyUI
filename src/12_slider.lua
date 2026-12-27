@@ -4,8 +4,11 @@
 -- dragged and settles with a small snap, a value bubble floats above it while held, and reaching the top
 -- end throws a few pixels. Small step counts get tick marks.
 -------------------------------------------------------------------------------------------------------
-local SLIDER_TRACK, SLIDER_KNOB = 20, 16
-local SLIDER_RADIUS, SLIDER_KNOB_RADIUS = 7, 5
+-- The track's height is one of the shape settings. Everything else follows it: at the usual 20 px the
+-- corner is 7, the knob 16 and the knob's corner 5.
+local function sliderHeight() return Shape.Get("SliderHeight", 20) end
+local function sliderCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(sliderHeight() * 0.35 + 0.5)) end
+local function sliderKnobCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(sliderHeight() * 0.27 + 0.5)) end
 
 function Container:AddSlider(idx, info)
     info = info or {}
@@ -29,9 +32,9 @@ function Container:AddSlider(idx, info)
     local holder = New("Frame", {
         Name = "Slider",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, compact and 26 or 44),
         LayoutOrder = self:NextOrder(),
     }, self.Frame)
+    local thick = sliderHeight()
 
     local function format(value)
         local text = Slider.Rounding > 0 and string.format("%." .. Slider.Rounding .. "f", value) or tostring(math.floor(value + 0.5))
@@ -42,7 +45,7 @@ function Container:AddSlider(idx, info)
     -- longest text needs, so the value never sits on the track and the track doesn't move while dragged.
     local trackLeft, trackRight = 0, 0
     if compact then
-        local longest = math.max(textWidth(format(Slider.Min), 11, Enum.Font.GothamBold), textWidth(format(Slider.Max), 11, Enum.Font.GothamBold))
+        local longest = math.max(textWidth(format(Slider.Min), 12, Enum.Font.GothamBold), textWidth(format(Slider.Max), 12, Enum.Font.GothamBold))
         trackLeft = math.max(62, textWidth(Slider.Text, 13, Enum.Font.GothamMedium) + 10)
         trackRight = longest + 16 + 8
     end
@@ -58,37 +61,31 @@ function Container:AddSlider(idx, info)
 
     local chip = Themed(Text(holder, {
         Name = "Value",
-        TextSize = 11,
+        TextSize = 12,
         FontFace = FONT_BOLD,
         TextTruncate = Enum.TextTruncate.None,
-        TextXAlignment = Enum.TextXAlignment.Center,
+        TextXAlignment = Enum.TextXAlignment.Right,
         AnchorPoint = Vector2.new(1, compact and 0.5 or 0),
         Position = compact and UDim2.new(1, 0, 0.5, 0) or UDim2.new(1, 0, 0, 0),
         Size = UDim2.fromOffset(0, 18),
-        BackgroundTransparency = 0.9,
-        BorderSizePixel = 0,
         ZIndex = 2,
-    }), { TextColor3 = "TextPrimary", BackgroundColor3 = "LensTint" })
-    Corner(chip, 6)
-    local chipRim = Themed(New("UIStroke", {
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-        Thickness = 1,
-        Transparency = 0.8,
-    }, chip), { Color = "Rim" })
+    }), { TextColor3 = "TextPrimary" })
 
     local tube = Themed(New("Frame", {
         Name = "Tube",
         AnchorPoint = Vector2.new(0, compact and 0.5 or 1),
         Position = compact and UDim2.new(0, trackLeft, 0.5, 0) or UDim2.new(0, 0, 1, 0),
-        Size = UDim2.new(1, -trackLeft - trackRight, 0, SLIDER_TRACK),
+        Size = UDim2.new(1, -trackLeft - trackRight, 0, thick),
         BorderSizePixel = 0,
         ZIndex = 2,
     }, holder), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
-    Corner(tube, SLIDER_RADIUS)
+    Shape.Bind(New("UICorner", {}, tube), sliderCorner)
     local rim = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.78 }, tube), { Color = trackRim })
-    local fill = AccentFill(tube, SLIDER_RADIUS, 3)
-    local pixels = PixelField(fill, 4, pixelColor, 0.25)
-    local knob = GlassKnob(tube, SLIDER_KNOB, SLIDER_KNOB_RADIUS, 6)
+    local fill = AccentFill(tube, 3, sliderSequence, "Sliders")
+    Shape.Bind(New("UICorner", {}, fill), sliderCorner)
+    local pixels = PixelField(fill, 4, sliderPixels, 0.25)
+    local knob = GlassKnob(tube, thick - 4, nil, 6)
+    Shape.Bind(New("UICorner", {}, knob), sliderKnobCorner)
 
     local bubble, bubbleScale
 
@@ -100,7 +97,7 @@ function Container:AddSlider(idx, info)
             local pct = i / steps
             local tick = New("Frame", {
                 AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(pct, SLIDER_TRACK * (0.5 - pct), 0.5, 0),
+                Position = UDim2.new(pct, thick * (0.5 - pct), 0.5, 0),
                 Size = UDim2.fromOffset(2, 6),
                 BorderSizePixel = 0,
                 ZIndex = 5,
@@ -112,10 +109,10 @@ function Container:AddSlider(idx, info)
 
     local function showValue(text)
         chip.Text = text
-        chip.Size = UDim2.fromOffset(textWidth(text, 11, Enum.Font.GothamBold) + 16, 18)
+        chip.Size = UDim2.fromOffset(textWidth(text, 12, Enum.Font.GothamBold) + 4, 18)
         if bubble then
             bubble.Text = text
-            bubble.Size = UDim2.fromOffset(chip.Size.X.Offset, 20)
+            bubble.Size = UDim2.fromOffset(chip.Size.X.Offset + 12, 20)
         end
     end
 
@@ -130,7 +127,7 @@ function Container:AddSlider(idx, info)
                 TextTruncate = Enum.TextTruncate.None,
                 TextXAlignment = Enum.TextXAlignment.Center,
                 AnchorPoint = Vector2.new(0.5, 1),
-                Size = UDim2.fromOffset(chip.Size.X.Offset, 20),
+                Size = UDim2.fromOffset(chip.Size.X.Offset + 12, 20),
                 BackgroundTransparency = 0,
                 BorderSizePixel = 0,
                 ZIndex = 8,
@@ -168,16 +165,16 @@ function Container:AddSlider(idx, info)
     local level, levelVelocity = 0, 0
     local function draw()
         local stretch = math.min(7, math.abs(levelVelocity) * 3)
-        local size = SLIDER_KNOB + (dragging and 3 or (hovered and 1 or 0))
+        local size = thick - 4 + (dragging and 3 or (hovered and 1 or 0))
         -- The knob keeps 2 px inside the track at both ends, and the fill ends 2 px past the knob.
         -- Whole pixels, because UDim2 cuts offsets down and the pixels would come out up to 1 px off.
-        local inset = math.floor(SLIDER_TRACK * (1 - level) + 0.5)
+        local inset = math.floor(thick * (1 - level) + 0.5)
         local width = tube.AbsoluteSize.X / W.Scale.Scale
         fill.Size = UDim2.new(level, inset, 1, 0)
-        pixels:Fit(level * width + inset)
-        knob.Position = UDim2.new(level, inset - SLIDER_TRACK / 2, 0.5, 0)
+        pixels:Fit(level * width + inset, thick)
+        knob.Position = UDim2.new(level, inset - thick / 2, 0.5, 0)
         knob.Size = UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35))
-        if bubble then bubble.Position = UDim2.new(level, inset - SLIDER_TRACK / 2, 0, -5) end
+        if bubble then bubble.Position = UDim2.new(level, inset - thick / 2, 0, -5) end
         for _, tick in ipairs(ticks) do
             local lit = tick.Pct <= level + 0.001
             paintTick(tick.Frame, "BackgroundColor3", lit and Glass.Knob or Glass.Rim)
@@ -192,7 +189,7 @@ function Container:AddSlider(idx, info)
             local left = math.floor(math.clamp(room - trackRight - 56, 0, trackLeft))
             label.Size = UDim2.new(0, math.max(0, left - 8), 1, 0)
             tube.Position = UDim2.new(0, left, 0.5, 0)
-            tube.Size = UDim2.new(1, -left - trackRight, 0, SLIDER_TRACK)
+            tube.Size = UDim2.new(1, -left - trackRight, 0, thick)
         end
         holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(share)
         share()
@@ -201,6 +198,13 @@ function Container:AddSlider(idx, info)
         level, levelVelocity = math.clamp(value, 0, 1), velocity
         draw()
     end, 0.0005)
+
+    Shape.Bind(holder, function()
+        thick = sliderHeight()
+        holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 24 + thick)
+        tube.Size = UDim2.new(1, tube.Size.X.Offset, 0, thick)
+        draw()
+    end)
 
     function Slider:SetValue(value)
         value = tonumber(value)
@@ -224,7 +228,7 @@ function Container:AddSlider(idx, info)
     local function setFromScreenX(x)
         local left, width = tube.AbsolutePosition.X, tube.AbsoluteSize.X
         if width <= 0 then return end
-        local edge = SLIDER_TRACK / 2 * W.Scale.Scale
+        local edge = thick / 2 * W.Scale.Scale
         local pct = math.clamp((x - left - edge) / math.max(1, width - edge * 2), 0, 1)
         Slider:SetValue(Slider.Min + (Slider.Max - Slider.Min) * pct)
     end
@@ -234,7 +238,6 @@ function Container:AddSlider(idx, info)
         playSound(active and "Press" or "ToggleOff")
         pixels:Hold(active)
         showBubble(active)
-        Tween(chipRim, Motion.Hover, { Transparency = active and 0.35 or 0.8 })
         draw()
     end
 
