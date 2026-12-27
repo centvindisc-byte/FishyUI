@@ -455,7 +455,7 @@ end
 -- the edge. It looks when the list scrolls or changes size, and once after the piece is made.
 local Turned = { New = {}, Lists = {} } -- Lists: scrolling frame -> its pieces
 
-function Turned.Clip(scroller)
+function Turned.Clip(scroller, changes)
     local pieces = Turned.Lists[scroller]
     local top = scroller.AbsolutePosition.Y
     local bottom = top + scroller.AbsoluteWindowSize.Y
@@ -467,9 +467,18 @@ function Turned.Clip(scroller)
             local size = piece.AbsoluteSize
             local middle, reach = piece.AbsolutePosition.Y + size.Y / 2, math.max(size.X, size.Y) / 2
             local inside = middle - reach >= top - 0.5 and middle + reach <= bottom + 0.5
-            if piece.Visible ~= inside then piece.Visible = inside end
+            if piece.Visible ~= inside then changes[piece] = inside end
         end
     end
+end
+
+-- Measures everything before it changes anything, so the window is laid out once at most.
+function Turned.Look(scrollers)
+    local changes = {}
+    for scroller in pairs(scrollers) do
+        if Turned.Lists[scroller] then Turned.Clip(scroller, changes) end
+    end
+    for piece, inside in pairs(changes) do piece.Visible = inside end
 end
 
 function Turned.Sort()
@@ -484,7 +493,7 @@ function Turned.Sort()
                 Turned.Lists[scroller] = pieces
                 local function look()
                     if #Turned.New > 0 then Turned.Sort() end
-                    if Turned.Lists[scroller] then Turned.Clip(scroller) end
+                    Turned.Look({ [scroller] = true })
                 end
                 for _, property in ipairs({ "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" }) do
                     scroller:GetPropertyChangedSignal(property):Connect(look)
@@ -498,7 +507,7 @@ function Turned.Sort()
         end
     end
     Turned.New = waiting
-    for scroller in pairs(touched) do Turned.Clip(scroller) end
+    Turned.Look(touched)
 end
 
 function Turned.Add(piece)

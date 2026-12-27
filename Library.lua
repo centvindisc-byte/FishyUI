@@ -1459,7 +1459,7 @@ end
 return mover
 end
 local Turned = { New = {}, Lists = {} } -- Lists: scrolling frame -> its pieces
-function Turned.Clip(scroller)
+function Turned.Clip(scroller, changes)
 local pieces = Turned.Lists[scroller]
 local top = scroller.AbsolutePosition.Y
 local bottom = top + scroller.AbsoluteWindowSize.Y
@@ -1471,9 +1471,16 @@ else
 local size = piece.AbsoluteSize
 local middle, reach = piece.AbsolutePosition.Y + size.Y / 2, math.max(size.X, size.Y) / 2
 local inside = middle - reach >= top - 0.5 and middle + reach <= bottom + 0.5
-if piece.Visible ~= inside then piece.Visible = inside end
+if piece.Visible ~= inside then changes[piece] = inside end
 end
 end
+end
+function Turned.Look(scrollers)
+local changes = {}
+for scroller in pairs(scrollers) do
+if Turned.Lists[scroller] then Turned.Clip(scroller, changes) end
+end
+for piece, inside in pairs(changes) do piece.Visible = inside end
 end
 function Turned.Sort()
 Turned.Due = false
@@ -1487,7 +1494,7 @@ pieces = {}
 Turned.Lists[scroller] = pieces
 local function look()
 if #Turned.New > 0 then Turned.Sort() end
-if Turned.Lists[scroller] then Turned.Clip(scroller) end
+Turned.Look({ [scroller] = true })
 end
 for _, property in ipairs({ "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" }) do
 scroller:GetPropertyChangedSignal(property):Connect(look)
@@ -1501,7 +1508,7 @@ table.insert(waiting, piece) -- not in the window yet
 end
 end
 Turned.New = waiting
-for scroller in pairs(touched) do Turned.Clip(scroller) end
+Turned.Look(touched)
 end
 function Turned.Add(piece)
 table.insert(Turned.New, piece)
