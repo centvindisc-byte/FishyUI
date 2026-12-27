@@ -175,6 +175,13 @@ function Library:ApplyScheme(scheme)
             look.tokens[token] = value
         end
     end
+    -- What the script gives is what shows, so paint that would cover it goes.
+    if scheme.PaneMid or scheme.MainColor or scheme.BackgroundColor then
+        look.paint = {}
+        for _, key in ipairs({ "Clear", "Cards", "Edge", "Shine", "Shadow", "Popups" }) do look.set[key] = nil end
+    elseif scheme.Accent or scheme.AccentColor then
+        look.paint.Accent, look.paint.Toggles, look.paint.Sliders = nil, nil, nil
+    end
     -- Files saved by an earlier version have no word for these; they follow from what they do have.
     local given = look.tokens
     if given.PaneMid and not scheme.Deep then

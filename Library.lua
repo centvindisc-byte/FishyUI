@@ -5571,7 +5571,7 @@ elseif kind ~= "none" then
 local size = ({ motes = 4, snow = 5, petals = 7, stars = 2 })[kind]
 for j = 1, 7 do
 Themed(New("Frame", {
-BorderSizePixel = 0, BackgroundTransparency = (j % 3) * 0.22, Rotation = kind == "petals" and j * 40 or 0,
+BorderSizePixel = 0, BackgroundTransparency = (j % 3) * 0.22,
 Position = UDim2.new((j * 0.37) % 0.9 + 0.04, 0, (j * 0.29) % 0.78 + 0.1, 0), Size = UDim2.fromOffset(size, kind == "petals" and 4 or size), ZIndex = 5,
 }, tile), { BackgroundColor3 = kind == "snow" and "TextPrimary" or "Accent" })
 end
@@ -8424,6 +8424,12 @@ local current = Glass[token]
 if current ~= nil and typeof(value) == typeof(current) then
 look.tokens[token] = value
 end
+end
+if scheme.PaneMid or scheme.MainColor or scheme.BackgroundColor then
+look.paint = {}
+for _, key in ipairs({ "Clear", "Cards", "Edge", "Shine", "Shadow", "Popups" }) do look.set[key] = nil end
+elseif scheme.Accent or scheme.AccentColor then
+look.paint.Accent, look.paint.Toggles, look.paint.Sliders = nil, nil, nil
 end
 local given = look.tokens
 if given.PaneMid and not scheme.Deep then

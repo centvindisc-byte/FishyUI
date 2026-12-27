@@ -795,7 +795,7 @@ do
                         local size = ({ motes = 4, snow = 5, petals = 7, stars = 2 })[kind]
                         for j = 1, 7 do
                             Themed(New("Frame", {
-                                BorderSizePixel = 0, BackgroundTransparency = (j % 3) * 0.22, Rotation = kind == "petals" and j * 40 or 0,
+                                BorderSizePixel = 0, BackgroundTransparency = (j % 3) * 0.22,
                                 Position = UDim2.new((j * 0.37) % 0.9 + 0.04, 0, (j * 0.29) % 0.78 + 0.1, 0), Size = UDim2.fromOffset(size, kind == "petals" and 4 or size), ZIndex = 5,
                             }, tile), { BackgroundColor3 = kind == "snow" and "TextPrimary" or "Accent" })
                         end
