@@ -350,6 +350,8 @@ if typeof(source) == "function" then return source() end
 return Glass[source]
 end
 local ThemeWritten = {}
+local themeScope = nil -- { hidden = bool, stale = bool }
+local ThemeScopeOf = {} -- instance -> scope
 local REGISTRY_SWEEP_EVERY = 1000
 local registryAdds, sweepQueued = 0, false
 local function pruneRegistry()
@@ -362,8 +364,6 @@ ThemeScopeOf[inst] = nil
 end
 end
 end
-local themeScope = nil -- { hidden = bool, stale = bool }
-local ThemeScopeOf = {} -- instance -> scope
 local function Themed(inst, props)
 local bound = Library.Registry[inst]
 local written = ThemeWritten[inst]

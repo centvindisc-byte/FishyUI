@@ -117,6 +117,14 @@ return function(sources, part)
 		C.leave()
 		Window._W:ClosePopup()
 		settle(2)
+		-- Popups come and go all session; what they leave in the theme registry has to be swept out again.
+		local function bound() local n = 0 for _ in Library.Registry do n += 1 end return n end
+		local had = bound()
+		for _ = 1, 60 do
+			click(under(under(tabs[1].Page, "Dropdown"), "Field")) settle(0.4)
+			C.leave() Window._W:ClosePopup() settle(0.4)
+		end
+		put("popups_60.left_bound", bound() - had)
 		local palette = Window.Main:FindFirstChild("Palette")
 		if palette then
 			local opened = stretch(1, function() click(palette) end)
