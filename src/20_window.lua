@@ -4,9 +4,9 @@
 -- CreateWindow builds the glass shell and the shared context `W`, then hands W to BuildTabs (sidebar,
 -- pages, magnetic tabs) and BuildBubble (minimise-to-bubble), which are defined in the next files.
 -------------------------------------------------------------------------------------------------------
--- assigned in 21_tabs.lua, 22_bubble.lua, 23_satellites.lua, 24_themeselect.lua, 25_rail.lua
+-- assigned in 21_tabs.lua, 22_bubble.lua, 24_themeselect.lua, 25_rail.lua
 -- (BuildAmbient is a plain local from 08, already in scope by the time we get here)
-local BuildTabs, BuildBubble, BuildSatellites, BuildSetupFlow, BuildRail
+local BuildTabs, BuildBubble, BuildSetupFlow, BuildRail
 
 local WindowDefaults = {
     Title = "",
@@ -28,7 +28,7 @@ local WindowDefaults = {
     ThemeSelect = nil, -- true = always show the theme picker first; nil = only on first run; false = never
     Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
     Bubble = true, -- minimise into a draggable glass bubble instead of vanishing
-    Satellites = true, -- magnetic info pods (session, performance, server) docked to the window's side
+    Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
     BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
 }
 
@@ -607,23 +607,6 @@ function Library:CreateWindow(info)
             function() Library:SetAccentGradient(nil) return themeStops() end)
     end)
 
-    -- Attachments button: the launcher for the info pods. Nothing is deployed until it's picked here.
-    local AttachButton = HeaderButton(Main, "Attachments", -14 - (L.HeaderButton + 6) * 3)
-    AttachButton.Visible = info.Satellites ~= false
-    for i = 0, 2 do
-        local bar = Themed(New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0),
-            Position = UDim2.new(0.5, 0, 0.5, -7 + i * 5),
-            Size = UDim2.fromOffset(if i == 1 then 9 else 13, 3),
-            BorderSizePixel = 0,
-            ZIndex = 21,
-        }, AttachButton), { BackgroundColor3 = "TextPrimary" })
-        Corner(bar, 1)
-    end
-    AttachButton.MouseButton1Click:Connect(function()
-        if W.OpenAttachments then W.OpenAttachments(AttachButton) end
-    end)
-
     function W:OnThemeChanged()
         for name, ring in pairs(themeTiles) do
             ring.Thickness = Library.Theme == name and 2 or 1
@@ -649,20 +632,10 @@ function Library:CreateWindow(info)
     Telemetry.Start()
     BuildTabs(W)
     BuildBubble(W)
-    -- The attachments are close to 300 objects that most sessions never open, so they are built the first
-    -- time something asks for them: the header button, pinning a control, or a script reaching for W.Pods.
-    if info.Satellites then
-        local function build()
-            if not rawget(W, "Pods") then BuildSatellites(W) end
-        end
-        W.OpenAttachments = function(anchor) build() W.OpenAttachments(anchor) end
-        W.PinControl = function(spec) build() return W.PinControl(spec) end
-        setmetatable(W, { __index = function(_, key)
-            if key ~= "Pods" then return nil end
-            build()
-            return rawget(W, "Pods")
-        end })
-    end
+    -- The floating info pods and pinned controls are gone. A script that reached for them finds an empty list.
+    W.Pods = {}
+    W.OpenAttachments = function() end
+    W.PinControl = function() end
     BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
     W.OpenCursors = function() end
     BuildRail(W)

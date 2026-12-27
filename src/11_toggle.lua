@@ -165,12 +165,6 @@ function Container:AddToggle(idx, info)
         Toggle:SetValue(not Toggle.Value)
         playSound(Toggle.Value and "ToggleOn" or "ToggleOff")
     end)
-    -- Right-click pops the control out as its own satellite, so a HUD can be built from the controls
-    -- actually being used. Pinning twice just re-deploys the pod that already exists.
-    hit.MouseButton2Click:Connect(function()
-        if Toggle.Disabled or not W.PinControl then return end
-        W.PinControl({ Kind = "Toggle", Key = tostring(idx or Toggle.Text), Title = Toggle.Text, Object = Toggle })
-    end)
     bindTooltip(W, hit, function()
         if Toggle.Disabled and info.DisabledTooltip then return info.DisabledTooltip end
         return Toggle.Tooltip
@@ -184,7 +178,6 @@ function Container:AddToggle(idx, info)
         })
         Library:SafeCallback(Toggle.Callback, Toggle.Value)
         Library:SafeCallback(Toggle.Changed, Toggle.Value)
-        Library:SafeCallback(Toggle.Mirror, Toggle.Value) -- a pinned satellite showing this toggle
         Library:UpdateDependencyBoxes()
     end
 

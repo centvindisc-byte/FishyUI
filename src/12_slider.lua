@@ -216,7 +216,6 @@ function Container:AddSlider(idx, info)
             if dragging then playSound("Tick") end -- a fine grain of glass per step while sliding
             Library:SafeCallback(Slider.Callback, value)
             Library:SafeCallback(Slider.Changed, value)
-            Library:SafeCallback(Slider.Mirror, value) -- a pinned satellite showing this slider
             Library:UpdateDependencyBoxes()
         end
     end
@@ -243,10 +242,6 @@ function Container:AddSlider(idx, info)
         if not Slider.Disabled then pixels:Wake(0.9) end
         playSound("Hover")
         draw()
-    end)
-    hit.MouseButton2Click:Connect(function()
-        if Slider.Disabled or not W.PinControl then return end
-        W.PinControl({ Kind = "Slider", Key = tostring(idx or Slider.Text), Title = Slider.Text, Object = Slider })
     end)
     hit.MouseLeave:Connect(function()
         hovered = false

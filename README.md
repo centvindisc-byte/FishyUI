@@ -57,10 +57,6 @@ Beyond API parity, FishyUI adds a set of things most Roblox UI libraries don't h
   Midnight is flat OLED black, Glacier is clearer glass.
 - **Magnetic tabs** — press and pull a sidebar tab to carry it anywhere; the others part to leave a gap
   and it flies back on release.
-- **Attachments** — floating info pods (session clock, performance graph, server capacity, coordinates,
-  radar) that dock to any of the window's four sides and trail it on a spring.
-- **Pin any control** — right-click a toggle or slider to pop it out as its own attachment, building a
-  HUD from the handful of controls you actually use.
 - **Edge rail** — shove the window into a screen edge and it collapses into a slim strip of tab icons.
 - **Gradient palette** — a paint-palette editor with draggable stops, presets and a hex field that
   recolours every accent fill live.
@@ -87,7 +83,6 @@ Library:CreateWindow({
     NotifySide = "Right",
     ToggleKeybind = Enum.KeyCode.RightControl,
     Bubble = true,         -- minimise into a draggable status pill
-    Satellites = true,     -- enable the attachment pods
 })
 ```
 
