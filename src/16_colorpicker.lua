@@ -24,20 +24,13 @@ local function railThumb(parent)
     return thumb
 end
 
--- Drags a GUI region, reporting the pointer as 0..1 fractions of its width and height.
-local function trackPointer(region, onMove)
-    region.InputBegan:Connect(function(input)
-        if not isPointer(input) then return end
-        local function report(position)
-            local topLeft, size = region.AbsolutePosition, region.AbsoluteSize
-            onMove(
-                math.clamp((position.X - topLeft.X) / math.max(1, size.X), 0, 1),
-                math.clamp((position.Y - topLeft.Y) / math.max(1, size.Y), 0, 1)
-            )
-        end
-        report(input.Position)
-        follow(input, report)
-    end)
+-- What is held grows a little under the finger.
+local function handle(region, thumb, where, onMove, edge)
+    local scale = New("UIScale", { Scale = 1 }, thumb)
+    gesture(region, function(x, y)
+        Tween(scale, Motion.Enter, { Scale = 1.2 })
+        return where()
+    end, onMove, function() Tween(scale, Motion.Leave, { Scale = 1 }) end, edge)
 end
 
 Elements.ColorPicker = function(container, accessories, parent, idx, info)
@@ -178,10 +171,10 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
             alphaGradient = New("UIGradient", { Color = ColorSequence.new(ColorPicker.Value), Transparency = NumberSequence.new(0, 1) }, alphaFill)
             Looks.Cells(alphaFill, 26, 2, 4, 7)
             alphaThumb = railThumb(alphaRail)
-            trackPointer(alphaRail, function(x)
+            handle(alphaRail, alphaThumb, function() return ColorPicker.Transparency end, function(x)
                 ColorPicker.Transparency = x
                 commit()
-            end)
+            end, 7)
             y += RAIL + 8
         end
         y += 4
@@ -225,14 +218,14 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
             Field = field, Cursor = cursor, HueThumb = hueThumb, Preview = preview,
             AlphaThumb = alphaThumb, AlphaGradient = alphaGradient, Hex = hex,
         }
-        trackPointer(field, function(x, fraction)
+        handle(field, cursor, function() return saturation, 1 - brightness end, function(x, fraction)
             saturation, brightness = x, 1 - fraction
             commit()
         end)
-        trackPointer(hueRail, function(x)
+        handle(hueRail, hueThumb, function() return hue end, function(x)
             hue = x
             commit()
-        end)
+        end, 7)
         render()
 
         local pour = Motion.Pour(W, panel, orbButton, PICKER_WIDTH, height, true)

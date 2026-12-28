@@ -152,7 +152,7 @@ function BuildKeybindFrame(screenGui)
 
     -- Where it is: a top left corner on the screen, and the edge it holds on to, if any.
     local screen, size = Vector2.zero, Vector2.new(KEYS.Width, KEYS.Head)
-    local at = { x = 0, y = 0, vx = 0, vy = 0, toX = 0, toY = 0, join = KEYS.Join, side = SIDE_LEFT }
+    local at = { x = 0, y = 0, vx = 0, vy = 0, toX = 0, toY = 0, Whole = true, join = KEYS.Join, side = SIDE_LEFT }
     local written -- the position this file last gave the frame, to notice one a script gives it
 
     local function settle() -- the resting place for where it is now
@@ -169,21 +169,18 @@ function BuildKeybindFrame(screenGui)
         end
     end
     function at:Step(dt)
-        local moving = false
-        for axis, to in pairs({ x = self.toX, y = self.toY }) do
-            local speed = "v" .. axis
-            local off = to - self[axis]
-            if math.abs(off) > 0.2 or math.abs(self[speed]) > 4 then
-                self[speed] += (900 * off - 52 * self[speed]) * dt
-                self[axis] += self[speed] * dt
-                moving = true
-            else
-                self[axis], self[speed] = to, 0
-            end
+        -- On the springs is only what is left of a jump: taking hold of an edge, letting go of it, a throw.
+        local moving = math.abs(self.toX - self.x) + math.abs(self.toY - self.y) > 0.3 or math.abs(self.vx) + math.abs(self.vy) > 6
+        local stiffness = self.held and Feel.Quick or Feel.Glide
+        if moving then
+            self.x, self.vx = Animator.Solve(self.x, self.vx, self.toX, stiffness, 1, dt)
+            self.y, self.vy = Animator.Solve(self.y, self.vy, self.toY, stiffness, 1, dt)
+        else
+            self.x, self.y, self.vx, self.vy = self.toX, self.toY, 0, 0
         end
         local want = self.side and KEYS.Join or 0
         if math.abs(want - self.join) > 0.3 then
-            self.join += (want - self.join) * math.min(1, dt * 22)
+            self.join += (want - self.join) * (1 - math.exp(-22 * dt))
             moving = true
         else
             self.join = want
@@ -260,18 +257,33 @@ function BuildKeybindFrame(screenGui)
 
     body.InputBegan:Connect(function(input)
         if not isPointer(input) then return end
-        local start, x, y = input.Position, at.toX, at.toY
+        local start, x, y = input.Position, at.x, at.y
         local pulling = false
+        at.toX, at.toY, at.vx, at.vy = x, y, 0, 0 -- caught on its way, it stays there
         follow(input, function(position)
             local delta = position - start
             if not pulling and Vector2.new(delta.X, delta.Y).Magnitude < L.TapSlop then return end
-            pulling = true
+            pulling, at.held = true, true
+            local was, wasX, wasY = at.side, at.toX, at.toY
             local side = near(x + delta.X, y + delta.Y, at.side and 44 or 22)
             if side ~= at.side then
                 if side == nil or at.side == nil then playSound("Tick") end
                 at.side, at.join = side, 0
             end
             at.toX, at.toY = x + delta.X, y + delta.Y
+            settle()
+            if side == was then at.x, at.y = at.x + at.toX - wasX, at.y + at.toY - wasY end -- under the hand
+            Animator.Wake(at)
+        end, function(speed)
+            at.held = false
+            if not pulling then return end
+            -- It glides on a little, and takes hold of an edge it comes close to.
+            local side = at.side
+            at.vx, at.vy = side ~= SIDE_LEFT and side ~= SIDE_RIGHT and speed.X or 0, side ~= SIDE_TOP and side ~= SIDE_BOTTOM and speed.Y or 0
+            local glide = 1 / math.sqrt(Feel.Glide)
+            at.toX, at.toY = at.toX + at.vx * glide, at.toY + at.vy * glide
+            at.side = side or near(at.toX, at.toY, 22)
+            if at.side ~= side then at.join = 0 end
             settle()
             Animator.Wake(at)
         end)
@@ -394,8 +406,9 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
                 elseif Library.IsMobile then "Needs a keyboard" else "Esc cancels, Backspace clears it"
             local at = table.find(modes, KeyPicker.Mode)
             if lens then
+                local place = UDim2.new(((at or 1) - 1) / #modes, 3, 0, 3)
+                if lens.Visible and lens.Parent.AbsoluteSize.Y > 0 and at then Tween(lens, Motion.Move, { Position = place }) else lens.Position = place end
                 lens.Visible = at ~= nil
-                lens.Position = UDim2.new(((at or 1) - 1) / #modes, 3, 0, 3)
             end
             for mode, button in pairs(buttons) do button.TextColor3 = mode == KeyPicker.Mode and Glass.TextPrimary or Glass.TextMuted end
             says.Text = SAYS[KeyPicker.Mode] or lens and "" or tostring(KeyPicker.Mode)

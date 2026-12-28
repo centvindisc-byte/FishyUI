@@ -72,13 +72,9 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
         goal[3] = middle + neck / 2 + (rest[3] - middle - neck / 2) * fill
         local moving = false
         for i = 1, 4 do
-            local side = i % 2 == 1
-            local pull = if side then (open and 520 or 1300) elseif i == lead then (open and 270 or 430) else (open and 300 or 1200)
-            local give = if not open then 1 elseif side then 0.74 elseif i == lead then 0.76 else 0.66
             local off = goal[i] - at[i]
             if math.abs(off) > 0.12 or math.abs(speed[i]) > 3 then
-                speed[i] += (pull * off - 2 * math.sqrt(pull) * give * speed[i]) * dt
-                at[i] += speed[i] * dt
+                at[i], speed[i] = Animator.Solve(at[i], speed[i], goal[i], open and i % 2 == 0 and Feel.Move or Feel.Quick, 1, dt)
                 moving = true
             else
                 at[i], speed[i] = goal[i], 0
@@ -126,7 +122,6 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
 
     function pour.Close()
         open, panel.Interactable = false, false
-        for i = 1, 4 do speed[i] *= 0.3 end
         Animator.Wake(pour)
     end
     pour:Render()

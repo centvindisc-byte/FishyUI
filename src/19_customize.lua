@@ -15,20 +15,6 @@ local BuildCustomize, ColorField
 do
     local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
-    -- Drags on a region, reported as fractions of its size, with the start and the end of the gesture.
-    local function gesture(region, onStart, onMove, onEnd)
-        region.InputBegan:Connect(function(input)
-            if not isPointer(input) then return end
-            local function at(position)
-                local topLeft, size = region.AbsolutePosition, region.AbsoluteSize
-                return math.clamp((position.X - topLeft.X) / math.max(1, size.X), 0, 1),
-                    math.clamp((position.Y - topLeft.Y) / math.max(1, size.Y), 0, 1)
-            end
-            if onStart(at(input.Position)) == false then return end
-            follow(input, function(position) onMove(at(position)) end, onEnd)
-        end)
-    end
-
     -- The field's colours: hue across, pale at the top through full in the middle to dark at the bottom,
     -- and greys in the last column.
     local TINT, SHADE, GREY_FROM = 0.88, 0.85, (FIELD_COLUMNS - 1) / FIELD_COLUMNS
@@ -591,10 +577,11 @@ do
                     remember()
                     selected = nearest
                     pageRender()
+                    return distance * ramp.AbsoluteSize.X < 14 and stops[nearest].position or nil
                 end, function(x)
                     local stops = own()
                     local mine = stops[selected]
-                    if math.abs(mine.position - x) < 0.012 then return end
+                    if math.abs(mine.position - x) < 0.002 then return end
                     mine.position = math.clamp(x, 0, 1)
                     table.sort(stops, function(a, b) return a.position < b.position end)
                     selected = table.find(stops, mine)

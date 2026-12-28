@@ -627,6 +627,32 @@ local function follow(input, onMove, onEnd)
     end)
 end
 
+-- Drags on a region, told as fractions of its size. `onStart` can turn a press down with false, or say where the
+-- thing is that is being taken hold of: touched close enough, it keeps its distance to the pointer instead of jumping.
+-- `edge`: how many pixels at each end of the region its handle never gets into.
+local function gesture(region, onStart, onMove, onEnd, edge)
+    edge = edge or 0
+    region.InputBegan:Connect(function(input)
+        if not isPointer(input) then return end
+        local grabX, grabY = 0, 0
+        local function at(position)
+            local topLeft, size = region.AbsolutePosition, region.AbsoluteSize
+            local inset = edge * size.Y / math.max(1, region.Size.Y.Offset) -- the menu's own scale
+            return math.clamp((position.X - grabX - topLeft.X - inset) / math.max(1, size.X - inset * 2), 0, 1),
+                math.clamp((position.Y - grabY - topLeft.Y) / math.max(1, size.Y), 0, 1)
+        end
+        local x, y = at(input.Position)
+        local heldX, heldY = onStart(x, y)
+        if heldX == false then return end
+        if heldX then
+            local size = region.AbsoluteSize
+            local offX, offY = (x - heldX) * size.X, heldY and (y - heldY) * size.Y or 0
+            if math.abs(offX) < 14 and math.abs(offY) < 14 then grabX, grabY = offX, offY else onMove(x, y) end
+        end
+        follow(input, function(position) onMove(at(position)) end, onEnd)
+    end)
+end
+
 local function readPingMs()
     local ok, value = pcall(function()
         return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()

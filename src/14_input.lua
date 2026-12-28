@@ -94,7 +94,7 @@ function Container:AddInput(idx, info)
 
         local wobble -- what a letter in a numeric field runs into; more of them only push it on
         local function shake()
-            wobble = wobble or Spring(Feel.Quick, 0.2, 0, function(value)
+            wobble = wobble or Spring(Feel.Quick, 0.35, 0, function(value)
                 field.Position = UDim2.new(field.AnchorPoint.X, math.floor(value + 0.5), 1, 0)
             end, 0.4)
             wobble.velocity = -200

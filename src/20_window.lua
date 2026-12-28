@@ -249,13 +249,15 @@ function Library:CreateWindow(info)
         })
     end
 
-    local tooltipTarget, tooltipToken = nil, 0
+    local tooltipTarget, tooltipToken, tooltipSeen = nil, 0, 0
     function W:ShowTooltip(target, text)
         tooltipTarget = target
         tooltipToken += 1
         local token = tooltipToken
-        task.delay(0.35, function()
-            if token ~= tooltipToken or tooltipTarget ~= target or not target.Parent then return end
+        -- The next one comes at once when one was just showing. None comes over an open popup or while something is held.
+        task.delay(os.clock() - tooltipSeen < 0.3 and 0.05 or 0.35, function()
+            if token ~= tooltipToken or tooltipTarget ~= target or not target.Parent or next(Following) then return end
+            if activePopup and not target:IsDescendantOf(activePopup.Frame) then return end
             if not Tooltip then buildTooltip() end
             TooltipText.Text = text
             TooltipText.Size = UDim2.fromOffset(math.min(240, textWidth(text, 12, Enum.Font.GothamMedium) * 1.05 + 2), 0)
@@ -282,10 +284,11 @@ function Library:CreateWindow(info)
         tooltipToken += 1
         if not Tooltip or not Tooltip.Visible then return end
         local token = tooltipToken
+        tooltipSeen = os.clock()
         fadeTooltip(0, Motion.Exit)
         Tween(TooltipScale, Motion.Exit, { Scale = 0.95 })
         task.delay(Motion.Exit.Time, function()
-            if token == tooltipToken or tooltipTarget == nil then Tooltip.Visible = false end
+            if token == tooltipToken then Tooltip.Visible = false end
         end)
     end
 
