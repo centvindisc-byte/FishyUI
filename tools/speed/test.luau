@@ -393,6 +393,124 @@ check("the defaults, values and returns in API.md", function(t)
 	same(#t.C.errors, 0, "errors")
 end)
 
+------------------------------------------------------------------------------------------------------- under a hand
+local function drag(t, u, dx, dy, steps, options)
+	options = options or {}
+	local x, y = t.middle(u)
+	x += options.from or 0
+	t.C.move(x, y) t.C.step() t.C.down(x, y) t.C.step()
+	if options.hold then t.settle(options.hold) end
+	for i = 1, steps do t.C.move(x + dx * i / steps, y + dy * i / steps) t.C.step() end
+	if options.wait then t.settle(options.wait) end
+	t.C.up(x + dx, y + dy)
+	t.settle(1)
+end
+local function named(root, name) for _, d in root:GetDescendants() do if d.Name == name then return d end end return nil end
+
+check("a slider taken by its knob keeps its value until it moves", function(t)
+	local slider = t.window():AddSlider("S", { Min = 0, Max = 100, Default = 40 })
+	t.settle(1)
+	local knob = named(t.Window.Main, "Tube"):FindFirstChild("Knob")
+	local x, y = t.middle(knob)
+	t.C.move(x + 4, y) t.C.step() t.C.down(x + 4, y) t.C.step()
+	same(slider.Value, 40, "value while it is only held")
+	t.C.move(x + 44, y) t.C.step()
+	same(slider.Value > 50, true, "it moved with the pointer")
+	local value = slider.Value
+	t.C.up(x + 44, y) t.settle(1)
+	same(slider.Value, value, "value after it was let go")
+end)
+check("a finger that scrolls the page over a slider leaves it alone", function(t)
+	local slider = t.window():AddSlider("S", { Min = 0, Max = 100, Default = 40 })
+	t.settle(1)
+	local tube = named(t.Window.Main, "Tube")
+	drag(t, tube, 4, 60, 8, { from = 40 })
+	same(slider.Value, 40, "value")
+	drag(t, tube, 60, 4, 8, { from = 40 })
+	same(slider.Value ~= 40, true, "sideways it slides")
+	same(tube:FindFirstAncestorWhichIsA("ScrollingFrame").ScrollingEnabled, true, "the page scrolls again")
+end, { touch = true })
+check("a number can be typed into a slider", function(t)
+	local heard
+	local slider = t.window():AddSlider("S", { Min = 0, Max = 100, Default = 40, Suffix = " studs", Callback = function(v) heard = v end })
+	t.settle(1)
+	t.click(named(t.Window.Main, "Type"))
+	t.C.erase(10) t.C.enter("73") t.C.key("Return") t.settle(0.5)
+	same(slider.Value, 73, "value") same(heard, 73, "callback")
+	t.click(named(t.Window.Main, "Type"))
+	t.C.erase(10) t.C.enter("900") t.C.key("Return") t.settle(0.5)
+	same(slider.Value, 100, "kept inside the range")
+end)
+check("a switch can be slid, and that is not a click too", function(t)
+	local calls = 0
+	local toggle = t.window():AddToggle("T", { Callback = function() calls += 1 end })
+	t.settle(1)
+	local switch = named(t.Window.Main, "Switch")
+	drag(t, switch, 24, 0, 6, { from = -10 })
+	same(toggle.Value, true, "slid on") same(calls, 1, "callbacks")
+	drag(t, switch, 6, 0, 3, { from = 8 })
+	same(toggle.Value, true, "slid a little and back") same(calls, 1, "callbacks after that")
+	t.click(switch)
+	same(toggle.Value, false, "a click still flips it")
+end)
+check("a tab is picked up at once, and its new place is kept for next time", function(t)
+	t.window()
+	for _, name in { "Two", "Three", "Four" } do t.Window:AddTab(name) end
+	t.settle(1)
+	drag(t, t.Window.Tabs[1].Button, 0, 100, 10)
+	same(table.concat(t.Window:GetTabOrder(), " "), "Two Three Main Four", "order")
+	same(t.Window.ActiveTab.Name, "Main", "open tab")
+	t.Library:Unload()
+	t.Library = t.chunk(t.sources.library, "Library")()
+	t.window()
+	for _, name in { "Two", "Three", "Four" } do t.Window:AddTab(name) end
+	t.settle(1)
+	same(table.concat(t.Window:GetTabOrder(), " "), "Two Three Main Four", "order next time")
+end)
+check("a tab pulled away from the list goes back, and a slip is a click", function(t)
+	t.window()
+	for _, name in { "Two", "Three" } do t.Window:AddTab(name) end
+	t.settle(1)
+	drag(t, t.Window.Tabs[1].Button, 240, 90, 10, { wait = 0.3 })
+	same(table.concat(t.Window:GetTabOrder(), " "), "Main Two Three", "order")
+	drag(t, t.Window.Tabs[2].Button, 9, 3, 2)
+	same(t.Window.ActiveTab.Name, "Two", "open tab")
+end)
+check("a long list of tabs scrolls while one is carried", function(t)
+	t.window()
+	for i = 2, 24 do t.Window:AddTab("T" .. i) end
+	t.settle(1)
+	local tab = t.Window.Tabs[1]
+	drag(t, tab.Button, 0, 480, 12, { wait = 3 })
+	same(table.find(t.Window.Tabs, tab), 24, "place")
+end)
+for _, shape in { "up", "side" } do
+	check("a finger rearranges tabs on a phone, " .. shape, function(t)
+		t.window()
+		for _, name in { "Two", "Three", "Four" } do t.Window:AddTab(name) end
+		t.settle(1)
+		local tab, up = t.Window.Tabs[1], shape == "up"
+		drag(t, tab.Button, up and 150 or 0, up and 0 or 80, 10)
+		same(table.find(t.Window.Tabs, tab), 1, "place when it was swiped")
+		drag(t, tab.Button, up and 150 or 0, up and 0 or 80, 10, { hold = 0.4 })
+		same(table.find(t.Window.Tabs, tab) > 1, true, "moved when it was held first")
+		same(#t.C.errors, 0, "errors")
+	end, Screens[shape])
+end
+check("the window can be thrown, caught and still be in reach", function(t)
+	t.window() t.settle(6)
+	local main = t.Window.Main
+	local x, y = main.AbsolutePosition.X + 60, main.AbsolutePosition.Y + 26 + t.C.opt.inset
+	t.C.move(x, y) t.C.down(x, y)
+	for i = 1, 8 do t.C.move(x + i * 12, y - i * 60) t.C.step() end
+	t.C.up(x + 96, y - 480)
+	t.settle(1)
+	local top = main.AbsolutePosition.Y + t.C.opt.inset
+	same(top >= -1, true, "top edge on the screen: " .. top)
+	t.settle(5)
+	same(table.concat(t.C.live().steppers, ", "), "", "still running at rest")
+end)
+
 return function(sources, only)
 	local out = {}
 	for _, c in checks do

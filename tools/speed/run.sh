@@ -10,6 +10,7 @@
 #   tools/speed/run.sh look-phone [ref]   the same on a phone, both ways up.
 #   tools/speed/run.sh test [ref]     does it do what it says? The checks in test.luau, on both versions. Fails when
 #                                     one doesn't hold in this checkout.
+#   tools/speed/run.sh feel [ref]     how the controls move under a hand: lag, overshoot, time to rest, at 30 to 240 fps.
 #
 # Needs the `luau` command (github.com/luau-lang/luau/releases) on the PATH, or LUAU=/path/to/luau.
 set -euo pipefail
@@ -19,7 +20,7 @@ luau=${LUAU:-$(command -v luau || true)}
 [ -n "$luau" ] || { echo "luau not found: get it from github.com/luau-lang/luau/releases, or set LUAU"; exit 2; }
 
 mode=numbers
-case ${1:-} in look | look-phone | phone | test) mode=$1; shift ;; esac
+case ${1:-} in look | look-phone | phone | test | feel) mode=$1; shift ;; esac
 ref=${1:-origin/main}
 git -C "$root" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "no such version: $ref"; exit 2; }
 
@@ -53,6 +54,15 @@ if [[ $mode = look* ]]; then
   done
   wait
   for p in $todo; do cat "$run/$p.txt"; done
+  exit
+fi
+
+if [ $mode = feel ]; then
+  for v in was now; do one "feel-$v" "for _, r in require(\"../feel\")(require(\"./$v/all\")) do print(r[1], (string.format(\"%.1f\", r[2])), r[3]) end"; done
+  wait
+  paste "$run/feel-was.txt" "$run/feel-now.txt" | awk -F'\t' -v ref="$ref" '
+    BEGIN { printf "%-62s %9s %9s\n", "was: " ref, "was", "now" }
+    NF < 6 { print; next } { printf "%-62s %9s %9s %s\n", $1, $2, $5, $3 }'
   exit
 fi
 

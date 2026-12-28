@@ -487,18 +487,20 @@ function Library:CreateWindow(info)
 
     -- The window let go of: it runs out and stops, without going past where it stops. Whatever else moves the window
     -- meanwhile takes it over.
-    local coast = { Whole = true }
+    local coast = { Whole = true, x = 0, y = 0, vx = 0, vy = 0 }
     local function glide(to, speed, stiffness)
-        coast.to, coast.speed, coast.stiffness, coast.seen = to, speed, stiffness, Holder.Position
+        coast.x, coast.y, coast.vx, coast.vy = Holder.Position.X.Offset, Holder.Position.Y.Offset, speed.X, speed.Y
+        coast.to, coast.stiffness, coast.seen = to, stiffness, Holder.Position
         Animator.Wake(coast)
     end
     function coast:Step(dt)
-        local at = Holder.Position
-        if at ~= self.seen then return false end
-        local x, vx = Animator.Solve(at.X.Offset, self.speed.X, self.to.X.Offset, self.stiffness, 1, dt)
-        local y, vy = Animator.Solve(at.Y.Offset, self.speed.Y, self.to.Y.Offset, self.stiffness, 1, dt)
-        local moving = math.abs(x - self.to.X.Offset) + math.abs(y - self.to.Y.Offset) > 0.3 or math.abs(vx) + math.abs(vy) > 6
-        self.speed, self.seen = Vector2.new(vx, vy), moving and UDim2.new(at.X.Scale, x, at.Y.Scale, y) or self.to
+        if Holder.Position ~= self.seen then return false end
+        local to = self.to
+        self.x, self.vx = Animator.Solve(self.x, self.vx, to.X.Offset, self.stiffness, 1, dt)
+        self.y, self.vy = Animator.Solve(self.y, self.vy, to.Y.Offset, self.stiffness, 1, dt)
+        local moving = math.abs(self.x - to.X.Offset) + math.abs(self.y - to.Y.Offset) > 0.4 or math.abs(self.vx) + math.abs(self.vy) > 6
+        -- Whole pixels: UDim2 cuts an offset down, and the window would come to rest a pixel off.
+        self.seen = moving and UDim2.new(to.X.Scale, math.floor(self.x + 0.5), to.Y.Scale, math.floor(self.y + 0.5)) or to
         Holder.Position = self.seen
         return moving
     end

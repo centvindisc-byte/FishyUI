@@ -9,7 +9,6 @@ local Assets = {
 
 local Motion = {
     Reflow = TweenInfo.new(0.46, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    DragReflow = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     Settle = TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     Hover = TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
     Leave = TweenInfo.new(0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), -- let go of, things slow down before they stop
@@ -52,10 +51,9 @@ local L = {
     DrawerPadBottom = 6,
     BeadHeight = 24,
 
-    DragHold = 0.22, -- a tab held this long can be picked up; pulled any sooner it stays, so a hasty click never moves it
-    DragSlop = 8, -- how far a held tab has to be pulled
-    LiftScale = 1.05,
-    MagnetRange = 44, -- within this distance of its gap, in any direction, a carried tab is pulled in
+    DragHold = 0.22, -- how long a finger holds a tab to pick it up; a mouse only pulls
+    DragSlop = 8, -- how far
+    LiftScale = 1.03,
 
     PageHeaderHeight = 60,
     PagePadding = 14,

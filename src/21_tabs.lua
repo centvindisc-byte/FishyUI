@@ -3,8 +3,9 @@
 --
 -- The sidebar lists tabs; each tab opens a drawer of sub-tabs, one per groupbox or tabbox on its page.
 -- Clicking a sub-tab glides the page to that card, and scrolling the page moves the sub-tab bead along.
--- Tabs are magnetic: press one and pull, and it lifts off the sidebar to be carried anywhere; the other
--- tabs part to open a gap, and on release it flies back and snaps in.
+-- A tab can be pulled to another place (a finger holds it for a moment first): it stays on the pointer, the others
+-- make way, the list scrolls at its ends, and the order is there again next time. Pulled away from the list and let
+-- go there, it goes back to where it was.
 -------------------------------------------------------------------------------------------------------
 BuildTabs = function(W)
     local Window, Sidebar, Content, DragLayer, Scale = W.Window, W.Sidebar, W.Content, W.DragLayer, W.Scale
@@ -76,68 +77,78 @@ BuildTabs = function(W)
         return L.DrawerPadTop + (index - 1) * L.SubHeight + (L.SubHeight - L.BeadHeight) / 2
     end
 
+    -- A tab's way to its place: down the list, or along the bar, and how far its drawer is open. A new place taken up
+    -- on the way keeps the speed it had.
+    local function newMover(tab)
+        local mover = { Whole = true, at = 0, speed = 0, to = 0, drawer = 0, pace = 0, drawerTo = 0 }
+        function mover:Step(dt)
+            if TabDrag and TabDrag.tab == tab then return false end -- in the hand
+            self.at, self.speed = Animator.Solve(self.at, self.speed, self.to, Feel.Move, 1, dt)
+            self.drawer, self.pace = Animator.Solve(self.drawer, self.pace, self.drawerTo, 260, 1, dt)
+            if math.abs(self.at - self.to) + math.abs(self.drawer - self.drawerTo) > 0.3 or math.abs(self.speed) + math.abs(self.pace) > 6 then return true end
+            self.at, self.speed, self.drawer, self.pace = self.to, 0, self.drawerTo, 0
+            return false
+        end
+        local put = PropertyCache()
+        function mover:Render()
+            if TabDrag and TabDrag.tab == tab then return end
+            local at = math.floor(self.at + 0.5)
+            if W.Shape == "up" then return put(tab.Entry, "Position", UDim2.fromOffset(at, 0)) end
+            put(tab.Entry, "Position", UDim2.new(0.5, 0, 0, at))
+            local drawer = math.floor(self.drawer + 0.5)
+            put(tab.Drawer, "Size", UDim2.new(1, 0, 0, drawer))
+            put(tab.Entry, "Size", UDim2.new(1, 0, 0, L.TabHeight + drawer))
+        end
+        function mover:Go(at, drawer, animate)
+            self.to, self.drawerTo = at, drawer
+            if animate and (self.at ~= at or self.drawer ~= drawer) then return Animator.Wake(self) end
+            self.at, self.speed, self.drawer, self.pace = at, 0, drawer, 0
+        end
+        function mover:Fresh() put = PropertyCache() end -- something else has placed it
+        return mover
+    end
+
     -- Stacks tabs with each open drawer pushing the rest down. A `floating` tab (being carried) keeps a
     -- tab-height gap reserved but its entry is left where it is.
     local canvasHeight = nil
     local barTile -- under the open tab's icon, in the bar of an upright phone
-    local function layoutBar(animate)
+    local barStep = 0 -- how wide a tab of the bar is
+    local function layoutBar(animate, order)
         local wide = W.Holder.Size.X.Offset + Sidebar.Size.X.Offset -- as W.Arrange set it: reading it back would lay the window out again
         local count = #Window.Tabs
-        local step = count <= 5 and wide / math.max(1, count) or math.max(58, wide / 5.35)
-        for i, tab in ipairs(Window.Tabs) do
-            tab.SlotY, tab.RestY = 0, nil
-            tab.Entry.AnchorPoint = Vector2.zero
-            tab.Entry.Position, tab.Entry.Size = UDim2.fromOffset(math.floor((i - 1) * step), 0), UDim2.new(0, math.floor(step), 1, 0)
+        barStep = math.floor(count <= 5 and wide / math.max(1, count) or math.max(58, wide / 5.35))
+        for i, tab in ipairs(order or Window.Tabs) do
+            tab.SlotY = (i - 1) * barStep
+            tab.Entry.AnchorPoint, tab.Entry.Size = Vector2.zero, UDim2.new(0, barStep, 1, 0)
+            tab.Mover:Go(tab.SlotY, 0, animate)
+            if not animate then tab.Mover:Render() end
         end
-        Sidebar.CanvasSize = UDim2.fromOffset(math.floor(count * step), 0)
-        canvasHeight = nil
-        local at = table.find(Window.Tabs, Window.ActiveTab)
+        Sidebar.CanvasSize = UDim2.fromOffset(count * barStep, 0)
+        canvasHeight = count * barStep
+        local at = table.find(order or Window.Tabs, Window.ActiveTab)
         if not at then return end
         if not barTile then barTile = LitTile(Sidebar, 5, 44, 27) end
         barTile.Visible = true
-        local spot = { Position = UDim2.fromOffset(math.floor((at - 0.5) * step), 18) }
+        local spot = { Position = UDim2.fromOffset(math.floor((at - 0.5) * barStep), 18) }
+        if animate then Tween(barTile, Motion.Settle, spot) else barTile.Position = spot.Position end
+        if TabDrag then return end
         -- The open tab is kept in sight.
-        local scroll = { CanvasPosition = Vector2.new(math.clamp((at - 0.5) * step - wide / 2, 0, math.max(0, count * step - wide)) * Scale.Scale, 0) }
-        if animate then
-            Tween(barTile, Motion.Settle, spot)
-            Tween(Sidebar, Motion.Settle, scroll)
-        else
-            barTile.Position, Sidebar.CanvasPosition = spot.Position, scroll.CanvasPosition
-        end
+        local scroll = { CanvasPosition = Vector2.new(math.clamp((at - 0.5) * barStep - wide / 2, 0, math.max(0, count * barStep - wide)) * Scale.Scale, 0) }
+        if animate then Tween(Sidebar, Motion.Settle, scroll) else Sidebar.CanvasPosition = scroll.CanvasPosition end
     end
 
-    local function layout(animate, order, floating, tweenInfo)
-        if W.Shape == "up" then return layoutBar(animate) end
+    local function layout(animate, order)
+        if W.Shape == "up" then return layoutBar(animate, order) end
         local y = 0
         for _, tab in ipairs(order or Window.Tabs) do
+            local mover, drawer = tab.Mover, drawerHeight(tab)
             tab.SlotY = y
-            if tab == floating then
-                y += L.TabHeight + L.TabGap
-            else
-                local drawer = drawerHeight(tab)
-                local moving = tab.EntryTween
-                if moving and moving.PlaybackState == Enum.PlaybackState.Completed then moving = nil end
-                -- A tab already resting where it belongs is left alone.
-                if moving or tab.RestY ~= y or tab.RestDrawer ~= drawer then
-                    tab.RestY, tab.RestDrawer = y, drawer
-                    local entryGoal = { Position = UDim2.new(0.5, 0, 0, y), Size = UDim2.new(1, 0, 0, L.TabHeight + drawer) }
-                    local drawerGoal = { Size = UDim2.new(1, 0, 0, drawer) }
-                    if moving then moving:Cancel() end
-                    tab.EntryTween = nil
-                    if animate then
-                        if tab.Entry.Size == entryGoal.Size and tab.Drawer.Size == drawerGoal.Size then
-                            entryGoal.Size = nil -- it only makes way for another tab's list
-                        else
-                            Tween(tab.Drawer, tweenInfo or Motion.Reflow, drawerGoal)
-                        end
-                        tab.EntryTween = Tween(tab.Entry, tweenInfo or Motion.Reflow, entryGoal)
-                    else
-                        tab.Entry.Position, tab.Entry.Size = entryGoal.Position, entryGoal.Size
-                        tab.Drawer.Size = drawerGoal.Size
-                    end
-                end
-                y += L.TabHeight + drawer + L.TabGap
+            -- A tab already resting where it belongs is left alone.
+            if mover.to ~= y or mover.drawerTo ~= drawer or not animate then
+                mover:Go(y, drawer, animate)
+                if not animate then mover:Render() end
             end
+            y += L.TabHeight + drawer + L.TabGap
         end
         local canvas = math.max(0, y - L.TabGap)
         if canvas ~= canvasHeight then
@@ -262,105 +273,112 @@ BuildTabs = function(W)
     end
 
     ---------------------------------------------------------------------------------------------------
-    -- Magnetic tabs
+    -- Rearranging tabs
     ---------------------------------------------------------------------------------------------------
-    -- Top-left of a tab slot in the window's own (unscaled) coordinates, allowing for sidebar scroll.
-    local function slotInWindow(slotY)
-        return Vector2.new(Sidebar.Position.X.Offset, Sidebar.Position.Y.Offset + slotY - Sidebar.CanvasPosition.Y)
+    -- How far the list is scrolled, and what a tab's place in it is in the window's own coordinates.
+    local function scrolled()
+        local at = Sidebar.CanvasPosition
+        return (W.Shape == "up" and at.X or at.Y) / Scale.Scale
     end
-
-    -- Carries the lifted tab on a 2D spring so it has a little weight and leans into sideways motion like a
-    -- card in hand. On release it homes in on its gap with a looser, bouncier spring, then lands.
-    local Carrier = { entry = nil, x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, rotation = 0, homing = nil, onLanded = nil }
-    function Carrier:Step(dt)
-        if self.homing then
-            local home = self.homing()
-            self.tx, self.ty = home.X, home.Y
-        end
-        local stiffness = self.homing and 240 or 700
-        local damping = 2 * math.sqrt(stiffness) * (self.homing and 0.6 or 0.85)
-        self.vx += (stiffness * (self.tx - self.x) - damping * self.vx) * dt
-        self.vy += (stiffness * (self.ty - self.y) - damping * self.vy) * dt
-        self.x += self.vx * dt
-        self.y += self.vy * dt
-        local lean = math.clamp(self.vx * 0.01, -7, 7)
-        self.rotation += (lean - self.rotation) * math.min(1, dt * 14)
-
-        local settled = math.abs(self.tx - self.x) < 0.3 and math.abs(self.ty - self.y) < 0.3
-            and math.abs(self.vx) < 3 and math.abs(self.vy) < 3 and math.abs(self.rotation) < 0.1
-        if not settled then return true end
-        if self.homing then
-            self.homing = nil
-            local landed = self.onLanded
-            self.onLanded = nil
-            if landed then landed() end
-        end
-        return false
-    end
-
-    -- Landing hands the entry back to the sidebar and clears `entry`, so a chip that just landed is left
-    -- where the sidebar put it.
-    function Carrier:Render()
-        if self.entry then
-            self.entry.Position = UDim2.fromOffset(self.x + CHIP_WIDTH / 2, self.y)
-            self.entry.Rotation = self.rotation
-        end
-        Indicator:Wake(0.1)
-        DropSlot:Wake(0.1)
+    local function slotInWindow(slot)
+        local place = Sidebar.Position
+        if W.Shape == "up" then return Vector2.new(place.X.Offset + slot - scrolled(), W.Holder.Size.Y.Offset + place.Y.Offset) end
+        return Vector2.new(place.X.Offset, place.Y.Offset + slot - scrolled())
     end
 
     local function showDropSlot(visible)
-        if visible then
-            DropSlot:Snap()
-            Tween(SlotBody, Motion.FadeIn, { BackgroundTransparency = 0.94 })
-            Tween(SlotRim, Motion.FadeIn, { Transparency = 0.55 })
-        else
-            Tween(SlotBody, Motion.FadeOut, { BackgroundTransparency = 1 })
-            Tween(SlotRim, Motion.FadeOut, { Transparency = 1 })
-        end
+        if not DropSlot then return end
+        if visible then DropSlot:Snap() end
+        Tween(SlotBody, visible and Motion.FadeIn or Motion.FadeOut, { BackgroundTransparency = visible and 0.94 or 1 })
+        Tween(SlotRim, visible and Motion.FadeIn or Motion.FadeOut, { Transparency = visible and 0.55 or 1 })
     end
 
-    -- Gap index for the carried tab's centre, measured against the other tabs laid out without it so the
-    -- answer doesn't flicker as the gap opens and closes.
-    local function slotFor(centerY, others)
-        local y = 0
+    -- Which place the carried tab is nearest to, measured among the others laid out without it, so the answer doesn't
+    -- flicker as the gap opens and closes.
+    local function slotFor(at, others)
+        local place = 0
         for i, tab in ipairs(others) do
-            local height = L.TabHeight + drawerHeight(tab)
-            if centerY < y + height / 2 then return i end
-            y += height + L.TabGap
+            local size = if W.Shape == "up" then barStep else L.TabHeight + L.TabGap + drawerHeight(tab)
+            if at < place + size / 2 then return i end
+            place += size
         end
         return #others + 1
+    end
+
+    -- The tab in the hand. It is on the pointer for as long as it is held, and goes to its place on a spring with the
+    -- speed it was let go at.
+    local Carrier = { Whole = true, x = 0, y = 0, vx = 0, vy = 0 }
+    function Carrier:Step(dt)
+        local drag = TabDrag
+        if not drag then return false end
+        local tab, up = drag.tab, W.Shape == "up"
+        if drag.releasing then
+            local home = slotInWindow(tab.SlotY)
+            self.x, self.vx = Animator.Solve(self.x, self.vx, home.X, Feel.Move, 1, dt)
+            self.y, self.vy = Animator.Solve(self.y, self.vy, home.Y, Feel.Move, 1, dt)
+            if math.abs(home.X - self.x) + math.abs(home.Y - self.y) > 0.4 or math.abs(self.vx) + math.abs(self.vy) > 8 then return true end
+            drag.releasing()
+            return false
+        end
+        self.x, self.y = drag.start.X + drag.dx, drag.start.Y + drag.dy
+
+        -- Held near an end of the list, it scrolls: the nearer, the faster.
+        local place = Sidebar.Position
+        local room = up and W.Holder.Size.X.Offset + Sidebar.Size.X.Offset or W.Holder.Size.Y.Offset + Sidebar.Size.Y.Offset
+        local at = up and self.x - place.X.Offset or self.y - place.Y.Offset
+        local size, most = up and barStep or L.TabHeight, math.max(0, (canvasHeight or 0) - room)
+        local push = if at < 16 then at - 16 elseif at + size > room - 16 then at + size - room + 16 else 0
+        local before = scrolled()
+        local now = math.clamp(before + math.clamp(push * 12, -520, 520) * dt, 0, most)
+        local scrolls = push ~= 0 and math.abs(now - before) > 0.01
+        if scrolls then Sidebar.CanvasPosition = (up and Vector2.new(now, 0) or Vector2.new(0, now)) * Scale.Scale end
+
+        -- Well away from the list it isn't being put anywhere, and the list closes again as it was.
+        local away = up and math.abs(drag.dy) > 90 or not up and self.x - place.X.Offset > CHIP_WIDTH * 0.75
+        local others = without(drag.first, tab)
+        local slot = away and drag.slot0 or slotFor(at + now, others)
+        if slot ~= drag.slot then
+            drag.slot = slot
+            table.insert(others, slot, tab)
+            drag.order = others
+            layout(true, others)
+            playSound("Tick")
+        end
+        return scrolls
+    end
+    -- Landing hands the entry back to the sidebar, so a tab that just landed is left where the sidebar put it.
+    function Carrier:Render()
+        if not TabDrag then return end
+        TabDrag.tab.Entry.Position = UDim2.fromOffset(math.floor(self.x + TabDrag.width / 2 + 0.5), math.floor(self.y + 0.5))
+        Indicator:Wake(0.1)
+        if DropSlot then DropSlot:Wake(0.1) end
     end
 
     local function beginTabDrag(tab)
         if TabDrag then return end
         W:ClosePopup()
-        local wasOpen = tab.Open
+        W:HideTooltip()
+        local up, wasOpen = W.Shape == "up", tab.Open
         if wasOpen then
             tab.Open = false
             tab.EffectToken += 1
             tab.Fold(false)
         end
-        -- A rotated frame stops clipping its children, so the drawer's contents are hidden outright.
         if tab.Bead then
             tab.BeadBody.BackgroundTransparency = 1
             for _, section in ipairs(tab.Sections) do section.Label.TextTransparency = 1 end
         end
-        buildDropSlot()
-        tab.RestY = nil -- it leaves its place
+        local start = slotInWindow(up and tab.Entry.Position.X.Offset or tab.Entry.Position.Y.Offset)
+        local width = up and barStep or CHIP_WIDTH
+        TabDrag = { tab = tab, width = width, wasOpen = wasOpen, start = start, dx = 0, dy = 0, first = table.clone(Window.Tabs), order = Window.Tabs, began = os.clock() }
+        TabDrag.slot0 = table.find(Window.Tabs, tab)
+        TabDrag.slot = TabDrag.slot0
+        Carrier.x, Carrier.y, Carrier.vx, Carrier.vy = start.X, start.Y, 0, 0
+
+        tab.Entry.Parent, tab.Entry.AnchorPoint = DragLayer, Vector2.new(0.5, 0)
+        tab.Entry.Size = UDim2.fromOffset(width, up and W.Holder.Size.Y.Offset * Sidebar.Size.Y.Scale + Sidebar.Size.Y.Offset or L.TabHeight)
         tab.Drawer.Size = UDim2.new(1, 0, 0, 0)
-        if tab.EntryTween then
-            tab.EntryTween:Cancel()
-            tab.EntryTween = nil
-        end
-
-        local start = slotInWindow(tab.Entry.Position.Y.Offset)
-        TabDrag = { tab = tab, wasOpen = wasOpen, start = start, order = table.clone(Window.Tabs) }
-        TabDrag.slot = table.find(TabDrag.order, tab)
-
-        tab.Entry.Parent = DragLayer
-        tab.Entry.Size = UDim2.fromOffset(CHIP_WIDTH, L.TabHeight)
-        tab.Entry.Position = UDim2.fromOffset(start.X + CHIP_WIDTH / 2, start.Y)
+        tab.Entry.Position = UDim2.fromOffset(start.X + width / 2, start.Y)
 
         tab.EntryScale = tab.EntryScale or New("UIScale", { Scale = 1 }, tab.Entry)
         tab.LiftShadow = tab.LiftShadow or GlassShadow(tab.Entry, 14, 1, 8)
@@ -377,68 +395,39 @@ BuildTabs = function(W)
         Tween(tab.Button, Motion.Press, { BackgroundTransparency = 0.04 })
         Indicator:SetPressed(false)
         Sidebar.ScrollingEnabled = false
-        if Window.ActiveTab ~= tab then showDropSlot(true) end
-
-        Carrier.entry, Carrier.homing, Carrier.onLanded = tab.Entry, nil, nil
-        Carrier.x, Carrier.y, Carrier.tx, Carrier.ty = start.X, start.Y, start.X, start.Y
-        Carrier.vx, Carrier.vy, Carrier.rotation = 0, 0, 0
-        Animator.Wake(Carrier)
-        layout(true, TabDrag.order, tab, Motion.DragReflow)
-    end
-
-    -- `dx`/`dy`: pointer movement since the press, in unscaled window pixels.
-    local function moveTabDrag(dx, dy)
-        local drag = TabDrag
-        if not drag or drag.releasing then return end
-        local tab = drag.tab
-        local x, y = drag.start.X + dx, drag.start.Y + dy
-
-        local others = without(Window.Tabs, tab)
-        local listCenter = y - Sidebar.Position.Y.Offset + Sidebar.CanvasPosition.Y + L.TabHeight / 2
-        local slot = slotFor(listCenter, others)
-        if slot ~= drag.slot then
-            drag.slot = slot
-            table.insert(others, slot, tab)
-            drag.order = others
-            layout(true, drag.order, tab, Motion.DragReflow)
-            Tween(tab.EntryScale, Motion.Press, { Scale = L.LiftScale + 0.025 })
-            task.delay(Motion.Press.Time, function()
-                if TabDrag == drag and not drag.releasing then Tween(tab.EntryScale, Motion.Pop, { Scale = L.LiftScale }) end
-            end)
+        if not up then
+            buildDropSlot()
+            if Window.ActiveTab ~= tab then showDropSlot(true) end
         end
-
-        -- Within MagnetRange of its gap the chip is pulled in, harder the closer it gets.
-        local home = slotInWindow(tab.SlotY)
-        local pull = math.clamp(1 - (Vector2.new(x, y) - home).Magnitude / L.MagnetRange, 0, 1)
-        pull *= pull
-        Carrier.tx, Carrier.ty = x + (home.X - x) * pull, y + (home.Y - y) * pull
+        playSound("Press")
+        layout(true)
         Animator.Wake(Carrier)
     end
 
-    -- Flies the chip home and settles it back into the sidebar. `instant` lands it at once.
-    local function endTabDrag(instant)
+    -- Lets go of the carried tab. `instant` lands it at once; `back` puts everything where it was.
+    local function endTabDrag(instant, speed, back)
         local drag = TabDrag
         if not drag then return end
         local tab = drag.tab
+        if back then
+            drag.order = drag.first
+            layout(true, drag.order)
+        end
 
         local function land()
             if TabDrag ~= drag then return end
             TabDrag = nil
-            Carrier.entry, Carrier.homing, Carrier.onLanded = nil, nil, nil
-
-            local changed = false
-            for i, t in ipairs(drag.order) do
-                if Window.Tabs[i] ~= t then
-                    changed = true
-                    break
-                end
+            local changed = drag.order ~= Window.Tabs
+            if changed then
+                changed = false
+                for i, other in ipairs(drag.order) do changed = changed or Window.Tabs[i] ~= other end
             end
             Window.Tabs = drag.order
 
-            tab.Entry.Parent = Sidebar
-            tab.Entry.Rotation = 0
-            tab.Entry.Size = UDim2.new(1, 0, 0, L.TabHeight)
-            tab.Entry.Position = UDim2.new(0.5, 0, 0, tab.SlotY)
+            tab.Entry.Parent, tab.Entry.AnchorPoint = Sidebar, W.Shape == "up" and Vector2.zero or Vector2.new(0.5, 0)
+            tab.Mover:Fresh()
+            tab.Mover:Go(tab.SlotY, 0)
+            tab.Mover:Render()
             Tween(tab.EntryScale, Motion.Drop, { Scale = 1 })
             Tween(tab.LiftShadow, Motion.Settle, { ImageTransparency = 1 })
             Tween(tab.Button, Motion.Settle, { BackgroundTransparency = 1 }).Completed:Connect(function()
@@ -452,25 +441,37 @@ BuildTabs = function(W)
                 tab.Open = true
                 openDrawerEffects(tab)
             end
-            layout(true)
+            layout(not instant)
             paintTabs()
-            if changed and Window.OnTabOrderChanged then
-                task.spawn(Window.OnTabOrderChanged, Window:GetTabOrder())
-            end
+            if not changed then return end
+            local names = Window:GetTabOrder()
+            if Window.OnTabOrderChanged then return task.spawn(Window.OnTabOrderChanged, names) end
+            Prefs.TabOrder[W.Info.Title] = names
+            savePrefs()
         end
 
-        if instant then
-            land()
-            return
-        end
+        if instant then return land() end
         if drag.releasing then return end
-        drag.releasing = true
-        Tween(tab.EntryScale, Motion.Settle, { Scale = 1.02 })
-        Carrier.homing = function() return slotInWindow(tab.SlotY) end
-        Carrier.onLanded = land
+        drag.releasing = land
+        speed = speed / Scale.Scale
+        Carrier.vx, Carrier.vy = math.clamp(speed.X, -900, 900), math.clamp(speed.Y, -900, 900)
+        playSound("ToggleOff")
         Animator.Wake(Carrier)
     end
     W.EndTabDrag = function() endTabDrag(true) end
+
+    -- The order the player gave the tabs last time, once the script has added them all. A script that listens to
+    -- OnTabOrderChanged keeps the order itself.
+    local ordering = false
+    local function recallOrder()
+        local names = Prefs.TabOrder[W.Info.Title]
+        if ordering or typeof(names) ~= "table" then return end
+        ordering = true
+        task.defer(function()
+            ordering = false
+            if not Library.Unloaded and not Window.OnTabOrderChanged and not Window.Ordered then Window:_order(names) end
+        end)
+    end
 
     ---------------------------------------------------------------------------------------------------
     -- Tabs
@@ -760,36 +761,33 @@ BuildTabs = function(W)
             Tab:Show()
         end)
 
-        -- Hold, then pull past DragSlop, to pick the tab up. It swells a little when it is ready to go.
+        -- Pull it to pick it up. A finger holds it still for a moment first, or it scrolls the list; it lifts when it is
+        -- ready to go. A press that slips a little and puts nothing anywhere is still a click.
         Button.InputBegan:Connect(function(input)
-            if not isPointer(input) or TabDrag or W.Shape == "up" then return end
+            if not isPointer(input) or TabDrag then return end
             Tab.SuppressClick = false
-            local start = input.Position
-            local lifted, held, missed = false, false, false -- missed: pulled before it was held long enough
-            local ready = task.delay(L.DragHold, function()
-                held = true
-                if TabDrag or Library.Unloaded then return end
-                Tab.EntryScale = Tab.EntryScale or New("UIScale", { Scale = 1 }, Tab.Entry)
-                Tween(Tab.EntryScale, Motion.Hover, { Scale = 1.03 })
-            end)
+            local touch, start = input.UserInputType == Enum.UserInputType.Touch, input.Position
+            local lifted, missed, ready = false, false, nil
+            local function lift()
+                if TabDrag or missed or Library.Unloaded or #Window.Tabs < 2 then return end
+                lifted, Tab.SuppressClick = true, true
+                beginTabDrag(Tab)
+            end
+            if touch then ready = task.delay(L.DragHold, lift) end
             follow(input, function(position)
-                if missed then return end
                 local delta = position - start
-                if not lifted then
-                    if delta.Magnitude < L.DragSlop or TabDrag then return end
-                    if not held then
-                        pcall(task.cancel, ready)
-                        missed = true
-                        return
-                    end
-                    lifted = true
-                    Tab.SuppressClick = true
-                    beginTabDrag(Tab)
+                if not lifted and not missed and delta.Magnitude >= L.DragSlop then
+                    if touch then missed = true else lift() end
                 end
-                moveTabDrag(delta.X / Scale.Scale, delta.Y / Scale.Scale)
-            end, function()
-                pcall(task.cancel, ready)
-                if lifted then endTabDrag() elseif held and Tab.EntryScale then Tween(Tab.EntryScale, Motion.Hover, { Scale = 1 }) end
+                if not lifted or not TabDrag or TabDrag.releasing then return end
+                TabDrag.dx, TabDrag.dy = delta.X / Scale.Scale, delta.Y / Scale.Scale
+                Animator.Wake(Carrier)
+            end, function(speed, cancelled)
+                if ready then pcall(task.cancel, ready) end
+                if not lifted or not TabDrag then return end
+                local slip = TabDrag.slot == TabDrag.slot0 and os.clock() - TabDrag.began < 0.25
+                endTabDrag(slip, speed, cancelled)
+                if slip and not cancelled then Tab:Show() end
             end)
         end)
 
@@ -990,7 +988,9 @@ BuildTabs = function(W)
             end
         end
 
+        Tab.Mover = newMover(Tab)
         table.insert(Window.Tabs, Tab)
+        recallOrder()
         if not Window.ActiveTab then
             Window.ActiveTab = Tab
             host.Scope.hidden = false
@@ -1017,7 +1017,6 @@ BuildTabs = function(W)
         label.Position = up and UDim2.fromOffset(1, 34) or UDim2.fromOffset(L.IconX + L.IconSize + 12, 0)
         label.Size = up and UDim2.new(1, -2, 0, 15) or UDim2.new(1, -(L.IconX + L.IconSize + 12 + 20), 1, 0)
         if not up then tab.Entry.AnchorPoint = Vector2.new(0.5, 0) end
-        tab.RestY = nil
     end
     -- One column where there is only room for one, the right one's cards after the left one's.
     function W.ArrangeColumns(tab)
@@ -1049,6 +1048,7 @@ BuildTabs = function(W)
         if barTile then barTile.Visible = up end
         for _, tab in ipairs(Window.Tabs) do
             W.DressTab(tab)
+            tab.Mover:Fresh()
             if rawget(tab, "Columns") then W.ArrangeColumns(tab) end
             if rawget(tab, "PageTitle") then W.PlaceTitle(tab) end
         end
@@ -1064,6 +1064,10 @@ BuildTabs = function(W)
     -- Reorders tabs by name (e.g. an order saved from OnTabOrderChanged). Unknown names are ignored and
     -- tabs missing from the list keep their relative order at the end.
     function Window:SetTabOrder(names)
+        Window.Ordered = true
+        Window:_order(names)
+    end
+    function Window:_order(names)
         if TabDrag then return end
         local byName, ordered, used = {}, {}, {}
         for _, tab in ipairs(Window.Tabs) do byName[tab.Name] = tab end

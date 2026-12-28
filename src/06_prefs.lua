@@ -5,6 +5,7 @@
 local PREFS_FILE = THEME_FILE_FOLDER .. "/setup.json"
 
 local Prefs = {
+    TabOrder = {}, -- a window's title -> the names of its tabs, as the player arranged them
     FontFamily = "Gotham",
     Pill = "", -- where the minimised pill was left: "Right:0.46", or "Float:0.5:0.1"
 }
@@ -32,7 +33,7 @@ local function loadPrefs()
 end
 
 local function clearPrefs()
-    Prefs.FontFamily, Prefs.Pill, Prefs.SoundEnabled, Prefs.SoundVolume = "Gotham", "", true, 0.6
+    Prefs.FontFamily, Prefs.Pill, Prefs.SoundEnabled, Prefs.SoundVolume, Prefs.TabOrder = "Gotham", "", true, 0.6, {}
     if typeof(delfile) == "function" and typeof(isfile) == "function" then
         pcall(function()
             if isfile(PREFS_FILE) then delfile(PREFS_FILE) end

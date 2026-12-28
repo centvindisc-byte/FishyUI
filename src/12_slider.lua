@@ -151,6 +151,7 @@ local function buildSlider(container, Slider, info, order, format)
     -- track, past its ends too, while it holds the knob.
     local hand, notches
     local level, speed = 0, 0 -- where the knob is, 0 to 1, and how fast it goes, in pixels a second
+    local handSpeed = 0
     local gap, gapSpeed = 0, 0 -- how far it still is from a hand that took hold elsewhere on the track
     local held, heldSpeed = 0, 0 -- how firmly it is held
     local lean, leanSpeed = 0, 0 -- how hard it leans on an end
@@ -241,10 +242,9 @@ local function buildSlider(container, Slider, info, order, format)
         local goal, leans = percentOf(Slider.Value), 0
         if hand then
             goal = notched(math.clamp(hand, 0, 1))
+            handSpeed += ((goal - level + gap) * travel / dt - handSpeed) * (1 - math.exp(-dt / 0.04))
             gap, gapSpeed = Animator.Solve(gap, gapSpeed, 0, 1400, 1, dt)
-            local was = level
-            level = goal + gap
-            speed += ((level - was) * travel / dt - speed) * (1 - math.exp(-dt / 0.04))
+            level, speed = goal + gap, handSpeed + gapSpeed * travel
             leans = math.min(1, math.max(-hand, hand - 1, 0) * travel / 40)
         else
             local pace
@@ -286,7 +286,7 @@ local function buildSlider(container, Slider, info, order, format)
         local steps = math.floor((Slider.Max - Slider.Min) * 10 ^ Slider.Rounding + 0.5)
         notches = steps >= 1 and tubeWidth / steps >= 10 and steps or nil
         local was = level
-        hand = level
+        hand, handSpeed = level, 0
         grabbed = x - tube.AbsolutePosition.X - ((grip + 4) / 2 + level * (tubeWidth - grip - 4)) * W.Scale.Scale
         if not near then
             grabbed = 0
@@ -360,10 +360,6 @@ local function buildSlider(container, Slider, info, order, format)
         Name = "Type", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
         Position = UDim2.new(1, 4, 0.5, 0), Size = UDim2.new(1, 12, 1, 6), ZIndex = 11,
     }, chip)
-    typing.MouseEnter:Connect(function()
-        if not Slider.Disabled then Tween(chip, Motion.Hover, { TextColor3 = solidAccent() }) end
-    end)
-    typing.MouseLeave:Connect(function() Tween(chip, Motion.Leave, { TextColor3 = Glass.TextPrimary }) end)
     typing.MouseButton1Click:Connect(function()
         if Slider.Disabled or box then return end
         box = New("TextBox", {

@@ -115,21 +115,24 @@ local function buildSwitch(row, Toggle)
     end
     -- Taken by the knob or the track it goes where the hand goes, and to the nearer side when let go; a flick decides
     -- by itself. Calls done(on) once it was slid; a press that never went sideways stays a click.
-    function view.slide(input, scale, done)
+    function view.hold(input, scale, done)
         local x = (input.Position.X - track.AbsolutePosition.X) / scale
-        if x < -8 or x > SWITCH_WIDTH + 8 then return end
         local start, from, room, page = input.Position, nil, SWITCH_WIDTH - SWITCH_HEIGHT, nil
+        view.press(1)
         follow(input, function(position)
             local away = position - start
+            if x < -8 or x > SWITCH_WIDTH + 8 then return end
             if not from then
                 if math.abs(away.X) < 5 or math.abs(away.Y) > math.abs(away.X) then return end
-                from = travel - away.X / scale / room
+                from, view.sliding = travel - away.X / scale / room, true
                 page = input.UserInputType == Enum.UserInputType.Touch and track:FindFirstAncestorWhichIsA("ScrollingFrame")
                 if page then page.ScrollingEnabled = false end
             end
             travelSpring:Snap(math.clamp(from + away.X / scale / room, 0, 1))
         end, function(speed, cancelled)
+            view.press(0)
             if not from then return end
+            view.sliding = false
             if page then page.ScrollingEnabled = true end
             local pace = speed.X / scale / room
             travelSpring.velocity = math.clamp(pace, -8, 8)
@@ -244,19 +247,12 @@ function Container:AddToggle(idx, info)
             end
             W:HideTooltip(hit)
         end)
-        if view.press then
-            hit.MouseButton1Down:Connect(function()
-                if not Toggle.Disabled then view.press(1) end
-            end)
-            hit.MouseButton1Up:Connect(function() view.press(0) end)
-        end
         local slid = 0 -- when it was last slid: the click that ends that must not flip it back
-        if view.slide then
+        if view.hold then
             hit.InputBegan:Connect(function(input)
                 if Toggle.Disabled or not isPointer(input) then return end
-                view.slide(input, W.Scale.Scale, function(on)
+                view.hold(input, W.Scale.Scale, function(on)
                     slid = os.clock()
-                    view.press(0)
                     if on == Toggle.Value then return view.render(false) end
                     Toggle:SetValue(on)
                     playSound(on and "ToggleOn" or "ToggleOff")
@@ -264,7 +260,7 @@ function Container:AddToggle(idx, info)
             end)
         end
         hit.MouseButton1Click:Connect(function()
-            if Toggle.Disabled or os.clock() - slid < 0.05 then return end
+            if Toggle.Disabled or view.sliding or os.clock() - slid < 0.05 then return end
             Toggle:SetValue(not Toggle.Value)
             playSound(Toggle.Value and "ToggleOn" or "ToggleOff")
         end)
