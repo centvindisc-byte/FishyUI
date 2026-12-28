@@ -845,6 +845,22 @@ check("a press on the look editor while it slides away does no harm", function(t
 	t.C.move(x, y) t.C.down(x, y) t.C.up(x, y) t.settle(1)
 	same(#t.C.errors, 0, "errors")
 end)
+for who, mine in { ["a player's own look"] = true, ["no look of the player's"] = false } do
+	check("a theme set before the window keeps what was saved, with " .. who, function(t)
+		t.Library:SetSoundVolume(0.3)
+		t.Library:SetTheme("Onyx")
+		t.window() t.settle(1)
+		same(t.Library.ThemeOrder[2], "Blue", "a saved look")
+		same(t.Library.Scheme.BackgroundColor:ToHex() == "131211", not mine, "the script's theme shows")
+		same(t.Library.FontFamily, "Roboto", "font")
+		same(table.concat(t.Library.Window:GetTabOrder(), " "), "Main", "tabs")
+		same(t.env.readfile("FishyUI/setup.json"):find('"Left:0.4"', 1, true) ~= nil, true, "where the pill was")
+		same(t.Library.SoundVolume, 0.3, "volume")
+	end, { files = {
+		["FishyUI/looks.json"] = '{"version":2,"current":"FISHY1.bDusk.p1_90_2244AA00","mine":' .. tostring(mine) .. ',"saved":[{"name":"Blue","code":"FISHY1.bDusk.p1_90_2244AA00"}]}',
+		["FishyUI/setup.json"] = '{"FontFamily":"Roboto","Pill":"Left:0.4"}',
+	} })
+end
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

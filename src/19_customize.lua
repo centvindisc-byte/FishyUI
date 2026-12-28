@@ -1521,6 +1521,12 @@ function Library:CloseCustomize()
     if W and W.Customizing then W.Customizing.Close() end
 end
 
+-- What the player has is read before a script can set anything: a theme, a font or a volume set ahead of CreateWindow
+-- would otherwise be saved over it.
+loadPrefs()
+Looks.Current = Looks.Load() or Looks.Current
+Looks.Relist()
+
 -------------------------------------------------------------------------------------------------------
 -- AddPalette: the accent's gradient as a bar in a card. It opens the Customize editor on the accent, which
 -- took over from the gradient editor this call used to open.
