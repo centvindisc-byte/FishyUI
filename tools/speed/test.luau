@@ -735,6 +735,9 @@ check("a dropdown's disabled value can't be picked, and values can be added", fu
 	same(drop.Value, "Three", "value")
 end)
 
+-- The calls taken over from Obsidian, by part.
+for _, more in { require("./test_media"), require("./test_elements"), require("./test_window"), require("./test_library") } do more(check, same, keys) end
+
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}
 	for i, c in checks do
