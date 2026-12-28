@@ -5931,10 +5931,10 @@ function l:BindDrag(dd)
 dd.InputBegan:Connect(function(de)
 if not aK(de)or l.Customizing then
 return end
-if l.Shape=="up"then
-return l.PullSheet(de)end
 if l.GoingHome then
 l.GoingHome:Cancel()end
+if l.Shape=="up"then
+return l.PullSheet(de)end
 _.seen=nil
 local df,dg=de.Position,r.Position
 local dh,di=Z(dg,s.Scale)
@@ -6051,9 +6051,12 @@ local dn=ai(1,dl.X*aa.ViewportFill/dm.X.Offset,dl.Y*aa.ViewportFill/dm.Y.Offset)
 return ad(.4,dn)*h.DPIScale end
 function k:_rescale()
 l.Arrange()
+if l.GoingHome then
+l.GoingHome:Cancel()end
 if l.Customizing then
 return l.Customizing.Place(true)end
 s.Scale=l:FitScale()
+ac(s,g.Now,{Scale=s.Scale})
 if not n then
 r.Position=l.KeepInReach(r.Position,s.Scale)end end
 au.Start()

@@ -755,6 +755,19 @@ check("a window placed for a larger screen opens within reach", function(t)
 	local wide, tall = t.C.viewport()
 	same(x - 100 < wide and y < tall, true, `the title is on the screen, at {x}, {y}`)
 end)
+check("the menu's size and place hold when they change while it is still moving", function(t)
+	pill(t)
+	t.Library:Toggle(true)
+	while not t.Window.Holder.Visible do t.C.step() end
+	t.Library:SetDPIScale(150) t.settle(1)
+	same(t.Window._W.Scale.Scale, 1.5, "scale after it opened")
+	t.Library:SetDPIScale(100)
+	t.Library:OpenCustomize() t.settle(1) t.Library:CloseCustomize() t.C.step()
+	t.C.resize(700, 420) t.settle(1)
+	local W, place = t.Window._W, t.Window.Holder.Position
+	same(W.Scale.Scale, W:FitScale(), "scale on the smaller screen")
+	same(place, W.KeepInReach(place, W.Scale.Scale), "in reach there")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 

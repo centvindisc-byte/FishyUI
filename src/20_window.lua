@@ -530,8 +530,8 @@ function Library:CreateWindow(info)
         handle.InputBegan:Connect(function(input)
             -- The editor holds the window in place next to itself.
             if not isPointer(input) or W.Customizing then return end
-            if W.Shape == "up" then return W.PullSheet(input) end
             if W.GoingHome then W.GoingHome:Cancel() end
+            if W.Shape == "up" then return W.PullSheet(input) end
             coast.seen = nil -- caught
             local start, origin = input.Position, Holder.Position
             local _, from = cornerAt(origin, Scale.Scale)
@@ -707,8 +707,10 @@ function Library:CreateWindow(info)
 
     function Window:_rescale()
         W.Arrange()
+        if W.GoingHome then W.GoingHome:Cancel() end
         if W.Customizing then return W.Customizing.Place(true) end
         Scale.Scale = W:FitScale()
+        Tween(Scale, Motion.Now, { Scale = Scale.Scale })
         if not phone then Holder.Position = W.KeepInReach(Holder.Position, Scale.Scale) end
     end
 
