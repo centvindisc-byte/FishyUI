@@ -923,6 +923,15 @@ check("a wrong value in a config leaves the control in one piece", function(t)
 	same(t.Library.Options.C.Value:ToHex(), "ff0000", "color")
 	same(#t.C.logs + #t.C.errors, 0, "warnings")
 end)
+check("another folder's configs are left alone after a change of folder", function(t)
+	local toggles, options = hub(t)
+	t.Save:SetSubFolder("two") t.Save:Save("default")
+	t.Save:SetSubFolder("one") t.Save:SetAutosave(true)
+	options.B:SetValue(42)
+	t.Save:SetSubFolder("two") same(toggles.SaveManager_Autosave.Value, false, "the switch") options.B:SetValue(43) t.settle(2)
+	t.Save:Load("default") same(options.B.Value, 5, "B in two")
+	t.Save:SetSubFolder("one") t.Save:Load("default") same(options.B.Value, 42, "B in one")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 

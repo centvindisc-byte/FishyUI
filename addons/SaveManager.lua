@@ -135,14 +135,18 @@ function SaveManager:SetIgnoreIndexes(list)
 end
 
 function SaveManager:SetFolder(folder)
-    self.Folder = folder
+    self:Flush()
+    self.Folder, self.Current = folder, nil -- the config in use was one of the old folder's
     self:BuildFolderTree()
+    if self.Refresh then self.Refresh() end
     return self
 end
 
 function SaveManager:SetSubFolder(folder)
-    self.SubFolder = folder or ""
+    self:Flush()
+    self.SubFolder, self.Current = folder or "", nil
     self:BuildFolderTree()
+    if self.Refresh then self.Refresh() end
     return self
 end
 
