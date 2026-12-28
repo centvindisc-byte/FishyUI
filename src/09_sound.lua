@@ -86,6 +86,7 @@ local function voiceSound(name)
     if existing and existing.Parent then return existing end
     local voice = VOICES[name]
     local own = carriedPicture(THEME_FILE_FOLDER .. "/s1_" .. name .. ".wav", function() return render(voice) end)
+    if Library.Unloaded then return end -- while it was computed
     local sound = New("Sound", {
         Name = "FishyUI_" .. name,
         SoundId = own or CLICK_ASSET,

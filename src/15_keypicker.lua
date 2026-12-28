@@ -4,7 +4,6 @@
 -- card without waiting for one.
 -- Active binds are listed in Library.KeybindFrame.
 -------------------------------------------------------------------------------------------------------
-local BuildKeybindFrame
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local KeybindEntries = {}
 local keybindInput = false -- whether the shared listeners are connected
@@ -126,7 +125,7 @@ end
 
 -- The list of active binds. It sticks to an edge of the screen the way the pill does: dragged near one it
 -- takes hold, dragged away it lets go.
-function BuildKeybindFrame(screenGui)
+function Build.KeybindFrame(screenGui)
     local put = PropertyCache()
     local scale = 1 -- its own; where it is counts in the screen's pixels, everything inside in its own
     local frame = New("Frame", {
@@ -437,9 +436,7 @@ Elements.KeyPicker = function(container, parent, idx, info)
                 sized(button)
                 buttons[mode] = button
                 button.MouseButton1Click:Connect(function()
-                    KeyPicker.Mode, KeyPicker.Toggled = mode, false
-                    paint()
-                    Library:UpdateKeybindFrame()
+                    KeyPicker._mode(mode)
                 end)
             end
         end
@@ -530,18 +527,24 @@ Elements.KeyPicker = function(container, parent, idx, info)
         Library:UpdateKeybindFrame()
     end
 
+    function KeyPicker._mode(mode)
+        KeyPicker._ended() -- the release of the old key would go unnoticed
+        if mode and table.find(KeyPicker.Modes, mode) then KeyPicker.Mode = mode end
+        -- What a press had left on is not held by anybody.
+        if KeyPicker.Mode == "Hold" and KeyPicker.Toggled and not KeyPicker.SyncToggleState then fire(false) end
+        paint()
+        if Library._changed then Library._changed() end
+        Library:UpdateKeybindFrame()
+    end
+
     function KeyPicker:SetValue(data)
         local key, mode, modifiers = data, nil, nil
         if typeof(data) == "table" then key, mode, modifiers = data[1], data[2], data[3] end
         if typeof(key) == "EnumItem" then key = key.Name end
-        KeyPicker._ended() -- the release of the old key would go unnoticed
-        KeyPicker.Value = key or "None"
+        KeyPicker.Value = tostring(key or "None")
         setModifiers(modifiers or KeyPicker.Modifiers)
-        if mode and table.find(KeyPicker.Modes, mode) then KeyPicker.Mode = mode end
-        paint()
+        KeyPicker._mode(mode)
         KeyPicker:RunChanged()
-        if Library._changed then Library._changed() end
-        Library:UpdateKeybindFrame()
     end
 
     function KeyPicker:RunChanged()
@@ -607,7 +610,7 @@ Elements.KeyPicker = function(container, parent, idx, info)
             end
             return
         end
-        if UserInputService:GetFocusedTextBox() or not KeyPicker._held() then return end
+        if W.Listening or UserInputService:GetFocusedTextBox() or not KeyPicker._held() or KeyPicker.SyncToggleState and onToggle and parent.Disabled then return end
         if KeyPicker.Mode == "Toggle" then
             fire(not KeyPicker:GetState())
         elseif KeyPicker.Mode == "Hold" then
@@ -645,6 +648,10 @@ Elements.KeyPicker = function(container, parent, idx, info)
             for _, picker in ipairs(table.clone(KeybindEntries)) do
                 if picker.Value == name or picker._listening() or table.find(picker.Modifiers, modifierName(name) or "") then task.spawn(picker._ended, name) end
             end
+        end))
+        -- A key let go in another program is never heard of.
+        Library:GiveSignal(UserInputService.WindowFocusReleased:Connect(function()
+            for _, picker in ipairs(table.clone(KeybindEntries)) do task.spawn(picker._ended) end
         end))
     end
 

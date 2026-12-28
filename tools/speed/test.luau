@@ -868,6 +868,772 @@ check("a dialog takes Obsidian's index and footer buttons", function(t)
 	same(table.concat(heard, " "), "no yes no", "answers")
 	same(#t.C.errors, 0, "errors")
 end)
+------------------------------------------------------------------------------------------------------- bug hunt: files, saving, notifications, dialogs, search
+local function hub(t, again) -- a script with a few controls and the config card; `again` runs it a second time
+	if again then t.Library:Unload() t.Library = t.chunk(t.sources.library, "Library")() end
+	local box = t.window()
+	box:AddToggle("A", { Text = "A" })
+	box:AddSlider("B", { Text = "B", Min = 0, Max = 100, Default = 5 })
+	t.addons()
+	t.Save:BuildConfigSection(t.Tab)
+	t.Save:LoadAutoloadConfig()
+	t.settle(1)
+	return t.Library.Toggles, t.Library.Options
+end
+check("a damaged entry in a config is passed over", function(t)
+	local toggles, options = hub(t)
+	t.env.writefile("Test/settings/odd.json", [[{"objects":[1,true,"x",{},{"type":"Slider","idx":"B","value":"42"}]}]])
+	same(t.Save:Load("odd"), true, "loaded")
+	same(options.B.Value, 42, "B")
+	toggles.SaveManager_Autosave:SetValue(true)
+	toggles.A:SetValue(true) t.settle(2)
+	hub(t, true) t.Save:Load("odd")
+	same(t.Library.Toggles.A.Value, true, "A, saved after it")
+end)
+check("a change on its way to one config isn't lost to another save or load", function(t)
+	local toggles, options = hub(t)
+	t.Save:Save("a")
+	toggles.SaveManager_Autosave:SetValue(true)
+	options.B:SetValue(42)
+	local ok, err = t.Save:Save("b")
+	same(ok, true, "saved") same(err, nil, "and nothing wrong")
+	options.B:SetValue(7)
+	t.Save:Load("a")
+	same(options.B.Value, 42, "B in a")
+	options.B:SetValue(8)
+	t.Save:Load("a") t.settle(2)
+	local shown = options.B.Value
+	t.Save:Load("b")
+	same(options.B.Value, 7, "B in b")
+	t.Save:Load("a")
+	same(options.B.Value, shown, "B in a, as it was last shown")
+end)
+check("a config may have any name a file can have", function(t)
+	hub(t)
+	local names = { ".hidden", "a b", "a.json", "autoload", "ключ" }
+	for _, name in names do t.Library.Options.SaveManager_ConfigName:SetValue(name) t.click(t.find("Create")) t.settle(0.2) same(t.Library.Options.SaveManager_ConfigList.Value, name, "picked") end
+	same(table.concat(t.Save:RefreshConfigList(), "|"), table.concat(names, "|"), "listed")
+	t.Library.Options.SaveManager_ConfigName:SetValue("x/..\\y") t.click(t.find("Create")) t.settle(0.2)
+	same(t.Save.Current, "x .. y", "slashes")
+end)
+local FILES = { "writefile", "readfile", "isfile", "isfolder", "makefolder", "listfiles", "delfile" }
+for _, name in FILES do
+	for _, how in { false, "error" } do
+		check(`a script and its config card run where {name} {how and "fails" or "is missing"}`, function(t)
+			local toggles, options = hub(t)
+			t.Theme:LoadDefault() t.Theme:ApplyToTab(t.Tab)
+			local said = {}
+			local notify = t.Library.Notify
+			function t.Library:Notify(info, ...) table.insert(said, info.Description) return notify(self, info, ...) end
+			toggles.SaveManager_Autosave:SetValue(true) toggles.A:SetValue(true)
+			t.Save:Save("one") t.Save:Load("one") t.Theme:SaveCustomTheme("mine") t.Theme:ApplyTheme("mine") t.Theme:SaveDefault("mine") t.Theme:LoadDefault()
+			t.Save:Delete("one") t.Theme:Delete("mine")
+			t.settle(2)
+			if name == "writefile" then same(said[1], "This executor can't save files.", "what it says") same(toggles.SaveManager_Autosave.Value, false, "the switch") end
+			t.Library:Unload() t.settle(1)
+			same(#t.C.errors, 0, "errors")
+		end, { executor = { [name] = how } })
+	end
+end
+check("what a script turns off as it unloads stays on in the config", function(t)
+	local toggles, options = hub(t)
+	t.Library:OnUnload(function() toggles.A:SetValue(false) options.B:SetValue(0) end)
+	toggles.SaveManager_Autosave:SetValue(true)
+	toggles.A:SetValue(true) options.B:SetValue(42) -- not yet saved
+	t.Library:Unload() t.settle(2)
+	toggles, options = hub(t, true)
+	same(toggles.A.Value, true, "A") same(options.B.Value, 42, "B")
+end)
+check("what autosave kept is still there the next time", function(t)
+	local toggles, options = hub(t)
+	toggles.SaveManager_Autosave:SetValue(true)
+	toggles.A:SetValue(true) options.B:SetValue(42)
+	t.settle(2)
+	for _ = 1, 2 do
+		toggles, options = hub(t, true)
+		same(toggles.A.Value, true, "A") same(options.B.Value, 42, "B")
+		same(toggles.SaveManager_Autosave.Value, true, "the switch")
+	end
+	same(table.concat(t.Save:RefreshConfigList(), ", "), "default", "configs")
+	-- Not loaded on start, it isn't written over either.
+	toggles.SaveManager_Autoload:SetValue(false)
+	toggles, options = hub(t, true)
+	same(toggles.SaveManager_Autosave.Value, false, "the switch, with nothing to save to")
+	options.B:SetValue(7) toggles.SaveManager_Autosave:SetValue(true)
+	same(t.Save.Current, "default 2", "the new one")
+	t.Save:Load("default")
+	same(options.B.Value, 42, "B in the first one")
+end)
+check("a script started again before it had its window leaves no second one", function(t)
+	t.Library:Unload() -- what the second run does while the first still waits for its addons
+	local ticks = 0
+	t.window() t.Box:AddToggle("A", { Text = "A" })
+	t.Library:GiveSignal(t.env.game:GetService("RunService").Heartbeat:Connect(function() ticks += 1 end))
+	t.Library:Notify("Loaded") t.Library:Toggle()
+	t.settle(3)
+	same(#t.C.live().roots, 0, "on the screen") same(ticks, 0, "its loop ran")
+	same(#t.C.errors, 0, "errors")
+end)
+check("Unload stops the clock of a notification", function(t)
+	t.window() t.settle(1)
+	t.Library:Notify("Stay", 600) t.settle(1)
+	t.Library:Unload() t.settle(30)
+	same(#t.C.live().threads, 0, "threads")
+end)
+check("a notification with no steps to take goes by itself", function(t)
+	t.window() t.settle(1)
+	t.Library:Notify({ Title = "Loading", Steps = 0, Time = 1 })
+	t.settle(4)
+	same(t.find("Loading"), nil, "gone")
+end)
+
+for _, shape in { "desk", "side" } do
+	check("notifications come past the ones that count steps, " .. shape, function(t)
+		t.window() t.settle(1)
+		for i = 1, 4 do t.Library:Notify({ Title = "Getting " .. i, Steps = 5 }) end
+		t.settle(1)
+		for i = 1, 6 do t.Library:Notify({ Title = "Note " .. i, Time = 2 }) end
+		local seen = {}
+		for _ = 1, 100 do
+			t.settle(0.2)
+			for i = 1, 6 do if t.find("Note " .. i) then seen[i] = true end end
+		end
+		same(keys(seen), "1 2 3 4 5 6", "seen") same(t.find("Note 6"), nil, "the last one")
+		same(t.find("Getting 1") ~= nil, true, "the first is still there")
+	end, Screens[shape])
+end
+
+check("Ctrl+F doesn't put away a question that has to be answered", function(t)
+	t.window() t.settle(1)
+	local ran = 0
+	t.Window:AddDialog({ Title = "Agree?", Dismissable = false, Func = function() ran += 1 end }) t.settle(0.6)
+	local function find() t.C.key("LeftControl", "down") t.C.key("F") t.C.key("LeftControl", "up") t.settle(0.6) end
+	find()
+	same(t.find("Agree?") ~= nil, true, "it still shows")
+	t.click(t.find("OK")) t.settle(1)
+	same(ran, 1, "answered")
+	find()
+	same(named(t.Library.ScreenGui, "SearchPanel") ~= nil, true, "the search opens after it")
+end)
+check("the search takes no notice of capitals, and finds a name with signs in it", function(t)
+	local box = t.window()
+	for i, name in { "Скорость Ходьбы", "Über Élan", "HP < 50 and > 20", "<b>Bold</b> 100% (new) [x]" } do box:AddToggle("T" .. i, { Text = name }) end
+	t.settle(1)
+	t.Window._W:OpenSearch() t.settle(0.5)
+	local panel = named(t.Library.ScreenGui, "SearchPanel")
+	for typed, name in { ["скорость ходьбы"] = "Скорость Ходьбы", ["СКОРОСТЬ"] = "Скорость Ходьбы", ["über élan"] = "Über Élan", ["50 and"] = "HP < 50 and > 20", ["bold 100% ("] = "Bold 100% (new) [x]", ["[x"] = "Bold 100% (new) [x]" } do
+		named(panel, "Search").Text = typed t.settle(0.1)
+		same(t.find(name, panel) ~= nil, true, typed)
+	end
+	same(#t.C.errors, 0, "errors")
+end)
+check("a saved theme with a wrong value in it still loads", function(t)
+	t.window() t.addons() t.settle(1)
+	t.env.writefile("Test/themes/odd.json", [[{"PaneMid":"#112233","CardFill":"x","PaneTransparency":"abc"}]])
+	t.Theme:SaveDefault("odd")
+	same(t.Theme:LoadDefault(), true, "loaded") t.settle(1)
+	same(t.Library:GetScheme().PaneMid:ToHex(), "112233", "its color")
+	same(#t.C.errors, 0, "errors")
+end)
+
+for _, shape in { "desk", "side" } do
+	check("a dialog with a long text keeps its answers on the screen, " .. shape, function(t)
+		t.window() t.settle(1)
+		t.Window:AddDialog({ Title = "News", Description = string.rep("a long story ", 200), Dismissable = false }) t.settle(1)
+		local panel, view = named(t.Library.ScreenGui, "Dialog"), t.Window.Main
+		same(panel.AbsolutePosition.Y >= view.AbsolutePosition.Y and panel.AbsolutePosition.Y + panel.AbsoluteSize.Y <= view.AbsolutePosition.Y + view.AbsoluteSize.Y, true, "inside the window")
+		t.click(t.find("OK")) t.settle(1)
+		same(t.find("News"), nil, "answered")
+	end, Screens[shape])
+end
+
+check("a wrong value in a config leaves the control in one piece", function(t)
+	t.window():AddToggle("T", { Text = "T" }):AddKeyPicker("K", { Text = "K", Default = "E" }):AddColorPicker("C", { Transparency = 0.5 })
+	t.addons()
+	t.env.writefile("Test/settings/odd.json", [[{"objects":[{"type":"KeyPicker","idx":"K","key":{"a":1}},{"type":"ColorPicker","idx":"C","value":"ff0000","transparency":"x"}]}]])
+	same(t.Save:Load("odd"), true, "loaded") t.settle(1)
+	same(typeof(t.Library.Options.K.Value), "string", "the key") same(t.Library.Options.C.Transparency, 0.5, "transparency")
+	same(t.Library.Options.C.Value:ToHex(), "ff0000", "color")
+	same(#t.C.logs + #t.C.errors, 0, "warnings")
+end)
+check("another folder's configs are left alone after a change of folder", function(t)
+	local toggles, options = hub(t)
+	t.Save:SetSubFolder("two") t.Save:Save("default")
+	t.Save:SetSubFolder("one") t.Save:SetAutosave(true)
+	options.B:SetValue(42)
+	t.Save:SetSubFolder("two") same(toggles.SaveManager_Autosave.Value, false, "the switch") options.B:SetValue(43) t.settle(2)
+	t.Save:Load("default") same(options.B.Value, 5, "B in two")
+	t.Save:SetSubFolder("one") t.Save:Load("default") same(options.B.Value, 42, "B in one")
+end)
+check("a question that has to be answered comes back with the menu", function(t)
+	t.window() t.settle(1)
+	local ran = 0
+	local dialog = t.Window:AddDialog({ Title = "Agree?", Dismissable = false, Func = function() ran += 1 end }) t.settle(0.6)
+	for _ = 1, 2 do
+		t.Library:Toggle(false) t.settle(1.5)
+		t.Library:Toggle(true) t.settle(1.5)
+		same(t.find("Agree?") ~= nil, true, "it is back")
+	end
+	t.click(t.find("OK")) t.settle(1)
+	same(ran, 1, "answered")
+	t.Library:Toggle(false) t.settle(1.5) t.Library:Toggle(true) t.settle(1.5)
+	same(t.find("Agree?"), nil, "answered, it stays away")
+	dialog = t.Window:AddDialog({ Title = "Agree?", Dismissable = false }) t.settle(0.6)
+	t.Library:Toggle(false) t.settle(1.5) dialog:Dismiss() t.Library:Toggle(true) t.settle(1.5)
+	same(t.find("Agree?"), nil, "taken back while the menu was away")
+	same(#t.C.errors, 0, "errors")
+end)
+check("autosave keeps up with a script that never stops changing a control", function(t)
+	local toggles, options = hub(t)
+	toggles.SaveManager_Autosave:SetValue(true)
+	options.B:SetValue(42)
+	for i = 1, 60 do toggles.A:SetValue(i % 2 == 0) t.settle(0.5) end
+	same(t.env.readfile("Test/settings/default.json"):find('"42"') ~= nil, true, "saved")
+end)
+
+for _, name in { "getgenv", "gethui", "getcustomasset" } do
+	for _, how in { false, "error" } do
+		check(`the menu opens where {name} {how and "fails" or "is missing"}`, function(t)
+			t.window():AddToggle("A", { Text = "A" }) t.settle(1)
+			same(t.find("A") ~= nil, true, "it shows")
+			t.Library:Unload() t.settle(1)
+			same(#t.C.errors, 0, "errors")
+		end, { executor = { [name] = how } })
+	end
+end
+check("a sound that was still being made when the menu was unloaded isn't left behind", function(t)
+	t.window() t.settle(1)
+	local sounds = t.env.game:GetService("SoundService")
+	local had = #sounds:GetChildren()
+	t.Library:PlaySound("Success") t.Library:Unload() t.settle(3)
+	same(#sounds:GetChildren() <= had, true, "sounds")
+end)
+check("a config put in as text goes into the one that is saved by itself", function(t)
+	local toggle = t.window():AddToggle("T", {})
+	t.addons()
+	t.Save:Save("a") t.Save:SetAutosave(true)
+	toggle:SetValue(true) local text = t.Save:SaveJSON("x") toggle:SetValue(false) t.settle(2)
+	same(t.Save:LoadJSON(text), true, "loaded") t.settle(2)
+	toggle:SetValue(false) t.Library._changed = nil
+	t.Save.Dirty = false t.Save:Load("a")
+	same(toggle.Value, true, "what was saved")
+end)
+
+------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
+check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", function(t)
+	local s = t.window():AddSlider("S", { Max = 500, Default = 10, Suffix = " m" })
+	t.settle(1)
+	local function typed(text, before)
+		t.click(named(s.Holder, "Type"))
+		t.C.erase(10) t.C.enter(text)
+		if before then before() end
+		t.C.key("Return") t.settle(0.2)
+		return s.Value
+	end
+	same(typed("1e2"), 100, "1e2") same(typed("1,2 m"), 12, "with other marks") same(typed("-"), 12, "a bare minus")
+	same(typed("55", function() s:SetDisabled(true) end), 12, "locked while typing")
+end)
+check("a compact slider makes room for a longer suffix", function(t)
+	local s = t.window():AddSlider("S", { Text = "Speed", Default = 10, Compact = true })
+	t.settle(1)
+	s:SetSuffix(" studs/second") t.settle(1)
+	local tube, value = named(s.Holder, "Tube"), named(s.Holder, "Value")
+	same(tube.AbsolutePosition.X + tube.AbsoluteSize.X <= value.AbsolutePosition.X, true, "the track ends before the number")
+end)
+check("a switch locked while it is slid stays as it is", function(t)
+	local toggle = t.window():AddToggle("T", {})
+	t.settle(1)
+	local x, y = t.middle(named(toggle.Holder, "Switch"))
+	t.C.move(x - 10, y) t.C.down(x - 10, y) t.C.step() t.C.move(x + 14, y) t.C.step()
+	toggle:SetDisabled(true)
+	t.C.up(x + 14, y) t.settle(1)
+	same(toggle.Value, false, "value")
+end)
+check("a toggle locked as it is flipped looks locked", function(t)
+	local box = t.window()
+	for _, kind in { "Switch", "Checkbox" } do
+		local toggle
+		toggle = box:AddToggle(kind, { Checkbox = kind == "Checkbox", Callback = function() toggle:SetDisabled(true) end })
+		local locked = box:AddToggle(kind .. "2", { Checkbox = kind == "Checkbox", Default = true, Disabled = true })
+		t.settle(1)
+		t.click(toggle.Holder) t.C.move(5, 5) t.settle(1)
+		same(toggle.Value, true, "value")
+		same(named(toggle.Holder, "Fill").BackgroundTransparency, named(locked.Holder, "Fill").BackgroundTransparency, kind .. ": how clear the light is")
+		if kind == "Switch" then
+			toggle:SetValue(false) t.settle(1)
+			same(named(toggle.Holder, "Knob").BackgroundTransparency, 0.5, "how clear the knob is, off")
+		end
+	end
+end)
+check("the key of a locked toggle does nothing", function(t)
+	local toggle = t.window():AddToggle("T", { Disabled = true }):AddKeyPicker("K", { Default = "F", SyncToggleState = true })
+	t.settle(1)
+	t.C.key("F") t.settle(0.2)
+	same(toggle.Value, false, "value while locked")
+	toggle:SetDisabled(false) t.C.key("F") t.settle(0.2)
+	same(toggle.Value, true, "value after that")
+end)
+check("picking a key sets no other keybind off", function(t)
+	local box, ran = t.window(), 0
+	box:AddLabel("A"):AddKeyPicker("A", { Default = "G" })
+	box:AddLabel("B"):AddKeyPicker("B", { Default = "F", Callback = function() ran += 1 end })
+	t.settle(1)
+	t.click(named(box.Card, "Keycap")) t.settle(0.5)
+	t.C.key("F") t.settle(0.2)
+	same(t.Library.Options.A.Value, "F", "the key picked") same(ran, 0, "the other one ran")
+	t.C.key("F") t.settle(0.2)
+	same(ran, 1, "and after that")
+end)
+check("a keybind switched to Hold lets go, and its mode is saved", function(t)
+	local box, heard, changes = t.window(), {}, 0
+	box:AddLabel("A"):AddKeyPicker("A", { Default = "G", Callback = function(on) table.insert(heard, tostring(on)) end })
+	t.settle(1)
+	local key = t.Library.Options.A
+	t.Library._changed = function() changes += 1 end
+	t.C.key("G") t.settle(0.2)
+	t.click(named(box.Card, "Keycap")) t.settle(0.8)
+	t.click(t.find("Hold")) t.settle(0.3)
+	same(key.Mode, "Hold", "mode") same(key:GetState(), false, "state")
+	same(table.concat(heard, " "), "true false", "what the callback heard") same(changes, 1, "changes to save")
+	key:SetValue({ "G", "Toggle" })
+	t.C.move(30, 30) t.C.down(400, 300) t.C.up(400, 300) t.settle(0.5)
+	t.C.key("G") t.settle(0.2)
+	key:SetValue({ "G", "Hold" })
+	same(key:GetState(), false, "state after SetValue")
+	key:SetValue(5)
+	same(key.Value, "5", "a number") same(#t.C.errors, 0, "errors")
+end)
+check("a held key lets go when the player goes to another program", function(t)
+	t.window():AddLabel("A"):AddKeyPicker("A", { Default = "G", Mode = "Hold" })
+	t.settle(1)
+	t.C.key("G", "down") t.settle(0.2)
+	same(t.Library.Options.A:GetState(), true, "held")
+	t.C.windowFocus(false) t.settle(0.2)
+	same(t.Library.Options.A:GetState(), false, "after leaving")
+end)
+check("a dropdown's callback can open a dialog", function(t)
+	local drop = t.window():AddDropdown("D", { Values = { "One", "Two" }, Callback = function() t.Window:AddDialog({ Title = "Sure?" }) end })
+	t.settle(1)
+	t.click(named(drop.Holder, "Field")) t.settle(0.6)
+	t.click(t.find("Two")) t.settle(0.6)
+	same(t.find("Sure?") ~= nil, true, "the dialog shows")
+	same(named(t.Library.ScreenGui, "DropdownDrawer"), nil, "the list")
+end)
+check("a list closes when its dropdown is locked or hidden", function(t)
+	local drop = t.window():AddDropdown("D", { Values = { "One", "Two" } })
+	t.settle(1)
+	for _, call in { "SetDisabled", "SetVisible" } do
+		t.click(named(drop.Holder, "Field")) t.settle(0.6)
+		same(t.find("Two") ~= nil, true, "open before " .. call)
+		drop[call](drop, call == "SetDisabled") t.settle(0.6)
+		same(t.find("Two"), nil, "open after " .. call)
+		drop:SetDisabled(false) t.settle(1)
+	end
+end)
+check("a player who left is no longer named", function(t)
+	t.C.setPlayers(1) t.C.setPlayers(2)
+	t.window():AddDropdown("D", { SpecialType = "Player" }):SetValue("Joined")
+	t.settle(1)
+	same(t.find("Joined") ~= nil, true, "named while there")
+	t.C.setPlayers(1) t.settle(1)
+	same(t.find("Joined"), nil, "named after leaving")
+end, { signals = "immediate" })
+check("a dropdown's Default past the end of the list picks nothing", function(t)
+	local box = t.window()
+	same(box:AddDropdown("A", { Values = { "a", "b" }, Default = 7 }).Value, nil, "past the end")
+	same(box:AddDropdown("B", { Values = { 10, 20 }, Default = 20 }).Value, 20, "one of the values")
+	same(box:AddDropdown("C", { Values = { "a", "b" }, Default = 2 }).Value, "b", "a place")
+end)
+check("a dependency box follows a pick that new values drop", function(t)
+	local box = t.window()
+	local drop, part = box:AddDropdown("D", { Values = { "One", "Two" }, Default = "Two" }), box:AddDependencyBox()
+	part:SetupDependencies({ { drop, "Two" } })
+	t.settle(1)
+	same(part.Frame.Visible, true, "with the pick")
+	drop:SetValues({ "One" })
+	same(part.Frame.Visible, false, "without it")
+end)
+check("a length limit holds for Default and SetValue too", function(t)
+	local input = t.window():AddInput("I", { Text = "Name", MaxLength = 4, Default = "abcdef" })
+	same(input.Value, "abcd", "default")
+	t.settle(1)
+	input:SetValue("\u{43f}\u{440}\u{438}\u{432}\u{435}\u{442}") t.settle(0.2)
+	same(utf8.len(input.Value), 4, "letters") same(t.find("4/4") ~= nil, true, "the count")
+	input:SetValue(nil)
+	same(input.Value, "", "nothing")
+end)
+check("a color panel opened twice still works", function(t)
+	t.window():AddLabel("C"):AddColorPicker("C", {})
+	t.settle(1)
+	local picker = t.Library.Options.C
+	picker:Open() t.settle(0.6) picker:Open() t.settle(0.8)
+	picker:SetValueRGB(t.env.Color3.new(0, 0, 1)) t.settle(0.2)
+	same(t.find("#0000FF") ~= nil, true, "the new color in the field")
+end)
+check("a button locked by its own click looks locked", function(t)
+	local box, button = t.window(), nil
+	button = box:AddButton({ Text = "Once", Func = function() button:SetDisabled(true) end })
+	local locked = box:AddButton({ Text = "Locked", Disabled = true })
+	t.settle(1)
+	t.click(button.Holder) t.settle(1)
+	same(button.Holder.BackgroundTransparency, locked.Holder.BackgroundTransparency, "how clear it is")
+end)
+check("a button goes back to its own color when the pointer leaves it held", function(t)
+	local button = t.window():AddButton("Go", function() end)
+	t.settle(1)
+	local color, x, y = button.Holder.BackgroundColor3, t.middle(button.Holder)
+	t.C.move(x, y) t.C.step() t.C.down(x, y) t.settle(0.3)
+	t.C.move(x, y + 200) t.C.step() t.C.up(x, y + 200) t.settle(1)
+	same(button.Holder.BackgroundColor3, color, "color")
+end)
+check("two cards with one name are folded each for itself", function(t)
+	local function two() t.window() return t.Box, t.Tab:AddRightGroupbox("Card") end
+	local left, right = two()
+	t.settle(1)
+	t.click(named(right.Card, "Fold")) t.settle(1.5)
+	t.Library:Unload()
+	t.Library = t.chunk(t.sources.library, "Library")()
+	left, right = two()
+	same(left.Collapsed, false, "the left one") same(right.Collapsed, true, "the right one")
+end)
+check("a click on a slider's track comes to rest", function(t)
+	local slider = t.window():AddSlider("S", { Min = 0, Max = 100, Default = 10 })
+	t.settle(6)
+	t.click(named(t.Window.Main, "Tube")) t.C.move(5, 5) t.settle(6)
+	same(slider.Value, 50, "value") same(#t.C.live().steppers, 0, "still running each frame")
+end)
+check("a list's arrow is whole again after the menu went away under it", function(t)
+	local d = t.window():AddDropdown("D", { Values = { "A", "B" } })
+	t.settle(1)
+	t.click(named(d.Holder, "Field")) t.settle(0.5)
+	t.Window._W:ClosePopup() t.C.step(1 / 60) t.Library:Toggle(false) t.click(named(d.Holder, "Field")) t.settle(1) t.Library:Toggle(true) t.settle(2)
+	for _, image in d.Holder:GetDescendants() do if image.ClassName == "ImageLabel" and image.Size.X.Offset == 15 then same(image.Size.Y.Offset, 15, "its height") end end
+end)
+check("a field locked under the pointer looks locked", function(t)
+	local d = t.window():AddDropdown("D", { Values = { "A" } })
+	t.settle(1)
+	local field = named(d.Holder, "Field")
+	local x, y = t.middle(field)
+	t.C.move(x, y) t.C.step() t.C.step()
+	d:SetDisabled(true) t.settle(1)
+	same(math.floor(field:FindFirstChildWhichIsA("UIStroke").Transparency * 100 + 0.5), 90, "its rim")
+end)
+
+------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
+check("a phone turned while the menu opens still gets the menu", function(t)
+	pill(t)
+	t.Library:Toggle(true)
+	t.C.step() t.C.step()
+	t.C.resize(393, 852) t.settle(1.5)
+	same(t.Window.Holder.Visible, true, "the menu shows")
+	same(t.Window.Bubble.Visible, false, "the pill shows")
+end, Screens.side)
+check("a window placed for a larger screen opens within reach", function(t)
+	t.window({ Title = "Test", Center = false, Position = t.env.UDim2.fromOffset(2400, 1300) })
+	t.settle(1)
+	local x, y = t.middle(named(t.Window.Main, "BrandHeader"))
+	local wide, tall = t.C.viewport()
+	same(x - 100 < wide and y < tall, true, `the title is on the screen, at {x}, {y}`)
+end)
+check("the menu's size and place hold when they change while it is still moving", function(t)
+	pill(t)
+	t.Library:Toggle(true)
+	while not t.Window.Holder.Visible do t.C.step() end
+	t.Library:SetDPIScale(125) t.settle(1)
+	same(t.Window._W.Scale.Scale, 1.25, "scale after it opened")
+	t.Library:SetDPIScale(100)
+	t.Library:OpenCustomize() t.settle(1) t.Library:CloseCustomize() t.C.step()
+	t.C.resize(700, 420) t.settle(1)
+	local W, place = t.Window._W, t.Window.Holder.Position
+	same(W.Scale.Scale, W:FitScale(), "scale on the smaller screen")
+	same(place, W.KeepInReach(place, W.Scale.Scale), "in reach there")
+end)
+check("a tip goes when the list of its field opens", function(t)
+	t.window():AddDropdown("D", { Values = { "A", "B" }, Tooltip = "Pick one" })
+	t.settle(1)
+	local field = named(t.Window.Main, "Field")
+	t.C.move(t.middle(field)) t.settle(1)
+	same(t.find("Pick one") ~= nil, true, "the tip shows")
+	t.click(field) t.settle(1)
+	same(t.find("Pick one"), nil, "the tip")
+	t.click(t.find("A")) t.settle(1)
+	same(t.find("Pick one"), nil, "the tip after a pick")
+end)
+check("a phone turned while a finger has the menu lets go of it", function(t)
+	t.window() t.settle(1)
+	local W, x, y = t.Window._W, t.middle(named(t.Tab.Page, "Header"))
+	t.C.move(x - 60, y) t.C.down(x - 60, y) t.C.move(x - 60, y + 30) t.C.step()
+	t.C.resize(852, 393) t.C.step()
+	local place = t.Window.Holder.Position
+	t.C.move(x - 40, y + 60) t.C.step() t.C.up(x - 40, y + 60) t.settle(1)
+	same(t.Window.Holder.Position, place, "place, sideways")
+end, Screens.up)
+check("the menu shoved away and called back at once is where it was", function(t)
+	pill(t) t.Library:Toggle(true) t.settle(1)
+	local W, home = t.Window._W, t.Window.Holder.Position
+	local x, y = t.middle(named(t.Window.Main, "BrandHeader"))
+	x -= 80
+	t.C.move(x, y) t.C.down(x, y) t.C.move(1595, y) t.C.step() t.C.up(1595, y) t.C.step()
+	same(t.Library.Toggled, false, "it goes")
+	t.C.key("RightControl") t.settle(1)
+	same(t.Window.Holder.Position, home, "place")
+end)
+check("the pill shows after the menu was closed again while it opened", function(t)
+	local bubble = pill(t)
+	for frames = 0, 12 do
+		t.Library:Toggle(true)
+		for _ = 1, frames do t.C.step() end
+		t.Library:Toggle(false) t.settle(1.5)
+		same(bubble.Visible and bubble:FindFirstChild("Body").BackgroundTransparency, 0, `the glass, closed after {frames} frames`)
+	end
+end)
+for name, screen in { up = Screens.up, side = Screens.side, desk = { viewport = { 1366, 768 } } } do
+	check("a menu scale of its own keeps all of the menu on the screen, " .. name, function(t)
+		t.window() t.settle(1)
+		local W, inset = t.Window._W, t.C.opt.inset
+		for _, percent in { 200, 125, 50 } do
+			t.Library:SetDPIScale(percent) t.settle(1)
+			local _, high = t.C.viewport()
+			local top = W.Holder.AbsolutePosition.Y + inset
+			local bottom = top + W.Holder.AbsoluteSize.Y
+			same(top >= 0 and bottom <= high, true, `at {percent}% from {top} to {bottom} of {high}`)
+		end
+	end, screen)
+end
+check("a tab added, or tabs put in order, while the player carries one", function(t)
+	t.window()
+	for _, name in { "Two", "Three", "Four" } do t.Window:AddTab(name) end
+	t.settle(1)
+	local function carried(act)
+		local x, y = t.middle(t.Window.Tabs[1].Button)
+		t.C.move(x, y) t.C.down(x, y) t.C.step() t.C.move(x, y + 60) t.C.step() t.C.move(x, y + 100) t.settle(0.3)
+		act()
+		t.C.up(x, y + 100) t.settle(1)
+	end
+	carried(function() t.Window:AddTab("Late") end)
+	same(#t.Window.Tabs, 5, "tabs")
+	carried(function() t.Window:SetTabOrder({ "Late", "Four" }) end)
+	same(table.concat(t.Window:GetTabOrder(), " "):sub(1, 9), "Late Four", "order")
+	for _, tab in t.Window.Tabs do same(tab.Entry.Position.Y.Offset, tab.SlotY, tab.Name .. " in its place") end
+end)
+check("the pill tucks away after the menu came and went under a held press", function(t)
+	local shape = pill(t)
+	local x, y = t.middle(shape)
+	t.C.move(x, y) t.C.down(x, y) t.settle(0.8)
+	t.C.key("RightControl") t.settle(0.8) t.C.key("RightControl") t.settle(1)
+	t.C.up(x, y) t.C.move(5, 5) t.settle(7)
+	same(shape.Visible and shape.AbsoluteSize.X < 30, true, "tucked away")
+end)
+check("an open list closes when the phone is turned", function(t)
+	t.window():AddDropdown("D", { Values = { "Aa", "Bb" } })
+	t.settle(1)
+	t.click(named(t.Window.Main, "Field")) t.settle(1)
+	same(t.find("Bb") ~= nil, true, "the list shows")
+	t.C.resize(393, 852) t.settle(1)
+	same(t.find("Bb"), nil, "the list")
+	t.click(named(t.Window.Main, "Field")) t.settle(1)
+	same(t.find("Bb") ~= nil, true, "it opens again")
+end, Screens.side)
+check("a menu made smaller on a small screen opens at that size again", function(t)
+	t.window() t.settle(1)
+	drag(t, named(t.Window.Main, "ResizeGrip"), -400, -400, 6)
+	local holder = t.Window.Holder
+	local size, place = holder.AbsoluteSize, holder.AbsolutePosition
+	t.Library:Toggle(false) t.settle(1.5) t.Library:Toggle(true) t.settle(1)
+	same(holder.AbsoluteSize, size, "size") same(holder.AbsolutePosition, place, "place")
+	t.C.resize(1600, 900) t.settle(1)
+	same(t.Window._W.Scale.Scale, 1, "scale on a large screen")
+end, { viewport = { 640, 400 } })
+check("a tip stays on the screen", function(t)
+	t.window():AddToggle("T", { Tooltip = "What it does" })
+	t.settle(1)
+	local row, C = t.Library.Toggles.T.Holder, t.C
+	drag(t, named(t.Window.Main, "BrandHeader"), 0, 430, 10, { wait = 0.2 })
+	local _, high = C.viewport()
+	local x, y = t.middle(row)
+	drag(t, named(t.Window.Main, "BrandHeader"), 0, high - 24 - y, 10, { wait = 0.2 })
+	x, y = t.middle(row)
+	C.move(x, y) t.settle(1)
+	local tip = t.find("What it does")
+	same(tip ~= nil, true, "it shows")
+	local bottom = tip.AbsolutePosition.Y + tip.AbsoluteSize.Y + C.opt.inset
+	same(bottom <= high, true, `it ends at {bottom} of {high}`)
+end)
+check("tabs that share a name keep their order", function(t)
+	t.window()
+	for _, name in { "Misc", "Other", "Misc" } do t.Window:AddTab(name) end
+	t.settle(1)
+	local before = table.clone(t.Window.Tabs)
+	t.Window:SetTabOrder(t.Window:GetTabOrder()) t.settle(1)
+	for i, tab in before do same(t.Window.Tabs[i] == tab, true, `tab {i} where it was`) end
+end)
+check("the pill keeps clear of a notch that is told of after the phone was turned", function(t)
+	local shape, C = pill(t), t.C
+	C.resize(393, 852) t.settle(1)
+	local thin = shape.AbsoluteSize.X
+	C.opt.notch = { 0, 59, 0, 34 } t.Window.Holder.Size += t.env.UDim2.fromOffset(0, 1) t.settle(1)
+	same(thin - shape.AbsoluteSize.X, 49, "how much less it covers without the notch beside it")
+end, Screens.side)
+
+------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
+local function editor(t, page, part) t.Library:OpenCustomize(page, part) t.settle(1) return t.Library.ScreenGui.Customize end
+local function savedLook(t) t.settle(1) return t.env.isfile("FishyUI/looks.json") and t.env.readfile("FishyUI/looks.json"):match('"current":"(.-)"') or "" end
+local function seen(root, name) -- the one of that name that is on show
+	for _, d in root:GetDescendants() do
+		local q = d.Name == name and d
+		while q and q ~= root and q.Visible ~= false do q = q.Parent end
+		if q == root then return d end
+	end
+	return nil
+end
+local function turn(t)
+	local v = t.env.workspace.CurrentCamera.ViewportSize
+	t.C.option("notch", v.X < v.Y and { 59, 0, 59, 21 } or { 0, 59, 0, 34 })
+	t.C.resize(v.Y, v.X)
+end
+check("the look editor keeps nothing of the pages it has shown", function(t)
+	t.window():AddToggle("T", {}) t.settle(1)
+	local had = #t.Window._W.Found
+	for _ = 1, 3 do for _, page in { "Glass", "Shape", "Fonts" } do editor(t, page) end end
+	t.Library:CloseCustomize() t.settle(1)
+	same(#t.Window._W.Found, had, "controls the search looks through")
+end)
+check("the window is back in its place however fast the look editor opens and closes", function(t)
+	t.window() t.settle(1)
+	local home = tostring(t.Window.Holder.Position)
+	for i = 1, 9 do
+		if i % 2 == 1 then t.Library:OpenCustomize() else t.Library:CloseCustomize() end
+		t.settle(0.15)
+	end
+	t.Library:CloseCustomize() t.settle(1)
+	same(tostring(t.Window.Holder.Position), home, "position")
+end)
+check("a phone can be turned while the look editor comes or goes", function(t)
+	t.window() t.settle(1)
+	local holder = t.Window.Holder
+	local function place() local p, s = holder.AbsolutePosition, holder.AbsoluteSize return string.format("%.0f %.0f %.0f %.0f", p.X, p.Y, s.X, s.Y) end
+	turn(t) t.settle(1)
+	local alone = place()
+	editor(t, "Glass")
+	local beside = place()
+	t.Library:CloseCustomize() t.settle(1) turn(t) t.settle(1)
+	t.Library:OpenCustomize("Glass") t.settle(0.1) turn(t) t.settle(1)
+	same(place(), beside, "turned while it opened")
+	turn(t) t.settle(1)
+	t.Library:CloseCustomize() t.settle(0.1) turn(t) t.settle(1)
+	same(place(), alone, "turned while it closed")
+end, Screens.up)
+check("the look editor fits on the screen at any interface scale", function(t)
+	t.window() t.settle(1)
+	for _, percent in { 50, 75, 100, 125, 150, 200 } do
+		t.Library:SetDPIScale(percent)
+		local pane, holder = editor(t, "Glass"), t.Window.Holder
+		local p, s, top = pane.AbsolutePosition, pane.AbsoluteSize, t.C.opt.inset
+		same(p.X >= 0 and p.Y + top >= 0 and p.X + s.X <= 1366 and p.Y + top + s.Y <= 768, true, `on the screen at {percent}%`)
+		same(holder.AbsoluteSize.X <= 760 * math.max(1, percent / 100), true, `the window isn't blown up at {percent}%`)
+		t.Library:CloseCustomize() t.settle(1)
+	end
+end, { viewport = { 1366, 768 } })
+check("a look at the hex field changes nothing", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Cards")
+	t.click(seen(pane, "Hex")) t.click(seen(pane, "Mark"))
+	same(savedLook(t), "", "look")
+	t.click(seen(pane, "Hex")) t.C.erase(9) t.C.enter("#f0f") t.C.key("Return")
+	same(savedLook(t), "FISHY1.bDusk.p3_90_FF00FF00", "look with a color typed in")
+end)
+check("Undo after Add gives a part its own color back", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Cards")
+	t.click(t.find("Add", pane))
+	same(savedLook(t):find("p3_90", 1, true) ~= nil, true, "painted")
+	t.click(t.find("Undo", pane))
+	same(savedLook(t), "FISHY1.bDusk", "look")
+end)
+check("an edit right after another look is what shows", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Window")
+	t.click(t.find("Surprise me", pane)) t.settle(0.03)
+	t.click(seen(pane, "Hex")) t.C.erase(9) t.C.enter("102030") t.C.key("Return") t.settle(1)
+	same(t.Library.Themes["My look"].PaneTop:ToHex(), "102030", "top of the window")
+end)
+check("a script may set a theme while a color is being dragged", function(t)
+	t.window() t.settle(1)
+	local e, stops = t.env, {}
+	for i = 0, 4 do stops[i + 1] = e.ColorSequenceKeypoint.new(i / 4, e.Color3.fromHSV(i / 5, 1, 1)) end
+	t.Library:SetAccentGradient(e.ColorSequence.new(stops))
+	local ramp = seen(editor(t, "Paint", "Accent"), "Ramp")
+	local p, s = ramp.AbsolutePosition, ramp.AbsoluteSize
+	local x, y = p.X + s.X * 0.75, p.Y + s.Y / 2 + t.C.opt.inset
+	t.C.move(x, y) t.C.step() t.C.down(x, y) t.C.step() t.C.move(x + 10, y) t.C.step()
+	t.Library:SetTheme("Onyx")
+	t.C.move(x + 20, y) t.C.step() t.C.up(x + 20, y) t.settle(1)
+	same(#t.C.errors, 0, "errors")
+end)
+check("a press on the look editor while it slides away does no harm", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Accent")
+	local x, y = t.middle(seen(pane, "Done"))
+	for _ = 1, 2 do t.C.move(x, y) t.C.down(x, y) t.C.up(x, y) end -- in one slow frame
+	x, y = t.middle(seen(pane, "Ramp"))
+	t.C.move(x, y) t.C.down(x, y) t.C.up(x, y) t.settle(1)
+	same(#t.C.errors, 0, "errors")
+end)
+for who, mine in { ["a player's own look"] = true, ["no look of the player's"] = false } do
+	check("a theme set before the window keeps what was saved, with " .. who, function(t)
+		t.Library:SetSoundVolume(0.3)
+		t.Library:SetTheme("Onyx")
+		t.window() t.settle(1)
+		same(t.Library.ThemeOrder[2], "Blue", "a saved look")
+		same(t.Library.Scheme.BackgroundColor:ToHex() == "131211", not mine, "the script's theme shows")
+		same(t.Library.FontFamily, "Roboto", "font")
+		same(table.concat(t.Library.Window:GetTabOrder(), " "), "Main", "tabs")
+		same(t.env.readfile("FishyUI/setup.json"):find('"Left:0.4"', 1, true) ~= nil, true, "where the pill was")
+		same(t.Library.SoundVolume, 0.3, "volume")
+	end, { files = {
+		["FishyUI/looks.json"] = '{"version":2,"current":"FISHY1.bDusk.p1_90_2244AA00","mine":' .. tostring(mine) .. ',"saved":[{"name":"Blue","code":"FISHY1.bDusk.p1_90_2244AA00"}]}',
+		["FishyUI/setup.json"] = '{"FontFamily":"Roboto","Pill":"Left:0.4"}',
+	} })
+end
+check("the look in use has its colors when it was deleted too", function(t)
+	t.window() t.settle(1)
+	t.Library:SetTheme("Blue") t.settle(1)
+	local pane = editor(t, "Looks")
+	t.click(t.find("Delete", pane)) t.settle(0.5)
+	same(#t.Library.ThemeOrder, 1, "looks") same(t.Library.Themes[t.Library.Theme] ~= nil, true, "colors")
+end, { files = { ["FishyUI/looks.json"] = '{"version":2,"current":"FISHY1.bDusk","mine":false,"saved":[{"name":"Blue","code":"FISHY1.bDusk.p1_90_2244AA00"}]}' } })
+for name, viewport in { ["393 wide"] = { 393, 852 }, ["360 wide"] = { 360, 640 }, ["667 wide"] = { 667, 375 } } do
+	check("no word lies over another on the Paint and Fonts pages, on a phone " .. name, function(t)
+		t.window() t.settle(1)
+		local e, stops = t.env, {}
+		for i = 0, 3 do stops[i + 1] = e.ColorSequenceKeypoint.new(i / 3, e.Color3.fromHSV(i / 5, 1, 1)) end
+		t.Library:SetAccentGradient(e.ColorSequence.new(stops))
+		for page, words in { Paint = { "Add", "Flip", "Remove", "Reset", "Right" }, Fonts = { "Text color", "All", "Titles", "Text", "Small" } } do
+			local pane, last, before = editor(t, page, "Accent"), -math.huge, ""
+			local spots = {}
+			for _, word in words do
+				local u = t.find(word, seen(pane, "Page"))
+				if u then
+					local x, room, wide, side = u.AbsolutePosition.X, u.AbsoluteSize.X, u.TextBounds.X, u.TextXAlignment.Name
+					x += if side == "Right" then room - wide elseif side == "Center" then (room - wide) / 2 else 0
+					table.insert(spots, { word, x, x + wide })
+				end
+			end
+			same(#spots >= 4, true, "words found")
+			for _, spot in spots do
+				same(spot[2] > last + 3, true, `{spot[1]} starts after {before}`)
+				before, last = spot[1], spot[3]
+			end
+		end
+	end, { viewport = viewport, touch = true, inset = 58 })
+end
+check("an accent set right after a theme stays", function(t)
+	t.window() t.settle(1)
+	t.Library:SetTheme("Onyx")
+	t.Library:SetAccentGradient(t.env.ColorSequence.new(t.env.Color3.new(1, 0, 0), t.env.Color3.new(0, 1, 0))) t.settle(1)
+	same(t.Library:GetScheme().Accent:ToHex(), "00ff00", "accent")
+	same(t.Library.Scheme.AccentColor:ToHex(), "ff0000", "Scheme.AccentColor")
+end)
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

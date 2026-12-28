@@ -77,7 +77,10 @@ function FoldMark(parent, zIndex, color)
         turns += 1
         local turn = turns
         local function face() mark.ImageRectOffset = Vector2.new((table.find(SYMBOLS, turned and "chevron-up" or "chevron-down") - 1) * ICON_CELL, 0) end
-        if instant or not Library.Toggled then return face() end
+        if instant or not Library.Toggled then
+            Tween(mark, Motion.Now, { Size = UDim2.fromOffset(15, 15) }) -- it may be flat, half-way over
+            return face()
+        end
         -- It turns over: flat, then up again as its other side.
         Tween(mark, Motion.Press, { Size = UDim2.fromOffset(15, 1) })
         task.delay(Motion.Press.Time, function()

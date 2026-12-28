@@ -21,12 +21,17 @@ function Container:AddInput(idx, info)
     }, idx, info, Library.Options)
     local order, titled = self:NextOrder(), info.Text ~= nil
 
+    local function short(text) -- MaxLength counts letters, which can be several bytes each
+        local over = Input.MaxLength and utf8.offset(text, Input.MaxLength + 1)
+        return over and text:sub(1, over - 1) or text
+    end
     -- What stands in for a text that is refused.
     local function judged(text)
         local reset = Input.EmptyReset
         if not Input.AllowEmpty and not text:find("%S") or Input.VerifyValue and text ~= reset and Input.VerifyValue(text) ~= true then return reset end
         return text
     end
+    Input.Value = short(Input.Value)
     if Input.VerifyValue then Input.Value = judged(Input.Value) end
     local text0 = Input.Value -- what the box holds; the same as Value except while something is being typed
 
@@ -116,8 +121,7 @@ function Container:AddInput(idx, info)
             if Input.Numeric then
                 clean = clean:gsub("[^%d%.%-]", "")
             end
-            local over = Input.MaxLength and utf8.offset(clean, Input.MaxLength + 1) -- letters, which can be several bytes each
-            if over then clean = clean:sub(1, over - 1) end
+            clean = short(clean)
             if clean ~= text then
                 sanitizing = true
                 box.Text = clean
@@ -159,7 +163,7 @@ function Container:AddInput(idx, info)
     end, Input)
 
     function Input:SetValue(text)
-        text = judged(tostring(text or ""))
+        text = judged(short(tostring(text or "")))
         text0 = text
         if box then
             sanitizing = true

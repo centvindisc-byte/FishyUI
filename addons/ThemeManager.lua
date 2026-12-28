@@ -23,8 +23,15 @@ local ThemeManager = {
 -- Executor file helpers. Without an executor these all no-op, so the addon is safe in Studio.
 local fileSupport = typeof(writefile) == "function" and typeof(readfile) == "function" and typeof(isfile) == "function"
 
+-- Some executors throw where they should say no.
+local function safeIsFile(path)
+    local ok, is = pcall(isfile, path)
+    return ok and is
+end
+
 local function safeIsFolder(path)
-    return typeof(isfolder) == "function" and isfolder(path)
+    local ok, is = pcall(isfolder, path)
+    return ok and is
 end
 
 -- One folder at a time, from the top: not every executor makes the ones above it as well.
@@ -120,7 +127,7 @@ end
 function ThemeManager:GetCustomTheme(name)
     if not fileSupport or not name or name == "" then return nil end
     local path = string.format("%s/themes/%s.json", self.Folder, name)
-    if not isfile(path) then return nil end
+    if not safeIsFile(path) then return nil end
     local ok, decoded = pcall(function()
         return HttpService:JSONDecode(readfile(path))
     end)
@@ -151,7 +158,7 @@ end
 function ThemeManager:Delete(name)
     if not fileSupport or typeof(delfile) ~= "function" then return false, "no file access" end
     local path = string.format("%s/themes/%s.json", self.Folder, name)
-    if not isfile(path) then return false, "theme does not exist" end
+    if not safeIsFile(path) then return false, "theme does not exist" end
     local ok, err = pcall(delfile, path)
     return ok, err
 end

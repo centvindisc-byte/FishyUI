@@ -51,11 +51,11 @@ local function inHeader()
     return right > NOTIFY_WIDTH * Looks.ScaleFor(NOTIFY_WIDTH + 32, 200) + 120 and right < Library.ScreenGui.AbsolutePosition.X + screenArea().X + 40 and low < screenArea().Y / 2 and W or nil
 end
 
--- Upright two fit above an open menu.
+-- Upright two fit above an open menu, sideways one in its header or two beside the editor.
 local function roomFor()
     local W = Library.IsMobile and Library.Window and Library.Window._W
-    if W and W.Shape == "side" and W.Holder.Visible and not W.Customizing then return 1 end
-    return W and W.Shape == "up" and W.Holder.Visible and 2 or NOTIFY_MAX
+    if not (W and W.Holder.Visible) then return NOTIFY_MAX end
+    return W.Shape == "side" and not W.Customizing and 1 or 2
 end
 
 local function placeStack(stack)
@@ -83,11 +83,24 @@ end
 
 -- Hurries the oldest toast along. One given more than a minute is meant to stay, so it goes last.
 local function makeRoom()
-    local pick = toastsShown[1]
+    local pick
     for _, toast in ipairs(toastsShown) do
-        if toast._lifetime <= 60 then pick = toast break end
+        if not toast._steps then
+            pick = pick or toast
+            if toast._lifetime <= 60 then pick = toast break end
+        end
     end
     if pick and pick._hurry then pick._hurry() end
+end
+
+-- Shows what waits, as far as there is room. Those that count steps may stay for long, so they never keep all of it.
+local function fill()
+    while toastsWaiting[1] do
+        local taken = 0
+        for _, toast in ipairs(toastsShown) do if not toast._steps then taken += 1 end end
+        if taken > 0 and #toastsShown >= roomFor() then return makeRoom() end
+        table.remove(toastsWaiting, 1)()
+    end
 end
 
 local notifyOrder = 0
@@ -181,7 +194,7 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
     local stays = steps or lifetime == math.huge
     -- One that stays for good takes no other's place.
     if lifetime < math.huge then table.insert(toastsShown, notification) elseif not steps then fuse.Visible = false end
-    notification._lifetime = steps and math.huge or lifetime
+    notification._lifetime, notification._steps = lifetime, steps
     local function open()
         if not closed then Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, toast.AbsoluteSize.Y / stack.UIScale.Scale) }) end
     end
@@ -190,7 +203,7 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
         say()
         task.defer(open)
         if steps then
-            local part = math.clamp((tonumber(info.Step) or 0) / math.max(1, steps), 0, 1)
+            local part = if steps > 0 then math.clamp((tonumber(info.Step) or 0) / steps, 0, 1) else 1
             light(math.floor(TIMER_CELLS * part + 0.5))
             if part == 1 and lifetime < math.huge and not notification._done then
                 notification._done = true
@@ -206,10 +219,8 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
         Tween(toast, Motion.Leave, { Position = away })
         task.delay(Motion.Exit.Time, function()
             Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, 0) })
-            local following = table.remove(toastsWaiting, 1)
-            if following then following() end
-            if #toastsWaiting > 0 then makeRoom() end
             task.delay(Motion.Move.Time, function() slot:Destroy() end)
+            fill()
         end)
     end
 
@@ -220,7 +231,7 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
         glide = Tween(toast, Motion.Move, { Position = UDim2.new() })
         -- The pixels are the clock: one goes out at a time, and none while the pointer rests on the toast.
         local function burn()
-            if stays then return end -- until the last step, or until a script or the player takes it away
+            if stays or Library.Unloaded then return end -- until the last step, or until a script or the player takes it away
             tick = task.delay(pace, function()
                 left -= 1
                 light(math.max(0, left))
@@ -308,12 +319,8 @@ function Library:Notify(info, duration, sound, volume)
     if info.SoundId and self.SoundEnabled then -- it plays as it goes, so nothing of it stays
         New("Sound", { SoundId = resolveIcon(info.SoundId), Volume = tonumber(info.Volume) or 3, PlayOnRemove = true }, SoundService):Destroy()
     end
-    if #toastsShown < roomFor() and #toastsWaiting == 0 then
-        show()
-    else
-        table.insert(toastsWaiting, show)
-        makeRoom()
-    end
+    table.insert(toastsWaiting, show)
+    fill()
     return notification
 end
 

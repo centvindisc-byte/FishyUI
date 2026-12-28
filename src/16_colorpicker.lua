@@ -107,6 +107,7 @@ Elements.ColorPicker = function(container, parent, idx, info)
 
     function openPanel()
         container.Host:Build()
+        W:ClosePopup() -- its own too, when it is opened twice
         local height = 12 + 18 + 8 + PICKER_FIELD_HEIGHT + 12 + RAIL + (hasAlpha and RAIL + 8 or 0) + 12 + 30 + 12
         local panel = New("Frame", { Name = "ColorPanel", Size = UDim2.fromOffset(PICKER_WIDTH, 0), ClipsDescendants = true }, nil)
         PopupMaterial(panel, 12, 30)

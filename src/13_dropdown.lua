@@ -349,7 +349,7 @@ function Container:AddDropdown(idx, info)
                         Dropdown.Value = entry.Key
                     end
                     fire()
-                    W:ClosePopup()
+                    if open then W:ClosePopup() end -- a callback may have opened a dialog in its place
                 end
             end)
         end
@@ -476,6 +476,7 @@ function Container:AddDropdown(idx, info)
         if open then W:ClosePopup() end
         if refit then refit() end
         refreshDisplay()
+        for _, box in ipairs(Library.DependencyBoxes) do box:Update() end
     end
 
     function Dropdown:AddValues(values)
@@ -520,16 +521,16 @@ function Container:AddDropdown(idx, info)
 
     -- Defaults: an index into an array, a value, or for multi a set / array of values.
     local default = info.Default
-    if typeof(default) == "number" and #Dropdown.Values > 0 and Dropdown.Values[default] ~= nil then default = Dropdown.Values[default] end
+    if typeof(default) == "number" and #Dropdown.Values > 0 and (Dropdown.Values[default] ~= nil or not table.find(Dropdown.Values, default)) then default = Dropdown.Values[default] end
     Dropdown.Value = if Dropdown.Multi then picks(default) else default
     Dropdown.DisabledValues, Dropdown.Default = picks(info.DisabledValues or {}), default
 
     local listening = {}
     if Dropdown.SpecialType then
-        for i, signal in ipairs({ Players.PlayerAdded, Players.PlayerRemoving }) do listening[i] = Library:GiveSignal(signal:Connect(refreshDisplay)) end
+        for i, signal in ipairs({ Players.PlayerAdded, Players.ChildRemoved }) do listening[i] = Library:GiveSignal(signal:Connect(refreshDisplay)) end
     end
+    function Dropdown._shut() if open then W:ClosePopup() end end
     function Dropdown._gone()
-        if open then W:ClosePopup() end
         for _, connection in ipairs(listening) do
             connection:Disconnect()
             drop(Library.Signals, connection)

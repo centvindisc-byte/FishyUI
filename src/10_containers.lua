@@ -302,7 +302,7 @@ end
 
 -------------------------------------------------------------------------------------------------------
 -- What every control can do. Its own file sets `Holder` (its row, once built), `_paint` (draws it from its state),
--- `_gone` (what else goes with it) and `_strip`, or `_field`, `_words` and `_inset`, where pickers and a gear go.
+-- `_gone` (what else goes with it), `_shut` (closes what it has open) and `_strip`, or `_field`, `_words` and `_inset`, where pickers and a gear go.
 -------------------------------------------------------------------------------------------------------
 function changed(control)
     Library:SafeCallback(control.Callback, control.Value)
@@ -332,6 +332,7 @@ for name in ("UpdateColors Update RefreshPool BuildDropdownList RecalculateListS
 function Controls:SetDisabled(disabled)
     self.Disabled = disabled
     Controls.Display(self)
+    if disabled and self._shut then self._shut() end
     if self.Settings then self.Settings:Update() end
 end
 
@@ -339,12 +340,14 @@ function Controls:SetVisible(visible)
     self.Visible = visible
     local holder = rawget(self, "Holder")
     if holder then holder.Visible = visible end
+    if not visible and self._shut then self._shut() end
 end
 
 function Controls:Destroy()
     if self.Destroyed then return end
     self.Destroyed = true
     local list, idx, W, holder = self._list, self.Idx, self._box.W, rawget(self, "Holder")
+    if self._shut then self._shut() end
     if self._gone then self._gone() end
     for _, addon in ipairs(table.clone(self.Addons)) do addon:Destroy() end
     if holder then
@@ -577,6 +580,8 @@ function newGroupbox(W, host, getColumn, order, info)
     local groupbox, title, collapsed = newContainer(W, host), info.Name or "Groupbox", info.Collapsed == true
     groupbox.Name, groupbox.Type, groupbox.Place = title, "Groupbox", order
     local key, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil
+    while host[key] do key ..= "+" end -- another card of that name is kept apart
+    host[key] = true
     local folds = info.DisableCollapsing ~= true -- by the player; a script always can
     groupbox.Collapsed = collapsed
     if folds and Prefs.Folds[key] ~= nil then groupbox.Collapsed = Prefs.Folds[key] end
@@ -1231,7 +1236,7 @@ function Container:AddButton(...)
                 label.TextTransparency = Button.Disabled and 0.55 or 0
                 if icon then icon.ImageTransparency = label.TextTransparency end
                 rim.Transparency = ButtonLook.Rim(Button)
-                holder.BackgroundColor3, holder.BackgroundTransparency = ButtonLook.Color(Button), ButtonLook.Clear(Button)
+                Tween(holder, Motion.Now, { BackgroundColor3 = ButtonLook.Color(Button), BackgroundTransparency = ButtonLook.Clear(Button) }) -- over what its own press has started
             end
             paint()
             Button._paint = paint
@@ -1251,10 +1256,9 @@ function Container:AddButton(...)
             local function hold(on)
                 if on == held or (on and Looks.Painted.Buttons) then return end
                 held = on
-                Tween(holder, Motion.Hover, {
-                    BackgroundColor3 = on and ButtonLook.Light(Button) or ButtonLook.Color(Button),
-                    BackgroundTransparency = on and 0 or ButtonLook.Clear(Button) - (pointedAt and 0.1 or 0),
-                })
+                -- Two, because the pointer leaving starts another for the second, which ends all that one does.
+                Tween(holder, Motion.Hover, { BackgroundColor3 = on and ButtonLook.Light(Button) or ButtonLook.Color(Button) })
+                Tween(holder, Motion.Hover, { BackgroundTransparency = on and 0 or ButtonLook.Clear(Button) - (pointedAt and 0.1 or 0) })
                 Tween(label, Motion.Hover, { TextColor3 = on and onAccent() or ButtonLook.Text(Button) })
                 if icon then Tween(icon, Motion.Hover, { ImageColor3 = on and onAccent() or ButtonLook.Text(Button) }) end
                 if grain then grain.ImageColor3 = on and onAccent() or ButtonLook.Light(Button) end

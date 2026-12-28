@@ -37,7 +37,7 @@ function Library:CreateLoading(info)
     local gui, Holder, Scale, Main = newShell(W, "Loading", Looks.Current.set.WindowCorner or self.CornerRadius, Loading.AlwaysOnTop)
     Loading.ScreenGui = gui
     Holder.Position, Holder.Visible, Main.Active, Scale.Scale = UDim2.fromScale(0.5, 0.5), true, true, 0.9
-    BuildDialog(W)
+    Build.Dialog(W)
 
     local function blank(name, parent, order)
         return New("Frame", { Name = name, BackgroundTransparency = 1, LayoutOrder = order, ZIndex = 3 }, parent)

@@ -7,7 +7,7 @@
 -- make way, the list scrolls at its ends, and the order is there again next time. Pulled away from the list and let
 -- go there, it goes back to where it was.
 -------------------------------------------------------------------------------------------------------
-BuildTabs = function(W)
+function Build.Tabs(W)
     local Window, Sidebar, Content, DragLayer, Scale = W.Window, W.Sidebar, W.Content, W.DragLayer, W.Scale
     local PAD = L.SidebarPad
     local TabDrag -- the lifted tab, if any
@@ -1200,6 +1200,7 @@ BuildTabs = function(W)
         end
 
         Tab.Mover = newMover(Tab)
+        endTabDrag(true) -- one in the hand was picked up from a list without this one
         place(All, Tab, tonumber(info.Order) or #All + 1)
         Window.Tabs = shownTabs()
         Library.Tabs[name] = Tab
@@ -1312,16 +1313,19 @@ BuildTabs = function(W)
         Window:_order(names)
     end
     function Window:_order(names)
-        if TabDrag then return end
-        for i = #names, 1, -1 do
+        endTabDrag(true)
+        local ordered = {}
+        for _, tabName in ipairs(names) do
             for _, tab in ipairs(All) do
-                if tab.Name == names[i] then
+                if tab.Name == tabName then -- two may share a name
                     drop(All, tab)
-                    table.insert(All, 1, tab)
+                    table.insert(ordered, tab)
                     break
                 end
             end
         end
+        for _, tab in ipairs(All) do table.insert(ordered, tab) end
+        All = ordered
         reorder()
     end
 end

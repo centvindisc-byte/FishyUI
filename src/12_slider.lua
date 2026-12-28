@@ -343,7 +343,7 @@ local function buildSlider(container, Slider, info, order, format)
                 hold(start.X)
             end
             if page then page.ScrollingEnabled = true end
-            hand = nil
+            hand, gap, gapSpeed = nil, 0, 0
             -- The value is where it was let go. Only a trace of the speed is left to be seen.
             speed = math.clamp(released.X / W.Scale.Scale * 0.3, -160, 160)
             setDragging(false)
@@ -369,7 +369,7 @@ local function buildSlider(container, Slider, info, order, format)
         }, box)
         chip.Visible = false
         box.FocusLost:Connect(function()
-            local number = tonumber((box.Text:gsub("[^%d%.%-]", "")))
+            local number = not Slider.Disabled and (tonumber(box.Text) or tonumber((box.Text:gsub("[^%d%.%-]", ""))))
             box:Destroy()
             box, chip.Visible = nil, true
             if number then Slider:SetValue(number) end
@@ -472,16 +472,16 @@ function Container:AddSlider(idx, info)
     function Slider:SetPrefix(prefix)
         Slider.Prefix = tostring(prefix or "")
         if view then
-            view.Refit()
             view.show(false)
+            view.Refit()
         end
     end
 
     function Slider:SetSuffix(suffix)
         Slider.Suffix = tostring(suffix or "")
         if view then
-            view.Refit()
             view.show(false)
+            view.Refit()
         end
     end
 

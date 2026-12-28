@@ -33,7 +33,8 @@ for name, text in {**src, "Extras": addons.get("Extras", "")}.items():
 def defaults(file, name): return re.findall(r"^    (\w+) =", src[file].split(f"local {name} = {{", 1)[1].split("\n}", 1)[0], re.M)
 for option in defaults("25_loading.lua", "LoadingDefaults"):
     options.setdefault(option, "25_loading.lua")
-for option in defaults("20_window.lua", "WindowDefaults") + re.findall(r"\binfo\.([A-Z]\w*)", src["20_window.lua"]):
+window = src["20_window.lua"].split("info = merge({", 1)[1].split("\n    }, info)", 1)[0]
+for option in re.findall(r"^        (\w+) =", window, re.M) + re.findall(r"\binfo\.([A-Z]\w*)", src["20_window.lua"]):
     options.setdefault(option, "20_window.lua")
 
 words = set(re.findall(r"\w+", api))

@@ -20,6 +20,9 @@ local Motion = {
     Move = pace(0.4, "Quint"), -- something goes to another place or size
 }
 
+-- Makes the parts of a window: Tabs, Pill, Search, Dialog, Customize and the KeybindFrame. Each is in its own file.
+local Build = {}
+
 local L = {
     ViewportFill = 0.94,
     MinWindow = Vector2.new(600, 400),
@@ -285,7 +288,7 @@ end })
 -- (notifications, dropdown rows, popups), so without a periodic sweep the registry grows for the whole
 -- session holding every destroyed instance alive. The sweep is deferred so it never runs while a popup
 -- that is still being built (and so not yet parented) is half-registered.
-local registryAdds, sweepQueued = 0, false
+local registryAdds = 0 -- since the last sweep; below 0 while one is due
 
 local function pruneRegistry()
     local registry = Library.Registry
@@ -316,10 +319,10 @@ local function Themed(inst, props)
         local scope = themeScope or Loose
         scope.Members[inst] = bound
         registryAdds += 1
-        if registryAdds >= 1000 and not sweepQueued then
-            sweepQueued = true
+        if registryAdds >= 1000 then
+            registryAdds = -math.huge
             task.defer(function()
-                sweepQueued, registryAdds = false, 0
+                registryAdds = 0
                 if not Library.Unloaded then pruneRegistry() end
             end)
         end
@@ -669,6 +672,7 @@ local function readPingMs()
 end
 
 local function mountGui(gui)
+    if Library.Unloaded then return end -- a script started over before it got to its window
     local candidates = {}
     -- Studio edit mode has no executor and no LocalPlayer: under StarterGui it renders in the viewport.
     if RunService:IsStudio() and not RunService:IsRunning() then
@@ -689,7 +693,7 @@ local function mountGui(gui)
 end
 
 function Library:GiveSignal(connection)
-    table.insert(self.Signals, connection)
+    if self.Unloaded then connection:Disconnect() else table.insert(self.Signals, connection) end
     return connection
 end
 
@@ -785,10 +789,7 @@ function Animator.Wake(object)
         end
         Animator.active = awake
         table.clear(Animator.pending)
-        if #awake == 0 then
-            Animator.connection:Disconnect()
-            Animator.connection = nil
-        end
+        if #awake == 0 then Animator.Stop() end
     end)
 end
 

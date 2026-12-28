@@ -65,6 +65,7 @@ function Telemetry.Start()
     task.defer(tick)
 end
 
+do
 -- Counts frames for as long as `wanted(what)` says somebody shows them. The first figure comes after a
 -- quarter of a second, before a readout has faded in, then one every second.
 local fpsWanted, fpsConnection = {}, nil
@@ -95,4 +96,5 @@ function Telemetry.Stop()
     fpsConnection = nil
     if Telemetry.Timer then task.cancel(Telemetry.Timer) end
     Telemetry.Timer = nil
+end
 end

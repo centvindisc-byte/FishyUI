@@ -11,6 +11,11 @@ function Library:Toggle(value)
     self.Toggled = value
     if not value then FieldDriver.Release() end
     self.Window:_setVisible(value)
+    local asked = value and W.Unanswered
+    if asked then
+        W.Unanswered = nil
+        asked._again()
+    end
 end
 
 -- Shows a look: morphs the palette to it over `seconds`, or at once (`light`: one that a script may change every
@@ -30,6 +35,7 @@ function Library:_showLook(look, seconds, light)
     self.Theme = look.name or Looks.DEFAULT_NAME
 
     local function finish()
+        tokens, painted = Looks.Resolve(look) -- SetAccentGradient may have changed it on the way
         Looks.Painted = painted
         for key, value in pairs(tokens) do Glass[key] = value end
         applyTheme(light)
@@ -158,12 +164,14 @@ function Library:ApplyScheme(scheme, light)
     if typeof(scheme) ~= "table" then return false end
     if not self:_mayRestyle() then return true end
     local look = Looks.Copy(Looks.Current)
-    look.tokens = look.tokens or {}
+    look.tokens, scheme = look.tokens or {}, table.clone(scheme)
     for key, value in pairs(scheme) do
         local token = key == "OutlineColor" and "Rim" or Looks.Scheme[key] or key
         local current = Glass[token]
         if current ~= nil and typeof(value) == typeof(current) then
             look.tokens[token] = value
+        else
+            scheme[key] = nil -- a damaged file
         end
     end
     -- What the script gives is what shows, so paint that would cover it goes.
@@ -250,6 +258,8 @@ function Library:Unload()
     table.clear(Turned.Lists)
 end
 
-((typeof(getgenv) == "function" and getgenv()) or _G).Library = Library
+local ok, env = pcall(getgenv)
+env = ok and env or _G
+env.Library = Library
 return Library
 end

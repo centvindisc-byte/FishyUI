@@ -57,12 +57,12 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
   Also `SoundId? Volume=3 BigIcon?` (Icon's place) `IconColor? TitleColor? DescriptionColor?` (Color3) `Callback(reason)` once it goes: "user", "timer" or "script".
 - The player finds any control with the search in the menu's header (Ctrl+F). Nothing to set up.
 - `Toggle(bool?)` shows or hides the menu. `Unload()` removes everything. `OnUnload(fn)`.
-- `SetTheme(name)`: Dusk (default) Slate Sand Amethyst Glacier Sakura Aurora Onyx Frost Neon Ember Midnight Smoke. A look the player made wins over it.
+- `SetTheme(name)`: Dusk (default) Slate Sand Amethyst Glacier Sakura Aurora Onyx Frost Neon Ember Midnight Smoke. A look the player made wins over this and the next two.
 - `SetAccentGradient(ColorSequence?)`, `ApplyScheme({ BackgroundColor?, MainColor?, AccentColor?, OutlineColor?, FontColor?, RedColor?, DarkColor? })` (Color3s), `GetScheme()`
 - `SetFontFamily(name)`: Gotham Builder Roboto Nunito Ubuntu Source Titillium Josefin Oswald Merriweather Fredoka Mono
 - `SetFont(Font or Enum.Font)`: any other family. `SetBackgroundImage(image)`: behind the window's content.
 - `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right"|"TopLeft"|"TopRight"|"BottomLeft"|"BottomRight")` (Left and Right are at the bottom; phones keep them at the top), `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)` (Hover Tick End Press ToggleOn ToggleOff Tab Open Close Lift Drop Deploy Ask Notify Success Warning Error), `FactoryReset()`
-- `OpenCustomize(page?, part?)` (page "Paint" "Glass" "Shape" "Fonts" "Looks"), `CloseCustomize()`: the player's look editor
+- `OpenCustomize(page?, part?)` (page "Paint" "Glass" "Shape" "Fonts" "Looks"), `CloseCustomize()`: the player's look editor, only while the menu is open
 - `CreateLoading(info)`: a loading screen, also before CreateWindow; the menu stays shut until it is done. See Loading screen.
 - `GiveSignal(connection)`: disconnected on Unload. `SafeCallback(fn, ...)`: runs fn in its own thread, errors become warnings
   (notifications too with `NotifyOnError=true`); returns what fn returned unless it waited.

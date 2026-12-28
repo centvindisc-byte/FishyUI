@@ -36,7 +36,7 @@ local PILL_SIDES = { "Top", "Right", "Bottom", "Left" }
 local LookText = Text
 local HOLD = 0.35 -- held this long without moving, it opens the tabs
 local THROW = 0.15 -- how many seconds of its speed it glides on for
-BuildPill = function(W)
+function Build.Pill(W)
     -- The pill's text keeps its size whatever the look says; only how wide the font runs matters here.
     local function Text(parent, props) return LookText(parent, props, true) end
     local Window, Holder, Scale, info = W.Window, W.Holder, W.Scale, W.Info
@@ -872,15 +872,11 @@ BuildPill = function(W)
                 if press ~= mine then return end
                 press, self.press = nil, nil
                 if Library.Unloaded or self.mode == "Window" or self.mode == "Hidden" then return end -- a key opened the window meanwhile
-                if mine.list then
-                    if not cancelled then List.LetGo() end
-                elseif mine.moved then
-                    letGo(flick)
-                else
-                    wake()
-                    if cancelled and self.mode == "Drag" then letGo(Vector2.zero)
-                    elseif not wasList and not cancelled then Library:Toggle(true) end
-                end
+                wake()
+                if mine.list and not cancelled then List.LetGo() end
+                if mine.moved and not mine.list then letGo(flick)
+                elseif not (cancelled or wasList or mine.list) then Library:Toggle(true)
+                elseif self.mode == "Drag" then letGo(Vector2.zero) end -- caught on its way, or the menu came and went meanwhile
             end)
         end
 
@@ -971,6 +967,7 @@ BuildPill = function(W)
             task.delay(Motion.Press.Time, done)
         end
         function self:Shrink()
+            self.opening = nil
             fade(1)
             setMode("Drag")
             arrived = function()
@@ -982,10 +979,8 @@ BuildPill = function(W)
         function self:Grow(reveal)
             measure()
             setMode("Window")
-            aim()
-            local width = goal[3] - goal[1]
             self.opening = function(x0, _, x1)
-                if x1 - x0 < width * 0.8 then return end
+                if x1 - x0 < (goal[3] - goal[1]) * 0.8 then return end -- read here: a turned phone gives the window another size on the way
                 self.opening = nil
                 reveal()
                 fade(0, Motion.Hover)
@@ -1085,7 +1080,10 @@ BuildPill = function(W)
     function Window:_setVisible(visible, usePill)
         token += 1
         local mine = token
-        if not visible then
+        if visible then
+            if W.AfterPour then W.AfterPour() end -- shoved away and called back before it was gone
+            W.BeforePour, W.AfterPour = nil, nil
+        else
             W:ClosePopup()
             W:HideTooltip()
         end

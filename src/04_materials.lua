@@ -135,9 +135,6 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
     return { Corner = corner, Border = border, Specular = specular, Edge = edge }
 end
 
-local function cardTransparency() return 1 - Glass.CardFill end
-local function cardRim() return Looks.Current.paint.Borders and 0.4 or 0.68 + Glass.BorderTransparency * 0.3 end
-
 -- What sits behind words, on a card and in the sidebar: a quiet fill of the window's own deep colour, so
 -- the game stays out of the text.
 local function plateColor(part)
@@ -216,11 +213,16 @@ local function EdgeJoin(parent, zIndex)
 end
 
 -- Groupbox card: a surface of its own on the pane.
-local function CardMaterial(frame, radius)
-    Themed(frame, { BackgroundColor3 = plateColor("Cards"), BackgroundTransparency = cardTransparency })
+local CardMaterial
+do
+local function clear() return 1 - Glass.CardFill end
+local function rim() return Looks.Current.paint.Borders and 0.4 or 0.68 + Glass.BorderTransparency * 0.3 end
+function CardMaterial(frame, radius)
+    Themed(frame, { BackgroundColor3 = plateColor("Cards"), BackgroundTransparency = clear })
     Shape.Corner(frame, radius, "CardCorner", 12)
     Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90))
-    return Themed(Shape.Border(frame), { Color = "Rim", Transparency = cardRim })
+    return Themed(Shape.Border(frame), { Color = "Rim", Transparency = rim })
+end
 end
 
 -- Etched well for inputs and dropdown fields: darker than its surroundings and shaded at the top, where
@@ -255,7 +257,8 @@ local function LockField(field, stroke, control, words)
     Themed(field, { BackgroundTransparency = clear })
     return function()
         words.TextTransparency = control.Disabled and 0.5 or 0
-        field.BackgroundTransparency, stroke.Transparency = clear(), control.Disabled and 0.9 or 0.78
+        field.BackgroundTransparency = clear()
+        Tween(stroke, Motion.Now, { Transparency = control.Disabled and 0.9 or 0.78 }) -- over what the pointer has started
     end
 end
 

@@ -356,6 +356,21 @@ return function(check, same, keys)
 		t.Window:Toggle() t.settle(2) same(t.Library.Toggled, false, "Toggle") t.Window:Toggle(true) t.settle(2) same(t.Library.Toggled, true, "Toggle(true)")
 		clean(t)
 	end)
+	check("a dialog that waits comes back with the menu as it was left", function(t)
+		t.window() t.settle(1)
+		local ran = nil
+		local dialog = t.Window:AddDialog("Ask", { Title = "First", OutsideClickDismiss = false, FooterButtons = {
+			No = { Title = "No", Order = 1, Variant = "Secondary" }, Yes = { Title = "Yes", Order = 2, WaitTime = 5, Callback = function(d) ran = d end },
+		} })
+		t.settle(0.6)
+		dialog:SetTitle("Second") dialog:RemoveFooterButton("No") dialog:AddFooterButton("Later", { Title = "Later", Order = 3 })
+		t.Library:Toggle(false) t.settle(1) same(dialog.Destroyed, nil, "put away, not gone") same(t.Library.Dialogues.Ask, dialog, "still found by its idx")
+		t.Library:Toggle(true) t.settle(1)
+		same(t.find("Second") ~= nil and t.find("Later") ~= nil, true, "what a script changed") same(t.find("No"), nil, "the button it took away")
+		t.click(t.find("Yes")) t.settle(0.2) same(ran, nil, "its time isn't up") t.settle(4)
+		t.click(t.find("Yes")) t.settle(1) same(ran, dialog, "now it is") same(dialog.Destroyed, true, "answered") same(t.Library.Dialogues.Ask, nil, "gone from the list")
+		clean(t)
+	end)
 	check("a dialog with Obsidian's footer buttons", function(t)
 		t.window() t.settle(1)
 		local ran, given = 0, nil

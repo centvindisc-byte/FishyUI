@@ -38,10 +38,11 @@ function Looks.Variant(name)
     return { Risky = name == "Destructive", Main = (name or "Primary") == "Primary", Bare = name == "Ghost" }
 end
 
-BuildDialog = function(W)
+function Build.Dialog(W)
     local Window = W.Window
-    -- `anchor`: what asks, or nil for the middle of the menu. `idx`: the name a script gave the question.
-    function W:Ask(info, anchor, idx)
+    -- `anchor`: what asks, or nil for the middle of the menu. `idx`: the name a script gave the question. `Dialog`: one
+    -- that was put away with the menu, to ask again.
+    function W:Ask(info, anchor, idx, Dialog)
         local answers, open, pour = {}, true, nil
         local level = self.Level -- asked in a popup, it lies on that
         local panel = New("Frame", { Name = "Dialog", Size = UDim2.fromOffset(WIDTH, 0), ClipsDescendants = true })
@@ -95,15 +96,30 @@ BuildDialog = function(W)
             fit()
         end
 
-        local Dialog = {}
+        local before = Dialog and Dialog._answers
+        Dialog = Dialog or {}
+        Dialog._answers = answers
         local function with(key, change) -- one of the answers
             for _, answer in ipairs(answers) do
                 if answer.Key == key then return change(answer) end
             end
         end
-        function Dialog:Dismiss() if open then W:ClosePopup(level) end end
-        function Dialog:SetTitle(text) title.Text = tostring(text) end
+        local function gone()
+            Dialog.Destroyed, Library.ActiveDialog = true, nil
+            if idx then Library.Dialogues[idx] = nil end
+        end
+        function Dialog:Dismiss()
+            if W.Unanswered == Dialog then
+                W.Unanswered = nil
+                gone()
+            elseif open then
+                open = false
+                W:ClosePopup(level)
+            end
+        end
+        function Dialog:SetTitle(text) title.Text, info.Title = tostring(text), text end
         function Dialog:SetDescription(text)
+            info.Description = text
             body.Text, body.AutomaticSize, body.TextTruncate, body.Size = tostring(text or ""), Enum.AutomaticSize.Y, Enum.TextTruncate.None, UDim2.fromOffset(WIDE, 0)
             fit()
         end
@@ -117,7 +133,7 @@ BuildDialog = function(W)
         function Dialog:SetButtonDisabled(key, value)
             with(key, function(answer)
                 answer.Look.Off = value
-                Tween(answer.Button:FindFirstChildOfClass("TextLabel"), Motion.Hover, { TextTransparency = value and 0.55 or 0 })
+                Tween(answer.Button.TextLabel, Motion.Hover, { TextTransparency = value and 0.55 or 0 })
             end)
         end
         function Dialog:SetButtonOrder(key, order)
@@ -129,7 +145,7 @@ BuildDialog = function(W)
         local function add(key, order, text, look, run, wait)
             Dialog:RemoveFooterButton(key)
             local button = Looks.Answer(pour and panel.Inner or panel, text, look)
-            table.insert(answers, { Key = key, Order = order, Button = button, Look = look })
+            table.insert(answers, { Key = key, Order = order, Button = button, Look = look, Text = text, Run = run })
             button.MouseButton1Click:Connect(function()
                 if look.Off then return end
                 playSound("Press")
@@ -138,7 +154,7 @@ BuildDialog = function(W)
             end)
             if wait and wait > 0 then -- it can only be clicked after that many seconds
                 Dialog:SetButtonDisabled(key, true)
-                task.delay(wait, function() if open then Dialog:SetButtonDisabled(key, false) end end)
+                task.delay(wait, function() if not Dialog.Destroyed then Dialog:SetButtonDisabled(key, false) end end)
             end
             arrange()
         end
@@ -146,7 +162,9 @@ BuildDialog = function(W)
             add(key, given.Order or 0, given.Title or key, Looks.Variant(given.Variant), given.Callback, given.WaitTime)
         end
 
-        if info.FooterButtons then
+        if before then
+            for _, answer in ipairs(before) do add(answer.Key, answer.Order, answer.Text, answer.Look, answer.Run) end
+        elseif info.FooterButtons then
             for key, given in pairs(info.FooterButtons) do Dialog:AddFooterButton(given.Id or key, given) end
         else
             for i, answer in ipairs(info.Buttons or idx and not info.Func and {} or { "Cancel", { Text = "OK", Func = info.Func, Primary = true } }) do
@@ -173,13 +191,15 @@ BuildDialog = function(W)
 
         playSound(info.Risky and "Warning" or "Ask")
         W:OpenPopup(pour.Shell, function()
-            open, Dialog.Destroyed = false, true
-            Library.ActiveDialog = nil
-            if idx then Library.Dialogues[idx] = nil end
+            -- Put away with the menu, a question that has to be answered comes back with it.
+            if open and stays and not anchor then W.Unanswered = Dialog else gone() end
+            open, W.MustAnswer = false, false
             if spot ~= anchor then task.delay(Motion.Move.Time, function() spot:Destroy() end) end
             Tween(shade, Motion.Exit, { BackgroundTransparency = 1 })
             pour.Close()
         end, stays, level)
+        W.MustAnswer = stays
+        function Dialog._again() W:Ask(info, nil, idx, Dialog) end
         Library.ActiveDialog = Dialog
         if idx then Library.Dialogues[idx] = Dialog end
         return Dialog
