@@ -738,6 +738,19 @@ end)
 ------------------------------------------------------------------------------------------------------- bug hunt: files, saving, notifications, dialogs, search
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
+check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", function(t)
+	local s = t.window():AddSlider("S", { Max = 500, Default = 10, Suffix = " m" })
+	t.settle(1)
+	local function typed(text, before)
+		t.click(named(s.Holder, "Type"))
+		t.C.erase(10) t.C.enter(text)
+		if before then before() end
+		t.C.key("Return") t.settle(0.2)
+		return s.Value
+	end
+	same(typed("1e2"), 100, "1e2") same(typed("1,2 m"), 12, "with other marks") same(typed("-"), 12, "a bare minus")
+	same(typed("55", function() s:SetDisabled(true) end), 12, "locked while typing")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

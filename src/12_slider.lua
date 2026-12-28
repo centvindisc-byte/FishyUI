@@ -373,7 +373,7 @@ local function buildSlider(container, Slider, info, order, format)
         }, box)
         chip.Visible = false
         box.FocusLost:Connect(function()
-            local number = tonumber((box.Text:gsub("[^%d%.%-]", "")))
+            local number = not Slider.Disabled and (tonumber(box.Text) or tonumber((box.Text:gsub("[^%d%.%-]", ""))))
             box:Destroy()
             box, chip.Visible = nil, true
             if number then Slider:SetValue(number) end

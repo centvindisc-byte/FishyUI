@@ -3083,7 +3083,7 @@ c8=a("TextBox",{Name="Number",BackgroundTransparency=1,TextXAlignment=an.Right,T
 a("Frame",{BackgroundColor3=a9(),BorderSizePixel=0,AnchorPoint=ab(1,1),Position=ag(1,1),Size=b(ad(28,N),1),ZIndex=12},c8)
 B.Visible=false
 c8.FocusLost:Connect(function()
-local da=tonumber((c8.Text:gsub("[^%d%.%-]","")))
+local da=not n.Disabled and(tonumber(c8.Text)or tonumber((c8.Text:gsub("[^%d%.%-]",""))))
 c8:Destroy()
 c8,B.Visible=nil,true
 if da then
