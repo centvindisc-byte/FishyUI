@@ -2,6 +2,8 @@
 -- Library API
 -------------------------------------------------------------------------------------------------------
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+local MORPH_TIME = 0.45
+
 function Library:Toggle(value)
     if self.Unloaded or not self.Window then return end
     if value == nil then value = not self.Toggled end
@@ -18,6 +20,17 @@ function Library:Toggle(value)
     end
 end
 
+-- Puts the palette on what the look says, at once.
+function Looks.Wear()
+    if Library.ThemeMorph then -- on its way to the look as it was before
+        Library.ThemeMorph:Disconnect()
+        Library.ThemeMorph = nil
+    end
+    local tokens, painted = Looks.Resolve(Looks.Current)
+    Looks.Painted = painted
+    for key, value in pairs(tokens) do Glass[key] = value end
+end
+
 -- Shows a look: morphs the palette to it over `seconds`, or at once (`light`: one that a script may change every
 -- frame, so only what is new is written). In-between frames only repaint what moved; the last one repaints
 -- everything, so the end state is exactly what a full apply produces. Closed tabs are painted when they open, and
@@ -27,17 +40,10 @@ function Library:_showLook(look, seconds, light)
     local reshaped = false
     for key in pairs(Looks.Settings) do reshaped = reshaped or look.set[key] ~= Looks.Current.set[key] end
     Looks.Current = look
-    local tokens, painted = Looks.Resolve(look)
-    if self.ThemeMorph then
-        self.ThemeMorph:Disconnect()
-        self.ThemeMorph = nil
-    end
     self.Theme = look.name or Looks.DEFAULT_NAME
 
     local function finish()
-        tokens, painted = Looks.Resolve(look) -- SetAccentGradient may have changed it on the way
-        Looks.Painted = painted
-        for key, value in pairs(tokens) do Glass[key] = value end
+        Looks.Wear()
         applyTheme(light)
         syncScheme()
         self:UpdateKeybindFrame()
@@ -51,26 +57,20 @@ function Library:_showLook(look, seconds, light)
     if W and reshaped then window:SetCornerRadius(look.set.WindowCorner or W.Info.OwnCornerRadius) end
 
     if seconds and seconds > 0 then
+        if self.ThemeMorph then self.ThemeMorph:Disconnect() end
+        local tokens, painted = Looks.Resolve(look)
         local from, elapsed, drawn = {}, 0, 0
         for key in pairs(tokens) do from[key] = Glass[key] end
         -- Painted gradients cross over as five samples of the old one moving to the new one.
-        local parts = {}
-        for key in pairs(Looks.Painted) do parts[key] = true end
-        for key in pairs(painted) do parts[key] = true end
         local mixes = {}
-        for key in pairs(parts) do
-            local a, b = Looks.Painted[key], painted[key]
-            if a and b then mixes[key] = { a = a, b = b } end
+        for key, paint in pairs(painted) do
+            if Looks.Painted[key] then mixes[key] = { a = Looks.Painted[key], b = paint } end
         end
         Looks.Painted = table.clone(painted)
-        local skip = W and W.Holder.Visible and outOfSight(window)
+        local skip = W and W.Holder.Visible and Looks.OutOfSight(window)
         self.ThemeMorph = RunService.Heartbeat:Connect(function(dt)
             elapsed += dt
-            if elapsed >= seconds then
-                self.ThemeMorph:Disconnect()
-                self.ThemeMorph = nil
-                return finish()
-            end
+            if elapsed >= seconds then return finish() end
             if elapsed - drawn < 1 / 61 then return end -- a screen of 120 or 240 Hz gets 60 steps a second too
             drawn = elapsed
             local alpha = TweenService:GetValue(elapsed / seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
@@ -120,7 +120,7 @@ function Library:SetTheme(name)
     local look = saved and Looks.Copy(saved.look) or { base = name, paint = {}, set = {} }
     look.name, look.mine = name, saved ~= nil
     self.AccentGradient = nil
-    self:_showLook(look, THEME_MORPH_TIME)
+    self:_showLook(look, MORPH_TIME)
     Looks.Save()
     return true
 end
@@ -149,10 +149,10 @@ end
 -- Back to the font, the sounds and the look a new player starts with.
 -- Looks the player saved by name are theirs, and stay.
 function Library:FactoryReset()
-    clearPrefs()
+    Looks.ClearPrefs()
     applySoundPrefs()
     self.AccentGradient = nil
-    self:_showLook({ base = Looks.START, paint = {}, set = {} }, THEME_MORPH_TIME)
+    self:_showLook({ base = Looks.START, paint = {}, set = {} }, MORPH_TIME)
     Looks.Save()
     return true
 end
@@ -198,11 +198,7 @@ function Library:ApplyScheme(scheme, light)
 end
 
 -- A flat copy of the live palette, suitable for writing to disk and handing back to ApplyScheme.
-function Library:GetScheme()
-    local copy = {}
-    for key, value in pairs(Glass) do copy[key] = value end
-    return copy
-end
+function Library:GetScheme() return table.clone(Glass) end
 
 function Library:SetDPIScale(percent)
     self.DPIScale = (tonumber(tostring(percent):match("[%d.]+")) or 100) / 100
@@ -243,17 +239,11 @@ function Library:Unload()
     if notifyGui then pcall(function() notifyGui:Destroy() end) end
     -- The UI voices live in SoundService, outside the ScreenGui, so nothing above takes them with it;
     -- every re-execution used to leave another set behind.
-    for name, sound in pairs(voiceSounds) do
+    for _, sound in pairs(Looks.Voices) do
         pcall(function() sound:Destroy() end)
-        voiceSounds[name] = nil
     end
-    table.clear(self.Registry)
-    table.clear(ThemeWritten)
-    table.clear(ThemeScopeOf)
-    table.clear(ThemeScopes)
-    table.clear(Loose.Members)
-    table.clear(Shape.Bound)
-    table.clear(Sized)
+    table.clear(Looks.Voices)
+    Looks.Forget()
     table.clear(Turned.New)
     table.clear(Turned.Lists)
 end

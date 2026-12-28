@@ -2,34 +2,30 @@
 -- Materials
 -------------------------------------------------------------------------------------------------------
 
--- A transparency argument may be a fixed number or a theme token / function, in which case it follows
--- the theme (materials like Onyx or Midnight dial the edge light right down).
-local function themedTransparency(inst, property, source)
-    if typeof(source) == "number" then
-        inst[property] = source
-    else
-        Themed(inst, { [property] = source })
-    end
-end
-
 -- 9-sliced rim: crisp on the boundary, falling away inward, so a surface reads as lensed glass.
-local function GlassEdge(parent, radius, transparency, zIndex)
+local GlassEdge
+do
+local function light() -- along it, from the top left
+    return Looks.Blend(Looks.Current.paint.Edge and Glass.EdgeMid or Color3.new(1, 1, 1), Glass.EdgeMid, Glass.EdgeLow, 0.4)
+end
+function GlassEdge(parent, radius, transparency, zIndex)
     local edge = Themed(New("ImageLabel", {
         Name = "GlassEdge",
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
-        Image = Assets.GlassEdge,
+        Image = "rbxassetid://108437916503362",
         ScaleType = Enum.ScaleType.Slice,
         SliceCenter = Rect.new(50, 50, 78, 78),
         SliceScale = math.max(radius, 1) / L.SliceBaseRadius,
-        ZIndex = zIndex or 1,
+        ImageTransparency = transparency,
+        ZIndex = zIndex,
     }, parent), { ImageColor3 = function() return Looks.Current.paint.Edge and Color3.new(1, 1, 1) or Glass.Rim end })
-    themedTransparency(edge, "ImageTransparency", transparency)
     Themed(New("UIGradient", {
         Rotation = 104,
         Transparency = Ramp(0, 0, 0.50, 0.30, 1, 0.08),
-    }, edge), { Color = edgeGradientColor })
+    }, edge), { Color = light })
     return edge
+end
 end
 
 -- Soft halo around a glass surface. GlassGlow is a hollow ring, so its inner edge has to line up with
@@ -41,31 +37,14 @@ local function GlassShadow(parent, spread, transparency, zIndex)
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.new(1, spread * 2, 1, spread * 2),
         BackgroundTransparency = 1,
-        Image = Assets.GlassGlow,
+        Image = "rbxassetid://99623734860368",
         ScaleType = Enum.ScaleType.Slice,
         SliceCenter = Rect.new(50, 50, 78, 78),
         SliceScale = spread / L.GlowRingInset,
-        ZIndex = zIndex or 0,
+        ZIndex = zIndex,
     }, parent), { ImageColor3 = "Shadow" })
-    themedTransparency(shadow, "ImageTransparency", transparency)
+    if typeof(transparency) == "number" then shadow.ImageTransparency = transparency else Themed(shadow, { ImageTransparency = transparency }) end
     return shadow
-end
-
-local function Specular(parent, inset, transparency, zIndex)
-    local line = Themed(New("Frame", {
-        Name = "Specular",
-        AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0, 1),
-        Size = UDim2.new(1, -inset, 0, 1),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        ZIndex = zIndex or 1,
-    }, parent), { BackgroundTransparency = function()
-        return 1 - (1 - transparency) * (1 - Glass.Calm)
-    end })
-    New("UIGradient", {
-        Transparency = Ramp(0, 1, 0.5, 0, 1, 1),
-    }, line)
-    return line
 end
 
 -- 0 on a dark theme, 1 on a pale one like Frost, whose wells and cards have to be lighter than its pane
@@ -76,7 +55,8 @@ local function paleness()
 end
 
 -- Solid glass, for lists and for what floats over the game on its own (the pill, the keybind list,
--- notifications), where words must not show through words: the window's colors with the light a see-through pane would have let in. `t` runs from its top to its bottom.
+-- notifications), where words must not show through words: the window's colors with the light a see-through pane would
+-- have let in. `t` runs from its top to its bottom.
 -- On a window painted in several colors it keeps near its middle one: the whole run squeezed into a list is a
 -- rainbow. Popups painted their own color share it with everything that floats.
 local function glassAt(t)
@@ -92,13 +72,7 @@ local function glassAt(t)
     if t < 0.5 then return top:Lerp(mid, t * 2) end
     return mid:Lerp(low, t * 2 - 1)
 end
-local function solidGlass()
-    return ColorSequence.new({
-        ColorSequenceKeypoint.new(0, glassAt(0)),
-        ColorSequenceKeypoint.new(0.5, glassAt(0.5)),
-        ColorSequenceKeypoint.new(1, glassAt(1)),
-    })
-end
+local function solidGlass() return Looks.Blend(glassAt(0), glassAt(0.5), glassAt(1)) end
 -- The accent as words and small marks on it, moved toward the text's color until it can be read.
 local function solidAccent()
     local on, color = glassAt(0.5), Glass.Accent
@@ -111,15 +85,15 @@ end
 -- Its rim is a little stronger than the window's, as it has no edge of glass to stand out by.
 local function solidRim() return math.max(0, Glass.BorderTransparency - 0.12) end
 
--- Window-grade glass: theme-tinted body lit from the top-left, rim, top-edge specular and lensed edge.
--- The window, bubble, popups and notifications all use it so they read as one material.
+-- Window-grade glass: theme-tinted body lit from the top-left, rim, top-edge specular and lensed edge. The popups are
+-- of it too, so they read as one material; they sit over the menu's own words, so theirs lets less through.
 local function PaneMaterial(frame, radius, edgeZ, isWindow)
     frame.BackgroundColor3 = Color3.new(1, 1, 1)
-    Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PaneTransparency" })
+    Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PopupClear" })
     local corner = Corner(frame, radius)
     local wash = Themed(New("UIGradient", {
         Rotation = 115,
-    }, frame), isWindow and paintBinding("Window", 115, windowGradientColor) or paintBinding("Popups", 90, solidGlass))
+    }, frame), isWindow and paintBinding("Window", 115, Looks.WindowColor) or paintBinding("Popups", 90, solidGlass))
     if isWindow then
         Themed(wash, { Transparency = function() return Ramp(0, 0.05 * (1 - Glass.Calm), 1, 0.08 * (1 - Glass.Calm)) end })
     end
@@ -130,10 +104,19 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
         Transparency = Ramp(0, 0, 0.45, 0.72, 1, 0.4),
     }, border)
 
-    local specular = Specular(frame, radius * 4, 0.35, edgeZ - 1)
-    local edge = GlassEdge(frame, radius, "EdgeTransparency", edgeZ)
+    local specular = Themed(New("Frame", {
+        Name = "Specular",
+        AnchorPoint = Vector2.new(0.5, 0),
+        Position = UDim2.new(0.5, 0, 0, 1),
+        Size = UDim2.new(1, -radius * 4, 0, 1),
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        ZIndex = edgeZ - 1,
+    }, frame), { BackgroundTransparency = function() return 1 - 0.65 * (1 - Glass.Calm) end })
+    New("UIGradient", { Transparency = Ramp(0, 1, 0.5, 0, 1, 1) }, specular)
+    local edge = Themed(GlassEdge(frame, radius, nil, edgeZ), { ImageTransparency = "EdgeTransparency" })
     return { Corner = corner, Border = border, Specular = specular, Edge = edge }
 end
+local PopupMaterial = PaneMaterial
 
 -- What sits behind words, on a card and in the sidebar: a quiet fill of the window's own deep colour, so
 -- the game stays out of the text.
@@ -152,13 +135,6 @@ end
 -- A control keeps an outline a finger can find where the window's own border has gone quiet.
 local function trackRim()
     return if Looks.Current.paint.Borders then Glass.Rim else Glass.Rim:Lerp(Glass.LensTint, math.max(paleness(), 0.85))
-end
-
--- Popups sit over the menu's own words, so theirs is the same glass without the parts that let more through.
-local function PopupMaterial(frame, radius, edgeZ)
-    local pane = PaneMaterial(frame, radius, edgeZ)
-    Themed(frame, { BackgroundTransparency = "PopupClear" })
-    return pane
 end
 
 -- Joins: the hollow curves where a piece of solid glass meets the edge of the screen it is stuck to. Each is
@@ -626,54 +602,4 @@ local function Chevron(parent, zIndex)
         Turned.Add(lines[i])
     end
     return holder, lines
-end
-
--- Check mark drawn from a short and a long stroke, which turn about their middles and meet at the bottom; `reveal(visible)` draws or erases it.
-local function CheckGlyph(parent, zIndex)
-    local holder = New("Frame", {
-        Name = "Check",
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        BackgroundTransparency = 1,
-        Size = UDim2.fromOffset(12, 12),
-        ZIndex = zIndex,
-    }, parent)
-    local short = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromOffset(2.9, 7.3),
-        Size = UDim2.fromOffset(0, 2),
-        Rotation = 45,
-        ZIndex = zIndex,
-    }, holder), { BackgroundColor3 = onAccent })
-    local long = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromOffset(7.3, 5.6),
-        Size = UDim2.fromOffset(0, 2),
-        Rotation = -50,
-        ZIndex = zIndex,
-    }, holder), { BackgroundColor3 = onAccent })
-    Corner(short, 1)
-    Corner(long, 1)
-    Turned.Add(short)
-    Turned.Add(long)
-    local token = 0
-    local function reveal(visible, instant)
-        token += 1
-        local my = token
-        if instant then
-            short.Size = UDim2.fromOffset(visible and 4.5 or 0, 2)
-            long.Size = UDim2.fromOffset(visible and 9 or 0, 2)
-            return
-        end
-        if visible then
-            Tween(short, Motion.Press, { Size = UDim2.fromOffset(4.5, 2) })
-            task.delay(0.08, function()
-                if my == token then Tween(long, Motion.Exit, { Size = UDim2.fromOffset(9, 2) }) end
-            end)
-        else
-            Tween(long, Motion.Exit, { Size = UDim2.fromOffset(0, 2) })
-            Tween(short, Motion.Exit, { Size = UDim2.fromOffset(0, 2) })
-        end
-    end
-    return holder, reveal
 end

@@ -6,14 +6,11 @@
 -- How loud each one is was set by measuring it (tools/sound.sh): what repeats lies far below what happens once, and
 -- what happens once is about equally loud.
 -------------------------------------------------------------------------------------------------------
-local SoundService, voiceSounds, applySoundPrefs
+local SoundService, applySoundPrefs
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 SoundService = service("SoundService")
 local CLICK_ASSET = "rbxasset://sounds/electronicpingshort.wav"
 local RATE = 22050
-
-Prefs.SoundEnabled = true
-Prefs.SoundVolume = 0.6
 
 -- Volume, how far two in a row may differ, the least time between two, the speed of the stand-in, and the notes. A
 -- note: when it starts (ms), its pitch and where that goes (Hz), how long it takes to come and to fade (ms), its
@@ -78,14 +75,14 @@ local function render(voice)
     return buffer.tostring(file)
 end
 
-local lastPlayed, making
-voiceSounds, lastPlayed, making = {}, {}, {}
+Looks.Voices = {} -- name -> its Sound
+local lastPlayed, making = {}, {}
 
 local function voiceSound(name)
-    local existing = voiceSounds[name]
+    local existing = Looks.Voices[name]
     if existing and existing.Parent then return existing end
     local voice = VOICES[name]
-    local own = carriedPicture(THEME_FILE_FOLDER .. "/s1_" .. name .. ".wav", function() return render(voice) end)
+    local own = Looks.Picture("s1_" .. name .. ".wav", function() return render(voice) end)
     if Library.Unloaded then return end -- while it was computed
     local sound = New("Sound", {
         Name = "FishyUI_" .. name,
@@ -93,7 +90,7 @@ local function voiceSound(name)
         RollOffMaxDistance = 0,
     }, SoundService)
     sound:SetAttribute("Speed", own and 1 or voice[4])
-    voiceSounds[name] = sound
+    Looks.Voices[name] = sound
     return sound
 end
 

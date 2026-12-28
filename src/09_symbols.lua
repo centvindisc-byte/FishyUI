@@ -5,14 +5,13 @@
 local TIMER_CELLS, TIMER_CELL, findIcon, Symbol, FoldMark, CheckMark, PixelTimer
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local SYMBOL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAhwAAAAwAgMAAAAnYUuLAAAADFBMVEX////////////////1pQ5zAAAABHRSTlMAWqr/q1J2EgAABHBJREFUeNrtmLFv20YUxn9HMaJkDWYBB1DaoNKgpV3UApmtC9A/oEMSoJ08ZCjQRf+AIyZTt6p7Bi0BAmXJkG4xdDCQAt1YFOhSDQLaIiqQgYNS0Qql63BHi6I9KJabGKgfIPL4ESS/e+97794JLu3SNrKrt9LRlS9PYu/Milp3zUgMFjKP4f7Hn69N7GCg9cKMKlqP8tiWPjqnDzr9fr/f7wc5uDM3Z08/+lqHBvr723kOE4NjzxS7xe5GE9daa60nOVhrezuGprmppVjkME+/SZ9sTmrxBt6gbgalHH70mfHQ3nfwa9lASn8erGLV2ZXrW+YJH38jrdwzp4P0uiIBCtG2AjAeGEigEMG2WsU6IWJgxNuaNJNNeBys0IFmAFAJvRFAIQZoKsALzS+LLYBmeC5xyVtXAexEyQ5AaQwwrANEkKxizgIY+gAMH74cb8SjEjz72BkdA7sKoB4sXAB3BBD7aaXwDVZQxD6IGIh3AHjdntU34uHe/OKDm34KlKcm2oedFwB15UgR6FKWR13h+ugSlF4Bi5w8ixKETWFHrq+Potwri26qDxvtuRd2AFpGKQmwHYATAS1wAkigosAGa2nbIXiRFf1ofX/MVG+q28fyaAM4b+BpALRIGtUIlX2mBYsAVFrU1eorkwZULY9G9Yw6tfIQMYyMT2flvTbChiS7nIiUglitp9My7PXsrIpvwWNHSCM1eSyP0giSOqDRD+4pFOAr0C6gQcgTbvjk7rVvAFgcStEJ7KzuB+vz+LTYfQzgPIPGEJO2Ng8k9KZmyr4CbekWuwbLyHBZT9vd4iwVfW/vDHEpp/KgHpzMAwlw5ZR3tHLXw0bVVpLGcFxdn8dPs/Yt61ArD1oK9AsjgL2y8cMuwP2lLjUk/vJNEZFNnGn5WB7tWfEMdb0ZVuziOccJ6AD7iHlHsg8iAWhJ2Df1fd+mpTDlfKtb7KUti21OnDl0grfnUZnY6uHE6UqzizephTwHbwJQC2HX8HgOhQn2sGJNu9BUJlBbr4K4QB+4Yxxq5WGmOJIgcIdjHwnuK4BXfpqnSNAlbFFdFYiVhzuEsb8uD3E7FeHi0MqjFIFJ3Egetmc9JwH39W3A8SGSCnASWDhAI8q/dGoDNG3DrLduXITWWst7Zu22TZjCCylMoKZIWw/Tt0VQUxQUhcj0HwwCzsOy/UcltJko8UJEki4QlRF4hkeYxajFeLZ5rnS90dlZrNaIf+wy03rArI0WEFcBGiM4ugPAkyzG2OtfTUyJuHH3++om/sj3hZmL/ZUecLmwLDEx0PoHk6WteLO+sGX8nZzC4wCT/848t6dYYlv6yJaITfvT0/YNHbOnSVb3Ddy9dmIvgWtqyqb9qcsfTwD4LYs+NSnwGhh7j3589IuBv/rwAeSwBMZ1gN8fvnx83pvKZW5k95DH9TqLASLa/IvidPh2mhvw0Z/8dd3W65/tbiuDAUj1bv93EPI9/u9waf9r62g9uQAHtNbJBTg4FyQslzwuKI8AYt7/4aLYv/Gcw74ZhNS5AAAAAElFTkSuQmCC"
-local SYMBOL_FILE = THEME_FILE_FOLDER .. "/symbols2.png"
 local SYMBOLS = { "keyboard", "check", "triangle-alert", "circle-x", "bell", "info", "search", "grip", "chevron-down", "chevron-up" }
 TIMER_CELLS, TIMER_CELL = 27, 10
 
-local symbolImage
-local function symbols()
-    if symbolImage == nil then symbolImage = carriedPicture(SYMBOL_FILE, SYMBOL_PNG) end
-    return symbolImage
+local function symbols() return Looks.Picture("symbols2.png", SYMBOL_PNG) end
+local function symbolSpot(name)
+    local place = table.find(SYMBOLS, name)
+    return place and Vector2.new((place - 1) * Looks.ICON_CELL, 0)
 end
 
 -- An icon the way Obsidian describes one: { Url, ImageRectOffset, ImageRectSize }. By an asset id, else by its Lucide
@@ -20,15 +19,15 @@ end
 -- where nothing has it or pictures can't be loaded.
 local module
 function findIcon(name, title)
-    local url, spot, size = resolveIcon(name), Vector2.zero, Vector2.zero
-    if url then return { Url = url, ImageRectOffset = spot, ImageRectSize = size } end
+    local url = resolveIcon(name)
+    if url then return { Url = url, ImageRectOffset = Vector2.zero, ImageRectSize = Vector2.zero } end
     if module and name then
         local ok, icon = pcall(module.GetAsset, name)
         if ok and icon and icon.Url then return icon end
     end
-    local place = table.find(SYMBOLS, name)
-    if place then url, spot = symbols(), Vector2.new((place - 1) * ICON_CELL, 0) else url, spot = sheet(), sheetIcon(name, title or "") end
-    return url and spot and { Url = url, IconName = name, ImageRectOffset = spot, ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL) } or nil
+    local spot = symbolSpot(name)
+    if spot then url = symbols() else url, spot = Looks.SheetIcon(name, title or "") end
+    return url and { Url = url, IconName = name, ImageRectOffset = spot, ImageRectSize = Vector2.new(Looks.ICON_CELL, Looks.ICON_CELL) } or nil
 end
 
 -- `icons`: { GetAsset = function(name) }, such as Lucide's whole set. Every icon name goes to it first.
@@ -76,7 +75,7 @@ function FoldMark(parent, zIndex, color)
         turned = open
         turns += 1
         local turn = turns
-        local function face() mark.ImageRectOffset = Vector2.new((table.find(SYMBOLS, turned and "chevron-up" or "chevron-down") - 1) * ICON_CELL, 0) end
+        local function face() mark.ImageRectOffset = symbolSpot(turned and "chevron-up" or "chevron-down") end
         if instant or not Library.Toggled then
             Tween(mark, Motion.Now, { Size = UDim2.fromOffset(15, 15) }) -- it may be flat, half-way over
             return face()
@@ -91,17 +90,50 @@ function FoldMark(parent, zIndex, color)
     end, mark, { mark }, "ImageColor3"
 end
 
--- A check that can be shown and hidden, for the same reason a picture where there can be one.
+-- A check that can be shown and hidden, for the same reason a picture where there can be one, else a short and a long
+-- stroke, which turn about their middles and meet at the bottom.
 function CheckMark(parent, zIndex)
     local mark = Symbol(parent, "check", nil, 14, zIndex)
-    if not mark then
-        local _, reveal = CheckGlyph(parent, zIndex)
-        return reveal
+    if mark then
+        mark.Position, mark.ImageTransparency = UDim2.fromScale(0.5, 0.5), 1
+        Themed(mark, { ImageColor3 = onAccent })
+        return function(on, instant)
+            if instant then mark.ImageTransparency = on and 0 or 1 else Tween(mark, Motion.Hover, { ImageTransparency = on and 0 or 1 }) end
+        end
     end
-    mark.Position, mark.ImageTransparency = UDim2.fromScale(0.5, 0.5), 1
-    Themed(mark, { ImageColor3 = onAccent })
-    return function(on, instant)
-        if instant then mark.ImageTransparency = on and 0 or 1 else Tween(mark, Motion.Hover, { ImageTransparency = on and 0 or 1 }) end
+    local holder = New("Frame", {
+        Name = "Check",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        BackgroundTransparency = 1,
+        Size = UDim2.fromOffset(12, 12),
+        ZIndex = zIndex,
+    }, parent)
+    local function stroke(x, y, turn)
+        local line = Themed(New("Frame", {
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(0, 2), Rotation = turn, ZIndex = zIndex,
+        }, holder), { BackgroundColor3 = onAccent })
+        Corner(line, 1)
+        Turned.Add(line)
+        return line
+    end
+    local short, long = stroke(2.9, 7.3, 45), stroke(7.3, 5.6, -50)
+    local token = 0
+    return function(visible, instant)
+        token += 1
+        local my = token
+        if instant then
+            short.Size = UDim2.fromOffset(visible and 4.5 or 0, 2)
+            long.Size = UDim2.fromOffset(visible and 9 or 0, 2)
+        elseif visible then
+            Tween(short, Motion.Press, { Size = UDim2.fromOffset(4.5, 2) })
+            task.delay(0.08, function()
+                if my == token then Tween(long, Motion.Exit, { Size = UDim2.fromOffset(9, 2) }) end
+            end)
+        else
+            Tween(long, Motion.Exit, { Size = UDim2.fromOffset(0, 2) })
+            Tween(short, Motion.Exit, { Size = UDim2.fromOffset(0, 2) })
+        end
     end
 end
 
@@ -112,7 +144,7 @@ Looks.BAR_CELLS = TIMER_CELLS
 function Looks.Bar(parent, zIndex, color, put)
     local image = symbols()
     local bar = New(image and "ImageLabel" or "Frame", { Name = "Bar", BackgroundTransparency = 1, ZIndex = zIndex }, parent)
-    if image then bar.Image, bar.ImageRectOffset = image, Vector2.new(0, ICON_CELL) end
+    if image then bar.Image, bar.ImageRectOffset = image, Vector2.new(0, Looks.ICON_CELL) end
     Themed(bar, { [image and "ImageColor3" or "BackgroundColor3"] = color })
     return function(y, lit, cells, width, faint)
         put(bar, "Visible", lit > 0)

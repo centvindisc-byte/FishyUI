@@ -8,11 +8,9 @@
 -- Everything here is built when the editor opens and destroyed when it closes, and only the open page
 -- exists. Opening it changes nothing; every edit repaints the live interface once per frame at most.
 -------------------------------------------------------------------------------------------------------
-local CUSTOMIZE_WIDTH, CUSTOMIZE_GAP, CUSTOMIZE_PAD = 420, 16, 14
-local FIELD_COLUMNS = 24
-
-local ColorField
 do
+    local CUSTOMIZE_WIDTH, CUSTOMIZE_GAP, CUSTOMIZE_PAD = 420, 16, 14
+    local FIELD_COLUMNS = 24
     local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
     -- The field's colours: hue across, pale at the top through full in the middle to dark at the bottom,
@@ -38,7 +36,7 @@ do
     end
 
     -- A field of glowing squares. Three gradients make the colours, and one tiled picture cuts them up.
-    function ColorField(parent, x, y, width, rows, zIndex, onStart, onMove, onEnd)
+    local function ColorField(parent, x, y, width, rows, zIndex, onStart, onMove, onEnd)
         local cell = width / FIELD_COLUMNS
         local field = New("Frame", {
             Name = "ColorField",
@@ -56,8 +54,8 @@ do
             return frame
         end
         -- The hues stop one column short of the edge; the greys cover that column.
-        layer("Tint", WHITE, UDim2.new(), UDim2.fromScale(1, 0.5), zIndex + 1, NumberSequence.new(1 - TINT, 1), PLAIN)
-        layer("Shade", BLACK, UDim2.fromScale(0, 0.5), UDim2.fromScale(1, 0.5), zIndex + 1, NumberSequence.new(1, 1 - SHADE), PLAIN)
+        layer("Tint", WHITE, UDim2.new(), UDim2.fromScale(1, 0.5), zIndex + 1, NumberSequence.new(1 - TINT, 1), Looks.PLAIN)
+        layer("Shade", BLACK, UDim2.fromScale(0, 0.5), UDim2.fromScale(1, 0.5), zIndex + 1, NumberSequence.new(1, 1 - SHADE), Looks.PLAIN)
         layer("Greys", WHITE, UDim2.fromScale(GREY_FROM, 0), UDim2.fromScale(1 - GREY_FROM, 1), zIndex + 2, NumberSequence.new(0), ColorSequence.new(WHITE, BLACK))
         Looks.Cells(field, FIELD_COLUMNS, rows, zIndex + 3)
         field.Active = true
@@ -68,7 +66,7 @@ do
     -- Which part of the look an object in the window belongs to.
     local PART_OF = {
         Switch = "Toggles", Checkbox = "Toggles", Tube = "Sliders", Field = "Fields", Segments = "Fields", Keycap = "Fields",
-        SidePlate = "Sidebar", Indicator = "Tabs", Lens = "Tabs", LightLeak = "Accent", Bead = "Accent", Icon = "Icons",
+        SidePlate = "Sidebar", Indicator = "Tabs", Lens = "Tabs", Bead = "Accent", Icon = "Icons",
         Title = "Titles", Label = "Text", Value = "Titles", Brand = "Small", Footer = "Small", Button = "Buttons",
         Knob = "Knobs",
     }
@@ -113,16 +111,17 @@ do
         return left, top, right, bottom
     end
 
-    -- What a part shows before anyone has painted it.
+    -- What a part shows before anyone has painted it, and which way its gradient runs.
+    local function restingAngle(part) return (part == "Accent" or part == "Toggles" or part == "Sliders") and 0 or 90 end
     local function restingStops(part)
         local function one(color) return { { color = color, position = 0 } } end
         local function two(a, b) return { { color = a, position = 0 }, { color = b, position = 1 } } end
         if part == "Window" then
-            local points = windowGradientColor().Keypoints
+            local points = Looks.WindowColor().Keypoints
             return two(points[1].Value, points[#points].Value)
         elseif part == "Popups" then
             return two(Glass.PaneTop, Glass.PaneBottom)
-        elseif part == "Accent" or part == "Toggles" or part == "Sliders" then
+        elseif restingAngle(part) == 0 then
             local points = accentSequence().Keypoints
             return two(points[1].Value, points[#points].Value)
         end
@@ -138,10 +137,17 @@ do
         { Name = "Fonts" }, { Name = "Looks", Icon = "user" },
     }
 
+    local function pageIndex(page)
+        for i, entry in ipairs(PAGES) do
+            if entry.Name == page then return i end
+        end
+        return PAGES[page] and page or nil
+    end
+
     -- The accent as a word's colour: a little closer to the main text where the accent wouldn't read on the bare
     -- window, with the worst game behind it.
     local function accentText()
-        local color, light, points = Glass.Accent, Looks.Luminance(Glass.TextPrimary) > 0.4, windowGradientColor().Keypoints
+        local color, light, points = Glass.Accent, Looks.Luminance(Glass.TextPrimary) > 0.4, Looks.WindowColor().Keypoints
         local under = points[light and 1 or #points].Value:Lerp(light and WHITE or BLACK, Glass.WindowClear)
         for _ = 1, 20 do
             if Looks.Contrast(color, under) >= 4 then break end
@@ -191,13 +197,7 @@ do
             -- Editing
             -------------------------------------------------------------------------------------------
             local function repaint(skip)
-                if Library.ThemeMorph then -- on its way to the look as it was before this edit
-                    Library.ThemeMorph:Disconnect()
-                    Library.ThemeMorph = nil
-                end
-                local tokens, painted = Looks.Resolve(Looks.Current)
-                Looks.Painted = painted
-                for key, value in pairs(tokens) do Glass[key] = value end
+                Looks.Wear()
                 applyTheme(true, false, skip)
                 if pageRender then pageRender() end
             end
@@ -208,7 +208,7 @@ do
                     step:Disconnect()
                     step = nil
                     if closed then return end
-                    far = far or outOfSight(Window)
+                    far = far or Looks.OutOfSight(Window)
                     repaint(far())
                 end)
             end
@@ -307,7 +307,7 @@ do
             -- A button for what isn't the main thing to do here: glass, like the buttons in the menu.
             local function glassKey(parent, name, x, y, width, height, onClick)
                 local button = Themed(New("TextButton", {
-                    Name = name, 
+                    Name = name,
                     Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), ZIndex = 8,
                 }, parent), { BackgroundColor3 = function() return Looks.Button.Color({}) end, BackgroundTransparency = function() return Looks.Button.Clear({}) end })
                 Shape.Corner(button, 10, "ButtonCorner", 9)
@@ -463,7 +463,7 @@ do
                 local function own() -- the stops to edit; a part becomes painted the moment it is edited
                     local stops, paint = stopsOf()
                     if not paint then
-                        paint = { stops = stops, angle = part.Key == "Window" and 90 or (part.Key == "Accent" or part.Key == "Toggles" or part.Key == "Sliders") and 0 or 90 }
+                        paint = { stops = stops, angle = restingAngle(part.Key) }
                         Looks.Current.paint[part.Key] = paint
                     end
                     selected = math.min(selected, #paint.stops) -- a script may have changed the look under the finger
@@ -707,8 +707,7 @@ do
 
                     local sequence = Looks.Sequence(stops)
                     rampGradient.Color, tileGradient.Color = sequence, sequence
-                    local angle = paint and paint.angle or 90
-                    if not paint and (part.Key == "Accent" or part.Key == "Toggles" or part.Key == "Sliders") then angle = 0 end
+                    local angle = paint and (paint.angle or 90) or restingAngle(part.Key)
                     put(tileGradient, "Rotation", angle)
                     put(arrow, "Rotation", angle)
                     put(tile, "Visible", many)
@@ -898,16 +897,16 @@ do
                 -- Every font, written in itself
                 local columns, tileGap = 4, 6
                 local tileHeight = 42
-                local rows = math.ceil(#FontFamilies / columns)
+                local rows = math.ceil(#Looks.Families / columns)
                 local fonts = card(frame, 0, 40 + rows * (tileHeight + tileGap) + 8)
                 cardTitle(fonts, "Font")
                 local rings, samples = {}, {}
-                for i, entry in ipairs(FontFamilies) do
+                for i, entry in ipairs(Looks.Families) do
                     local column = (i - 1) % columns
                     local left = column * (inner + tileGap) // columns
                     local tileWidth = (column + 1) * (inner + tileGap) // columns - tileGap - left -- whole pixels, and the last one ends at the edge
                     local tile = Themed(New("TextButton", {
-                        Name = "Face", BackgroundTransparency = 0.92, 
+                        Name = "Face", BackgroundTransparency = 0.92,
                         Position = UDim2.fromOffset(14 + left, 40 + (i - 1) // columns * (tileHeight + tileGap)),
                         Size = UDim2.fromOffset(tileWidth, tileHeight), ZIndex = 4,
                     }, fonts), { BackgroundColor3 = "LensTint" })
@@ -916,9 +915,9 @@ do
                         Color = function() return Library.FontFamily == entry.Name and Glass.Accent or Glass.Rim end,
                     })
                     samples[i] = words(tile, "Aa", 18, 0, 3, tileWidth, "TextPrimary", { Align = Enum.TextXAlignment.Center, Height = 22 })
-                    Themed(samples[i], { FontFace = function() return familyFont(entry, math.min(900, Looks.Setting("Weight") + 200)) end })
+                    Themed(samples[i], { FontFace = function() return Looks.Face(entry, math.min(900, Looks.Setting("Weight") + 200)) end })
                     local name = words(tile, entry.Name, entry.Label or 10, 0, 25, tileWidth, "TextMuted", { Align = Enum.TextXAlignment.Center, Height = 13 })
-                    Themed(name, { FontFace = function() return familyFont(entry, 500) end })
+                    Themed(name, { FontFace = function() return Looks.Face(entry, 500) end })
                     tile.MouseEnter:Connect(function() Tween(tile, Motion.Hover, { BackgroundTransparency = 0.84 }) end)
                     tile.MouseLeave:Connect(function() Tween(tile, Motion.Leave, { BackgroundTransparency = 0.92 }) end)
                     tile.MouseButton1Click:Connect(function()
@@ -941,8 +940,8 @@ do
                         weightsShown = entry.Weights
                         if weightWell then weightWell:Destroy() end
                         local names = {}
-                        for i, weight in ipairs(entry.Weights) do names[i] = #entry.Weights <= 4 and WEIGHTS[weight] or "Aa" end
-                        weightWell, showWeight = segments(style, 90, 11, inner - 76, 30, names, function(i) return familyFont(entry, entry.Weights[i]) end, function(i)
+                        for i, weight in ipairs(entry.Weights) do names[i] = #entry.Weights <= 4 and Looks.Weights[weight] or "Aa" end
+                        weightWell, showWeight = segments(style, 90, 11, inner - 76, 30, names, function(i) return Looks.Face(entry, entry.Weights[i]) end, function(i)
                             remember()
                             Looks.Current.set.Weight = entry.Weights[i]
                             settle()
@@ -960,7 +959,7 @@ do
                     local entry = family()
                     if entry.Learned then return end
                     task.spawn(function()
-                        if learnWeights(entry) and alive and not closed and family() == entry then drawWeights() end
+                        if Looks.LearnWeights(entry) and alive and not closed and family() == entry then drawWeights() end
                     end)
                 end
 
@@ -1071,12 +1070,10 @@ do
                     -- The first one is the look in use, so it follows the palette.
                     local wash = New("UIGradient", {
                         Rotation = painted.Window and painted.Window.Angle or 115,
-                        Color = painted.Window and painted.Window.Sequence or ColorSequence.new({
-                            ColorSequenceKeypoint.new(0, tokens.PaneTop), ColorSequenceKeypoint.new(0.5, tokens.PaneMid), ColorSequenceKeypoint.new(1, tokens.PaneBottom),
-                        }),
+                        Color = painted.Window and painted.Window.Sequence or Looks.Blend(tokens.PaneTop, tokens.PaneMid, tokens.PaneBottom),
                     }, tile)
                     if mine then
-                        Themed(wash, { Color = windowGradientColor, Rotation = paintBinding("Window", 115).Rotation })
+                        Themed(wash, { Color = Looks.WindowColor, Rotation = paintBinding("Window", 115).Rotation })
                         Themed(New("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile), { Color = "Accent" })
                     else
                         New("UIStroke", { Color = tokens.Rim, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile)
@@ -1217,12 +1214,7 @@ do
             end
 
             function show(index, part, instant)
-                if typeof(index) == "string" then
-                    for i, page in ipairs(PAGES) do
-                        if page.Name == index then index = i end
-                    end
-                end
-                if not PAGES[index] then index = 1 end
+                index = pageIndex(index) or 1
                 if part and Looks.PartNamed[part] then lastPart = part end
                 if index == 1 then W:ClosePopup() end
                 if leavePage then leavePage() end
@@ -1355,11 +1347,10 @@ do
                     wear(look)
                 end)
                 local wide = math.min(124, box.width - CUSTOMIZE_PAD * 2 - 188) -- what the other two leave
-                local done = Themed(New("TextButton", {
-                    Name = "Done", Text = "Done", TextSize = 14, BackgroundColor3 = WHITE,
+                local done = New("TextButton", {
+                    Name = "Done", BackgroundColor3 = WHITE,
                     AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -CUSTOMIZE_PAD, 0, 6), Size = UDim2.fromOffset(wide, 38), ZIndex = 8,
-                }, Foot), { FontFace = function() return Fonts.Bold end })
-                done.Text = ""
+                }, Foot)
                 Shape.Corner(done, 10, "ButtonCorner", 9)
                 Looks.Hairline(done)
                 Themed(New("UIGradient", {}, done), { Color = accentSequence })
@@ -1470,12 +1461,7 @@ do
                     task.delay(Motion.Exit.Time, function() Pane:Destroy() end)
                 end,
             }
-            current = PAGES[page] and page or nil
-            if typeof(page) == "string" then
-                for i, entry in ipairs(PAGES) do
-                    if entry.Name == page then current = i end
-                end
-            end
+            current = pageIndex(page)
             if part and Looks.PartNamed[part] then lastPart = part end
             playSound("Open")
             place(false)
@@ -1516,7 +1502,7 @@ end
 
 -- What the player has is read before a script can set anything: a theme, a font or a volume set ahead of CreateWindow
 -- would otherwise be saved over it.
-loadPrefs()
+Looks.LoadPrefs()
 Looks.Current = Looks.Load() or Looks.Current
 Looks.Relist()
 

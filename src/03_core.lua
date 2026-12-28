@@ -1,16 +1,12 @@
 -------------------------------------------------------------------------------------------------------
 -- Constants
 -------------------------------------------------------------------------------------------------------
-local Assets = {
-    GlassEdge = "rbxassetid://108437916503362",
-    GlassGlow = "rbxassetid://99623734860368",
-    Spark = "rbxassetid://86707188750389",
-}
-
 -- Everything that fades, appears or goes somewhere by itself does it at one of these six paces. What a hand moves runs
 -- on springs instead, see Feel. All of them start at full speed, so one that is cut short by another never stalls.
+local Motion
+do
 local function pace(seconds, style) return TweenInfo.new(seconds, Enum.EasingStyle[style], Enum.EasingDirection.Out) end
-local Motion = {
+Motion = {
     Now = pace(0, "Quad"), -- at once, and whatever was on its way there stops
     Press = pace(0.1, "Quad"), -- answers a finger
     Hover = pace(0.18, "Quart"), -- lights up, changes color
@@ -19,6 +15,7 @@ local Motion = {
     Exit = pace(0.16, "Quad"), -- and goes
     Move = pace(0.4, "Quint"), -- something goes to another place or size
 }
+end
 
 -- Makes the parts of a window: Tabs, Pill, Search, Dialog, Customize and the KeybindFrame. Each is in its own file.
 local Build = {}
@@ -111,7 +108,7 @@ local Library = {
     Icons = {},
 
     Themes = Themes,
-    ThemeOrder = ThemeOrder,
+    ThemeOrder = Looks.Order,
     Theme = Looks.DEFAULT_NAME,
     StartTheme = Looks.START,
     Language = "en", -- the interface is in English; scripts may still read this
@@ -150,6 +147,8 @@ Looks.Synced = {} -- what syncScheme last wrote there
 -- Helpers
 -------------------------------------------------------------------------------------------------------
 -- What everything starts from: no border, a button without words that is lit by its own plate, and bare words.
+local New
+do
 local Blank = {
     TextButton = { Text = "", AutoButtonColor = false },
     TextLabel = { BackgroundTransparency = 1, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd },
@@ -160,11 +159,12 @@ for _, class in ipairs({ "Frame", "TextButton", "ImageLabel", "TextLabel", "Text
     for k, v in pairs(Blank[class] or {}) do blank[k] = v end
     Blank[class] = blank
 end
-local function New(class, props, parent)
+function New(class, props, parent)
     local inst = Blank[class] and Blank[class]:Clone() or Instance.new(class)
     for k, v in pairs(props) do inst[k] = v end
     if parent then inst.Parent = parent end
     return inst
+end
 end
 
 local function Tween(inst, info, goal)
@@ -200,12 +200,14 @@ function Shape.Corner(parent, radius, key, default)
     return Shape.Bind(New("UICorner", {}, parent), apply)
 end
 
+do
 local function borderWidth(stroke) stroke.Thickness = Shape.Get("Border", 1) end
 function Shape.Border(parent, transparency)
     local stroke = New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = transparency }, parent)
     Shape.Bound[stroke] = borderWidth
     if Shape.Get("Border", 1) ~= 1 then borderWidth(stroke) end -- a new one is 1 already
     return stroke
+end
 end
 
 -- Text grows and shrinks with the look too. `Sized` holds the size each label was designed at.
@@ -228,7 +230,7 @@ function Shape.Apply()
     end
 end
 
--- Declared here, defined in 07_sound.lua. The files are concatenated in name order, so materials and
+-- Declared here, defined in 09_sound.lua. The files are concatenated in name order, so materials and
 -- elements built before that point would otherwise compile their calls as a nil global.
 local playSound
 
@@ -258,15 +260,9 @@ local function Fader(items)
     end
 end
 
--- The value the registry last wrote to each bound property. Every property write crosses into the engine
--- and costs the same whether or not the value is new, and most of what a palette edit or a theme morph
--- frame would write is unchanged (fonts, the tokens two themes share), so repaints check here first.
-local ThemeWritten = {}
-
 -- What belongs to one tab. While the tab is closed a repaint only marks it stale, and it catches up in one go
 -- when it opens. Whatever is bound while `themeScope` is set belongs to that scope.
 local themeScope = nil -- { hidden = bool, stale = bool, Members = { instance -> bound } }
-local ThemeScopeOf = {} -- instance -> scope
 local Loose = { Members = {} } -- whatever belongs to no tab
 local ThemeScopes = { Loose }
 local function newThemeScope(hidden)
@@ -274,15 +270,28 @@ local function newThemeScope(hidden)
     table.insert(ThemeScopes, scope)
     return scope
 end
-local function forget(inst)
-    local scope = ThemeScopeOf[inst] or Loose
-    scope.Members[inst], ThemeScopeOf[inst], ThemeWritten[inst], Library.Registry[inst] = nil, nil, nil, nil
-end
 -- A script that puts an instance in the registry by hand is followed like the library's own.
 setmetatable(Library.Registry, { __newindex = function(registry, inst, bound)
     rawset(registry, inst, bound)
     Loose.Members[inst] = bound
 end })
+
+local Themed, forget, pruneRegistry, applyTheme, freshenScope
+do
+-- The value the registry last wrote to each bound property. Every property write crosses into the engine
+-- and costs the same whether or not the value is new, and most of what a palette edit or a theme morph
+-- frame would write is unchanged (fonts, the tokens two themes share), so repaints check here first.
+local ThemeWritten = setmetatable({}, { __index = function(all, inst)
+    local written = {}
+    all[inst] = written
+    return written
+end })
+
+local ThemeScopeOf = {} -- instance -> scope
+function forget(inst)
+    local scope = ThemeScopeOf[inst] or Loose
+    scope.Members[inst], ThemeScopeOf[inst], ThemeWritten[inst], Library.Registry[inst] = nil, nil, nil, nil
+end
 
 -- Destroyed instances are only pruned when the registry is walked, and some UI is rebuilt constantly
 -- (notifications, dropdown rows, popups), so without a periodic sweep the registry grows for the whole
@@ -290,12 +299,9 @@ end })
 -- that is still being built (and so not yet parented) is half-registered.
 local registryAdds = 0 -- since the last sweep; below 0 while one is due
 
-local function pruneRegistry()
-    local registry = Library.Registry
-    for inst in pairs(registry) do
-        if inst.Parent == nil then
-            forget(inst) -- closed popups and destroyed rows
-        end
+function pruneRegistry()
+    for inst in pairs(Library.Registry) do
+        if inst.Parent == nil then forget(inst) end
     end
     for inst in pairs(Shape.Bound) do
         if inst.Parent == nil then Shape.Bound[inst] = nil end
@@ -309,9 +315,8 @@ end
 -- for values that also depend on state (the active tab's label, a toggle that is on, ...).
 -- The registry keeps strong references: Roblox can collect the Lua proxy of an instance that is still on
 -- screen, which would silently drop it from a weak table. Destroyed instances are pruned instead.
-local function Themed(inst, props)
-    local bound = Library.Registry[inst]
-    local written = ThemeWritten[inst]
+function Themed(inst, props)
+    local bound, written = Library.Registry[inst], ThemeWritten[inst]
     if not bound then
         bound = {}
         rawset(Library.Registry, inst, bound)
@@ -326,10 +331,6 @@ local function Themed(inst, props)
                 if not Library.Unloaded then pruneRegistry() end
             end)
         end
-    end
-    if not written then
-        written = {}
-        ThemeWritten[inst] = written
     end
     for property, source in pairs(props) do
         local value = resolveToken(source)
@@ -350,10 +351,6 @@ local function repaint(inst, bound, changedOnly)
         return forget(inst) -- closed popups and destroyed rows
     end
     local written = ThemeWritten[inst]
-    if not written then
-        written = {}
-        ThemeWritten[inst] = written
-    end
     for property, source in pairs(bound) do
         local value = resolveToken(source)
         -- A gradient's angle belongs to the look alone, so it is never written twice.
@@ -366,7 +363,7 @@ local function repaint(inst, bound, changedOnly)
 end
 
 -- `skip` is a set of instances nobody can see right now; whoever passes it paints them later.
-local function applyTheme(changedOnly, noTabs, skip)
+function applyTheme(changedOnly, noTabs, skip)
     for _, scope in ipairs(ThemeScopes) do
         if scope.hidden or (noTabs and scope ~= Loose) then
             scope.stale = true
@@ -378,10 +375,22 @@ local function applyTheme(changedOnly, noTabs, skip)
     end
 end
 
+-- A tab opened: anything that changed while it was closed is painted before it is seen.
+function freshenScope(scope)
+    if not scope.stale then return end
+    scope.stale = false
+    for inst, bound in pairs(scope.Members) do repaint(inst, bound, false) end
+end
+
+function Looks.Forget() -- on unload
+    for _, all in ipairs({ Library.Registry, ThemeWritten, ThemeScopeOf, ThemeScopes, Loose.Members, Shape.Bound, Sized }) do table.clear(all) end
+end
+end
+
 -- What nobody can see of a window: the part of the open page well above or below what shows, and the lists of the
 -- closed tabs. `applyTheme` skips it on the in-between frames of a change, so a long page costs no more than a
 -- short one then. Returns a function that gives the set, or nil once another tab opens or the page is scrolled on.
-local function outOfSight(window)
+function Looks.OutOfSight(window)
     local tab = window.ActiveTab
     local scroller = tab and rawget(tab, "Scroller")
     if not scroller then return function() return nil end end
@@ -405,13 +414,6 @@ local function outOfSight(window)
         if skip and (window.ActiveTab ~= tab or math.abs(scroller.CanvasPosition.Y - at) > room / 4) then skip = nil end
         return skip
     end
-end
-
--- A tab opened: anything that changed while it was closed is painted before it is seen.
-local function freshenScope(scope)
-    if not scope.stale then return end
-    scope.stale = false
-    for inst, bound in pairs(scope.Members) do repaint(inst, bound, false) end
 end
 
 -- A write-through cache for properties that a single renderer owns. Per-frame renderers push the same
@@ -447,13 +449,13 @@ local function sliderSequence()
 end
 
 -- A painted surface's gradient and its direction, or what the surface has when nobody painted it.
-local PLAIN = ColorSequence.new(Color3.new(1, 1, 1))
+Looks.PLAIN = ColorSequence.new(Color3.new(1, 1, 1))
 local function paintBinding(part, rotation, color)
     return {
         Color = function()
             local paint = Looks.Painted[part]
             if paint then return paint.Sequence end
-            return color and color() or PLAIN
+            return color and color() or Looks.PLAIN
         end,
         Rotation = function()
             local paint = Looks.Painted[part]
@@ -488,7 +490,7 @@ local FONT_BOUND = {
 
 -- `fixed` keeps a label at its own size whatever the look says, for places with no room to give.
 local function Text(parent, props, fixed)
-    local label = Blank.TextLabel:Clone()
+    local label = New("TextLabel", {})
     for k, v in pairs(props) do
         if k ~= "FontFace" then label[k] = v end
     end
@@ -511,10 +513,14 @@ local function textHeight(text, size, width)
 end
 
 local function merge(defaults, overrides)
-    local out = {}
-    for k, v in pairs(defaults) do out[k] = v end
+    local out = table.clone(defaults)
     for k, v in pairs(overrides or {}) do out[k] = v end
     return out
+end
+
+local function viewportSize()
+    local cam = Workspace.CurrentCamera
+    return cam and cam.ViewportSize or Vector2.new(1280, 720)
 end
 
 -- The part of the screen the menu may use: all of it, less a phone's notch and home bar. Kept until the screen
@@ -528,8 +534,7 @@ local function screenArea()
         screenKnown = size
         return size
     end
-    local cam = Workspace.CurrentCamera
-    return cam and cam.ViewportSize or Vector2.new(1280, 720)
+    return viewportSize()
 end
 
 -- What stands beside the menu (pill, notifications, keybind list) follows its scale, as far as the screen has room for
@@ -545,11 +550,6 @@ local function screenTop()
     if not (gui and gui.Parent) then return GuiService:GetGuiInset().Y end
     topKnown = topKnown or math.max(0, -gui.AbsolutePosition.Y)
     return topKnown
-end
-
-local function viewportSize()
-    local cam = Workspace.CurrentCamera
-    return cam and cam.ViewportSize or Vector2.new(1280, 720)
 end
 
 local function resolveIcon(icon)
@@ -656,19 +656,6 @@ local function gesture(region, onStart, onMove, onEnd, edge)
         end
         follow(input, function(position) onMove(at(position)) end, onEnd)
     end)
-end
-
-local function readPingMs()
-    local ok, value = pcall(function()
-        return service("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()
-    end)
-    if ok and typeof(value) == "number" and value > 0 then return value end
-    local player = Players.LocalPlayer
-    if player then
-        local okPing, seconds = pcall(player.GetNetworkPing, player)
-        if okPing and typeof(seconds) == "number" and seconds > 0 then return seconds * 1000 end
-    end
-    return nil
 end
 
 local function mountGui(gui)
