@@ -6961,6 +6961,7 @@ local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFil
 return math.max(0.4, fit) * Library.DPIScale
 end
 function W:KeepOnScreen(position, scale)
+if phone then return position end -- W.Arrange has put it where it belongs
 local area, top = screenArea(), screenTop()
 local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * scale / 2
 local function fit(at, share, low, high, size)

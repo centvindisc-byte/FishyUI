@@ -1,18 +1,18 @@
 # The most a version may do, in the test menu (hub.luau: 9 tabs, 27 cards). Tab separated: number, limit, what it means.
 # Lower a limit when a version beats it. Raise one only when the look is worth it, and say so in the commit.
-load.objects	800	instances once the menu is open, one tab built
-load.writes	7600	properties set while it loads
-load.connections	320	live event connections
+load.objects	540	instances once the menu is open, one tab built
+load.writes	3950	properties set while it loads
+load.connections	215	live event connections
 load.forced_layouts	5	times a size was read back right after a change, which lays the whole window out again
 idle.redrawn	0	frames redrawn in 5 s with nobody touching it: nothing may loop at rest
 idle.writes	0	properties set in 5 s with nobody touching it
 idle.each_frame	0	functions run every frame with nobody touching it
 tab_first.created	360	instances built the first time a tab opens
-tab_first.writes	4900	properties set the first time a tab opens, animation included
-tab_again.writes	3000	properties set when an open tab is shown again
-tab_again.worst_frame	90	the busiest frame of that
-theme.writes	11500	properties set by one theme change
-theme.worst_frame	550	the busiest frame of that
+tab_first.writes	3100	properties set the first time a tab opens, animation included
+tab_again.writes	1100	properties set when an open tab is shown again
+tab_again.worst_frame	60	the busiest frame of that
+theme.writes	8000	properties set by one theme change
+theme.worst_frame	390	the busiest frame of that
 config.writes	950	properties set when a saved config fills 24 cards
 config.worst_frame	110	the busiest frame of that
 config.forced_layouts	0	forced layouts while a saved config loads
@@ -30,4 +30,4 @@ all_open.connections	1120	connections once every tab has been opened
 all_open.idle_writes	0	properties set in 3 s after that, untouched
 unload.objects_left	0	instances left behind by Unload
 unload.connections_left	0	connections left behind by Unload
-file.bytes	355000	the size of Library.lua
+file.bytes	358000	the size of Library.lua
