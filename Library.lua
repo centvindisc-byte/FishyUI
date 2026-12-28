@@ -615,8 +615,7 @@ ColumnGap = 12,
 CardPadding = 12,
 CardRadius = 12,
 ElementGap = 8,
-WindowEdgeMagnet = 72,
-WindowMargin = 12,
+Grip = 72,
 TapSlop = 6,
 PingGood = 100,
 PingFair = 200,
@@ -624,7 +623,6 @@ PingFair = 200,
 L.RailX = L.IconX + L.IconSize / 2 -- the sub-tab rail runs straight down from the tab icon's centre
 L.SubLabelX = L.RailX + 14
 L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + (L.HeaderButtons - 1) * 6 + 14
-L.RailPushDepth = 0.42
 local Springs = {
 TabLens = { Height = L.TabHeight, Stiffness = 170, Damping = 0.8, MaxStretch = 22, StretchPerSpeed = 0.045, Squash = 5, PressX = 4, PressY = 2, FlareRest = 0.62, FlarePeak = 0.24 },
 Bead = { Height = L.BeadHeight, Stiffness = 210, Damping = 0.75, MaxStretch = 9, StretchPerSpeed = 0.035, Squash = 1, PressX = 0, PressY = 0 },
@@ -4878,11 +4876,13 @@ return notifyStack
 end
 local function inHeader()
 local W = Library.IsMobile and Library.Window and Library.Window._W
-return W and W.Shape == "side" and W.Holder.Visible and not W.Customizing and W or nil
+if not (W and W.Shape == "side" and W.Holder.Visible and not W.Customizing) then return nil end
+local right, low = W.Holder.AbsolutePosition.X + W.Holder.AbsoluteSize.X, W.Holder.AbsolutePosition.Y - Library.ScreenGui.AbsolutePosition.Y
+return right > NOTIFY_WIDTH + 120 and right < Library.ScreenGui.AbsolutePosition.X + screenArea().X + 40 and low < screenArea().Y / 2 and W or nil
 end
 local function roomFor()
 local W = Library.IsMobile and Library.Window and Library.Window._W
-if inHeader() then return 1 end
+if W and W.Shape == "side" and W.Holder.Visible and not W.Customizing then return 1 end
 return W and W.Shape == "up" and W.Holder.Visible and 2 or NOTIFY_MAX
 end
 local function placeStack(stack)
@@ -6412,7 +6412,7 @@ end
 Cover:Destroy()
 Ring:Destroy()
 local scale = W:FitScale()
-local back = W:KeepOnScreen(home, scale)
+local back = W.Phone and W.RestAt or W.KeepInReach(home, scale)
 if instant then
 W.CustomizeHome = nil
 Tween(Holder, TweenInfo.new(0), { Position = back })
@@ -6424,7 +6424,7 @@ end
 task.delay(Motion.Settle.Time, function()
 if not W.Customizing then W.CustomizeHome = nil end
 end)
-Tween(Holder, Motion.Settle, { Position = back })
+W.GoingHome = Tween(Holder, Motion.Settle, { Position = back })
 Tween(Scale, Motion.Settle, { Scale = scale })
 Tween(PaneScale, Motion.Outro, { Scale = PaneScale.Scale * 0.9 })
 Tween(Pane, Motion.Outro, { Position = Pane.Position + (box.kind == "tall" and UDim2.fromOffset(0, box.height + 40) or UDim2.fromOffset(box.width + 60, 0)) })
@@ -6591,6 +6591,7 @@ local ScreenGui = New("ScreenGui", {
 Name = "FishyUI",
 ResetOnSpawn = false,
 IgnoreGuiInset = true,
+ClipToDeviceSafeArea = false,
 ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 DisplayOrder = info.AlwaysOnTop and 1000 or 100,
 }, nil)
@@ -6670,20 +6671,25 @@ Scrim.MouseButton2Click:Connect(function() W:ClosePopup() end)
 function W:ToLocal(absolute)
 return (absolute - Holder.AbsolutePosition) / Scale.Scale
 end
+local function inView()
+local from = W:ToLocal(ScreenGui.AbsolutePosition)
+local to = from + screenArea() / Scale.Scale
+return math.max(0, from.X), math.max(0, from.Y), math.min(Holder.Size.X.Offset, to.X), math.min(Holder.Size.Y.Offset, to.Y)
+end
 function W:PlacePopup(frame, anchor, gap, height)
 local topLeft = W:ToLocal(anchor.AbsolutePosition)
 local anchorSize = anchor.AbsoluteSize / Scale.Scale
 local width = frame.Size.X.Offset
-local windowSize = Holder.Size
+local left, top, right, bottom = inView()
 local x = width >= anchorSize.X - 1 and topLeft.X or (topLeft.X + anchorSize.X - width)
-x = math.clamp(x, 8, math.max(8, windowSize.X.Offset - width - 8))
+x = math.min(math.clamp(x, left + 8, math.max(left + 8, right - width - 8)), math.max(right, width + 16) - width - 8)
 local below = topLeft.Y + anchorSize.Y + gap
-if below + height > windowSize.Y.Offset - 8 and topLeft.Y - gap - height > 8 then
+if below + height > bottom - 8 and topLeft.Y - gap - height > top + 8 then
 frame.AnchorPoint = Vector2.new(0, 1)
-frame.Position = UDim2.fromOffset(x, math.max(height + 8, topLeft.Y - gap))
+frame.Position = UDim2.fromOffset(x, math.max(top + height + 8, math.min(topLeft.Y - gap, bottom - 8)))
 else
 frame.AnchorPoint = Vector2.new(0, 0)
-frame.Position = UDim2.fromOffset(x, math.clamp(below, 8, math.max(8, windowSize.Y.Offset - height - 8)))
+frame.Position = UDim2.fromOffset(x, math.min(math.clamp(below, top + 8, math.max(top + 8, bottom - height - 8)), math.max(bottom, height + 16) - height - 8))
 end
 end
 local Tooltip, TooltipText, TooltipScale
@@ -6725,10 +6731,11 @@ if not Tooltip then buildTooltip() end
 TooltipText.Text = text
 local topLeft = W:ToLocal(target.AbsolutePosition)
 local targetSize = target.AbsoluteSize / Scale.Scale
-Tooltip.Position = UDim2.fromOffset(
-math.clamp(topLeft.X, 8, math.max(8, Holder.Size.X.Offset - 260)),
-topLeft.Y + targetSize.Y + 6
-)
+local left, _, right, bottom = inView()
+local under = topLeft.Y + targetSize.Y + 6
+local above = under + 44 > bottom + 60
+Tooltip.AnchorPoint = Vector2.new(0, above and 1 or 0)
+Tooltip.Position = UDim2.fromOffset(math.clamp(topLeft.X, left + 8, math.max(left + 8, right - 260)), above and topLeft.Y - 6 or under)
 TooltipScale.Scale = 0.94
 Tooltip.Visible = true
 Tween(TooltipScale, Motion.Pop, { Scale = 1 })
@@ -6883,60 +6890,57 @@ local h = math.clamp(startH + delta.Y / scale, L.MinWindow.Y, math.max(L.MinWind
 local p = windowResize.pos
 Holder.Size = UDim2.fromOffset(w, h)
 Holder.Position = UDim2.new(p.X.Scale, p.X.Offset + (w - startW) * scale / 2, p.Y.Scale, p.Y.Offset + (h - startH) * scale / 2)
+Holder.Position = W.KeepInReach(Holder.Position, scale)
 end))
-local function dockWindow(origin)
-local ss = ScreenGui.AbsoluteSize
-local p = Holder.Position
-local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * Scale.Scale / 2
-local center = Vector2.new(p.X.Scale * ss.X + p.X.Offset, p.Y.Scale * ss.Y + p.Y.Offset)
-local top = GuiService:GetGuiInset().Y
-local x, y = center.X, center.Y
-if Window.ActiveTab then
-local depth = half.X * 2 * L.RailPushDepth
-if half.X - center.X > depth then
-W.EnterPill("Left", origin)
-return
-elseif (center.X + half.X) - ss.X > depth then
-W.EnterPill("Right", origin)
-return
+local function reach(scale)
+local area, size = screenArea(), Holder.Size
+return (L.HeaderReserve + L.Grip - size.X.Offset) * scale, -- the header's buttons don't drag
+area.X - (L.SidebarInset + 8 + L.Grip) * scale,
+phone and 6 or math.clamp(area.Y - size.Y.Offset * scale, 0, screenTop()),
+area.Y - (BrandHeader.Position.Y.Offset + 30) * scale
 end
+local function cornerAt(position, scale)
+local area = screenArea()
+return position.X.Scale * area.X + position.X.Offset - Holder.Size.X.Offset * scale / 2,
+position.Y.Scale * area.Y + position.Y.Offset - Holder.Size.Y.Offset * scale / 2
 end
-if phone then
-Tween(Holder, Motion.Drop, { Position = origin })
-return
+function W.KeepInReach(position, scale)
+local x, y = cornerAt(position, scale)
+local left, right, top, bottom = reach(scale)
+return position + UDim2.fromOffset(math.max(left, math.min(x, right)) - x, math.max(top, math.min(y, bottom)) - y)
 end
-if center.X - half.X < L.WindowEdgeMagnet then
-x = half.X + L.WindowMargin
-elseif ss.X - (center.X + half.X) < L.WindowEdgeMagnet then
-x = ss.X - half.X - L.WindowMargin
+local movedTo -- where a phone's sideways window was dropped
+local function drop(origin)
+local x = cornerAt(Holder.Position, Scale.Scale)
+local left, right = reach(Scale.Scale)
+if x < left - 12 or x > right + 12 then -- a little slack: brought back just far enough, a slip of the finger isn't a shove
+if Window.ActiveTab then return W.EnterPill(x < left and "Left" or "Right", origin) end
+Holder.Position = W.KeepInReach(Holder.Position, Scale.Scale)
 end
-if center.Y - half.Y - top < L.WindowEdgeMagnet then
-y = top + L.WindowMargin + half.Y
-elseif ss.Y - (center.Y + half.Y) < L.WindowEdgeMagnet then
-y = ss.Y - half.Y - L.WindowMargin
-end
-if math.abs(x - center.X) > 0.5 or math.abs(y - center.Y) > 0.5 then
-Tween(Holder, Motion.Drop, { Position = UDim2.fromOffset(x, y) })
-end
+movedTo, W.RestAt = Holder.Position, Holder.Position
 end
 function W:BindDrag(handle)
 handle.InputBegan:Connect(function(input)
 if not isPointer(input) or W.Customizing then return end
 if W.Shape == "up" then return W.PullSheet(input) end
+if W.GoingHome then W.GoingHome:Cancel() end
 local start, origin = input.Position, Holder.Position
+local _, from = cornerAt(origin, Scale.Scale)
+local _, _, top, bottom = reach(Scale.Scale)
+top, bottom = math.min(top, from) - from, math.max(bottom, from) - from
 local moved = false
 local moveConnection, endConnection
 moveConnection = UserInputService.InputChanged:Connect(function(changed)
 if not isMove(changed) then return end
 local delta = changed.Position - start
 moved = moved or delta.Magnitude > 2
-Holder.Position = UDim2.new(origin.X.Scale, origin.X.Offset + delta.X, origin.Y.Scale, origin.Y.Offset + delta.Y)
+Holder.Position = origin + UDim2.fromOffset(delta.X, math.clamp(delta.Y, top, bottom))
 end)
 endConnection = input.Changed:Connect(function()
-if input.UserInputState ~= Enum.UserInputState.End then return end
+if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
 moveConnection:Disconnect()
 endConnection:Disconnect()
-if moved then dockWindow(origin) end
+if moved then drop(origin) end
 end)
 end)
 end
@@ -6978,8 +6982,9 @@ else
 phoneScale = math.clamp((room.X - 16) / 636, 1, 1.25)
 local width, height = math.min(room.X - 16, 820), room.Y - 12
 Holder.Size = UDim2.fromOffset(math.floor(width / phoneScale), math.floor(height / phoneScale))
-Holder.Position = UDim2.fromScale(0.5, 0.5)
+Holder.Position = movedTo and W.KeepInReach(movedTo, W:FitScale()) or UDim2.fromScale(0.5, 0.5)
 end
+W.RestAt = Holder.Position
 Scale.Scale = W:FitScale()
 W.Shape = shape
 BrandHeader.Visible = not up
@@ -7046,25 +7051,11 @@ local s = Holder.Size
 local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)
 return math.max(0.4, fit) * Library.DPIScale
 end
-function W:KeepOnScreen(position, scale)
-if phone then return position end
-local area, top = screenArea(), screenTop()
-local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * scale / 2
-local function fit(at, share, low, high, size)
-local center = share * size + at
-if low > high then return at end
-return at + math.clamp(center, low, high) - center
-end
-return UDim2.new(
-position.X.Scale, fit(position.X.Offset, position.X.Scale, half.X, area.X - half.X, area.X),
-position.Y.Scale, fit(position.Y.Offset, position.Y.Scale, math.min(top + half.Y, area.Y - half.Y), area.Y - half.Y, area.Y)
-)
-end
 function Window:_rescale()
 W.Arrange()
 if W.Customizing then return W.Customizing.Place(true) end
 Scale.Scale = W:FitScale()
-Holder.Position = W:KeepOnScreen(Holder.Position, Scale.Scale)
+if not phone then Holder.Position = W.KeepInReach(Holder.Position, Scale.Scale) end
 end
 Telemetry.Start()
 BuildTabs(W)

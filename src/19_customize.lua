@@ -1458,7 +1458,7 @@ do
                     Cover:Destroy()
                     Ring:Destroy()
                     local scale = W:FitScale()
-                    local back = W:KeepOnScreen(home, scale) -- the phone may have been turned since
+                    local back = W.Phone and W.RestAt or W.KeepInReach(home, scale) -- the screen may have changed since
                     if instant then
                         W.CustomizeHome = nil
                         Tween(Holder, TweenInfo.new(0), { Position = back })
@@ -1470,7 +1470,7 @@ do
                     task.delay(Motion.Settle.Time, function()
                         if not W.Customizing then W.CustomizeHome = nil end
                     end)
-                    Tween(Holder, Motion.Settle, { Position = back })
+                    W.GoingHome = Tween(Holder, Motion.Settle, { Position = back })
                     Tween(Scale, Motion.Settle, { Scale = scale })
                     Tween(PaneScale, Motion.Outro, { Scale = PaneScale.Scale * 0.9 })
                     Tween(Pane, Motion.Outro, { Position = Pane.Position + (box.kind == "tall" and UDim2.fromOffset(0, box.height + 40) or UDim2.fromOffset(box.width + 60, 0)) })

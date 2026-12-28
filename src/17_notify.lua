@@ -43,13 +43,16 @@ end
 -- there a slimmer toast lies in the menu's header, one at a time, and leaves the cards free.
 local function inHeader()
     local W = Library.IsMobile and Library.Window and Library.Window._W
-    return W and W.Shape == "side" and W.Holder.Visible and not W.Customizing and W or nil
+    if not (W and W.Shape == "side" and W.Holder.Visible and not W.Customizing) then return nil end
+    -- Dragged away, its header may not be on the screen.
+    local right, low = W.Holder.AbsolutePosition.X + W.Holder.AbsoluteSize.X, W.Holder.AbsolutePosition.Y - Library.ScreenGui.AbsolutePosition.Y
+    return right > NOTIFY_WIDTH + 120 and right < Library.ScreenGui.AbsolutePosition.X + screenArea().X + 40 and low < screenArea().Y / 2 and W or nil
 end
 
 -- Upright two fit above an open menu.
 local function roomFor()
     local W = Library.IsMobile and Library.Window and Library.Window._W
-    if inHeader() then return 1 end
+    if W and W.Shape == "side" and W.Holder.Visible and not W.Customizing then return 1 end
     return W and W.Shape == "up" and W.Holder.Visible and 2 or NOTIFY_MAX
 end
 

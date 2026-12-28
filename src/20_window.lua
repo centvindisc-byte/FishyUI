@@ -86,6 +86,7 @@ function Library:CreateWindow(info)
         Name = "FishyUI",
         ResetOnSpawn = false,
         IgnoreGuiInset = true,
+        ClipToDeviceSafeArea = false, -- hanging over the side of a phone, the window goes on under the notch
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
         DisplayOrder = info.AlwaysOnTop and 1000 or 100,
     }, nil)
@@ -183,25 +184,32 @@ function Library:CreateWindow(info)
         return (absolute - Holder.AbsolutePosition) / Scale.Scale
     end
 
+    -- The part of the window that is on the screen, in the window's own pixels: left, top, right, bottom.
+    local function inView()
+        local from = W:ToLocal(ScreenGui.AbsolutePosition)
+        local to = from + screenArea() / Scale.Scale
+        return math.max(0, from.X), math.max(0, from.Y), math.min(Holder.Size.X.Offset, to.X), math.min(Holder.Size.Y.Offset, to.Y)
+    end
+
     -- Puts a popup under `anchor` (or above it when there isn't room), aligned to the anchor's left edge
     -- when the popup is at least as wide, otherwise to its right edge. Popups above grow upward.
     function W:PlacePopup(frame, anchor, gap, height)
         local topLeft = W:ToLocal(anchor.AbsolutePosition)
         local anchorSize = anchor.AbsoluteSize / Scale.Scale
         local width = frame.Size.X.Offset
-        local windowSize = Holder.Size
+        local left, top, right, bottom = inView()
         local x = width >= anchorSize.X - 1 and topLeft.X or (topLeft.X + anchorSize.X - width)
-        x = math.clamp(x, 8, math.max(8, windowSize.X.Offset - width - 8))
+        x = math.min(math.clamp(x, left + 8, math.max(left + 8, right - width - 8)), math.max(right, width + 16) - width - 8)
         local below = topLeft.Y + anchorSize.Y + gap
-        if below + height > windowSize.Y.Offset - 8 and topLeft.Y - gap - height > 8 then
+        if below + height > bottom - 8 and topLeft.Y - gap - height > top + 8 then
             frame.AnchorPoint = Vector2.new(0, 1)
             -- Growing upward: keep the top edge inside the window.
-            frame.Position = UDim2.fromOffset(x, math.max(height + 8, topLeft.Y - gap))
+            frame.Position = UDim2.fromOffset(x, math.max(top + height + 8, math.min(topLeft.Y - gap, bottom - 8)))
         else
             frame.AnchorPoint = Vector2.new(0, 0)
             -- Growing downward: a tall popup (the gradient editor) under a low anchor would otherwise
             -- hang off the bottom of the window, so pull it up until it fits.
-            frame.Position = UDim2.fromOffset(x, math.clamp(below, 8, math.max(8, windowSize.Y.Offset - height - 8)))
+            frame.Position = UDim2.fromOffset(x, math.min(math.clamp(below, top + 8, math.max(top + 8, bottom - height - 8)), math.max(bottom, height + 16) - height - 8))
         end
     end
 
@@ -245,10 +253,11 @@ function Library:CreateWindow(info)
             TooltipText.Text = text
             local topLeft = W:ToLocal(target.AbsolutePosition)
             local targetSize = target.AbsoluteSize / Scale.Scale
-            Tooltip.Position = UDim2.fromOffset(
-                math.clamp(topLeft.X, 8, math.max(8, Holder.Size.X.Offset - 260)),
-                topLeft.Y + targetSize.Y + 6
-            )
+            local left, _, right, bottom = inView()
+            local under = topLeft.Y + targetSize.Y + 6
+            local above = under + 44 > bottom + 60 -- it may stick out of the window, not of the screen
+            Tooltip.AnchorPoint = Vector2.new(0, above and 1 or 0)
+            Tooltip.Position = UDim2.fromOffset(math.clamp(topLeft.X, left + 8, math.max(left + 8, right - 260)), above and topLeft.Y - 6 or under)
             TooltipScale.Scale = 0.94
             Tooltip.Visible = true
             Tween(TooltipScale, Motion.Pop, { Scale = 1 })
@@ -426,50 +435,44 @@ function Library:CreateWindow(info)
         local p = windowResize.pos
         Holder.Size = UDim2.fromOffset(w, h)
         Holder.Position = UDim2.new(p.X.Scale, p.X.Offset + (w - startW) * scale / 2, p.Y.Scale, p.Y.Offset + (h - startH) * scale / 2)
+        Holder.Position = W.KeepInReach(Holder.Position, scale) -- made narrow while it hangs off the left
     end))
 
     ---------------------------------------------------------------------------------------------------
-    -- Window drag: from the sidebar header or any page header. Released near a screen edge, the window
-    -- is drawn flush onto it.
+    -- Window drag: from the sidebar header or any page header. The window stays where it is dropped, partly off
+    -- the screen too, as long as enough of a header shows to drag it back by. Pushed further than that off the
+    -- left or right, it pours into the pill on that side.
     ---------------------------------------------------------------------------------------------------
-    local function dockWindow(origin)
-        local ss = ScreenGui.AbsoluteSize
-        local p = Holder.Position
-        local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * Scale.Scale / 2
-        local center = Vector2.new(p.X.Scale * ss.X + p.X.Offset, p.Y.Scale * ss.Y + p.Y.Offset)
-        local top = GuiService:GetGuiInset().Y
-        local x, y = center.X, center.Y
+    -- Where the window's top left corner may lie at `scale`: left, right, top, bottom.
+    local function reach(scale)
+        local area, size = screenArea(), Holder.Size
+        return (L.HeaderReserve + L.Grip - size.X.Offset) * scale, -- the header's buttons don't drag
+            area.X - (L.SidebarInset + 8 + L.Grip) * scale,
+            phone and 6 or math.clamp(area.Y - size.Y.Offset * scale, 0, screenTop()),
+            area.Y - (BrandHeader.Position.Y.Offset + 30) * scale
+    end
+    local function cornerAt(position, scale)
+        local area = screenArea()
+        return position.X.Scale * area.X + position.X.Offset - Holder.Size.X.Offset * scale / 2,
+            position.Y.Scale * area.Y + position.Y.Offset - Holder.Size.Y.Offset * scale / 2
+    end
 
-        -- Shoved most of the way off the left or right: pour into the pill on that side rather than snapping
-        -- back. Nudging it a little past the edge still just docks, so this only fires on a real shove.
-        if Window.ActiveTab then
-            local depth = half.X * 2 * L.RailPushDepth
-            if half.X - center.X > depth then
-                W.EnterPill("Left", origin)
-                return
-            elseif (center.X + half.X) - ss.X > depth then
-                W.EnterPill("Right", origin)
-                return
-            end
+    -- `position`, moved as little as it takes to be able to grab the window there.
+    function W.KeepInReach(position, scale)
+        local x, y = cornerAt(position, scale)
+        local left, right, top, bottom = reach(scale)
+        return position + UDim2.fromOffset(math.max(left, math.min(x, right)) - x, math.max(top, math.min(y, bottom)) - y)
+    end
+
+    local movedTo -- where a phone's sideways window was dropped
+    local function drop(origin)
+        local x = cornerAt(Holder.Position, Scale.Scale)
+        local left, right = reach(Scale.Scale)
+        if x < left - 12 or x > right + 12 then -- a little slack: brought back just far enough, a slip of the finger isn't a shove
+            if Window.ActiveTab then return W.EnterPill(x < left and "Left" or "Right", origin) end
+            Holder.Position = W.KeepInReach(Holder.Position, Scale.Scale)
         end
-        -- Sideways on a phone the menu fills the screen: anything short of a shove springs back.
-        if phone then
-            Tween(Holder, Motion.Drop, { Position = origin })
-            return
-        end
-        if center.X - half.X < L.WindowEdgeMagnet then
-            x = half.X + L.WindowMargin
-        elseif ss.X - (center.X + half.X) < L.WindowEdgeMagnet then
-            x = ss.X - half.X - L.WindowMargin
-        end
-        if center.Y - half.Y - top < L.WindowEdgeMagnet then
-            y = top + L.WindowMargin + half.Y
-        elseif ss.Y - (center.Y + half.Y) < L.WindowEdgeMagnet then
-            y = ss.Y - half.Y - L.WindowMargin
-        end
-        if math.abs(x - center.X) > 0.5 or math.abs(y - center.Y) > 0.5 then
-            Tween(Holder, Motion.Drop, { Position = UDim2.fromOffset(x, y) })
-        end
+        movedTo, W.RestAt = Holder.Position, Holder.Position
     end
 
     function W:BindDrag(handle)
@@ -477,20 +480,24 @@ function Library:CreateWindow(info)
             -- The editor holds the window in place next to itself.
             if not isPointer(input) or W.Customizing then return end
             if W.Shape == "up" then return W.PullSheet(input) end
+            if W.GoingHome then W.GoingHome:Cancel() end
             local start, origin = input.Position, Holder.Position
+            local _, from = cornerAt(origin, Scale.Scale)
+            local _, _, top, bottom = reach(Scale.Scale)
+            top, bottom = math.min(top, from) - from, math.max(bottom, from) - from
             local moved = false
             local moveConnection, endConnection
             moveConnection = UserInputService.InputChanged:Connect(function(changed)
                 if not isMove(changed) then return end
                 local delta = changed.Position - start
                 moved = moved or delta.Magnitude > 2
-                Holder.Position = UDim2.new(origin.X.Scale, origin.X.Offset + delta.X, origin.Y.Scale, origin.Y.Offset + delta.Y)
+                Holder.Position = origin + UDim2.fromOffset(delta.X, math.clamp(delta.Y, top, bottom))
             end)
             endConnection = input.Changed:Connect(function()
-                if input.UserInputState ~= Enum.UserInputState.End then return end
+                if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
                 moveConnection:Disconnect()
                 endConnection:Disconnect()
-                if moved then dockWindow(origin) end
+                if moved then drop(origin) end
             end)
         end)
     end
@@ -538,8 +545,9 @@ function Library:CreateWindow(info)
             phoneScale = math.clamp((room.X - 16) / 636, 1, 1.25)
             local width, height = math.min(room.X - 16, 820), room.Y - 12
             Holder.Size = UDim2.fromOffset(math.floor(width / phoneScale), math.floor(height / phoneScale))
-            Holder.Position = UDim2.fromScale(0.5, 0.5)
+            Holder.Position = movedTo and W.KeepInReach(movedTo, W:FitScale()) or UDim2.fromScale(0.5, 0.5)
         end
+        W.RestAt = Holder.Position
         Scale.Scale = W:FitScale()
         W.Shape = shape
         BrandHeader.Visible = not up
@@ -623,27 +631,11 @@ function Library:CreateWindow(info)
         return math.max(0.4, fit) * Library.DPIScale
     end
 
-    -- `position` moved as little as it takes for the whole window to be on screen at `scale`.
-    function W:KeepOnScreen(position, scale)
-        if phone then return position end -- W.Arrange has put it where it belongs
-        local area, top = screenArea(), screenTop()
-        local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * scale / 2
-        local function fit(at, share, low, high, size)
-            local center = share * size + at
-            if low > high then return at end -- no room to be choosy
-            return at + math.clamp(center, low, high) - center
-        end
-        return UDim2.new(
-            position.X.Scale, fit(position.X.Offset, position.X.Scale, half.X, area.X - half.X, area.X),
-            position.Y.Scale, fit(position.Y.Offset, position.Y.Scale, math.min(top + half.Y, area.Y - half.Y), area.Y - half.Y, area.Y)
-        )
-    end
-
     function Window:_rescale()
         W.Arrange()
         if W.Customizing then return W.Customizing.Place(true) end
         Scale.Scale = W:FitScale()
-        Holder.Position = W:KeepOnScreen(Holder.Position, Scale.Scale)
+        if not phone then Holder.Position = W.KeepInReach(Holder.Position, Scale.Scale) end
     end
 
     Telemetry.Start()
