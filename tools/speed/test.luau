@@ -736,6 +736,37 @@ check("a dropdown's disabled value can't be picked, and values can be added", fu
 end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: files, saving, notifications, dialogs, search
+local function hub(t, again) -- a script with a few controls and the config card; `again` runs it a second time
+	if again then t.Library:Unload() t.Library = t.chunk(t.sources.library, "Library")() end
+	local box = t.window()
+	box:AddToggle("A", { Text = "A" })
+	box:AddSlider("B", { Text = "B", Min = 0, Max = 100, Default = 5 })
+	t.addons()
+	t.Save:BuildConfigSection(t.Tab)
+	t.Save:LoadAutoloadConfig()
+	t.settle(1)
+	return t.Library.Toggles, t.Library.Options
+end
+check("what autosave kept is still there the next time", function(t)
+	local toggles, options = hub(t)
+	toggles.SaveManager_Autosave:SetValue(true)
+	toggles.A:SetValue(true) options.B:SetValue(42)
+	t.settle(2)
+	for _ = 1, 2 do
+		toggles, options = hub(t, true)
+		same(toggles.A.Value, true, "A") same(options.B.Value, 42, "B")
+		same(toggles.SaveManager_Autosave.Value, true, "the switch")
+	end
+	same(table.concat(t.Save:RefreshConfigList(), ", "), "default", "configs")
+	-- Not loaded on start, it isn't written over either.
+	toggles.SaveManager_Autoload:SetValue(false)
+	toggles, options = hub(t, true)
+	same(toggles.SaveManager_Autosave.Value, false, "the switch, with nothing to save to")
+	options.B:SetValue(7) toggles.SaveManager_Autosave:SetValue(true)
+	same(t.Save.Current, "default 2", "the new one")
+	t.Save:Load("default")
+	same(options.B.Value, 42, "B in the first one")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 

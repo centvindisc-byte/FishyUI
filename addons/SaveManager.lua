@@ -275,6 +275,7 @@ function SaveManager:GetAutoloadConfig()
 end
 
 function SaveManager:LoadAutoloadConfig()
+    self.Started = true
     local name = self:GetAutoloadConfig()
     if not name then return false end
     local ok, err = self:Load(name)
@@ -306,22 +307,9 @@ function SaveManager:Flush()
     self:Save(self.Current)
 end
 
--- Keeps the config in use up to date by itself. Without one, "default" is made, and loads on the next start.
-function SaveManager:SetAutosave(on)
-    local library = self.Library
-    if not fileSupport or not library then return false end
-    self:BuildFolderTree()
-    pcall(writefile, self:ConfigFolder() .. "/autosave.txt", on and "on" or "off")
-    if not on then
-        self:Flush()
-        library._changed = nil
-        return true
-    end
-    if not self.Current then
-        self:Save("default")
-        if not self:GetAutoloadConfig() then self:SetAutoloadConfig("default") end
-    end
-    local latest = 0
+-- Notes every change from now on.
+local function watch(self)
+    local library, latest = self.Library, 0
     library._changed = function()
         if self.Loading then return end
         self.Dirty = true
@@ -335,6 +323,30 @@ function SaveManager:SetAutosave(on)
         self.Watched = true
         library:OnUnload(function() self:Flush() end)
     end
+end
+
+-- Keeps the config in use up to date by itself. Without one, "default" is made, and loads on the next start.
+function SaveManager:SetAutosave(on)
+    local library = self.Library
+    if not fileSupport or not library then return false end
+    self:BuildFolderTree()
+    pcall(writefile, self:ConfigFolder() .. "/autosave.txt", on and "on" or "off")
+    if not on then
+        self:Flush()
+        library._changed = nil
+        return true
+    end
+    -- One that is still to be loaded on this start is the one in use.
+    if not self.Current and (self.Started or not self:GetAutoloadConfig()) then
+        local name, n = "default", 1
+        while isfile(string.format("%s/%s.json", self:ConfigFolder(), name)) do -- one from before isn't written over
+            n += 1
+            name = "default " .. n
+        end
+        self:Save(name)
+        self:SetAutoloadConfig(name)
+    end
+    watch(self)
     return true
 end
 
@@ -357,7 +369,7 @@ function SaveManager:BuildConfigSection(tab)
         picked:SetValues(self:RefreshConfigList())
         picked:SetValue(self.Current)
         autoload:SetValue(self.Current ~= nil and self:GetAutoloadConfig() == self.Current)
-        autosave:SetValue(self:GetAutosave())
+        autosave:SetValue(self.Current ~= nil and self:GetAutosave())
         quiet = false
     end
     self.Refresh = refresh
@@ -431,7 +443,7 @@ function SaveManager:BuildConfigSection(tab)
 
     self.Options.ConfigName = library.Options.SaveManager_ConfigName
     self.Options.ConfigList = library.Options.SaveManager_ConfigList
-    if self:GetAutosave() then self:SetAutosave(true) end
+    if self:GetAutosave() then watch(self) end -- the config in use comes with LoadAutoloadConfig, so nothing is saved yet
     refresh()
     self:SetIgnoreIndexes({ "SaveManager_ConfigName", "SaveManager_ConfigList", "SaveManager_Autosave", "SaveManager_Autoload" })
 end
