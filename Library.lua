@@ -4188,6 +4188,7 @@ if h._changed then
 h._changed()end end
 function A()
 o.Host:Build()
+t:ClosePopup()
 local E=u.Transparency~=nil
 local F=12+18+8+k+12+l+(E and l+8 or 0)+12+30+12
 local G=a("Frame",{Name="ColorPanel",Size=b(i,0),ClipsDescendants=true},nil)

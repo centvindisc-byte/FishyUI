@@ -887,6 +887,14 @@ check("the letter count stands above the field without a name too", function(t)
 	same(count.AbsolutePosition.Y + count.AbsoluteSize.Y <= field.AbsolutePosition.Y, true, "it ends above the field")
 	same(t.find("Label"), nil, "a name nobody gave")
 end)
+check("a color panel opened twice still works", function(t)
+	t.window():AddLabel("C"):AddColorPicker("C", {})
+	t.settle(1)
+	local picker = t.Library.Options.C
+	picker:Open() t.settle(0.6) picker:Open() t.settle(0.8)
+	picker:SetValueRGB(t.env.Color3.new(0, 0, 1)) t.settle(0.2)
+	same(t.find("#0000FF") ~= nil, true, "the new color in the field")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 
