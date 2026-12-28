@@ -608,8 +608,10 @@ BuildPill = function(W)
                             Position = UDim2.fromOffset(9, 1), Size = UDim2.new(1, -18, 1, -3), BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 6,
                         }, row.Button), { BackgroundColor3 = "LensTint" })
                         Corner(row.Plate, 9)
-                        row.Rim = Themed(New("UIStroke", { Transparency = 1 }, row.Plate), { Color = "Rim" })
-                        local tint = function() return Window.ActiveTab == tab and solidAccent() or Glass.TextSecondary end
+                        row.Tile = LitTile(row.Button, 6, 24, 24, 7)
+                        row.Tile.Position = UDim2.new(0, 27, 0.5, 0)
+                        row.Open = ChosenPlate(row.Plate, 9, 6, true)
+                        local tint = function() return Window.ActiveTab == tab and onAccent() or Glass.TextSecondary end
                         if tab.IconImage then
                             row.Glyph = Themed(New("ImageLabel", {
                                 AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0), Size = UDim2.fromOffset(17, 17), BackgroundTransparency = 1,
@@ -643,10 +645,10 @@ BuildPill = function(W)
                     end
                     local on = Window.ActiveTab == tab
                     row.Button.Position = UDim2.fromOffset(0, (i - 1) * size.ListRow)
-                    row.Plate.BackgroundTransparency = on and 0.86 or 1
-                    row.Rim.Transparency = on and 0.55 or 1
+                    row.Plate.BackgroundTransparency = 1
+                    row.Open.Visible, row.Tile.Visible = on, on
                     row.Label.TextColor3 = on and Glass.TextPrimary or Glass.TextSecondary
-                    row.Glyph[tab.IconImage and "ImageColor3" or "TextColor3"] = on and solidAccent() or Glass.TextSecondary
+                    row.Glyph[tab.IconImage and "ImageColor3" or "TextColor3"] = on and onAccent() or Glass.TextSecondary
                 end
                 rows.CanvasSize = UDim2.fromOffset(0, #Window.Tabs * size.ListRow)
             end

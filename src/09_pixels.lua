@@ -65,6 +65,25 @@ function carriedPicture(file, data)
     return image
 end
 
+-- Cuts what lies behind it into glowing squares.
+local CELL_FILE = THEME_FILE_FOLDER .. "/cell1.png"
+local CELL_PNG = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgBAMAAACBVGfHAAAAMFBMVEX///////////////////////////////////////////////////////////////9Or7hAAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAAGlJREFUeNrdkbENgDAQA50oJUNkFAZCsBKjUDEKLR0FBUeDlE8eiR6XZ+nltwOqFdUKWPNjDoBgK+4I4uoLSDvisAcmxGJBR9RswSmRqxSoCYYL9i9Qv6+o3oIkV+FLyW4GN1QzZfhc/wZ2pjY3TCUjrwAAAABJRU5ErkJggg=="
+local cellImage
+function Looks.Cells(parent, columns, rows, zIndex, radius)
+    if cellImage == nil then cellImage = carriedPicture(CELL_FILE, CELL_PNG) end
+    if not cellImage then return end
+    local cells = Themed(New("ImageLabel", {
+        Name = "Cells",
+        BackgroundTransparency = 1,
+        Image = cellImage,
+        ScaleType = Enum.ScaleType.Tile,
+        TileSize = UDim2.fromScale(1 / columns, 1 / rows),
+        Size = UDim2.fromScale(1, 1),
+        ZIndex = zIndex,
+    }, parent), { ImageColor3 = function() return Glass.PaneMid:Lerp(Glass.Deep, 0.72) end })
+    if radius then Corner(cells, radius) end
+end
+
 function sheet()
     if sheetImage == nil then sheetImage = carriedPicture(SHEET_FILE, SHEET_PNG) end
     return sheetImage

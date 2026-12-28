@@ -21,45 +21,8 @@ BuildTabs = function(W)
         Visible = false,
         ZIndex = 6,
     }, Sidebar)
-    -- The accent as a tile under the open tab's icon: on the plate in the sidebar, by itself in the bar of an
-    -- upright phone.
-    local function litTile(parent, zIndex, width, height)
-        local tile = New("Frame", {
-            Name = "Tile",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = UDim2.fromOffset(width, height),
-            BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
-            ZIndex = zIndex,
-        }, parent)
-        Corner(tile, 8)
-        Themed(New("UIGradient", { Rotation = 45 }, tile), { Color = accentSequence })
-        return tile
-    end
-    -- A plate tinted with the accent, or with what the player painted the tabs, thinning out to the right. The open
-    -- tab has one and so has the open card in its list, which is how the two read as one thing.
-    local function tintedPlate(parent, radius, zIndex)
-        local plate = New("Frame", {
-            Name = "Lens",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromScale(1, 1),
-            BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
-            ZIndex = zIndex,
-        }, parent)
-        Corner(plate, radius)
-        Themed(New("UIGradient", {
-            Transparency = Ramp(0, 0, 1, 0.63),
-        }, plate), paintBinding("Tabs", 0, accentSequence))
-        return plate
-    end
-    local function plateClear() return Looks.Painted.Tabs and 0.25 or 0.62 end
-
-    local IndicatorLens = tintedPlate(IndicatorTrack, 11, 6)
-    Themed(IndicatorLens, { BackgroundTransparency = plateClear })
-    Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.6 }, IndicatorLens), { Color = "Accent" })
-    litTile(IndicatorLens, 7, 28, 28).Position = UDim2.new(0, L.RailX, 0.5, 0)
+    local IndicatorLens = ChosenPlate(IndicatorTrack, 11, 6, true)
+    LitTile(IndicatorLens, 7, 28, 28).Position = UDim2.new(0, L.RailX, 0.5, 0)
     local grain = Looks.Grain(IndicatorLens, 7, 78, 30, 424, Ramp(0, 1, 0.3, 0.9, 1, 0.3), { ImageColor3 = "Accent", ImageTransparency = function() return Looks.Faint(0.25) end })
     if grain then
         grain.AnchorPoint = Vector2.new(1, 0.5)
@@ -127,7 +90,7 @@ BuildTabs = function(W)
         canvasHeight = nil
         local at = table.find(Window.Tabs, Window.ActiveTab)
         if not at then return end
-        if not barTile then barTile = litTile(Sidebar, 5, 44, 27) end
+        if not barTile then barTile = LitTile(Sidebar, 5, 44, 27) end
         barTile.Visible = true
         local spot = { Position = UDim2.fromOffset(math.floor((at - 0.5) * step), 18) }
         -- The open tab is kept in sight.
@@ -864,7 +827,7 @@ BuildTabs = function(W)
                 Size = UDim2.new(1, 12 - L.SubLabelX, 0, L.BeadHeight),
                 ZIndex = 11,
             }, Drawer)
-            local plate = tintedPlate(track, 8, 11)
+            local plate = ChosenPlate(track, 8, 11)
             Themed(plate, { BackgroundTransparency = function() return Tab.Open and plateClear() or 1 end })
             return track, plate
         end

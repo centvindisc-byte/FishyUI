@@ -10,12 +10,9 @@
 -------------------------------------------------------------------------------------------------------
 local CUSTOMIZE_WIDTH, CUSTOMIZE_GAP, CUSTOMIZE_PAD = 420, 16, 14
 local FIELD_COLUMNS = 24
-local CELL_FILE = THEME_FILE_FOLDER .. "/cell1.png"
-local CELL_PNG = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgBAMAAACBVGfHAAAAMFBMVEX///////////////////////////////////////////////////////////////9Or7hAAAAAEHRSTlMAESIzRFVmd4iZqrvM3e7/dpUBFQAAAGlJREFUeNrdkbENgDAQA50oJUNkFAZCsBKjUDEKLR0FBUeDlE8eiR6XZ+nltwOqFdUKWPNjDoBgK+4I4uoLSDvisAcmxGJBR9RswSmRqxSoCYYL9i9Qv6+o3oIkV+FLyW4GN1QzZfhc/wZ2pjY3TCUjrwAAAABJRU5ErkJggg=="
 
 local BuildCustomize, ColorField
 do
-    local cellImage
     local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
     -- Drags on a region, reported as fractions of its size, with the start and the end of the gesture.
@@ -71,18 +68,7 @@ do
         layer("Tint", WHITE, UDim2.new(), UDim2.fromScale(1, 0.5), zIndex + 1, NumberSequence.new(1 - TINT, 1), PLAIN)
         layer("Shade", BLACK, UDim2.fromScale(0, 0.5), UDim2.fromScale(1, 0.5), zIndex + 1, NumberSequence.new(1, 1 - SHADE), PLAIN)
         layer("Greys", WHITE, UDim2.fromScale(GREY_FROM, 0), UDim2.fromScale(1 - GREY_FROM, 1), zIndex + 2, NumberSequence.new(0), ColorSequence.new(WHITE, BLACK))
-        if cellImage == nil then cellImage = carriedPicture(CELL_FILE, CELL_PNG) end
-        if cellImage then
-            Themed(New("ImageLabel", {
-                Name = "Cells",
-                BackgroundTransparency = 1,
-                Image = cellImage,
-                ScaleType = Enum.ScaleType.Tile,
-                TileSize = UDim2.fromScale(1 / FIELD_COLUMNS, 1 / rows),
-                Size = UDim2.fromScale(1, 1),
-                ZIndex = zIndex + 3,
-            }, field), { ImageColor3 = function() return Glass.PaneMid:Lerp(Glass.Deep, 0.72) end })
-        end
+        Looks.Cells(field, FIELD_COLUMNS, rows, zIndex + 3)
         field.Active = true
         gesture(field, function(fx, fy) return onStart(fieldColor(fx, fy), fx, fy) end, function(fx, fy) onMove(fieldColor(fx, fy), fx, fy) end, onEnd)
         return field
@@ -872,13 +858,13 @@ do
                 }, function(container) return choice(container, "Moving pixels", "still") end)
             end
 
-            -- A row of choices in a well, with the lens over the one in use.
+            -- A row of choices in a well, with the tinted plate over the one in use.
             local function segments(parent, x, y, width, height, list, fontOf, onPick)
                 local well = New("Frame", { Name = "Segments", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), ZIndex = 4 }, parent)
                 FieldMaterial(well, 8)
                 local each = (width - 6) / #list
                 local lens = New("Frame", { Name = "Choice", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(each, height - 6), ZIndex = 5 }, well)
-                GlassLens(lens, 6, 5)
+                ChosenPlate(lens, 6, 5, false, true)
                 local labels, on = {}, 1
                 for i, text in ipairs(list) do
                     local button = New("TextButton", {
@@ -1343,11 +1329,10 @@ do
                 local track = New("Frame", {
                     Name = "Lens", BackgroundTransparency = 1, Position = UDim2.fromOffset(CUSTOMIZE_PAD, y), Size = UDim2.fromOffset(each, high), ZIndex = 5,
                 }, Head)
-                local lensBody, lensEdge = GlassLens(track, L.TabRadius, 5)
+                local lensBody = ChosenPlate(track, L.TabRadius, 5, true, true)
                 tabLens = LiquidMover(track, lensBody, {
                     Axis = "X", Width = each, Stiffness = 260, Damping = 0.8, MaxStretch = 26, StretchPerSpeed = 0.04, Squash = 3, PressX = 4, PressY = 2,
-                    FlareRest = 0.62, FlarePeak = 0.24,
-                }, lensEdge)
+                })
                 for i, page in ipairs(PAGES) do
                     local button = New("TextButton", {
                         Name = page.Name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,

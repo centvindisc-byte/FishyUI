@@ -73,17 +73,6 @@ function Container:AddInput(idx, info)
             ZIndex = 2,
         }, holder)
         local fieldStroke = FieldMaterial(field, 9)
-        local rest = Library.Registry[field].BackgroundTransparency
-        local function clear()
-            local usual = rest()
-            return Input.Disabled and usual + (1 - usual) * 0.5 or usual
-        end
-        Themed(field, { BackgroundTransparency = clear })
-        function lock()
-            box.TextEditable, box.TextTransparency = not Input.Disabled, Input.Disabled and 0.5 or 0
-            field.BackgroundTransparency, fieldStroke.Transparency = clear(), Input.Disabled and 0.9 or 0.78
-        end
-
         box = Themed(New("TextBox", {
             BackgroundTransparency = 1,
             Position = UDim2.fromOffset(12, 0),
@@ -98,6 +87,11 @@ function Container:AddInput(idx, info)
             ZIndex = 3,
         }, field), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
         sized(box)
+        local sink = LockField(field, fieldStroke, Input, box)
+        function lock()
+            box.TextEditable = not Input.Disabled
+            sink()
+        end
 
         local shakeToken = 0
         local function shake()

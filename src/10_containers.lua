@@ -410,7 +410,7 @@ function newGroupbox(W, host, getColumn, title, icon, order)
 end
 
 -------------------------------------------------------------------------------------------------------
--- Tabbox: a card whose header is a segmented glass track; a liquid lens slides between the segments.
+-- Tabbox: a card whose header is a segmented glass track; a liquid plate slides between the segments.
 -------------------------------------------------------------------------------------------------------
 function newTabbox(W, host, getColumn, order)
     local tabbox = setmetatable({ Tabs = {}, ActiveTab = nil, Name = "Tabbox" }, host.Meta)
@@ -458,7 +458,7 @@ function newTabbox(W, host, getColumn, order)
             Size = UDim2.new(0, 0, 1, -6),
             ZIndex = 3,
         }, track)
-        lens = LiquidMover(lensTrack, GlassLens(lensTrack, 7, 3), {
+        lens = LiquidMover(lensTrack, ChosenPlate(lensTrack, 7, 3, false, true), {
             Axis = "X", Width = 0, Stiffness = 260, Damping = 0.8, MaxStretch = 16, StretchPerSpeed = 0.04,
             Squash = 2, PressX = 0, PressY = 0,
         })

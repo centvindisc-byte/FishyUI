@@ -1,12 +1,14 @@
 -------------------------------------------------------------------------------------------------------
 -- ColorPicker: a glossy colour orb. It opens a glass panel with a saturation/brightness field, a hue
--- rail, an optional transparency rail, and a hex field; the orb previews the colour live.
+-- rail, an optional transparency rail, all cut into the same squares as Customize's, and a hex field; the orb
+-- previews the colour live.
 -------------------------------------------------------------------------------------------------------
 local hueSequence
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local PICKER_WIDTH = 232
 local PICKER_INNER = PICKER_WIDTH - 24
-local PICKER_FIELD_HEIGHT = 140
+local PICKER_FIELD_HEIGHT = 143 -- 16 by 11 cells
+local RAIL = 16
 
 function hueSequence()
     local keypoints = {}
@@ -17,16 +19,8 @@ function hueSequence()
 end
 
 local function railThumb(parent)
-    local thumb = New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0, 0.5),
-        Size = UDim2.fromOffset(6, 18),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
-        ZIndex = 5,
-    }, parent)
-    Corner(thumb, 3)
-    New("UIStroke", { Color = Color3.new(0, 0, 0), Transparency = 0.5 }, thumb)
+    local thumb = GlassKnob(parent, 14, 4, 6)
+    thumb.Size, thumb.Position = UDim2.fromOffset(8, 14), UDim2.fromScale(0, 0.5)
     return thumb
 end
 
@@ -96,11 +90,12 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         orb.BackgroundTransparency = ColorPicker.Transparency or 0
         if not panelRefs then return end
         panelRefs.Field.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
+        panelRefs.Cursor.BackgroundColor3 = ColorPicker.Value
         panelRefs.Cursor.Position = UDim2.fromScale(saturation, 1 - brightness)
-        panelRefs.HueThumb.Position = UDim2.fromScale(hue, 0.5)
+        panelRefs.HueThumb.Position = UDim2.new(hue, 7 - 14 * hue, 0.5, 0)
         panelRefs.Preview.BackgroundColor3 = ColorPicker.Value
         if panelRefs.AlphaThumb then
-            panelRefs.AlphaThumb.Position = UDim2.fromScale(ColorPicker.Transparency or 0, 0.5)
+            panelRefs.AlphaThumb.Position = UDim2.new(ColorPicker.Transparency or 0, 7 - 14 * (ColorPicker.Transparency or 0), 0.5, 0)
             panelRefs.AlphaGradient.Color = ColorSequence.new(ColorPicker.Value)
         end
         if not panelRefs.Hex:IsFocused() then
@@ -118,7 +113,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
     function openPanel()
         container.Host:Build()
         local hasAlpha = ColorPicker.Transparency ~= nil
-        local height = 12 + 18 + 8 + PICKER_FIELD_HEIGHT + 12 + 12 + (hasAlpha and 22 or 0) + 12 + 30 + 12
+        local height = 12 + 18 + 8 + PICKER_FIELD_HEIGHT + 12 + RAIL + (hasAlpha and RAIL + 8 or 0) + 12 + 30 + 12
         local panel = New("Frame", { Name = "ColorPanel", Size = UDim2.fromOffset(PICKER_WIDTH, 0), ClipsDescendants = true }, nil)
         PopupMaterial(panel, 12, 30)
         W:PlacePopup(panel, orbButton, 8, height)
@@ -146,56 +141,50 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         local blackWash = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 4 }, field)
         Corner(blackWash, 8)
         New("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0) }, blackWash)
+        Looks.Cells(field, 16, 11, 5, 8)
         local cursor = New("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = UDim2.fromOffset(14, 14),
-            BackgroundTransparency = 1,
+            Size = UDim2.fromOffset(20, 20),
+            BorderSizePixel = 0,
             ZIndex = 6,
         }, field)
         Corner(cursor, 7)
-        New("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 2 }, cursor)
-        local cursorShade = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.new(1, 4, 1, 4),
-            BackgroundTransparency = 1,
-            ZIndex = 5,
-        }, cursor)
-        Corner(cursorShade, 9)
-        New("UIStroke", { Color = Color3.new(0, 0, 0), Transparency = 0.6 }, cursorShade)
+        New("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, cursor)
         y += PICKER_FIELD_HEIGHT + 12
 
         local hueRail = New("Frame", {
             Position = UDim2.fromOffset(12, y),
-            Size = UDim2.fromOffset(PICKER_INNER, 12),
+            Size = UDim2.fromOffset(PICKER_INNER, RAIL),
             BackgroundColor3 = Color3.new(1, 1, 1),
             BorderSizePixel = 0,
             ZIndex = 2,
         }, panel)
-        Corner(hueRail, 6)
+        Corner(hueRail, 7)
         New("UIGradient", { Color = hueSequence() }, hueRail)
+        Looks.Cells(hueRail, 26, 2, 3, 7)
         local hueThumb = railThumb(hueRail)
-        y += 12 + 10
+        y += RAIL + 8
 
         local alphaThumb, alphaGradient
         if hasAlpha then
             local alphaRail = New("Frame", {
                 Position = UDim2.fromOffset(12, y),
-                Size = UDim2.fromOffset(PICKER_INNER, 12),
+                Size = UDim2.fromOffset(PICKER_INNER, RAIL),
                 ZIndex = 2,
             }, panel)
-            FieldMaterial(alphaRail, 6)
+            FieldMaterial(alphaRail, 7)
             local alphaFill = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 3 }, alphaRail)
-            Corner(alphaFill, 6)
+            Corner(alphaFill, 7)
             alphaGradient = New("UIGradient", { Color = ColorSequence.new(ColorPicker.Value), Transparency = NumberSequence.new(0, 1) }, alphaFill)
+            Looks.Cells(alphaFill, 26, 2, 4, 7)
             alphaThumb = railThumb(alphaRail)
             trackPointer(alphaRail, function(x)
                 ColorPicker.Transparency = x
                 commit()
             end)
-            y += 12 + 10
+            y += RAIL + 8
         end
-        y += 2
+        y += 4
 
         local preview = New("Frame", {
             Position = UDim2.fromOffset(12, y + 2),
@@ -204,7 +193,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
             BorderSizePixel = 0,
             ZIndex = 2,
         }, panel)
-        Corner(preview, 13)
+        Corner(preview, 8)
         Themed(New("UIStroke", { Transparency = 0.4 }, preview), { Color = "Rim" })
         local hexWell = New("Frame", {
             Position = UDim2.fromOffset(46, y),

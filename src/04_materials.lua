@@ -242,6 +242,20 @@ local function FieldMaterial(frame, radius, plain)
     return Themed(Shape.Border(frame, 0.78), { Color = trackRim })
 end
 
+-- A locked field sinks back into its card. Returns the function that looks again.
+local function LockField(field, stroke, control, words)
+    local rest = Library.Registry[field].BackgroundTransparency
+    local function clear()
+        local usual = rest()
+        return control.Disabled and usual + (1 - usual) * 0.5 or usual
+    end
+    Themed(field, { BackgroundTransparency = clear })
+    return function()
+        words.TextTransparency = control.Disabled and 0.5 or 0
+        field.BackgroundTransparency, stroke.Transparency = clear(), control.Disabled and 0.9 or 0.78
+    end
+end
+
 -- The lit part of a slider or a switch: the accent running left to right, its last stretch the brightest.
 local function AccentFill(parent, zIndex, color, part)
     local fill = New("Frame", {
@@ -280,35 +294,39 @@ local function GlassKnob(parent, size, radius, zIndex)
     return knob
 end
 
--- Selection lens: nearly clear glass, brighter at the top, lit rim and a hairline specular.
-local function GlassLens(parent, radius, zIndex)
-    local body = Themed(New("Frame", {
+-- What marks the chosen one of several, everywhere: a plate tinted with the accent, or with what the player painted
+-- the tabs. A wide one thins out to the right; a `short` one, in a strip of choices, is the same all over.
+local function plateClear() return Looks.Painted.Tabs and 0.25 or 0.62 end
+local function ChosenPlate(parent, radius, zIndex, rim, short)
+    local plate = Themed(New("Frame", {
         Name = "Lens",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 0.86,
+        BackgroundColor3 = Color3.new(1, 1, 1),
         BorderSizePixel = 0,
         ZIndex = zIndex,
-    }, parent), {
-        BackgroundColor3 = function() return Looks.Painted.Tabs and Color3.new(1, 1, 1) or Glass.LensTint end,
-        BackgroundTransparency = function() return Looks.Painted.Tabs and 0.25 or 0.86 end,
-    })
-    Corner(body, radius)
+    }, parent), { BackgroundTransparency = plateClear })
+    Corner(plate, radius)
     Themed(New("UIGradient", {
-        Transparency = Ramp(0, 0, 1, 0.55),
-    }, body), paintBinding("Tabs", 90))
-    local rim = Themed(New("UIStroke", {
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-        Transparency = 0.5,
-    }, body), { Color = "Rim" })
-    New("UIGradient", {
-        Rotation = 102,
-        Transparency = Ramp(0, 0.02, 0.5, 0.75, 1, 0.3),
-    }, rim)
-    local edge = GlassEdge(body, radius, 0.62, zIndex + 1)
-    Specular(body, radius * 2, 0.4, zIndex + 2)
-    return body, edge
+        Transparency = NumberSequence.new(0, short and 0 or 0.63),
+    }, plate), paintBinding("Tabs", 0, accentSequence))
+    if rim then Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.6 }, plate), { Color = "Accent" }) end
+    return plate
+end
+-- The accent as a tile under an icon.
+local function LitTile(parent, zIndex, width, height, radius)
+    local tile = New("Frame", {
+        Name = "Tile",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Size = UDim2.fromOffset(width, height),
+        BackgroundColor3 = Color3.new(1, 1, 1),
+        BorderSizePixel = 0,
+        ZIndex = zIndex,
+    }, parent)
+    Corner(tile, radius or 8)
+    Themed(New("UIGradient", { Rotation = 45 }, tile), { Color = accentSequence })
+    return tile
 end
 
 -- A soft ring of light that swells out from the centre of `parent` and fades: the press response.
@@ -396,7 +414,7 @@ local function PopupClose(panel, W)
         BorderSizePixel = 0,
         ZIndex = 30,
     }, button), { BackgroundColor3 = "LensTint" })
-    Corner(plate, 9)
+    Corner(plate, 6)
     local bar = Themed(New("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
