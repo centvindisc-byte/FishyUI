@@ -1080,7 +1080,7 @@ BuildPill = function(W)
     local function arrive(from)
         local fit = W:FitScale()
         Scale.Scale = fit * from
-        Tween(Scale, Motion.Enter, { Scale = fit })
+        if from < 1 then Tween(Scale, Motion.Enter, { Scale = fit }) end
     end
     function Window:_setVisible(visible, usePill)
         token += 1
@@ -1091,7 +1091,8 @@ BuildPill = function(W)
         end
         local showing = pill and pill.mode ~= "Hidden"
         if (not (info.Bubble or usePill) and not showing) or not shownOnce then
-            if visible and not Holder.Visible then arrive(0.97) end
+            -- Not the first time on a phone, where loading is slow enough without it.
+            if visible and not Holder.Visible then arrive(W.Phone and not shownOnce and 1 or 0.97) end
             shownOnce = shownOnce or visible
             Holder.Visible = visible
             return

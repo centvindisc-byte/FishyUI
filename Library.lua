@@ -7764,7 +7764,8 @@ return K.X-L.X,K.Y-L.Y,K.X+L.X,K.Y+L.Y,F.Scale end
 local function G(H)
 local I=s:FitScale()
 w.Scale=I*H
-ac(w,g.Enter,{Scale=I})end
+if H<1 then
+ac(w,g.Enter,{Scale=I})end end
 function u:_setVisible(H,I)
 B+=1
 local J=B
@@ -7774,7 +7775,7 @@ s:HideTooltip()end
 local K=C and C.mode~="Hidden"
 if(not(x.Bubble or I)and not K)or not A then
 if H and not v.Visible then
-G(.97)end
+G(s.Phone and not A and 1 or.97)end
 A=A or H
 v.Visible=H
 return end
