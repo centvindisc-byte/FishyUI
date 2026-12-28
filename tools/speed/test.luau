@@ -861,6 +861,13 @@ for who, mine in { ["a player's own look"] = true, ["no look of the player's"] =
 		["FishyUI/setup.json"] = '{"FontFamily":"Roboto","Pill":"Left:0.4"}',
 	} })
 end
+check("the look in use has its colors when it was deleted too", function(t)
+	t.window() t.settle(1)
+	t.Library:SetTheme("Blue") t.settle(1)
+	local pane = editor(t, "Looks")
+	t.click(t.find("Delete", pane)) t.settle(0.5)
+	same(#t.Library.ThemeOrder, 1, "looks") same(t.Library.Themes[t.Library.Theme] ~= nil, true, "colors")
+end, { files = { ["FishyUI/looks.json"] = '{"version":2,"current":"FISHY1.bDusk","mine":false,"saved":[{"name":"Blue","code":"FISHY1.bDusk.p1_90_2244AA00"}]}' } })
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

@@ -376,7 +376,7 @@ aj(bI,b.DEFAULT_NAME)
 for i,j in ipairs(b.Saved)do
 aj(bI,j.name)end end
 setmetatable(aI,{__index=function(i,j)
-if j==b.DEFAULT_NAME then
+if j==b.DEFAULT_NAME or j==b.Current.name then
 return e end
 local k=b.Find(j)
 return k and(b.Resolve(k.look))or nil end})

@@ -514,7 +514,7 @@ function Looks.Relist()
 end
 -- Scripts read colours out of Library.Themes[Library.Theme]; a player's own look answers there too.
 setmetatable(Themes, { __index = function(_, name)
-    if name == Looks.DEFAULT_NAME then return Glass end
+    if name == Looks.DEFAULT_NAME or name == Looks.Current.name then return Glass end
     local entry = Looks.Find(name)
     return entry and (Looks.Resolve(entry.look)) or nil
 end })
