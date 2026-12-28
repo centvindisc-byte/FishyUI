@@ -798,6 +798,15 @@ check("the menu shoved away and called back at once is where it was", function(t
 	t.C.key("RightControl") t.settle(1)
 	same(t.Window.Holder.Position, home, "place")
 end)
+check("the pill shows after the menu was closed again while it opened", function(t)
+	local bubble = pill(t)
+	for frames = 0, 12 do
+		t.Library:Toggle(true)
+		for _ = 1, frames do t.C.step() end
+		t.Library:Toggle(false) t.settle(1.5)
+		same(bubble.Visible and bubble:FindFirstChild("Body").BackgroundTransparency, 0, `the glass, closed after {frames} frames`)
+	end
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 

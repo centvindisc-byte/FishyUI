@@ -7680,6 +7680,7 @@ G.Visible=true end
 d1(1,g.Press)
 as(g.Press.Time,d4)end
 function E:Shrink()
+self.opening=nil
 d1(1)
 dQ"Drag"
 dG=function()

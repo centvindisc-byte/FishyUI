@@ -971,6 +971,7 @@ BuildPill = function(W)
             task.delay(Motion.Press.Time, done)
         end
         function self:Shrink()
+            self.opening = nil
             fade(1)
             setMode("Drag")
             arrived = function()
