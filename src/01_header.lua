@@ -6,17 +6,15 @@
     Load   : loadstring(game:HttpGet("https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/Library.lua"))()
 ]]
 
-local cloneref = (typeof(cloneref) == "function" and cloneref) or function(obj) return obj end
-local function service(name) return cloneref(game:GetService(name)) end
+local function service(name)
+    local found = game:GetService(name)
+    return typeof(cloneref) == "function" and cloneref(found) or found
+end
 
-local CoreGui = service("CoreGui")
 local GuiService = service("GuiService")
 local HttpService = service("HttpService")
-local LocalizationService = service("LocalizationService")
 local Players = service("Players")
 local RunService = service("RunService")
-local StarterGui = service("StarterGui")
-local Stats = service("Stats")
 local TextService = service("TextService")
 local TweenService = service("TweenService")
 local UserInputService = service("UserInputService")
@@ -28,10 +26,6 @@ local function Ramp(...)
     for i = 1, #numbers, 2 do table.insert(points, NumberSequenceKeypoint.new(numbers[i], numbers[i + 1])) end
     return NumberSequence.new(points)
 end
-
--- Studio edit mode has no executor and no LocalPlayer; the window mounts under StarterGui so it renders in the viewport.
-local IS_STUDIO_PREVIEW = RunService:IsStudio() and not RunService:IsRunning()
-local ENV = (typeof(getgenv) == "function" and getgenv()) or _G
 
 local FONT_BOLD = Font.fromEnum(Enum.Font.GothamBold)
 local FONT_MEDIUM = Font.new(FONT_BOLD.Family, Enum.FontWeight.Medium)

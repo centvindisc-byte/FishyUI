@@ -79,7 +79,8 @@ function Library:CreateWindow(info)
         L.HeaderReserve = 8 + L.HeaderButtons * L.HeaderButton + 8
     end
 
-    local size = toPixels(info.Size)
+    local vp = viewportSize()
+    local size = Vector2.new(info.Size.X.Scale * vp.X + info.Size.X.Offset, info.Size.Y.Scale * vp.Y + info.Size.Y.Offset)
     size = Vector2.new(math.max(size.X, L.MinWindow.X), math.max(size.Y, L.MinWindow.Y))
 
     local ScreenGui = New("ScreenGui", {

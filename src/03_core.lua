@@ -270,7 +270,6 @@ end })
 -- (notifications, dropdown rows, popups), so without a periodic sweep the registry grows for the whole
 -- session holding every destroyed instance alive. The sweep is deferred so it never runs while a popup
 -- that is still being built (and so not yet parented) is half-registered.
-local REGISTRY_SWEEP_EVERY = 1000
 local registryAdds, sweepQueued = 0, false
 
 local function pruneRegistry()
@@ -302,7 +301,7 @@ local function Themed(inst, props)
         local scope = themeScope or Loose
         scope.Members[inst] = bound
         registryAdds += 1
-        if registryAdds >= REGISTRY_SWEEP_EVERY and not sweepQueued then
+        if registryAdds >= 1000 and not sweepQueued then
             sweepQueued = true
             task.defer(function()
                 sweepQueued, registryAdds = false, 0
@@ -463,12 +462,6 @@ local function syncScheme()
     scheme.DarkColor = Glass.PaneBottom
 end
 
-local TEXT_DEFAULTS = {
-    BackgroundTransparency = 1,
-    TextSize = 14,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextTruncate = Enum.TextTruncate.AtEnd,
-}
 -- A label is bound to the font role it was built with, so a later font change reaches it.
 local FONT_BOUND = {
     Bold = { FontFace = function() return Fonts.Bold end },
@@ -477,7 +470,15 @@ local FONT_BOUND = {
 }
 
 -- `fixed` keeps a label at its own size whatever the look says, for places with no room to give.
-local function Text(parent, props, fixed)
+local Text
+do
+local TEXT_DEFAULTS = {
+    BackgroundTransparency = 1,
+    TextSize = 14,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextTruncate = Enum.TextTruncate.AtEnd,
+}
+function Text(parent, props, fixed)
     local label = Instance.new("TextLabel")
     for k, v in pairs(TEXT_DEFAULTS) do
         if props[k] == nil then label[k] = v end
@@ -491,6 +492,7 @@ local function Text(parent, props, fixed)
     label.Parent = parent
     return label
 end
+end
 
 -- How wide a text comes out at a design size. The engine only measures its older fonts at once, so this
 -- measures Gotham and leaves the room the look's own font, weight and size may need on top.
@@ -503,14 +505,6 @@ local function merge(defaults, overrides)
     local out = {}
     for k, v in pairs(defaults) do out[k] = v end
     for k, v in pairs(overrides or {}) do out[k] = v end
-    return out
-end
-
-local function without(list, excluded)
-    local out = {}
-    for _, item in ipairs(list) do
-        if item ~= excluded then table.insert(out, item) end
-    end
     return out
 end
 
@@ -542,11 +536,6 @@ local function viewportSize()
     return cam and cam.ViewportSize or Vector2.new(1280, 720)
 end
 
-local function toPixels(udim2)
-    local vp = viewportSize()
-    return Vector2.new(udim2.X.Scale * vp.X + udim2.X.Offset, udim2.Y.Scale * vp.Y + udim2.Y.Offset)
-end
-
 local function resolveIcon(icon)
     if typeof(icon) == "number" then return "rbxassetid://" .. icon end
     if typeof(icon) == "string" then
@@ -568,6 +557,8 @@ local function resolveKeyCode(bind)
     return nil
 end
 
+local keyDisplayName
+do
 local KEY_SHORT_NAMES = {
     LeftShift = "LShift", RightShift = "RShift", LeftControl = "LCtrl", RightControl = "RCtrl",
     LeftAlt = "LAlt", RightAlt = "RAlt", LeftSuper = "LCmd", RightSuper = "RCmd", Return = "Enter",
@@ -575,17 +566,14 @@ local KEY_SHORT_NAMES = {
     MB1 = "MB1", MB2 = "MB2", MB3 = "MB3",
     Zero = "0", One = "1", Two = "2", Three = "3", Four = "4", Five = "5", Six = "6", Seven = "7", Eight = "8", Nine = "9",
 }
-local function keyDisplayName(name)
+function keyDisplayName(name)
     if not name or name == "" or name == "None" then return "None" end
     return KEY_SHORT_NAMES[name] or name
+end
 end
 
 local function isPointer(input)
     return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
-end
-
-local function isMove(input)
-    return input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch
 end
 
 -- Follows the finger or the mouse button that `input` is until it is let go or taken away: onMove(position), then
@@ -603,7 +591,8 @@ local function follow(input, onMove, onEnd)
     end
     Following[stop] = true
     moved = UserInputService.InputChanged:Connect(function(change)
-        if not isMove(change) or touch and change ~= input then return end
+        local kind = change.UserInputType
+        if kind ~= Enum.UserInputType.MouseMovement and kind ~= Enum.UserInputType.Touch or touch and change ~= input then return end
         local count = #times
         if count >= 64 then -- a long drag keeps only its end
             times, places, count = table.move(times, 33, count, 1, {}), table.move(places, 33, count, 1, {}), count - 32
@@ -655,7 +644,7 @@ end
 
 local function readPingMs()
     local ok, value = pcall(function()
-        return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
+        return service("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()
     end)
     if ok and typeof(value) == "number" and value > 0 then return value end
     local player = Players.LocalPlayer
@@ -668,14 +657,15 @@ end
 
 local function mountGui(gui)
     local candidates = {}
-    if IS_STUDIO_PREVIEW then
-        table.insert(candidates, StarterGui)
+    -- Studio edit mode has no executor and no LocalPlayer: under StarterGui it renders in the viewport.
+    if RunService:IsStudio() and not RunService:IsRunning() then
+        table.insert(candidates, service("StarterGui"))
     else
         if typeof(gethui) == "function" then
             local ok, hui = pcall(gethui)
             if ok and typeof(hui) == "Instance" then table.insert(candidates, hui) end
         end
-        table.insert(candidates, CoreGui)
+        table.insert(candidates, service("CoreGui"))
         if Players.LocalPlayer then
             table.insert(candidates, Players.LocalPlayer:WaitForChild("PlayerGui"))
         end
@@ -691,12 +681,12 @@ function Library:GiveSignal(connection)
 end
 
 -- A script's function runs in a thread of its own, so one that waits or loops holds nothing else up.
-local function runCallback(callback, ...)
-    local ok, err = pcall(callback, ...)
-    if not ok then warn("[FishyUI] callback error: " .. tostring(err)) end
-end
 function Library:SafeCallback(callback, ...)
-    if typeof(callback) == "function" then task.spawn(runCallback, callback, ...) end
+    if typeof(callback) ~= "function" then return end
+    task.spawn(function(...)
+        local ok, err = pcall(callback, ...)
+        if not ok then warn("[FishyUI] callback error: " .. tostring(err)) end
+    end, ...)
 end
 
 -------------------------------------------------------------------------------------------------------
@@ -712,7 +702,6 @@ end
 -- in :Render().
 -------------------------------------------------------------------------------------------------------
 local Animator = { active = {}, pending = {}, stepping = false, connection = nil, frame = 0 }
-local ANIMATOR_MAX_STEP = 1 / 240
 
 -- A damped spring `dt` seconds on: its value and its velocity. `give` is the damping ratio; 1 never overshoots.
 function Animator.Solve(value, velocity, target, stiffness, give, dt)
@@ -739,7 +728,7 @@ function Animator.Wake(object)
     Animator.connection = RunService.RenderStepped:Connect(function(whole)
         whole = math.min(whole, 0.25)
         local dt = math.min(whole, 1 / 20)
-        local steps = math.max(1, math.ceil(dt / ANIMATOR_MAX_STEP))
+        local steps = math.max(1, math.ceil(dt * 240))
         local step = dt / steps
         Animator.frame += 1
         Animator.stepping = true

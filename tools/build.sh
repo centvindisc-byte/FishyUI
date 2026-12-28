@@ -15,7 +15,10 @@ python3 tools/bundle.py "$out" "$map"
 # The same program with short names, with its own names and as it stands in src/, or the build stops here. Function
 # listings leave line numbers out, which src/ has others of.
 if command -v luau-compile >/dev/null; then
-  cat src/*.lua > build/src.lua
+  # The locals that tools/bundle.py reads library functions into (its OFTEN) are written into src/ here the plain way.
+  often=$(sed -n '/^OFTEN = """/,/"""\.split/p' tools/bundle.py | sed 's/OFTEN = """//; s/""".*//' | tr '\n' ' ')
+  { echo "local $(echo $often | sed 's/\./_/g; s/ /, /g') = $(echo $often | sed 's/ /, /g')"
+    cat src/*.lua | perl -pe "s/(?<![\\w.:])($(echo $often | sed 's/\./\\./g; s/ /|/g'))(?!\\w)/\$1 =~ tr|.|_|r/ge"; } > build/src.lua
   if ! cmp -s <(luau-compile --binary -g0 "$out") <(luau-compile --binary -g0 "$map") ||
      ! cmp -s <(luau-compile --text -g0 build/src.lua) <(luau-compile --text -g0 "$map"); then
     echo "$out: tools/bundle.py changed the program"

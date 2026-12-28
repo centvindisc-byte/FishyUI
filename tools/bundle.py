@@ -97,7 +97,7 @@ class Scopes:
                 if token.local:
                     token.local.uses += 1
                 return
-        self.globals.add(token.text)
+        self.globals.add(token.text.split(".")[0])
 
     # statements
     def block(self, *ends):
@@ -321,6 +321,32 @@ class Scopes:
         return False
 
 
+# What the engine and Luau call often enough that a local of its own is shorter. Luau still sees through these.
+OFTEN = """UDim2.new UDim2.fromOffset UDim2.fromScale UDim.new Vector2.new Color3.new math.max math.min math.clamp math.floor math.abs table.insert
+Enum.TextXAlignment task.delay""".split()
+
+
+def alias(tokens):
+    """Reads the library functions in OFTEN once, at the top, and uses them from there."""
+    out, i = [], 0
+    while i < len(tokens):
+        whole = "".join(token.text for token in tokens[i:i + 3])
+        if whole in OFTEN and tokens[i].kind == "name" and not (out and out[-1].text in (".", ":")):
+            out.append(Token("name", whole.replace(".", "_"), tokens[i].at))
+            i += 3
+        else:
+            out.append(tokens[i])
+            i += 1
+    at = tokens[0].at
+    first = [Token("name", "local", at)]
+    for name in OFTEN:
+        first += [Token("name", name.replace(".", "_"), at), Token("op", ",", at)]
+    first[-1] = Token("op", "=", at)
+    for name in OFTEN:
+        first += [Token("name", name, at), Token("op", ",", at)]
+    return first[:-1] + out
+
+
 def shorten(walk):
     """A name is free where no local in sight and no global has it. The busiest of the file's own get one letter."""
     letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_"
@@ -367,7 +393,7 @@ def main():
     out, names = Path(sys.argv[1]), Path(sys.argv[2])
     files = sorted((ROOT / "src").glob("*.lua"))
     header = re.match(r"--\[\[.*?\]\]", files[0].read_text(), re.S).group()
-    tokens = [token for path in files for token in read(path)]
+    tokens = alias([token for path in files for token in read(path)])
     walk = Scopes(tokens)
     walk.body()
     shorten(walk)

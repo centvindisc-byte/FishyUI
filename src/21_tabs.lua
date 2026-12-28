@@ -11,6 +11,13 @@ BuildTabs = function(W)
     local Window, Sidebar, Content, DragLayer, Scale = W.Window, W.Sidebar, W.Content, W.DragLayer, W.Scale
     local CHIP_WIDTH = L.SidebarWidth - L.SidebarInset * 2
     local TabDrag -- the lifted tab, if any
+    local function without(list, excluded)
+        local out = {}
+        for _, item in ipairs(list) do
+            if item ~= excluded then table.insert(out, item) end
+        end
+        return out
+    end
     -- The plate behind the open part of a tab is fainter than the tab's own.
     local function beadClear() return 1 - (1 - plateClear()) * 0.6 end
 

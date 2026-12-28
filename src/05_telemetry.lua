@@ -49,7 +49,7 @@ function Telemetry.Start()
     task.spawn(function()
         local player = Players.LocalPlayer
         if not player then return end
-        local ok, code = pcall(function() return LocalizationService:GetCountryRegionForPlayerAsync(player) end)
+        local ok, code = pcall(function() return service("LocalizationService"):GetCountryRegionForPlayerAsync(player) end)
         if ok and typeof(code) == "string" and code ~= "" then Telemetry.Region = code end
     end)
 

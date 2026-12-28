@@ -8,8 +8,6 @@
 -- fortieth of the whole file. Colours tint the glass; the numeric tokens change the material itself (how clear
 -- the pane is, how much light the edge catches, whether there is a sheen at all).
 -------------------------------------------------------------------------------------------------------
-local THEME_COLORS = "PaneTop PaneMid PaneBottom Rim EdgeMid EdgeLow LensTint Field Accent AccentDeep Knob Glyph Shadow TextPrimary TextSecondary TextMuted"
-local THEME_NUMBERS = "PaneTransparency EdgeTransparency BorderTransparency SheenTransparency CardTransparency FieldTransparency ShadowTransparency"
 local Themes = {
     -- Dusk gray: matte, quiet lines, a soft gray blue accent. What a new player starts with (Looks.START).
     Dusk = { "323337 292A2E 232427 B2B5C0 AAADB8 8C8F9A D6D9E4 0E0E11 9DB3E0 7B93C8 F4F5F9 A8ABB6 060609 F1F2F6 BABDC7 9497A2", "0.04 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "191A1D", CardFill = 0.66, Calm = 0.6 },
@@ -39,8 +37,12 @@ local Themes = {
     Smoke = { "303036 151518 08080A ECECF2 F0F0F6 B2B2BE F0F0F8 000000 EEEEF6 AAAAB8 1C1C20 AAAAB2 000000 F8F8FA C0C0C6 8C8C94", "0.34 0.6 0.55 0.88 0.94 0.72 0.55" },
 }
 for name, given in pairs(Themes) do
+    local THEME_KEYS = {
+        "PaneTop PaneMid PaneBottom Rim EdgeMid EdgeLow LensTint Field Accent AccentDeep Knob Glyph Shadow TextPrimary TextSecondary TextMuted",
+        "PaneTransparency EdgeTransparency BorderTransparency SheenTransparency CardTransparency FieldTransparency ShadowTransparency",
+    }
     local theme = { Deep = given.Deep and Color3.fromHex(given.Deep), CardFill = given.CardFill, Calm = given.Calm }
-    for i, keys in ipairs({ THEME_COLORS, THEME_NUMBERS }) do
+    for i, keys in ipairs(THEME_KEYS) do
         local value = given[i]:gmatch("%S+")
         for key in keys:gmatch("%S+") do theme[key] = if i == 1 then Color3.fromHex(value()) else tonumber(value()) end
     end
