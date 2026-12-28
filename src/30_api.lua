@@ -33,6 +33,7 @@ function Library:_showLook(look, seconds)
     self.Theme = look.name or Looks.DEFAULT_NAME
 
     local function finish()
+        tokens, painted = Looks.Resolve(look) -- SetAccentGradient may have changed it on the way
         Looks.Painted = painted
         for key, value in pairs(tokens) do Glass[key] = value end
         applyTheme()

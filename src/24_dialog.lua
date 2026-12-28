@@ -4,7 +4,7 @@
 -------------------------------------------------------------------------------------------------------
 do
 local WIDTH, PAD, KEY = 292, 16, 32
-BuildDialog = function(W)
+function Build.Dialog(W)
     local Window = W.Window
     function W:Ask(info, anchor, Dialog)
         local wide = WIDTH - PAD * 2

@@ -20,6 +20,9 @@ local Motion = {
     Move = pace(0.4, "Quint"), -- something goes to another place or size
 }
 
+-- Makes the parts of a window: Tabs, Pill, Search, Dialog, Customize and the KeybindFrame. Each is in its own file.
+local Build = {}
+
 local L = {
     ViewportFill = 0.94,
     MinWindow = Vector2.new(600, 400),
@@ -774,10 +777,7 @@ function Animator.Wake(object)
         end
         Animator.active = awake
         table.clear(Animator.pending)
-        if #awake == 0 then
-            Animator.connection:Disconnect()
-            Animator.connection = nil
-        end
+        if #awake == 0 then Animator.Stop() end
     end)
 end
 

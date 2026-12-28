@@ -415,6 +415,7 @@ local function run(sources, case)
 	for _, kind in { "Success", "Warning", "Error" } do L:Notify({ Title = case.long and LONG or kind, Description = case.long and LONG .. " " .. LONG or "Something happened", Type = kind, Time = 60 }) end
 	L:Notify("Only words", 60)
 	settle(1.5) check("notifications")
+	settle(6) -- where there is room for one, the others push it out in turn; none is to be caught on its way
 	L.KeybindFrame.Visible = true settle(1) check("keybind list") L.KeybindFrame.Visible = false
 	for _, page in { "Paint", "Glass", "Shape", "Fonts", "Looks" } do
 		L:OpenCustomize(page) settle(1.5) check("Customize " .. page)

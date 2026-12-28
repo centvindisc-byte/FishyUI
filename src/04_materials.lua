@@ -255,7 +255,8 @@ local function LockField(field, stroke, control, words)
     Themed(field, { BackgroundTransparency = clear })
     return function()
         words.TextTransparency = control.Disabled and 0.5 or 0
-        field.BackgroundTransparency, stroke.Transparency = clear(), control.Disabled and 0.9 or 0.78
+        field.BackgroundTransparency = clear()
+        Tween(stroke, Motion.Now, { Transparency = control.Disabled and 0.9 or 0.78 }) -- over what the pointer has started
     end
 end
 

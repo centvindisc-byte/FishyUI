@@ -5,7 +5,7 @@
 do
 local WIDTH, HEAD, ROW, SHOWN, MOST = 290, 44, 40, 7, 40
 local TOP = HEAD + 7 -- where the results start
-BuildSearch = function(W, button)
+function Build.Search(W, button)
     local Window = W.Window
 
     -- Where a control is, from the inside out: boxes that only show at times, a card's segment, the card, the tab.

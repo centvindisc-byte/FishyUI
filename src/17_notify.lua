@@ -50,11 +50,11 @@ local function inHeader()
     return right > NOTIFY_WIDTH + 120 and right < Library.ScreenGui.AbsolutePosition.X + screenArea().X + 40 and low < screenArea().Y / 2 and W or nil
 end
 
--- Upright two fit above an open menu.
+-- Upright two fit above an open menu, sideways one in its header or two beside the editor.
 local function roomFor()
     local W = Library.IsMobile and Library.Window and Library.Window._W
-    if W and W.Shape == "side" and W.Holder.Visible and not W.Customizing then return 1 end
-    return W and W.Shape == "up" and W.Holder.Visible and 2 or NOTIFY_MAX
+    if not (W and W.Holder.Visible) then return NOTIFY_MAX end
+    return W.Shape == "side" and not W.Customizing and 1 or 2
 end
 
 local function placeStack(stack)
@@ -90,12 +90,12 @@ local function makeRoom()
     if pick and pick._hurry then pick._hurry() end
 end
 
--- Shows what waits, as far as there is room. One that counts steps may stay for long, so it takes up none.
+-- Shows what waits, as far as there is room. Those that count steps may stay for long, so they never keep all of it.
 local function fill()
     while toastsWaiting[1] do
         local taken = 0
         for _, toast in ipairs(toastsShown) do if not toast._steps then taken += 1 end end
-        if taken >= roomFor() then return makeRoom() end
+        if taken > 0 and #toastsShown >= roomFor() then return makeRoom() end
         table.remove(toastsWaiting, 1)()
     end
 end

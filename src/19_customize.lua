@@ -11,7 +11,7 @@
 local CUSTOMIZE_WIDTH, CUSTOMIZE_GAP, CUSTOMIZE_PAD = 420, 16, 14
 local FIELD_COLUMNS = 24
 
-local BuildCustomize, ColorField
+local ColorField
 do
     local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new()
 
@@ -172,7 +172,7 @@ do
         }, parent), { ImageColor3 = tone })
     end
 
-    function BuildCustomize(W)
+    function Build.Customize(W)
         local ScreenGui, Holder, Scale, Window = W.ScreenGui, W.Holder, W.Scale, W.Window
         local lastPage, lastPart = 1, "Window"
 
@@ -606,7 +606,7 @@ do
                     end
                     pageRender()
                 end)
-                addLink = link(editor, "Add", 13, narrow and 86 or 98, y, 34, accentText, function()
+                addLink = link(editor, "Add", 13, narrow and 88 or 98, y, 34, accentText, function()
                     local count = #stopsOf()
                     if count >= Looks.MAX_STOPS then return end
                     if count == 1 then return setGradient(true) end

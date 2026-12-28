@@ -344,7 +344,7 @@ local function buildSlider(container, Slider, info, order, format)
                 hold(start.X)
             end
             if page then page.ScrollingEnabled = true end
-            hand = nil
+            hand, gap, gapSpeed = nil, 0, 0
             -- The value is where it was let go. Only a trace of the speed is left to be seen.
             speed = math.clamp(released.X / W.Scale.Scale * 0.3, -160, 160)
             setDragging(false)

@@ -7,7 +7,7 @@
 -- make way, the list scrolls at its ends, and the order is there again next time. Pulled away from the list and let
 -- go there, it goes back to where it was.
 -------------------------------------------------------------------------------------------------------
-BuildTabs = function(W)
+function Build.Tabs(W)
     local Window, Sidebar, Content, DragLayer, Scale = W.Window, W.Sidebar, W.Content, W.DragLayer, W.Scale
     local PAD = L.SidebarPad
     local CHIP_WIDTH = L.SidebarWidth - 8 - PAD * 2

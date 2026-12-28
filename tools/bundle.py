@@ -323,17 +323,18 @@ class Scopes:
 
 # What the engine and Luau call often enough that a local of its own is shorter. Luau still sees through these.
 OFTEN = """UDim2.new UDim2.fromOffset UDim2.fromScale UDim.new Vector2.new Color3.new math.max math.min math.clamp math.floor math.abs table.insert
-Enum.TextXAlignment task.delay""".split()
+Enum.TextXAlignment task.delay ipairs typeof Enum.AutomaticSize Enum.UserInputType ColorSequenceKeypoint.new""".split()
 
 
 def alias(tokens):
     """Reads the library functions in OFTEN once, at the top, and uses them from there."""
     out, i = [], 0
     while i < len(tokens):
-        whole = "".join(token.text for token in tokens[i:i + 3])
+        many = 1 if tokens[i].text in OFTEN else 3
+        whole = "".join(token.text for token in tokens[i:i + many])
         if whole in OFTEN and tokens[i].kind == "name" and not (out and out[-1].text in (".", ":")):
             out.append(Token("name", whole.replace(".", "_"), tokens[i].at))
-            i += 3
+            i += many
         else:
             out.append(tokens[i])
             i += 1

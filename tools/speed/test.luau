@@ -1071,6 +1071,23 @@ for _, name in { "getgenv", "gethui", "getcustomasset" } do
 		end, { executor = { [name] = how } })
 	end
 end
+check("a sound that was still being made when the menu was unloaded isn't left behind", function(t)
+	t.window() t.settle(1)
+	local sounds = t.env.game:GetService("SoundService")
+	local had = #sounds:GetChildren()
+	t.Library:PlaySound("Success") t.Library:Unload() t.settle(3)
+	same(#sounds:GetChildren() <= had, true, "sounds")
+end)
+check("a config put in as text goes into the one that is saved by itself", function(t)
+	local toggle = t.window():AddToggle("T", {})
+	t.addons()
+	t.Save:Save("a") t.Save:SetAutosave(true)
+	toggle:SetValue(true) local text = t.Save:SaveJSON("x") toggle:SetValue(false) t.settle(2)
+	same(t.Save:LoadJSON(text), true, "loaded") t.settle(2)
+	toggle:SetValue(false) t.Library._changed = nil
+	t.Save.Dirty = false t.Save:Load("a")
+	same(toggle.Value, true, "what was saved")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", function(t)
@@ -1248,6 +1265,28 @@ check("two cards with one name are folded each for itself", function(t)
 	t.Library = t.chunk(t.sources.library, "Library")()
 	left, right = two()
 	same(left.Collapsed, false, "the left one") same(right.Collapsed, true, "the right one")
+end)
+check("a click on a slider's track comes to rest", function(t)
+	local slider = t.window():AddSlider("S", { Min = 0, Max = 100, Default = 10 })
+	t.settle(6)
+	t.click(named(t.Window.Main, "Tube")) t.C.move(5, 5) t.settle(6)
+	same(slider.Value, 50, "value") same(#t.C.live().steppers, 0, "still running each frame")
+end)
+check("a list's arrow is whole again after the menu went away under it", function(t)
+	local d = t.window():AddDropdown("D", { Values = { "A", "B" } })
+	t.settle(1)
+	t.click(named(d.Holder, "Field")) t.settle(0.5)
+	t.Window._W:ClosePopup() t.C.step(1 / 60) t.Library:Toggle(false) t.click(named(d.Holder, "Field")) t.settle(1) t.Library:Toggle(true) t.settle(2)
+	for _, image in d.Holder:GetDescendants() do if image.ClassName == "ImageLabel" and image.Size.X.Offset == 15 then same(image.Size.Y.Offset, 15, "its height") end end
+end)
+check("a field locked under the pointer looks locked", function(t)
+	local d = t.window():AddDropdown("D", { Values = { "A" } })
+	t.settle(1)
+	local field = named(d.Holder, "Field")
+	local x, y = t.middle(field)
+	t.C.move(x, y) t.C.step() t.C.step()
+	d:SetDisabled(true) t.settle(1)
+	same(math.floor(field:FindFirstChildWhichIsA("UIStroke").Transparency * 100 + 0.5), 90, "its rim")
 end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
@@ -1558,6 +1597,13 @@ for name, viewport in { ["393 wide"] = { 393, 852 }, ["360 wide"] = { 360, 640 }
 		end
 	end, { viewport = viewport, touch = true, inset = 58 })
 end
+check("an accent set right after a theme stays", function(t)
+	t.window() t.settle(1)
+	t.Library:SetTheme("Onyx")
+	t.Library:SetAccentGradient(t.env.ColorSequence.new(t.env.Color3.new(1, 0, 0), t.env.Color3.new(0, 1, 0))) t.settle(1)
+	same(t.Library:GetScheme().Accent:ToHex(), "00ff00", "accent")
+	same(t.Library.Scheme.AccentColor:ToHex(), "ff0000", "Scheme.AccentColor")
+end)
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

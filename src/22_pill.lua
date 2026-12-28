@@ -36,7 +36,7 @@ local PILL_SIDES = { "Top", "Right", "Bottom", "Left" }
 local LookText = Text
 local HOLD = 0.35 -- held this long without moving, it opens the tabs
 local THROW = 0.15 -- how many seconds of its speed it glides on for
-BuildPill = function(W)
+function Build.Pill(W)
     -- The pill's text keeps its size whatever the look says; only how wide the font runs matters here.
     local function Text(parent, props) return LookText(parent, props, true) end
     local Window, Holder, Scale, info = W.Window, W.Holder, W.Scale, W.Info

@@ -4,7 +4,6 @@
 -- card without waiting for one.
 -- Active binds are listed in Library.KeybindFrame.
 -------------------------------------------------------------------------------------------------------
-local BuildKeybindFrame
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local KeybindEntries = {}
 local keybindInput = false -- whether the shared listeners are connected
@@ -117,7 +116,7 @@ end
 
 -- The list of active binds. It sticks to an edge of the screen the way the pill does: dragged near one it
 -- takes hold, dragged away it lets go.
-function BuildKeybindFrame(screenGui)
+function Build.KeybindFrame(screenGui)
     local put = PropertyCache()
     local frame = New("Frame", {
         Name = "Keybinds",

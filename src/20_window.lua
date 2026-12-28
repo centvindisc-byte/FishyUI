@@ -1,12 +1,9 @@
 -------------------------------------------------------------------------------------------------------
 -- Window
 --
--- CreateWindow builds the glass shell and the shared context `W`, then hands W to BuildTabs (sidebar,
--- pages, magnetic tabs) and BuildPill (what it minimises into), which are defined in the next files.
+-- CreateWindow builds the glass shell and the shared context `W`, then hands W to Build.Tabs (sidebar,
+-- pages, magnetic tabs) and Build.Pill (what it minimises into), which are defined in the next files.
 -------------------------------------------------------------------------------------------------------
--- assigned in 21_tabs.lua, 22_pill.lua, 23_search.lua, 24_dialog.lua
-local BuildTabs, BuildPill, BuildSearch, BuildDialog
-
 local WindowDefaults = {
     Title = "",
     Footer = "",
@@ -698,7 +695,7 @@ function Library:CreateWindow(info)
     -- Most menus never show the keybind list, so it is built when a script first reaches for it.
     setmetatable(self, { __index = function(library, key)
         if key ~= "KeybindFrame" or library.Unloaded then return nil end
-        library.KeybindFrame = BuildKeybindFrame(ScreenGui)
+        library.KeybindFrame = Build.KeybindFrame(ScreenGui)
         return rawget(library, "KeybindFrame")
     end })
 
@@ -721,15 +718,15 @@ function Library:CreateWindow(info)
     end
 
     Telemetry.Start()
-    BuildTabs(W)
-    BuildPill(W)
-    BuildSearch(W, SearchButton)
-    BuildDialog(W)
+    Build.Tabs(W)
+    Build.Pill(W)
+    Build.Search(W, SearchButton)
+    Build.Dialog(W)
     -- The floating info pods and pinned controls are gone. A script that reached for them finds an empty list.
     W.Pods = {}
     W.OpenAttachments = function() end
     W.PinControl = function() end
-    BuildCustomize(W)
+    Build.Customize(W)
     W.OpenCursors = function() end
 
     screenKnown, topKnown = nil, nil
