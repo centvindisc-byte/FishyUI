@@ -223,12 +223,15 @@ function stackLayout(frame, padding)
     }, frame)
 end
 
+-- Returns its connections. Without `W` it looks for the window when the pointer comes.
 function bindTooltip(W, target, getText)
-    target.MouseEnter:Connect(function()
+    return target.MouseEnter:Connect(function()
         local text = getText()
-        if text and text ~= "" then W:ShowTooltip(target, text) end
+        W = W or Library.Window and Library.Window._W
+        if W and text and text ~= "" then W:ShowTooltip(target, text) end
+    end), target.MouseLeave:Connect(function()
+        if W then W:HideTooltip(target) end
     end)
-    target.MouseLeave:Connect(function() W:HideTooltip(target) end)
 end
 
 -- A named field: the name to its left where both fit on one line, above it where they don't. `need` says how
@@ -338,20 +341,11 @@ local function CardHeader(parent, title, icon)
         LayoutOrder = 1,
     }, parent)
     -- The icon a script gave, else the one that fits the title, else a bead of light.
-    local own = resolveIcon(icon)
-    local spot = not own and sheetIcon(icon, title)
+    local image = Symbol(header, icon, title, 16, 3)
     local textX = 13
-    if own or spot then
-        local image = Themed(New("ImageLabel", {
-            AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.new(0, 0, 0.5, 0),
-            Size = UDim2.fromOffset(16, 16),
-            BackgroundTransparency = 1,
-            Image = own or sheet(),
-            ScaleType = Enum.ScaleType.Fit,
-            ZIndex = 3,
-        }, header), { ImageColor3 = "Accent" })
-        if spot then image.ImageRectOffset, image.ImageRectSize = spot, Vector2.new(ICON_CELL, ICON_CELL) end
+    if image then
+        image.Position = UDim2.new(0, 8, 0.5, 0)
+        Themed(image, { ImageColor3 = "Accent" })
         textX = 24
     else
         local bead = Themed(New("Frame", {

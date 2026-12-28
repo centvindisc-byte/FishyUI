@@ -535,24 +535,10 @@ BuildTabs = function(W)
         local Hover = Button
 
         local function markColor() return isActive() and onAccent() or Glass.Glyph end
-        local image, spot = resolveIcon(icon), nil
-        if not image then
-            spot = sheetIcon(icon, name)
-            image = spot and sheet()
-        end
-        if image then
-            Tab.IconImage = Themed(New("ImageLabel", {
-                Name = "Icon",
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(0, L.RailX, 0.5, 0),
-                Size = UDim2.fromOffset(L.IconSize + 2, L.IconSize + 2),
-                BackgroundTransparency = 1,
-                Image = image,
-                ImageRectOffset = spot or Vector2.zero,
-                ImageRectSize = spot and Vector2.new(ICON_CELL, ICON_CELL) or Vector2.zero,
-                ScaleType = Enum.ScaleType.Fit,
-                ZIndex = 11,
-            }, Button), { ImageColor3 = markColor })
+        Tab.IconImage = Symbol(Button, icon, name, L.IconSize + 2, 11)
+        if Tab.IconImage then
+            Tab.IconImage.Position = UDim2.new(0, L.RailX, 0.5, 0)
+            Themed(Tab.IconImage, { ImageColor3 = markColor })
             Tab.Mark, Tab.MarkColor = Tab.IconImage, "ImageColor3"
         else
             -- Its first letter on a tile, which the open tab's own tile takes the place of.
