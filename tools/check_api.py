@@ -10,7 +10,7 @@ addons = {f.stem: f.read_text() for f in sorted((root / "addons").glob("*.lua"))
 
 # Kept so that older scripts run, or for the library itself; nothing a new script should use.
 SKIP_CALLS = set("""SetLanguage T SetCursor Log ShowSetup UpdateDependencyBoxes UpdateKeybindFrame Update Mount Control NextOrder BuildDrawer
-ConfigFolder BuildFolderTree CheckFolderTree ThemeUpdate CreateThemeManager""".split())
+ConfigFolder BuildFolderTree CheckFolderTree Flush ThemeUpdate CreateThemeManager""".split())
 SKIP_OPTIONS = set("ShowCustomCursor ThemeSelect Blur Satellites Icon OwnCornerRadius Checkbox".split())
 
 PUBLIC = "Library Window Tab tabbox tab box Container element Toggle Slider Dropdown Input Button Label Stats Palette KeyPicker ColorPicker notification groupbox SaveManager ThemeManager Extras Dialog Loading Watermark Sub Image Viewport".split()

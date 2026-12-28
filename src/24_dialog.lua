@@ -55,9 +55,7 @@ BuildDialog = function(W)
         end
 
         local pour = Motion.Pour(W, panel, spot, WIDTH, height, true)
-        local catcher = pour.Shell:FindFirstChild("PopupCatcher")
         local shade = New("TextButton", { Name = "Shade", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(), BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 0 }, pour.Shell)
-        if catcher then catcher.Parent = shade end
         Corner(shade, Library.CornerRadius)
         Tween(shade, Motion.Enter, { BackgroundTransparency = 0.55 })
         shade.MouseButton1Click:Connect(function() if info.Dismissable ~= false then Dialog:Dismiss() end end)
@@ -70,7 +68,7 @@ BuildDialog = function(W)
             if spot ~= anchor then task.delay(Motion.Move.Time, function() spot:Destroy() end) end
             Tween(shade, Motion.Exit, { BackgroundTransparency = 1 })
             pour.Close()
-        end)
+        end, info.Dismissable == false)
         return Dialog
     end
 

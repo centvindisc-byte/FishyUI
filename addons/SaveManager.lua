@@ -12,6 +12,9 @@
 --
 -- keeps working with only the loadstring URL changed.
 --
+-- What the player gets: picking a config loads it, and with autosave on every change goes into the one in use, a
+-- moment after the last of them. Nothing runs in between.
+--
 -- Configs are JSON: one entry per registered element, tagged with its type so it can be handed back to
 -- the right SetValue on load. Color3 and EnumItem have no JSON form, so they travel as strings.
 -------------------------------------------------------------------------------------------------------
@@ -197,6 +200,7 @@ function SaveManager:Save(name)
     local written = pcall(function()
         writefile(string.format("%s/%s.json", self:ConfigFolder(), name), encoded)
     end)
+    if written then self.Current, self.Dirty = name, false end
     return written, written and nil or "write failed"
 end
 
@@ -214,6 +218,8 @@ function SaveManager:Load(name)
         return false, "decode failed"
     end
 
+    self:Flush() -- what was changed under the config before this one
+    self.Loading = true
     for _, entry in ipairs(decoded.objects) do
         local parser = self.Parser[entry.type]
         if parser and not self.Ignore[entry.idx] then
@@ -221,6 +227,7 @@ function SaveManager:Load(name)
             pcall(parser.Load, entry.idx, entry, library)
         end
     end
+    self.Loading, self.Current = false, name
     return true
 end
 
@@ -231,6 +238,7 @@ function SaveManager:Delete(name)
     local ok, err = pcall(delfile, path)
     -- Otherwise every start would try to load a config that is gone.
     if ok and self:GetAutoloadConfig() == name then self:SetAutoloadConfig("") end
+    if ok and self.Current == name then self.Current = nil end
     return ok, err
 end
 
@@ -270,6 +278,7 @@ function SaveManager:LoadAutoloadConfig()
     local name = self:GetAutoloadConfig()
     if not name then return false end
     local ok, err = self:Load(name)
+    if self.Refresh then self.Refresh() end
     if self.Library then
         self.Library:Notify({
             Title = "Config",
@@ -281,47 +290,132 @@ function SaveManager:LoadAutoloadConfig()
 end
 
 -------------------------------------------------------------------------------------------------------
+-- Autosave
+-------------------------------------------------------------------------------------------------------
+function SaveManager:GetAutosave()
+    if not fileSupport then return false end
+    local path = self:ConfigFolder() .. "/autosave.txt"
+    local ok, on = pcall(function() return isfile(path) and readfile(path) == "on" end)
+    return ok and on
+end
+
+-- Writes what has changed since the last save, if anything has.
+function SaveManager:Flush()
+    if not self.Dirty or not self.Current then return end
+    self.Dirty = false
+    self:Save(self.Current)
+end
+
+-- Keeps the config in use up to date by itself. Without one, "default" is made, and loads on the next start.
+function SaveManager:SetAutosave(on)
+    local library = self.Library
+    if not fileSupport or not library then return false end
+    self:BuildFolderTree()
+    pcall(writefile, self:ConfigFolder() .. "/autosave.txt", on and "on" or "off")
+    if not on then
+        self:Flush()
+        library._changed = nil
+        return true
+    end
+    if not self.Current then
+        self:Save("default")
+        if not self:GetAutoloadConfig() then self:SetAutoloadConfig("default") end
+    end
+    local latest = 0
+    library._changed = function()
+        if self.Loading then return end
+        self.Dirty = true
+        latest += 1
+        local mine = latest
+        task.delay(0.8, function()
+            if mine == latest then self:Flush() end
+        end)
+    end
+    if not self.Watched then
+        self.Watched = true
+        library:OnUnload(function() self:Flush() end)
+    end
+    return true
+end
+
+-------------------------------------------------------------------------------------------------------
 -- UI
 -------------------------------------------------------------------------------------------------------
 function SaveManager:BuildConfigSection(tab)
     local library = self.Library
     if not library or not tab then return end
     local groupbox = tab:AddRightGroupbox("Configuration")
+    local quiet = true -- while this file sets the controls itself
+
+    local function say(text)
+        library:Notify({ Title = "Config", Description = text, Time = 3 })
+    end
+    local picked, autoload, autosave
+    -- The controls as they are for the config in use.
+    local function refresh()
+        quiet = true
+        picked:SetValues(self:RefreshConfigList())
+        picked:SetValue(self.Current)
+        autoload:SetValue(self.Current ~= nil and self:GetAutoloadConfig() == self.Current)
+        autosave:SetValue(self:GetAutosave())
+        quiet = false
+    end
+    self.Refresh = refresh
+
+    picked = groupbox:AddDropdown("SaveManager_ConfigList", {
+        Text = "Config",
+        Tooltip = "Pick one to load it",
+        Placeholder = "None yet",
+        Values = self:RefreshConfigList(),
+        Callback = function(name)
+            if quiet or not name or name == self.Current then return end
+            local ok, err = self:Load(name)
+            refresh()
+            say(ok and ("Loaded " .. name) or ("Could not load: " .. tostring(err)))
+        end,
+    })
+    autosave = groupbox:AddToggle("SaveManager_Autosave", {
+        Text = "Save changes by itself",
+        Callback = function(on)
+            if quiet then return end
+            if not self:SetAutosave(on) then say("This executor can't save files.") end
+            refresh()
+        end,
+    })
+    autoload = groupbox:AddToggle("SaveManager_Autoload", {
+        Text = "Load it on start",
+        Callback = function(on)
+            if quiet then return end
+            if on and not self.Current then say("Pick or create a config first.") else self:SetAutoloadConfig(on and self.Current or "") end
+            refresh()
+        end,
+    })
+    groupbox:AddButton({
+        Text = "Save now",
+        Func = function()
+            if not self.Current then return say("Create a config first.") end
+            local ok, err = self:Save(self.Current)
+            say(ok and ("Saved " .. self.Current) or ("Could not save: " .. tostring(err)))
+        end,
+    }):AddButton({
+        Text = "Delete",
+        Risky = true,
+        Confirm = "The config in use is deleted. Your settings stay as they are now.",
+        Func = function()
+            local name = self.Current
+            if not name then return say("Pick a config first.") end
+            local ok, err = self:Delete(name)
+            refresh()
+            say(ok and ("Deleted " .. name) or ("Could not delete: " .. tostring(err)))
+        end,
+    })
+
+    groupbox:AddDivider()
 
     groupbox:AddInput("SaveManager_ConfigName", {
-        Text = "Config name",
-        Placeholder = "default",
+        Text = "New config",
+        Placeholder = "Name",
     })
-
-    local list = self:RefreshConfigList()
-    groupbox:AddDropdown("SaveManager_ConfigList", {
-        Text = "Saved configs",
-        Values = list,
-        AllowNull = true,
-        Default = list[1],
-    })
-
-    self.Options.ConfigName = library.Options.SaveManager_ConfigName
-    self.Options.ConfigList = library.Options.SaveManager_ConfigList
-
-    local autoloadLabel
-    local function say(text)
-        library:Notify({ Title = "Config", Description = text, Time = 4 })
-    end
-    local function refresh()
-        self.Options.ConfigList:SetValues(self:RefreshConfigList())
-    end
-    local function paintAutoload()
-        autoloadLabel:SetText("Autoload: " .. (self:GetAutoloadConfig() or "none"))
-    end
-    -- Runs `action` on the config picked in the list, or asks for one.
-    local function withPicked(action)
-        return function()
-            local name = self.Options.ConfigList.Value
-            if name then action(name) else say("Pick a config first.") end
-        end
-    end
-
     groupbox:AddButton({
         Text = "Create",
         Func = function()
@@ -330,61 +424,16 @@ function SaveManager:BuildConfigSection(tab)
             if name == "" then return say("Name the config first.") end
             local ok, err = self:Save(name)
             refresh()
-            if ok then self.Options.ConfigList:SetValue(name) end
+            if ok then self.Options.ConfigName:SetValue("") end
             say(ok and ("Created " .. name) or ("Could not create: " .. tostring(err)))
         end,
-    }):AddButton({
-        Text = "Load",
-        Func = withPicked(function(name)
-            local ok, err = self:Load(name)
-            say(ok and ("Loaded " .. name) or ("Could not load: " .. tostring(err)))
-        end),
     })
 
-    groupbox:AddButton({
-        Text = "Overwrite",
-        Func = withPicked(function(name)
-            local ok, err = self:Save(name)
-            say(ok and ("Overwrote " .. name) or ("Could not overwrite: " .. tostring(err)))
-        end),
-    }):AddButton({
-        Text = "Refresh",
-        Func = refresh,
-    })
-
-    groupbox:AddButton({
-        Text = "Delete",
-        Risky = true,
-        DoubleClick = true,
-        Func = withPicked(function(name)
-            local ok, err = self:Delete(name)
-            refresh()
-            paintAutoload()
-            say(ok and ("Deleted " .. name) or ("Could not delete: " .. tostring(err)))
-        end),
-    })
-
-    groupbox:AddDivider()
-
-    autoloadLabel = groupbox:AddLabel("Autoload: " .. (self:GetAutoloadConfig() or "none"))
-
-    groupbox:AddButton({
-        Text = "Set as autoload",
-        Func = withPicked(function(name)
-            self:SetAutoloadConfig(name)
-            paintAutoload()
-            say(name .. " will load on start.")
-        end),
-    }):AddButton({
-        Text = "Clear autoload",
-        Func = function()
-            self:SetAutoloadConfig("")
-            paintAutoload()
-            say("Autoload cleared.")
-        end,
-    })
-
-    self:SetIgnoreIndexes({ "SaveManager_ConfigName", "SaveManager_ConfigList" })
+    self.Options.ConfigName = library.Options.SaveManager_ConfigName
+    self.Options.ConfigList = library.Options.SaveManager_ConfigList
+    if self:GetAutosave() then self:SetAutosave(true) end
+    refresh()
+    self:SetIgnoreIndexes({ "SaveManager_ConfigName", "SaveManager_ConfigList", "SaveManager_Autosave", "SaveManager_Autoload" })
 end
 
 return SaveManager

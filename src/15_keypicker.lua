@@ -472,6 +472,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         paint()
         Library:SafeCallback(KeyPicker.ChangedCallback, KeyPicker.Value)
         Library:SafeCallback(KeyPicker.Changed, KeyPicker.Value)
+        if Library._changed then Library._changed() end
         Library:UpdateKeybindFrame()
     end
 

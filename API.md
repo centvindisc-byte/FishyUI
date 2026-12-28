@@ -112,7 +112,8 @@ A Dropdown's `Values` is a list, or a map `{ [value] = "shown text" }`. "Player"
 ## Addons
 
 - SaveManager: `SetLibrary(Library)`, `SetFolder("Hub/Game")`, `SetSubFolder(s)`, `SetIgnoreIndexes({ idx })`, `IgnoreThemeSettings()`, `BuildConfigSection(tab)`,
-  `Save(name)`, `Load(name)`, `Delete(name)` (these three return ok, error), `RefreshConfigList()` (names), `SetAutoloadConfig(name)`, `GetAutoloadConfig()`, `LoadAutoloadConfig()`
+  `Save(name)`, `Load(name)`, `Delete(name)` (these three return ok, error), `RefreshConfigList()` (names), `SetAutoloadConfig(name)`, `GetAutoloadConfig()`, `LoadAutoloadConfig()`,
+  `SetAutosave(bool)` (every change goes into the config in use), `GetAutosave()`. In its card the player picks a config to load it
 - ThemeManager: `SetLibrary(Library)`, `SetFolder(s)`, `ApplyToTab(tab)`, `ApplyToGroupbox(box)`, `ApplyTheme(name or scheme)`, `SaveCustomTheme(name)`,
   `GetCustomTheme(name)`, `GetCustomThemeList()`, `Delete(name)`, `SaveDefault(name)`, `LoadDefault()`
 - Without file functions both save nothing and raise no error.

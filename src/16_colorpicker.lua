@@ -101,6 +101,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         render()
         Library:SafeCallback(ColorPicker.Callback, ColorPicker.Value)
         Library:SafeCallback(ColorPicker.Changed, ColorPicker.Value)
+        if Library._changed then Library._changed() end
     end
 
     function openPanel()

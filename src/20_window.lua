@@ -148,7 +148,7 @@ function Library:CreateWindow(info)
     W.Overlay = Overlay
 
     local activePopup
-    function W:OpenPopup(frame, onClose)
+    function W:OpenPopup(frame, onClose, stays) -- `stays`: a click beside it doesn't close it
         if activePopup then W:ClosePopup() end
         frame.ZIndex = 10
         frame.Parent = Overlay
@@ -168,7 +168,7 @@ function Library:CreateWindow(info)
             }, frame)
         end
         Scrim.Visible = true
-        activePopup = { Frame = frame, OnClose = onClose }
+        activePopup = { Frame = frame, OnClose = onClose, Stays = stays }
     end
 
     function W:ClosePopup()
@@ -178,8 +178,9 @@ function Library:CreateWindow(info)
         Scrim.Visible = false
         if popup.OnClose then popup.OnClose() else popup.Frame:Destroy() end
     end
-    Scrim.MouseButton1Click:Connect(function() W:ClosePopup() end)
-    Scrim.MouseButton2Click:Connect(function() W:ClosePopup() end)
+    local function beside() if activePopup and not activePopup.Stays then W:ClosePopup() end end
+    Scrim.MouseButton1Click:Connect(beside)
+    Scrim.MouseButton2Click:Connect(beside)
 
     function W:ToLocal(absolute)
         return (absolute - Holder.AbsolutePosition) / Scale.Scale

@@ -621,6 +621,7 @@ function Container:AddDependencyBox()
 end
 
 function Library:UpdateDependencyBoxes()
+    if self._changed then self._changed() end -- SaveManager listens here for its autosave
     for _, box in ipairs(self.DependencyBoxes) do box:Update() end
 end
 
