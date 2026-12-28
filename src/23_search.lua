@@ -14,7 +14,10 @@ function Build.Search(W, button)
         local gear
         while true do
             if not box.Visible or box.Tabbox and not box.Tabbox.Visible then return nil end
-            if box.Type == "Settings" then gear = box.Parent end
+            if box.Type == "Settings" then
+                gear = box.Parent
+                if not gear.Visible then return nil end
+            end
             if not box.Within then return box, gear end
             box = box.Within
         end
@@ -75,7 +78,7 @@ function Build.Search(W, button)
             local tab, inner = box and tabOf(box), entry[2]
             local same = control.Type == "KeyPicker" and control.Text == before -- the key of the switch just found
             before = control.Text or before
-            if tab and not same and control.Text and control.Text ~= "" and control.Visible ~= false then
+            if tab and not same and control.Text and control.Text ~= "" and control.Visible and control.Parent.Visible then
                 add(control.Text, tab.Name .. (box.Name and box ~= tab and "  /  " .. box.Name or ""), 2, tab, function() show(tab, inner, function() return (gear or control).Holder end) end)
             end
         end

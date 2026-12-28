@@ -300,10 +300,12 @@ local function buildSlider(container, Slider, info, order, format)
     end
 
     hit.MouseEnter:Connect(function()
-        hovered = true
-        if not Slider.Disabled then pixels:Hover(true) end
-        playSound("Hover")
-        Animator.Wake(feel)
+        if not Slider.Disabled then
+            hovered = true
+            pixels:Hover(true)
+            playSound("Hover")
+            Animator.Wake(feel)
+        end
         Slider:_tip(hit)
     end)
     hit.MouseLeave:Connect(function()

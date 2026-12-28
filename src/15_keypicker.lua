@@ -655,9 +655,9 @@ Elements.KeyPicker = function(container, parent, idx, info)
         end))
     end
 
+    function KeyPicker._shut() if card then W:ClosePopup() end end
     function KeyPicker._gone()
         KeyPicker._ended()
-        if card then W:ClosePopup() end
         drop(KeybindEntries, KeyPicker)
         Library:UpdateKeybindFrame()
     end

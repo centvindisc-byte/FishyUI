@@ -224,8 +224,8 @@ local function newShell(W, name, radius, onTop)
         end)
     end
 
-    function W:HideTooltip(target)
-        if target and target ~= tooltipTarget then return end
+    function W:HideTooltip(target) -- or what lies in it
+        if target and not (tooltipTarget and (target == tooltipTarget or tooltipTarget:IsDescendantOf(target))) then return end
         tooltipTarget = nil
         tooltipToken += 1
         if not Tooltip or not Tooltip.Visible then return end
@@ -609,7 +609,7 @@ function Library:CreateWindow(info)
         local room = screenArea()
         local up = room.Y > room.X
         local shape = up and "up" or "side"
-        if W.Shape ~= shape then W.Beside() end -- what is open lies where its button was
+        if W.Shape ~= shape and not W.MustAnswer then W:ClosePopup() end -- what is open lies where its button was
         W.Shape = shape
         if up then
             phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
@@ -786,7 +786,7 @@ function Library:CreateWindow(info)
             Library.PlayerActed = at.X >= topLeft.X and at.Y >= topLeft.Y and at.X <= topLeft.X + extent.X and at.Y <= topLeft.Y + extent.Y
         end
         if UserInputService:GetFocusedTextBox() then return end
-        if input.KeyCode == Enum.KeyCode.F and W.OpenSearch and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then W:OpenSearch() end
+        if input.KeyCode == Enum.KeyCode.F and W.OpenSearch and not W.Listening and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then W:OpenSearch() end
         local key = resolveKeyCode(Library.ToggleKeybind)
         if key and input.KeyCode == key and not W.Listening then Library:Toggle() end
     end))

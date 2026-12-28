@@ -159,7 +159,7 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
 
     local title, text
     local function say()
-        local hasTitle, hasText = info.Title and info.Title ~= "", info.Description and info.Description ~= ""
+        local hasTitle, hasText = (info.Title or "") ~= "", (info.Description or "") ~= ""
         if hasTitle then
             title = title or Text(body, { TextSize = slim and 13 or 14, Size = UDim2.new(1, 0, 0, slim and 15 or 18), TextColor3 = info.TitleColor or Glass.TextPrimary, LayoutOrder = 1, ZIndex = 3 })
             title.Text = tostring(info.Title)

@@ -566,8 +566,7 @@ function Build.Tabs(W)
         end
 
         function Tab:AddGroupbox(info)
-            local groupbox = newGroupbox(W, host, columnOf(info.Side), Tab:NextOrder(), info)
-            Tab.Groupboxes[groupbox.Name] = groupbox
+            local groupbox = newGroupbox(W, host, columnOf(info.Side), Tab:NextOrder(), info, Tab.Groupboxes)
             list(groupbox.Name, groupbox)
             return groupbox
         end
@@ -930,6 +929,7 @@ function Build.Tabs(W)
             Window.ActiveTab = nil
             IndicatorTrack.Visible = false
             if Page then Page.Visible = false end
+            FieldDriver.Release()
             if Tab.Open then closeDrawer(Tab) end
             reorder()
             paintTab(Tab)
@@ -946,7 +946,7 @@ function Build.Tabs(W)
             end
             if Tab.Destroyed then
                 drop(All, Tab)
-                Library.Tabs[name] = nil
+                if Library.Tabs[name] == Tab then Library.Tabs[name] = nil end
             end
             reorder()
             openAny()
@@ -1148,14 +1148,16 @@ function Build.Tabs(W)
             end)
             Tab:Hold(bar)
             Tab.SubTabs = bar.Tabs
-            local function told() Tab:_info(name, Tab.ActiveSubTab.Description or description) end
+            local function told()
+                local sub = Tab.ActiveSubTab
+                Scroller.CanvasPosition = Vector2.zero
+                Tab:_info(name, sub and sub.Description or description)
+            end
             function bar.Opened(sub, previous)
                 if previous then previous.Own.Scope.hidden = true end
                 Tab.ActiveSubTab = sub
-                if not sub or host.Scope.hidden then return end
-                Scroller.CanvasPosition = Vector2.zero
-                sub.Own:Open()
-                told()
+                if sub and not host.Scope.hidden then sub.Own:Open() end
+                Tab:Mount(told)
             end
             function Tab:AddSubTab(...)
                 local given, own = asInfo(...), newHost(W)
