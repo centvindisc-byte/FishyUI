@@ -1733,7 +1733,7 @@ aL.connection=bi.Heartbeat:Connect(function(J)
 J=ai(J,.1)
 local K=os.clock()
 for L in pairs(aL.live)do
-if not L:Step(J,K)then
+if not L.Label.Parent or not L:Step(J,K)then
 aL.live[L]=nil end
 L:Draw()end
 if next(aL.live)==nil then

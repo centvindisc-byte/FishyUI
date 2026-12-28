@@ -301,7 +301,8 @@ function PixelField(parent, zIndex, color, rest)
             dt = math.min(dt, 0.1)
             local now = os.clock()
             for live in pairs(FieldDriver.live) do
-                if not live:Step(dt, now) then FieldDriver.live[live] = nil end
+                -- One that is destroyed under the pointer never hears that it left.
+                if not live.Label.Parent or not live:Step(dt, now) then FieldDriver.live[live] = nil end
                 live:Draw()
             end
             if next(FieldDriver.live) == nil then FieldDriver.Stop() end
