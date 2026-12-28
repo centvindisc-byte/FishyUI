@@ -764,6 +764,16 @@ check("the look editor keeps nothing of the pages it has shown", function(t)
 	t.Library:CloseCustomize() t.settle(1)
 	same(#t.Window._W.Found, had, "controls the search looks through")
 end)
+check("the window is back in its place however fast the look editor opens and closes", function(t)
+	t.window() t.settle(1)
+	local home = tostring(t.Window.Holder.Position)
+	for i = 1, 9 do
+		if i % 2 == 1 then t.Library:OpenCustomize() else t.Library:CloseCustomize() end
+		t.settle(0.15)
+	end
+	t.Library:CloseCustomize() t.settle(1)
+	same(tostring(t.Window.Holder.Position), home, "position")
+end)
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

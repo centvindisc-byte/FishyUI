@@ -5620,10 +5620,12 @@ ac(C,g.Now,{Scale=dH})
 B.Position,C.Scale=dI,dH
 cO:Destroy()
 return end
-as(g.Move.Time,function()
-if not z.Customizing then
-z.CustomizeHome=nil end end)
-z.GoingHome=ac(B,g.Move,{Position=dI})
+local dJ=ac(B,g.Move,{Position=dI})
+z.GoingHome=dJ
+as(g.Move.Time+.1,function()
+if z.Customizing or z.GoingHome~=dJ then
+return end
+z.CustomizeHome=nil end)
 ac(C,g.Move,{Scale=dH})
 ac(cP,g.Exit,{Scale=cP.Scale*.9})
 ac(cO,g.Exit,{Position=cO.Position+(dh.kind=="tall"and b(0,dh.height+40)or b(dh.width+60,0))})

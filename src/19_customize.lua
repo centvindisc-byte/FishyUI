@@ -1461,10 +1461,12 @@ do
                         Pane:Destroy()
                         return
                     end
-                    task.delay(Motion.Move.Time, function()
-                        if not W.Customizing then W.CustomizeHome = nil end
+                    local going = Tween(Holder, Motion.Move, { Position = back })
+                    W.GoingHome = going
+                    task.delay(Motion.Move.Time + 0.1, function()
+                        if W.Customizing or W.GoingHome ~= going then return end
+                        W.CustomizeHome = nil
                     end)
-                    W.GoingHome = Tween(Holder, Motion.Move, { Position = back })
                     Tween(Scale, Motion.Move, { Scale = scale })
                     Tween(PaneScale, Motion.Exit, { Scale = PaneScale.Scale * 0.9 })
                     Tween(Pane, Motion.Exit, { Position = Pane.Position + (box.kind == "tall" and UDim2.fromOffset(0, box.height + 40) or UDim2.fromOffset(box.width + 60, 0)) })
