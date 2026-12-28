@@ -66,11 +66,12 @@ L.LabelX = L.IconX + L.IconSize + 12 -- where names start: a tab's, and those of
 -- Width a page header must leave clear on the right so its title never runs under the header buttons.
 L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + 14
 
--- How the controls move. Everything a hand holds is on the pointer; what springs does so at one of three paces, and
+-- How the controls move. Everything a hand holds is on the pointer; what springs does so at one of four paces, and
 -- none of them wobbles.
 local Feel = {
-    Quick = 900, -- a press, a grip, a soft end
-    Move = 420, -- a knob, a tab, a card going to its place
+    Grip = 1400, -- what is taken hold of comes to the hand
+    Quick = 900, -- a press, a soft end
+    Move = 520, -- a knob, a tab, a card going to its place
     Glide = 150, -- the window
     Give = 0.9, -- their damping
 }
@@ -726,9 +727,11 @@ end
 function Animator.Wake(object)
     if Library.Unloaded then return end
     if Animator.stepping then
-        Animator.pending[object] = true -- tables must not grow while they are being iterated
-    else
-        Animator.active[object] = true
+        object.Again = true -- for the next frame, also when it falls asleep in this one
+        table.insert(Animator.pending, object)
+    elseif not object.Awake then
+        object.Awake = true
+        table.insert(Animator.active, object)
     end
     if Animator.connection then return end
     Animator.connection = RunService.RenderStepped:Connect(function(whole)
@@ -738,25 +741,40 @@ function Animator.Wake(object)
         local step = dt / steps
         Animator.frame += 1
         Animator.stepping = true
-        for object in pairs(Animator.active) do
-            local moving = false
-            if object.Whole then
-                moving = object:Step(whole)
-            else
-                for _ = 1, steps do
-                    moving = object:Step(step)
-                    if not moving then break end
+        -- In the order they woke up, and those that follow another one (`Late`) after all the rest: what they follow has
+        -- been moved by then, so the two never come a frame apart.
+        for pass = 1, 2 do
+            for _, object in ipairs(Animator.active) do
+                if (object.Late == true) == (pass == 2) then
+                    local moving = false
+                    if object.Whole then
+                        moving = object:Step(whole)
+                    else
+                        for _ = 1, steps do
+                            moving = object:Step(step)
+                            if not moving then break end
+                        end
+                    end
+                    if object.Render then object:Render() end
+                    object.Awake = moving
                 end
             end
-            if object.Render then object:Render() end
-            if not moving then Animator.active[object] = nil end
         end
         Animator.stepping = false
-        for object in pairs(Animator.pending) do
-            Animator.active[object] = true
-            Animator.pending[object] = nil
+        local awake = {}
+        for _, object in ipairs(Animator.active) do
+            if object.Awake then table.insert(awake, object) end
         end
-        if next(Animator.active) == nil then
+        for _, object in ipairs(Animator.pending) do
+            if object.Again and not object.Awake then
+                object.Awake = true
+                table.insert(awake, object)
+            end
+            object.Again = nil
+        end
+        Animator.active = awake
+        table.clear(Animator.pending)
+        if #awake == 0 then
             Animator.connection:Disconnect()
             Animator.connection = nil
         end

@@ -716,6 +716,7 @@ function Library:CreateWindow(info)
     function Window:_rescale()
         W.Arrange()
         if W.Customizing then return W.Customizing.Place(true) end
+        Tween(Scale, Motion.Now, { Scale = W:FitScale() }) -- and no longer to what it was growing to
         Scale.Scale = W:FitScale()
         if not phone then Holder.Position = W.KeepInReach(Holder.Position, Scale.Scale) end
     end

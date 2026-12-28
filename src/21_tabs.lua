@@ -90,7 +90,7 @@ BuildTabs = function(W)
         function mover:Step(dt)
             if TabDrag and TabDrag.tab == tab then return false end -- in the hand
             self.at, self.speed = Animator.Solve(self.at, self.speed, self.to, Feel.Move, 1, dt)
-            self.drawer, self.pace = Animator.Solve(self.drawer, self.pace, self.drawerTo, 260, 1, dt)
+            self.drawer, self.pace = Animator.Solve(self.drawer, self.pace, self.drawerTo, Feel.Move, 1, dt)
             if math.abs(self.at - self.to) + math.abs(self.drawer - self.drawerTo) > 0.3 or math.abs(self.speed) + math.abs(self.pace) > 6 then return true end
             self.at, self.speed, self.drawer, self.pace = self.to, 0, self.drawerTo, 0
             return false
@@ -420,7 +420,7 @@ BuildTabs = function(W)
             buildDropSlot()
             if Window.ActiveTab ~= tab then showDropSlot(true) end
         end
-        playSound("Press")
+        playSound("Lift")
         layout(true)
         Animator.Wake(Carrier)
     end
@@ -476,7 +476,7 @@ BuildTabs = function(W)
         drag.releasing = land
         speed = speed / Scale.Scale
         Carrier.vx, Carrier.vy = math.clamp(speed.X, -900, 900), math.clamp(speed.Y, -900, 900)
-        playSound("ToggleOff")
+        playSound("Drop")
         Animator.Wake(Carrier)
     end
     W.EndTabDrag = function() endTabDrag(true) end
@@ -918,14 +918,14 @@ BuildTabs = function(W)
             return Tab.CardOrder
         end
 
-        function Tab:AddLeftGroupbox(groupName, groupIcon, collapsed)
-            local groupbox = newGroupbox(W, host, function() return LeftColumn end, groupName, groupIcon, nextCardOrder(), collapsed)
+        function Tab:AddLeftGroupbox(groupName, groupIcon, visible, collapsed, fixed)
+            local groupbox = newGroupbox(W, host, function() return LeftColumn end, groupName, groupIcon, nextCardOrder(), visible, collapsed, fixed)
             addSection(groupName, groupbox)
             return groupbox
         end
 
-        function Tab:AddRightGroupbox(groupName, groupIcon, collapsed)
-            local groupbox = newGroupbox(W, host, function() return RightColumn end, groupName, groupIcon, nextCardOrder(), collapsed)
+        function Tab:AddRightGroupbox(groupName, groupIcon, visible, collapsed, fixed)
+            local groupbox = newGroupbox(W, host, function() return RightColumn end, groupName, groupIcon, nextCardOrder(), visible, collapsed, fixed)
             addSection(groupName, groupbox)
             return groupbox
         end

@@ -393,26 +393,35 @@ local function newCard(column, name, order)
     return card, card
 end
 
-function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
+function newGroupbox(W, host, getColumn, title, icon, order, visible, collapsed, fixed)
     local groupbox = newContainer(W, host)
     groupbox.Name = title
-    local key, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil
+    local key, card, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil, nil
+    groupbox.Visible = visible ~= false
     groupbox.Collapsed = collapsed == true
-    if Prefs.Folds[key] ~= nil then groupbox.Collapsed = Prefs.Folds[key] end
+    if Prefs.Folds[key] ~= nil and not fixed then groupbox.Collapsed = Prefs.Folds[key] end
     -- Folds the card to its header, or opens it. What the player did with a click is kept for next time.
     function groupbox:SetCollapsed(value, instant)
         if self.Collapsed == (value == true) then return end
         self.Collapsed = value == true
         if fold then fold(instant == true or not host:Seen()) end
     end
+    function groupbox:SetVisible(value)
+        self.Visible = value
+        if card then card.Visible = value end
+    end
     host:Mount(function()
-        local card, body = newCard(nil, "Groupbox_" .. title, order)
+        local body
+        card, body = newCard(nil, "Groupbox_" .. title, order)
+        card.Visible = groupbox.Visible
         local header, label = CardHeader(body, title, icon)
-        label.Size -= UDim2.fromOffset(22, 0)
-        -- Out to the card's edges, and down to where the first control's own reach begins.
-        local hit = New("TextButton", { Name = "Fold", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(-L.CardPadding, -L.CardPadding), Size = UDim2.new(1, L.CardPadding * 2, 1, L.CardPadding + 6), ZIndex = 4 }, header)
-        local turn, mark = FoldMark(header, 3, "TextMuted")
-        mark.Position = UDim2.new(1, -7, 0.5, 0)
+        local turn
+        if not fixed then
+            label.Size -= UDim2.fromOffset(22, 0)
+            local mark
+            turn, mark = FoldMark(header, 3, "TextMuted")
+            mark.Position = UDim2.new(1, -7, 0.5, 0)
+        end
         local content = New("Frame", {
             Name = "Content",
             BackgroundTransparency = 1,
@@ -426,7 +435,7 @@ function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
         local full, spring = 0, nil
         function fold(instant)
             local open = groupbox.Collapsed and 0 or 1
-            turn(open == 1, instant)
+            if turn then turn(open == 1, instant) end
             if not spring then
                 -- The space above the content folds with it.
                 gap.Padding = UDim.new()
@@ -443,14 +452,18 @@ function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
             full = layout.AbsoluteContentSize.Y / W.Scale.Scale + 9
             spring:Set(open)
         end
-        turn(not groupbox.Collapsed, true)
         if groupbox.Collapsed then content.Visible = false end
-        hit.MouseButton1Click:Connect(function()
-            groupbox:SetCollapsed(not groupbox.Collapsed)
-            Prefs.Folds[key] = if groupbox.Collapsed == (collapsed == true) then nil else groupbox.Collapsed
-            savePrefs()
-            playSound(groupbox.Collapsed and "ToggleOff" or "ToggleOn")
-        end)
+        if turn then
+            turn(not groupbox.Collapsed, true)
+            -- Out to the card's edges, and down to where the first control's own reach begins.
+            local hit = New("TextButton", { Name = "Fold", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(-L.CardPadding, -L.CardPadding), Size = UDim2.new(1, L.CardPadding * 2, 1, L.CardPadding + 6), ZIndex = 4 }, header)
+            hit.MouseButton1Click:Connect(function()
+                groupbox:SetCollapsed(not groupbox.Collapsed)
+                Prefs.Folds[key] = if groupbox.Collapsed == (collapsed == true) then nil else groupbox.Collapsed
+                savePrefs()
+                playSound(groupbox.Collapsed and "ToggleOff" or "ToggleOn")
+            end)
+        end
         card.Parent = getColumn()
     end)
     return groupbox
@@ -1055,7 +1068,7 @@ function Container:AddButton(first, second)
                 if Button.Disabled then return end
                 Pulse(holder, 3)
                 playSound(Button.Risky and "Close" or "Press")
-                if Button.DoubleClick and not armedToken then
+                if Button.DoubleClick and not buttonInfo.Confirm and not armedToken then
                     local token = {}
                     armedToken = token
                     label.Text = "Click again to confirm"

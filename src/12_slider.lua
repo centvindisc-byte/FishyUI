@@ -244,7 +244,7 @@ local function buildSlider(container, Slider, info, order, format)
         if hand then
             goal = notched(math.clamp(hand, 0, 1))
             handSpeed += ((goal - level + gap) * travel / dt - handSpeed) * (1 - math.exp(-dt / 0.04))
-            gap, gapSpeed = Animator.Solve(gap, gapSpeed, 0, 1400, 1, dt)
+            gap, gapSpeed = Animator.Solve(gap, gapSpeed, 0, Feel.Grip, 1, dt)
             level, speed = goal + gap, handSpeed + gapSpeed * travel
             leans = math.min(1, math.max(-hand, hand - 1, 0) * travel / 40)
         else

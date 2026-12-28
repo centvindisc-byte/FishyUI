@@ -743,6 +743,102 @@ check("a dropdown's disabled value can't be picked, and values can be added", fu
 	same(drop.Value, "Three", "value")
 end)
 
+check("every sound is written once, is a whole WAV file and never too loud", function(t)
+	t.window() t.settle(1)
+	local names = ("Hover Tick End Press ToggleOn ToggleOff Tab Open Close Lift Drop Deploy Ask Notify Success Warning Error"):split(" ")
+	for _, name in names do t.Library:PlaySound(name) t.settle(0.4) end
+	local count = 0
+	for path, data in t.C.files do
+		if path:find("%.wav$") then
+			count += 1
+			local file = buffer.fromstring(data)
+			same(data:sub(1, 4) .. data:sub(9, 16) .. data:sub(37, 40), "RIFFWAVEfmt data", path)
+			same(buffer.readu32(file, 40), #data - 44, path .. ", its length")
+			local most = 0
+			for at = 44, #data - 2, 2 do most = math.max(most, math.abs(buffer.readi16(file, at))) end
+			same(most <= 23000 and most > 22000, true, `{path}, its peak {most}`)
+			same(math.abs(buffer.readi16(file, #data - 2)) < 40, true, path .. " ends quietly")
+		end
+	end
+	same(count, #names, "files")
+	same(#t.C.errors, 0, "errors")
+end)
+
+------------------------------------------------------------------------------------------------------- Obsidian's ways
+check("a card takes Obsidian's arguments: name, icon, visible, collapsed, fixed", function(t)
+	t.window()
+	local open, hidden = t.Tab:AddLeftGroupbox("Open", nil, true), t.Tab:AddRightGroupbox("Hidden", nil, false)
+	local folded, fixed = t.Tab:AddLeftGroupbox("Folded", nil, true, true), t.Tab:AddRightGroupbox("Fixed", nil, true, false, true)
+	for _, box in { open, hidden, folded, fixed } do box:AddLabel(box.Name .. " label") end
+	t.settle(1)
+	same(t.find("Open label") ~= nil, true, "the open one shows")
+	same(t.find("Hidden label"), nil, "the hidden one")
+	same(t.find("Folded label"), nil, "the folded one")
+	hidden:SetVisible(true) folded:SetCollapsed(false) t.settle(1)
+	same(t.find("Hidden label") ~= nil and t.find("Folded label") ~= nil, true, "both show")
+	same(named(fixed.Card, "Fold"), nil, "a fixed one has nothing to fold it by")
+	fixed:SetCollapsed(true) t.settle(1)
+	same(t.find("Fixed label"), nil, "a script can still fold it")
+	same(#t.C.errors, 0, "errors")
+end)
+check("configs and themes saved by Obsidian load, as files and as text", function(t)
+	local box, L = t.window(), t.Library
+	t.addons("Hub")
+	local order = {}
+	box:AddToggle("a", { Callback = function() table.insert(order, "a") end }) box:AddSlider("s", { Rounding = 1 }) box:AddInput("i", {})
+	box:AddDropdown("d", { Values = { "x", "y" }, Callback = function() table.insert(order, "d") end }) box:AddDropdown("m", { Values = { "x", "y" }, Multi = true })
+	box:AddLabel("c"):AddColorPicker("c", { Transparency = 0 }) box:AddLabel("k"):AddKeyPicker("k", {})
+	local config = [[{"timestamp":"01.12.2026 10:00:00","name":"old","objects":[{"type":"Toggle","idx":"a","value":true},{"type":"Slider","idx":"s","value":"3.5"},
+		{"type":"Input","idx":"i","text":"hi"},{"type":"Dropdown","idx":"d","value":"y","multi":false},{"type":"Dropdown","idx":"m","value":{"x":true},"multi":true},
+		{"type":"ColorPicker","idx":"c","value":"ff0000","transparency":0.5},{"type":"KeyPicker","idx":"k","key":"G","mode":"Hold","modifiers":[],"toggled":false},
+		{"type":"Groupbox","idx":"Card","tabIdx":"Main","collapsed":true}],"keybindMenu":{"visible":true}}]]
+	t.env.writefile("Hub/settings/old.json", config)
+	local function read() local o = L.Options return `{L.Toggles.a.Value} {o.s.Value} {o.i.Value} {o.d.Value} {keys(o.m.Value)} {o.c.Value:ToHex()} {o.c.Transparency} {o.k.Value} {o.k.Mode}` end
+	local want = "true 3.5 hi y x ff0000 0.5 G Hold"
+	same(t.Save:Load("old"), true, "Load") same(read(), want, "from the file")
+	local text = t.Save:SaveJSON()
+	L.Toggles.a:SetValue(false) L.Options.s:SetValue(0) L.Options.m:SetValue({}) L.Options.d:SetValue("x")
+	table.clear(order)
+	t.Save:SetLoadingOrder(true, { "Dropdown", "Toggle" })
+	same(t.Save:LoadJSON(text), true, "LoadJSON") same(read(), want, "from the text") same(table.concat(order, " "), "d a", "the order")
+	same(t.Save:LoadJSON("{"), false, "a text that isn't a config")
+	same(t.Save:SaveAutoloadConfig("none"), false, "autoload of a config that isn't there")
+	same(t.Save:SaveAutoloadConfig("old"), true, "autoload") same(t.Save:GetAutoloadConfig(), "old", "its name")
+	same(t.Save:DeleteAutoLoadConfig(), true, "no autoload") same(t.Save:GetAutoloadConfig(), nil, "its name after")
+
+	t.env.writefile("Hub/themes/mine.json", [[{"FontColor":"fefefe","MainColor":"1e1842","AccentColor":"c50754","BackgroundColor":"191335","OutlineColor":"3c355d","FontFace":"Code","BackgroundImage":""}]])
+	same(t.Theme:GetDefaultTheme(), "none", "no default yet")
+	t.Theme:SaveDefault("mine") same(t.Theme:GetDefaultTheme(), "mine", "default")
+	same(t.Theme:LoadDefault(), true, "LoadDefault") t.settle(1)
+	same(L.Scheme.AccentColor:ToHex(), "c50754", "accent") same(L.Scheme.BackgroundColor:ToHex(), "191335", "background")
+	local look = t.Theme:SaveJSON()
+	t.Theme:SetDefaultTheme({ AccentColor = t.env.Color3.new(0, 1, 0) }) t.settle(1) same(L.Scheme.AccentColor:ToHex(), "00ff00", "SetDefaultTheme")
+	same(t.Theme:LoadJSON(look), true, "LoadJSON") t.settle(1) same(L.Scheme.AccentColor:ToHex(), "c50754", "accent from the text")
+	same(t.Theme:DeleteDefaultTheme(), true, "DeleteDefaultTheme") same(t.Theme:LoadDefault(), false, "nothing to load")
+	same(#t.C.errors, 0, "errors") same(#t.C.logs, 0, "warnings")
+end)
+check("a dialog takes Obsidian's index and footer buttons", function(t)
+	t.window() t.settle(1)
+	local heard = {}
+	local function footer(auto)
+		return { Title = "Sure?", Description = "Really.", AutoDismiss = auto, FooterButtons = {
+			Yes = { Title = "Remove", Variant = "Destructive", Order = 2, Callback = function(dialog) table.insert(heard, "yes") dialog:Dismiss() end },
+			No = { Title = "Leave", Variant = "Ghost", Order = 1, Callback = function() table.insert(heard, "no") end },
+		} }
+	end
+	t.Window:AddDialog("Ask", footer(false)) t.settle(0.6)
+	same(t.middle(t.find("Leave")) < t.middle(t.find("Remove")), true, "in their order")
+	t.click(t.find("Leave")) t.settle(0.6)
+	same(t.find("Sure?") ~= nil, true, "it stays until the script closes it")
+	t.click(t.find("Remove")) t.settle(0.6)
+	same(t.find("Sure?"), nil, "the script closed it")
+	t.Window:AddDialog("Ask", footer()) t.settle(0.6)
+	t.click(t.find("Leave")) t.settle(0.6)
+	same(t.find("Sure?"), nil, "an answer closes it")
+	same(table.concat(heard, " "), "no yes no", "answers")
+	same(#t.C.errors, 0, "errors")
+end)
+
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}
 	for i, c in checks do

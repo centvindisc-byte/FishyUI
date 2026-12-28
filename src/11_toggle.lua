@@ -54,7 +54,7 @@ local function buildSwitch(row, Toggle)
         put(knob, "Position", UDim2.fromOffset(center, SWITCH_HEIGHT / 2))
         put(knob, "Size", UDim2.fromOffset(width, height))
     end
-    local travelSpring = Spring(520, Feel.Give, travel, function(value, velocity)
+    local travelSpring = Spring(Feel.Move, Feel.Give, travel, function(value, velocity)
         travel, travelVelocity = value, velocity
         drawKnob()
     end, 0.002)

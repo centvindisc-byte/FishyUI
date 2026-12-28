@@ -57,7 +57,7 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 - `SetTheme(name)`: Dusk (default) Slate Sand Amethyst Glacier Sakura Aurora Onyx Frost Neon Ember Midnight Smoke. A look the player made wins over it.
 - `SetAccentGradient(ColorSequence?)`, `ApplyScheme({ BackgroundColor?, MainColor?, AccentColor?, OutlineColor?, FontColor?, RedColor?, DarkColor? })` (Color3s), `GetScheme()`
 - `SetFontFamily(name)`: Gotham Builder Roboto Nunito Ubuntu Source Titillium Josefin Oswald Merriweather Fredoka Mono
-- `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right")`, `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)`, `FactoryReset()`
+- `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right")`, `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)` (Hover Tick End Press ToggleOn ToggleOff Tab Open Close Lift Drop Deploy Ask Notify Success Warning Error), `FactoryReset()`
 - `OpenCustomize(page?, part?)` (page "Paint" "Glass" "Shape" "Fonts" "Looks"), `CloseCustomize()`: the player's look editor
 - `GiveSignal(connection)`: disconnected on Unload. `SafeCallback(fn, ...)`: runs fn in its own thread, errors become warnings.
 - Fields: `Toggles Options Labels` (by idx), `Unloaded`, `Toggled` (menu open), `IsMobile`, `Theme`, `ThemeOrder` (the player's looks), `ToggleKeybind`
@@ -69,7 +69,7 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
   `GetTabOrder()`, `SetTabOrder({ names })`,
   `AddDialog({ Title="Are you sure?", Description="", Dismissable=true, Buttons={ { Text="Cancel" }, { Text="Delete", Risky=true, Func=fn } } })`: a question
   over the menu (`Primary=true` for the main answer); returns an object with `:Dismiss()`. Fields you may set: `OnTabOrderChanged = function(names)`, `OnThemeChanged = function(name)`.
-- Tab: `AddLeftGroupbox(name, icon?, collapsed=false)`, `AddRightGroupbox(...)` return a Box (`Box:SetCollapsed(bool)`; the player folds one by its title). `AddLeftTabbox(name?)`, `AddRightTabbox(name?)` return a
+- Tab: `AddLeftGroupbox(name, icon?, visible=true, collapsed=false, fixed=false)`, `AddRightGroupbox(...)` return a Box (`Box:SetVisible(bool)`, `Box:SetCollapsed(bool)`; the player folds one by its title, unless `fixed`). `AddLeftTabbox(name?)`, `AddRightTabbox(name?)` return a
   Tabbox; `Tabbox:AddTab(name)` returns a Box. `Show()`, `SelectSection(groupboxName)`,
   `UpdateWarningBox({ Visible=true, Title="Notice", Text="", IsNormal=false })` (a banner on top of the page).
 - icon: an asset id, or house sprout scroll hexagon globe user settings swords eye crosshair zap coins shopping gift map gauge timer bug
@@ -113,9 +113,11 @@ A Dropdown's `Values` is a list, or a map `{ [value] = "shown text" }`. "Player"
 
 - SaveManager: `SetLibrary(Library)`, `SetFolder("Hub/Game")`, `SetSubFolder(s)`, `SetIgnoreIndexes({ idx })`, `IgnoreThemeSettings()`, `BuildConfigSection(tab)`,
   `Save(name)`, `Load(name)`, `Delete(name)` (these three return ok, error), `RefreshConfigList()` (names), `SetAutoloadConfig(name)`, `GetAutoloadConfig()`, `LoadAutoloadConfig()`,
+  `SaveJSON()` and `LoadJSON(text)` (a config as text), `SetLoadingOrder(true, { "Dropdown", "Toggle" })`, `SaveAutoloadConfig(name)`, `DeleteAutoLoadConfig()`,
   `SetAutosave(bool)` (every change goes into the config in use), `GetAutosave()`. In its card the player picks a config to load it
 - ThemeManager: `SetLibrary(Library)`, `SetFolder(s)`, `ApplyToTab(tab)`, `ApplyToGroupbox(box)`, `ApplyTheme(name or scheme)`, `SaveCustomTheme(name)`,
-  `GetCustomTheme(name)`, `GetCustomThemeList()`, `Delete(name)`, `SaveDefault(name)`, `LoadDefault()`
+  `GetCustomTheme(name)`, `GetCustomThemeList()`, `Delete(name)`, `SaveDefault(name)`, `LoadDefault()`,
+  `SetDefaultTheme(scheme)` (the start, until the player has a look), `GetDefaultTheme()`, `DeleteDefaultTheme()`, `SaveJSON()`, `LoadJSON(text)`, `CreateGroupBox(tab)`
 - Without file functions both save nothing and raise no error.
 
 ## Mistakes to avoid

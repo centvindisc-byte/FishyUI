@@ -15,6 +15,8 @@
 #                                     top of each other, uneven rows, edges that don't line up, what leaves the screen.
 #                                     Fails when there is any. ONLY=long runs the setups whose name has that.
 #   tools/speed/run.sh feel [ref]     how the controls move under a hand: lag, overshoot, time to rest, at 30 to 240 fps.
+#   tools/speed/run.sh compat [refs]  do scripts and saved configs of older versions still work? See compat.luau. Without
+#                                     refs: the versions of main that players have had.
 #
 # Needs the `luau` command (github.com/luau-lang/luau/releases) on the PATH, or LUAU=/path/to/luau.
 set -euo pipefail
@@ -24,23 +26,25 @@ luau=${LUAU:-$(command -v luau || true)}
 [ -n "$luau" ] || { echo "luau not found: get it from github.com/luau-lang/luau/releases, or set LUAU"; exit 2; }
 
 mode=numbers
-case ${1:-} in look | look-phone | phone | test | fit | feel) mode=$1; shift ;; esac
-ref=${1:-origin/main}
-git -C "$root" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "no such version: $ref"; exit 2; }
+case ${1:-} in look | look-phone | phone | test | fit | feel | compat) mode=$1; shift ;; esac
+if [ $mode = compat ]; then refs=${*:-ec871f5 6670af5 e2709f5 4612aa5 c4b8a3f}; else refs=${1:-origin/main}; fi
+for ref in $refs; do git -C "$root" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "no such version: $ref"; exit 2; }; done
 
 built=$(bash "$root/tools/build.sh" 2>&1) || { echo "$built"; exit 2; }
 run=$(mktemp -d "$PWD/.run.XXXXXX")
 trap 'rm -rf "$run"' EXIT
 wrap() { printf 'return [======[\n'; cat; printf ']======]\n'; }
-mkdir "$run/was" "$run/now"
-for part in library:Library.lua theme:addons/ThemeManager.lua save:addons/SaveManager.lua demo:examples/demo.lua; do
-  git -C "$root" show "$ref:${part#*:}" | wrap > "$run/was/${part%%:*}.luau"
-  wrap < "$root/${part#*:}" > "$run/now/${part%%:*}.luau"
-done
-for v in was now; do
-  wrap < "$root/API.md" > "$run/$v/api.luau" # this checkout's for both: it only says what the calls do
-  echo 'return { library = require("./library"), theme = require("./theme"), save = require("./save"), demo = require("./demo"), api = require("./api") }' > "$run/$v/all.luau"
-done
+parts="library:Library.lua theme:addons/ThemeManager.lua save:addons/SaveManager.lua demo:examples/demo.lua"
+pack() { # folder, version, or nothing for this checkout
+  mkdir "$run/$1"
+  for part in $parts; do
+    if [ -n "${2:-}" ]; then git -C "$root" show "$2:${part#*:}"; else cat "$root/${part#*:}"; fi | wrap > "$run/$1/${part%%:*}.luau"
+  done
+  wrap < "$root/API.md" > "$run/$1/api.luau" # this checkout's for both: it only says what the calls do
+  echo 'return { library = require("./library"), theme = require("./theme"), save = require("./save"), demo = require("./demo"), api = require("./api") }' > "$run/$1/all.luau"
+}
+pack now
+if [ $mode = compat ]; then for ref in $refs; do pack "${ref//\//-}" "$ref"; done; else pack was "$ref"; fi
 
 # Each part is a run of its own, so they go side by side.
 one() { # name, what to run: at most a few at a time, so they don't starve each other
@@ -100,6 +104,14 @@ SETUPS
           for (s in ran) { setups++; if (last[s] != "done") { print "broke off: " s; n++ } }
           print setups + 0 " setups, " n + 0 " faults"; exit n || !setups ? 1 : 0 }'
   exit
+fi
+
+if [ $mode = compat ]; then
+  for ref in $refs; do one "compat-${ref//\//-}" "for _, line in require(\"../compat\")(require(\"./${ref//\//-}/all\"), require(\"./now/all\")) do print((line:gsub(\"%s+\", \" \"))) end"; done
+  wait
+  bad=0
+  for ref in $refs; do said="$run/compat-${ref//\//-}.txt"; if [ -s "$said" ]; then echo "$ref: broken"; sed 's/^/  /' "$said"; bad=1; else echo "$ref: scripts and configs still work"; fi; done
+  exit $bad
 fi
 
 if [ $mode = feel ]; then
