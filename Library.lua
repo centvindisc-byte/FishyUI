@@ -8242,5 +8242,7 @@ table.clear(am.Bound)
 table.clear(a6)
 table.clear(ax.New)
 table.clear(ax.Lists)end
-((typeof(getgenv)=="function"and getgenv())or _G).Library=g
+local j,k=pcall(getgenv)
+k=j and k or _G
+k.Library=g
 return g end

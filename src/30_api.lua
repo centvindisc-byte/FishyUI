@@ -260,6 +260,8 @@ function Library:Unload()
     table.clear(Turned.Lists)
 end
 
-((typeof(getgenv) == "function" and getgenv()) or _G).Library = Library
+local ok, env = pcall(getgenv)
+env = ok and env or _G
+env.Library = Library
 return Library
 end

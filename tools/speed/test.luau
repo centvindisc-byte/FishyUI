@@ -958,6 +958,17 @@ check("autosave keeps up with a script that never stops changing a control", fun
 	same(t.env.readfile("Test/settings/default.json"):find('"42"') ~= nil, true, "saved")
 end)
 
+for _, name in { "getgenv", "gethui", "getcustomasset" } do
+	for _, how in { false, "error" } do
+		check(`the menu opens where {name} {how and "fails" or "is missing"}`, function(t)
+			t.window():AddToggle("A", { Text = "A" }) t.settle(1)
+			same(t.find("A") ~= nil, true, "it shows")
+			t.Library:Unload() t.settle(1)
+			same(#t.C.errors, 0, "errors")
+		end, { executor = { [name] = how } })
+	end
+end
+
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
