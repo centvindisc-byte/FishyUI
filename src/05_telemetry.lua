@@ -12,6 +12,7 @@ local Telemetry = {
     Running = false,
 }
 
+do
 function Telemetry.Strength(ping)
     if not ping or ping <= 0 then return 0 end
     if ping <= L.PingGood then return 3 end
@@ -41,6 +42,17 @@ function Telemetry.Tell()
     end
 end
 
+local function readPing()
+    local ok, value = pcall(function() return service("Stats").Network.ServerStatsItem["Data Ping"]:GetValue() end)
+    if ok and typeof(value) == "number" and value > 0 then return value end
+    local player = Players.LocalPlayer
+    if player then
+        local okPing, seconds = pcall(player.GetNetworkPing, player)
+        if okPing and typeof(seconds) == "number" and seconds > 0 then return seconds * 1000 end
+    end
+    return nil
+end
+
 function Telemetry.Start()
     if Telemetry.Running then return end
     Telemetry.Running = true
@@ -53,19 +65,15 @@ function Telemetry.Start()
         if ok and typeof(code) == "string" and code ~= "" then Telemetry.Region = code end
     end)
 
-    local function sample()
-        Telemetry.Ping = readPingMs()
-        Telemetry.Tell()
-    end
     local function tick()
         if Library.Unloaded then return end
-        sample()
+        Telemetry.Ping = readPing()
+        Telemetry.Tell()
         Telemetry.Timer = task.delay(1, tick)
     end
     task.defer(tick)
 end
 
-do
 -- Counts frames for as long as `wanted(what)` says somebody shows them. The first figure comes after a
 -- quarter of a second, before a readout has faded in, then one every second.
 local fpsWanted, fpsConnection = {}, nil

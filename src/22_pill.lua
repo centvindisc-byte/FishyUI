@@ -566,7 +566,6 @@ function Build.Pill(W)
             if List and mode ~= "List" then List.Watch(false) end
             wake()
         end
-        self.SetMode = setMode
 
         -----------------------------------------------------------------------------------------------
         -- The tabs

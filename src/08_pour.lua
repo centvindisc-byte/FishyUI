@@ -60,7 +60,7 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
     local far, tall = math.max(1, math.abs(rest[lead] - from)), height -- how far the first runs until it is open, and the height it has now
     local at = { middle - neck / 2, from, middle + neck / 2, from }
     local speed, goal = { 0, 0, 0, 0 }, { at[1], from, at[3], from }
-    local open = true
+    local open, gone = true, false
     local pour = { Shell = shell }
 
     function pour:Step(dt)
@@ -108,8 +108,8 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
             local n = math.floor(math.clamp(math.min(room, h * 0.5, JOIN * (1 - gap / 4)), 0, JOIN) + 0.5)
             join.Place(put, up and SIDE_BOTTOM or SIDE_TOP, (i == 2) ~= up, n, x0 + ox, y0 + oy, x1 + ox, y1 + oy, up and 4000 or h + over)
         end
-        if not open and not pour.gone and math.abs(at[lead] - from) <= 3 then
-            pour.gone = true
+        if not open and not gone and math.abs(at[lead] - from) <= 3 then
+            gone = true
             task.defer(function()
                 if pour.Gone then pour.Gone() end
                 shell:Destroy()

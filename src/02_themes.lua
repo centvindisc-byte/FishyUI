@@ -10,71 +10,62 @@
 -------------------------------------------------------------------------------------------------------
 local Themes = {
     -- Dusk gray: matte, quiet lines, a soft gray blue accent. What a new player starts with (Looks.START).
-    Dusk = { "323337 292A2E 232427 B2B5C0 AAADB8 8C8F9A D6D9E4 0E0E11 9DB3E0 7B93C8 F4F5F9 A8ABB6 060609 F1F2F6 BABDC7 9497A2", "0.04 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "191A1D", CardFill = 0.66, Calm = 0.6 },
+    Dusk = { "323337 292A2E 232427 B2B5C0 AAADB8 8C8F9A D6D9E4 0E0E11 9DB3E0 7B93C8 F4F5F9 A8ABB6 060609 F1F2F6 BABDC7 9497A2", "0.04 0.88 0.72 0.97 0.62 0.62", Deep = "191A1D", CardFill = 0.66, Calm = 0.6 },
     -- The same, darker and cooler.
-    Slate = { "242933 1A1E26 14171E 96A4BC 92A0B8 74829C C8D6EE 06080C 86AAD2 6A8FBB F2F6FB 98A4B8 020408 EEF2F8 B0BACA 8893A6", "0.04 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "0F1218", CardFill = 0.66, Calm = 0.6 },
+    Slate = { "242933 1A1E26 14171E 96A4BC 92A0B8 74829C C8D6EE 06080C 86AAD2 6A8FBB F2F6FB 98A4B8 020408 EEF2F8 B0BACA 8893A6", "0.04 0.88 0.72 0.97 0.62 0.62", Deep = "0F1218", CardFill = 0.66, Calm = 0.6 },
     -- The same in a warm gray, with a sand accent.
-    Sand = { "353332 2A2827 222120 BEB8B0 B6B0A8 98928A E6DFD6 100F0E D6BA96 BFA079 FAF7F3 B4AEA6 080706 F5F3F0 C5C0B9 A09A92", "0.04 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "1B1A19", CardFill = 0.66, Calm = 0.6 },
+    Sand = { "353332 2A2827 222120 BEB8B0 B6B0A8 98928A E6DFD6 100F0E D6BA96 BFA079 FAF7F3 B4AEA6 080706 F5F3F0 C5C0B9 A09A92", "0.04 0.88 0.72 0.97 0.62 0.62", Deep = "1B1A19", CardFill = 0.66, Calm = 0.6 },
     -- Violet glass.
-    Amethyst = { "261642 0F091B 07030F E2D2FF E8E0FF C0A6F8 DECEFF 000000 CD91FF 9D5BFF FFFFFF B2A0CD 030108 F8F6FD C0B7D8 968BB4", "0.3 0.66 0.5 0.9 0.94 0.72 0.55" },
+    Amethyst = { "261642 0F091B 07030F E2D2FF E8E0FF C0A6F8 DECEFF 000000 CD91FF 9D5BFF FFFFFF B2A0CD 030108 F8F6FD C0B7D8 968BB4", "0.3 0.66 0.5 0.9 0.72 0.55" },
     -- Clear ice: thinner, brighter glass with a pale cyan edge that catches much more light.
-    Glacier = { "183250 0A1526 040712 CEEAFF DEF0FF 94C6F4 C8E6FF 000814 7CD0FF 3E96EE FFFFFF 9AB8D2 01040A F4FAFF B4CCE2 809AB4", "0.44 0.46 0.34 0.82 0.93 0.66 0.62", Clear = 0.09 },
+    Glacier = { "183250 0A1526 040712 CEEAFF DEF0FF 94C6F4 C8E6FF 000814 7CD0FF 3E96EE FFFFFF 9AB8D2 01040A F4FAFF B4CCE2 809AB4", "0.44 0.46 0.34 0.82 0.66 0.62", Clear = 0.09 },
     -- Blossom at night: rose glass over deep plum.
-    Sakura = { "4E1E38 1C0A18 0B040C FFD8EA FFE4F0 F6A2CC FFD2E6 0A0006 FF8EC2 E85298 FFFFFF D6AAC0 080206 FFF7FB E6C0D2 B28A9E", "0.3 0.62 0.48 0.9 0.94 0.72 0.55" },
+    Sakura = { "4E1E38 1C0A18 0B040C FFD8EA FFE4F0 F6A2CC FFD2E6 0A0006 FF8EC2 E85298 FFFFFF D6AAC0 080206 FFF7FB E6C0D2 B28A9E", "0.3 0.62 0.48 0.9 0.72 0.55" },
     -- Northern lights: teal glass deepening into violet, with a mint glow.
-    Aurora = { "10423E 091822 0D0618 C6FFEC D6FFF2 96CEEE BEFAE4 000808 62F2C2 26C696 FFFFFF 9ACEC0 010606 F2FFFA B0DED0 7CAA9E", "0.3 0.6 0.45 0.88 0.94 0.72 0.55", Clear = 0.09 },
+    Aurora = { "10423E 091822 0D0618 C6FFEC D6FFF2 96CEEE BEFAE4 000808 62F2C2 26C696 FFFFFF 9ACEC0 010606 F2FFFA B0DED0 7CAA9E", "0.3 0.6 0.45 0.88 0.72 0.55", Clear = 0.09 },
     -- Matte black stone with gold inlay: nearly opaque, no sheen, the edge barely catches light.
-    Onyx = { "24221F 131211 0A0A09 96886E D2C4AA 968468 ECD4A4 000000 EAC278 C69646 FCF6EA ACA292 000000 F6F1E8 C0B7A8 8A8276", "0.04 0.9 0.7 1 0.95 0.6 0.35" },
+    Onyx = { "24221F 131211 0A0A09 96886E D2C4AA 968468 ECD4A4 000000 EAC278 C69646 FCF6EA ACA292 000000 F6F1E8 C0B7A8 8A8276", "0.04 0.9 0.7 1 0.6 0.35" },
     -- Light frosted glass with dark ink: the one light theme.
-    Frost = { "FCFDFF EAEFF8 D6DEEE A0AECC FFFFFF CED8EC 2E4074 2E4074 4070F0 2852D6 FFFFFF 606A84 1E2848 161A28 465068 7A8498", "0.16 0.3 0.42 0.78 0.95 0.93 0.72" },
+    Frost = { "FCFDFF EAEFF8 D6DEEE A0AECC FFFFFF CED8EC 2E4074 2E4074 4070F0 2852D6 FFFFFF 606A84 1E2848 161A28 465068 7A8498", "0.16 0.3 0.42 0.78 0.93 0.72" },
     -- Synthwave: a hot magenta edge that glows, cyan light, and a coloured halo instead of a shadow.
-    Neon = { "240836 0D0419 04020C FF54CC FF8CDE 5CDEFF FF7ADE 000000 48ECFF FF48C0 FFFFFF CC98E0 961496 FFF4FC DEB6E8 A27AB2", "0.2 0.42 0.08 1 0.95 0.58 0.62" },
+    Neon = { "240836 0D0419 04020C FF54CC FF8CDE 5CDEFF FF7ADE 000000 48ECFF FF48C0 FFFFFF CC98E0 961496 FFF4FC DEB6E8 A27AB2", "0.2 0.42 0.08 1 0.58 0.62" },
     -- Smoked amber glass, warm like a banked fire.
-    Ember = { "522610 1F0E08 0C0604 FFD6B2 FFE4CC F0A064 FFD0A2 080200 FF9E4A E86A28 FFFAF4 D6B092 0A0402 FFF8F0 E8C4A8 B08A6E", "0.28 0.62 0.5 0.88 0.94 0.72 0.55" },
+    Ember = { "522610 1F0E08 0C0604 FFD6B2 FFE4CC F0A064 FFD0A2 080200 FF9E4A E86A28 FFFAF4 D6B092 0A0402 FFF8F0 E8C4A8 B08A6E", "0.28 0.62 0.5 0.88 0.72 0.55" },
     -- OLED black: flat and fully opaque, a crisp hairline instead of lensed glass.
-    Midnight = { "08080A 030304 000000 484854 787882 50505A FFFFFF FFFFFF 8EA2FF 6270F2 F2F2F8 8E8E98 000000 EEEEF4 A2A2AC 666670", "0.02 1 0.25 1 0.965 0.95 0.3" },
+    Midnight = { "08080A 030304 000000 484854 787882 50505A FFFFFF FFFFFF 8EA2FF 6270F2 F2F2F8 8E8E98 000000 EEEEF4 A2A2AC 666670", "0.02 1 0.25 1 0.95 0.3" },
     -- Neutral smoked glass in greyscale, with a dark knob so white accents still read.
-    Smoke = { "303036 151518 08080A ECECF2 F0F0F6 B2B2BE F0F0F8 000000 EEEEF6 AAAAB8 1C1C20 AAAAB2 000000 F8F8FA C0C0C6 8C8C94", "0.34 0.6 0.55 0.88 0.94 0.72 0.55", Clear = 0.1 },
+    Smoke = { "303036 151518 08080A ECECF2 F0F0F6 B2B2BE F0F0F8 000000 EEEEF6 AAAAB8 1C1C20 AAAAB2 000000 F8F8FA C0C0C6 8C8C94", "0.34 0.6 0.55 0.88 0.72 0.55", Clear = 0.1 },
+}
+local THEME_KEYS = {
+    "PaneTop PaneMid PaneBottom Rim EdgeMid EdgeLow LensTint Field Accent AccentDeep Knob Glyph Shadow TextPrimary TextSecondary TextMuted",
+    "PaneTransparency EdgeTransparency BorderTransparency SheenTransparency FieldTransparency ShadowTransparency",
 }
 for name, given in pairs(Themes) do
-    local THEME_KEYS = {
-        "PaneTop PaneMid PaneBottom Rim EdgeMid EdgeLow LensTint Field Accent AccentDeep Knob Glyph Shadow TextPrimary TextSecondary TextMuted",
-        "PaneTransparency EdgeTransparency BorderTransparency SheenTransparency CardTransparency FieldTransparency ShadowTransparency",
-    }
-    local theme = { Deep = given.Deep and Color3.fromHex(given.Deep), CardFill = given.CardFill, Calm = given.Calm, Clear = given.Clear }
+    local theme = { Warning = Color3.fromRGB(255, 198, 112), Danger = Color3.fromRGB(255, 112, 132), Success = Color3.fromRGB(110, 232, 160) }
     for i, keys in ipairs(THEME_KEYS) do
         local value = given[i]:gmatch("%S+")
         for key in keys:gmatch("%S+") do theme[key] = if i == 1 then Color3.fromHex(value()) else tonumber(value()) end
     end
-    Themes[name] = theme
-end
-
--- Grey text has to stay readable over a sharp game, so both greys move toward the main text colour. The calm
--- themes let next to nothing of it through, so theirs can stay apart: titles, then text, then small print.
--- The window has nothing blurred behind it either, so it lets less of the game through than
--- PaneTransparency asks for, and the cards and the sidebar hold a quiet fill behind their words. Clear: how much it
--- lets through, where a white game would still wash out the small text.
-for _, theme in pairs(Themes) do
+    -- Grey text has to stay readable over a sharp game, so both greys move toward the main text colour. The calm
+    -- themes let next to nothing of it through, so theirs can stay apart: titles, then text, then small print.
+    -- The window has nothing blurred behind it either, so it lets less of the game through than
+    -- PaneTransparency asks for, and the cards and the sidebar hold a quiet fill behind their words. Clear: how much it
+    -- lets through, where a white game would still wash out the small text.
     local dark = theme.PaneMid.G < 0.5
-    local secondary, muted = theme.TextSecondary, theme.TextMuted
-    theme.TextSecondary = secondary:Lerp(theme.TextPrimary, theme.Calm and 0.3 or dark and 0.6 or 0.25)
-    theme.TextMuted = if theme.Calm then muted:Lerp(secondary, 0.4) elseif dark then secondary:Lerp(theme.TextPrimary, 0.42) else muted:Lerp(theme.TextPrimary, 0.5)
-    theme.Warning, theme.Danger, theme.Success = Color3.fromRGB(255, 198, 112), Color3.fromRGB(255, 112, 132), Color3.fromRGB(110, 232, 160)
-    theme.Deep = theme.Deep or dark and theme.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1, 1)
+    local primary, secondary, muted = theme.TextPrimary, theme.TextSecondary, theme.TextMuted
+    theme.TextSecondary = secondary:Lerp(primary, given.Calm and 0.3 or dark and 0.6 or 0.25)
+    theme.TextMuted = if given.Calm then muted:Lerp(secondary, 0.4) elseif dark then secondary:Lerp(primary, 0.42) else muted:Lerp(primary, 0.5)
+    theme.Deep = given.Deep and Color3.fromHex(given.Deep) or dark and theme.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1, 1)
     theme.Ink = theme.PaneBottom:Lerp(Color3.new(), dark and 0.3 or 0.8)
-    theme.WindowClear = theme.Clear or math.min(theme.PaneTransparency * 0.5, 0.16)
-    theme.Clear = nil
-    theme.CardFill = theme.CardFill or (dark and 0.5 or 0.64)
-    theme.Calm = theme.Calm or 0 -- how much quieter the pixels, the line on top and the light in popups are
+    theme.WindowClear = given.Clear or math.min(theme.PaneTransparency * 0.5, 0.16)
+    theme.CardFill = given.CardFill or (dark and 0.5 or 0.64)
+    theme.Calm = given.Calm or 0 -- how much quieter the pixels, the line on top and the light in popups are
     theme.PopupClear = 0 -- the menu's words are right behind a popup
+    Themes[name] = theme
 end
 
 -- Live palette: the current look's tokens. A new look morphs it in place.
 local Glass = table.clone(Themes.Dusk)
-
-local THEME_FILE_FOLDER = "FishyUI"
-local THEME_FILE = THEME_FILE_FOLDER .. "/theme.txt" -- the theme a player picked before there were looks
-local THEME_MORPH_TIME = 0.45
 
 -------------------------------------------------------------------------------------------------------
 -- Looks
@@ -85,7 +76,6 @@ local THEME_MORPH_TIME = 0.45
 -------------------------------------------------------------------------------------------------------
 local Looks = {
     MAX_STOPS = 8,
-    FILE = THEME_FILE_FOLDER .. "/looks.json",
     DEFAULT_NAME = "My look",
     START = "Dusk", -- the theme a player who never changed anything sees, and what a reset goes back to
     READABLE = 3.4, -- the least contrast small text may have with what is behind it
@@ -110,6 +100,7 @@ local Looks = {
 
     Current = { base = "Dusk", paint = {}, set = {} },
     Saved = {}, -- { name, look }
+    Order = {}, -- the names a script's own theme list shows: the look in use and the ones the player saved
     Fonts = {}, -- the font families by name, filled in by 06_prefs
     Painted = {}, -- live: part -> { Sequence, Angle, Color }
 }
@@ -311,9 +302,7 @@ function Looks.Resolve(look)
                 end
             end
         end
-    end
-    -- Red for danger on a red window, or pink on a white one, gives way like the rest of the text.
-    if guard then
+        -- Red for danger on a red window, or pink on a white one, gives way like the rest of the text.
         local card = painted.Cards and painted.Cards.Color or tokens.PaneMid:Lerp(tokens.Deep, tokens.CardFill)
         for _, token in ipairs({ "Danger", "Warning", "Success" }) do
             for _ = 1, 30 do
@@ -334,15 +323,15 @@ end
 
 -- What a setting reads when the player hasn't moved it.
 function Looks.Setting(key)
-    local set = Looks.Current.set[key]
-    if set then return set end
+    local usual = Looks.Current.set[key]
+        or ({ CardCorner = 12, ButtonCorner = 9, SwitchCorner = 8, SliderHeight = 20, Border = 1, Weight = 500, TextSize = 100 })[key]
+    if usual or key == "WindowCorner" then return usual end -- the script says how round the window is
     local tokens = Looks.Resolve(Looks.Current) -- not the palette, which may be on its way to another look
-    local percent = {
+    local part = ({
         Clear = tokens.WindowClear, Cards = tokens.CardFill, Edge = 1 - tokens.EdgeTransparency,
         Shine = 1 - tokens.SheenTransparency, Shadow = 1 - tokens.ShadowTransparency, Popups = tokens.PopupClear,
-    }
-    if percent[key] then return math.floor(percent[key] * 100 + 0.5) end
-    return ({ CardCorner = 12, ButtonCorner = 9, SwitchCorner = 8, SliderHeight = 20, Border = 1, Weight = 500, TextSize = 100 })[key]
+    })[key]
+    return math.floor(part * 100 + 0.5)
 end
 
 -------------------------------------------------------------------------------------------------------
@@ -451,11 +440,10 @@ function Looks.Describe(stops)
         if v < 0.16 then return "Black" end
         if s < 0.14 then return v > 0.85 and "White" or "Grey" end
         local names = { "Red", "Orange", "Yellow", "Green", "Mint", "Cyan", "Blue", "Purple", "Pink", "Red" }
-        local ends = { 0.035, 0.11, 0.19, 0.4, 0.46, 0.54, 0.69, 0.81, 0.955, 1.01 }
+        local ends = { 0.035, 0.11, 0.19, 0.4, 0.46, 0.54, 0.69, 0.81, 0.955, 1.01 } -- the last one is past every hue
         for i, stop in ipairs(ends) do
             if h < stop then return names[i] end
         end
-        return "Red"
     end
     local first, last = word(stops[1].color), word(stops[#stops].color)
     return first == last and first or first .. " to " .. last:lower()
@@ -464,45 +452,51 @@ end
 -------------------------------------------------------------------------------------------------------
 -- On disk: one file for every script that uses the library, so a player's look follows them.
 -------------------------------------------------------------------------------------------------------
-function Looks.Save()
+-- What `file` in the library's folder holds, or nil.
+function Looks.Read(file)
+    if typeof(readfile) ~= "function" or typeof(isfile) ~= "function" then return nil end
+    local ok, text = pcall(function() return isfile("FishyUI/" .. file) and readfile("FishyUI/" .. file) end)
+    return ok and text or nil
+end
+
+-- Writes text there, or a table as JSON.
+function Looks.Write(file, data)
     if typeof(writefile) ~= "function" then return end
+    pcall(function()
+        if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder("FishyUI") then makefolder("FishyUI") end
+        writefile("FishyUI/" .. file, typeof(data) == "table" and HttpService:JSONEncode(data) or data)
+    end)
+end
+
+function Looks.Save()
     local saved = {}
     for i, entry in ipairs(Looks.Saved) do saved[i] = { name = entry.name, code = Looks.Encode(entry.look) } end
-    pcall(function()
-        if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder(THEME_FILE_FOLDER) then
-            makefolder(THEME_FILE_FOLDER)
-        end
-        writefile(Looks.FILE, HttpService:JSONEncode({ version = 2, current = Looks.Encode(Looks.Current), mine = Looks.Current.mine == true, saved = saved }))
-    end)
+    Looks.Write("looks.json", { version = 2, current = Looks.Encode(Looks.Current), mine = Looks.Current.mine == true, saved = saved })
 end
 
 -- The look from last time, or the theme an earlier version of the library saved. nil for a new player.
 function Looks.Load()
-    if typeof(readfile) ~= "function" or typeof(isfile) ~= "function" then return nil end
-    local look
+    local text, look = Looks.Read("looks.json"), nil
+    if not text then
+        local name = Looks.Read("theme.txt")
+        return if name and name ~= "Amethyst" and rawget(Themes, name) then { base = name, paint = {}, set = {} } else nil
+    end
     pcall(function()
-        if isfile(Looks.FILE) then
-            local data = HttpService:JSONDecode(readfile(Looks.FILE))
-            look = Looks.Decode(data.current)
-            if look then look.mine = data.mine == true end
-            -- Violet was the start before Dusk, and a file from then says so even where nobody chose it.
-            if not data.version and data.current == "FISHY1.bAmethyst" and not look.mine then look = nil end
-            table.clear(Looks.Saved)
-            for _, entry in ipairs(typeof(data.saved) == "table" and data.saved or {}) do
-                local kept = typeof(entry) == "table" and Looks.Decode(entry.code)
-                local name = kept and Looks.FreeName(Looks.CleanName(entry.name)) -- "Dusk" was free before the library had one
-                if kept and name ~= "" and #Looks.Saved < 24 then table.insert(Looks.Saved, { name = name, look = kept }) end
-            end
-        elseif isfile(THEME_FILE) then
-            local name = readfile(THEME_FILE)
-            if name ~= "Amethyst" and rawget(Themes, name) then look = { base = name, paint = {}, set = {} } end
+        local data = HttpService:JSONDecode(text)
+        look = Looks.Decode(data.current)
+        if look then look.mine = data.mine == true end
+        -- Violet was the start before Dusk, and a file from then says so even where nobody chose it.
+        if not data.version and data.current == "FISHY1.bAmethyst" and not look.mine then look = nil end
+        table.clear(Looks.Saved)
+        for _, entry in ipairs(typeof(data.saved) == "table" and data.saved or {}) do
+            local kept = typeof(entry) == "table" and Looks.Decode(entry.code)
+            local name = kept and Looks.FreeName(Looks.CleanName(entry.name)) -- "Dusk" was free before the library had one
+            if kept and name ~= "" and #Looks.Saved < 24 then table.insert(Looks.Saved, { name = name, look = kept }) end
         end
     end)
     return look
 end
 
--- The names a script's own theme list shows: the look in use and the ones the player saved.
-local ThemeOrder = { Looks.DEFAULT_NAME }
 function Looks.Find(name)
     for i, entry in ipairs(Looks.Saved) do
         if entry.name == name then return entry, i end
@@ -510,15 +504,15 @@ function Looks.Find(name)
     return nil
 end
 function Looks.Relist()
-    table.clear(ThemeOrder)
-    table.insert(ThemeOrder, Looks.DEFAULT_NAME)
-    for _, entry in ipairs(Looks.Saved) do table.insert(ThemeOrder, entry.name) end
+    table.clear(Looks.Order)
+    table.insert(Looks.Order, Looks.DEFAULT_NAME)
+    for _, entry in ipairs(Looks.Saved) do table.insert(Looks.Order, entry.name) end
 end
 -- Scripts read colours out of Library.Themes[Library.Theme]; a player's own look answers there too.
 setmetatable(Themes, { __index = function(_, name)
     if name == Looks.DEFAULT_NAME or name == Looks.Current.name then return Glass end
     local entry = Looks.Find(name)
-    return entry and (Looks.Resolve(entry.look)) or nil
+    return entry and (Looks.Resolve(entry.look))
 end })
 
 -- Text and marks on the accent: dark on a pale accent, white on a strong one.
@@ -528,26 +522,21 @@ local function onAccent()
     return pale and Glass.Ink or Color3.new(1, 1, 1)
 end
 
+-- A gradient of three colors, the second one halfway or at `middle`.
+function Looks.Blend(first, second, third, middle)
+    return ColorSequence.new({
+        ColorSequenceKeypoint.new(0, first), ColorSequenceKeypoint.new(middle or 0.5, second), ColorSequenceKeypoint.new(1, third),
+    })
+end
+
 -- The window makes up for the light a sharp game takes from it with a haze of its own tint. A window the
 -- player painted keeps their colours as they are.
-local function windowGradientColor()
+function Looks.WindowColor()
     if Looks.Painted.Window then return Looks.Painted.Window.Sequence end
     local tint = Glass.LensTint
     local haze = Color3.new(tint.R * 0.6, tint.G * 0.6, tint.B * 0.6)
     local lift = if Glass.PaneMid.G < 0.5 then math.min(Glass.PaneTransparency, 0.3) * 0.9 else 0
-    return ColorSequence.new({
-        ColorSequenceKeypoint.new(0.0, Glass.PaneTop:Lerp(haze, lift)),
-        ColorSequenceKeypoint.new(0.5, Glass.PaneMid:Lerp(haze, lift)),
-        ColorSequenceKeypoint.new(1.0, Glass.PaneBottom:Lerp(haze, lift)),
-    })
-end
-
-local function edgeGradientColor()
-    return ColorSequence.new({
-        ColorSequenceKeypoint.new(0.00, Looks.Current.paint.Edge and Glass.EdgeMid or Color3.new(1, 1, 1)),
-        ColorSequenceKeypoint.new(0.40, Glass.EdgeMid),
-        ColorSequenceKeypoint.new(1.00, Glass.EdgeLow),
-    })
+    return Looks.Blend(Glass.PaneTop:Lerp(haze, lift), Glass.PaneMid:Lerp(haze, lift), Glass.PaneBottom:Lerp(haze, lift))
 end
 
 local function sheenTransparency()
