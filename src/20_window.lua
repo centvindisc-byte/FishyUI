@@ -452,6 +452,11 @@ function Library:CreateWindow(info)
                 return
             end
         end
+        -- Sideways on a phone the menu fills the screen: anything short of a shove springs back.
+        if phone then
+            Tween(Holder, Motion.Drop, { Position = origin })
+            return
+        end
         if center.X - half.X < L.WindowEdgeMagnet then
             x = half.X + L.WindowMargin
         elseif ss.X - (center.X + half.X) < L.WindowEdgeMagnet then
@@ -538,6 +543,7 @@ function Library:CreateWindow(info)
         Scale.Scale = W:FitScale()
         W.Shape = shape
         BrandHeader.Visible = not up
+        local indent = 0
         if up then
             local bar = 60
             Sidebar.Position, Sidebar.Size = UDim2.new(0, 10, 1, -bar - 4), UDim2.new(1, -20, 0, bar - 4)
@@ -563,7 +569,10 @@ function Library:CreateWindow(info)
             Sidebar.ScrollingDirection = Enum.ScrollingDirection.Y
             SidePlate.Position, SidePlate.Size = UDim2.fromOffset(8, 8), UDim2.new(0, L.SidebarWidth - 12, 1, -16)
             Content.Position, Content.Size = UDim2.fromOffset(L.SidebarWidth, 0), UDim2.new(1, -L.SidebarWidth, 1, 0)
+            -- More of those buttons (voice, camera) can reach past the names: the page's title moves over.
+            indent = math.max(0, math.ceil((free.Min.X - left) / phoneScale) - L.SidebarWidth - L.PagePadding)
         end
+        W.TitleIndent = indent
         if Grabber then Grabber.Visible = up end
         for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton }) do
             button.Position = UDim2.new(1, button.Position.X.Offset, 0, up and 14 or 6)
@@ -659,6 +668,10 @@ function Library:CreateWindow(info)
     end
     -- A phone's notch moves to another side when it is turned, which the camera doesn't say.
     Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() Window:_rescale() end))
+
+    if phone then
+        Library:GiveSignal(GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(function() Window:_rescale() end))
+    end
 
     Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
         if not Library.PlayerActed and Holder.Visible and isPointer(input) then
