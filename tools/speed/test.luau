@@ -783,6 +783,14 @@ check("a toggle locked as it is flipped looks locked", function(t)
 		end
 	end
 end)
+check("the key of a locked toggle does nothing", function(t)
+	local toggle = t.window():AddToggle("T", { Disabled = true }):AddKeyPicker("K", { Default = "F", SyncToggleState = true })
+	t.settle(1)
+	t.C.key("F") t.settle(0.2)
+	same(toggle.Value, false, "value while locked")
+	toggle:SetDisabled(false) t.C.key("F") t.settle(0.2)
+	same(toggle.Value, true, "value after that")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 
