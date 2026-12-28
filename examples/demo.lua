@@ -1,38 +1,39 @@
 -------------------------------------------------------------------------------------------------------
--- FishyUI — generic example
+-- FishyUI, a generic example
 --
 -- Nothing here is tied to a game. Every control is a placeholder that reports what it did, so the file
--- doubles as a reference for the whole API: each element type, every option that changes how it behaves,
--- and the library-level settings underneath.
+-- doubles as a tour of the API: each element type, the options that change how it behaves, the kinds of
+-- tabs and cards, and the library-level settings underneath. API.md has every call and default.
 --
 -- Run it straight off the repo:
 --   loadstring(game:HttpGet("https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/examples/demo.lua"))()
 --
 -- Things worth trying that no line of this file can show you:
---   · hold a sidebar tab for a moment, then pull to carry it anywhere, then let go to snap it back
---   · minimise it and drag the pill along the edges and around the corners, or pull it off to let it float
---   · the palette button top-right: tap any part of the menu and paint it
+--   pull a sidebar tab to another place (hold it a moment first with a finger)
+--   minimise the menu and drag the pill along the edges and around the corners, or pull it off to let it float
+--   the palette button at the top right: tap any part of the menu and paint it
+--   the glass next to it, or Ctrl+F, finds any control on any tab
 -------------------------------------------------------------------------------------------------------
 
--- Works both ways: bundled after the library (the test build concatenates the two, so `Library` is
--- already in scope) and run on its own, where it has to fetch the library itself. HttpGet is the
--- executor's; GetAsync is the fallback so the file also runs in Studio.
-local Library = Library or (function()
+-- Works both ways: bundled after the library (the test build puts the two in one file, so `Library` is
+-- already there) and run on its own, where it has to fetch the library itself. One that already has a menu
+-- is from an earlier run: it goes, and a fresh one takes its place.
+local loaded = Library
+if loaded and loaded.Window then
+    loaded:Unload()
+    loaded = nil
+end
+local Library = loaded or (function()
     local url = "https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/Library.lua"
-    -- HttpGet is injected by the executor and simply isn't a member of DataModel otherwise, and
-    -- indexing an Instance for a member it doesn't have raises rather than returning nil — so the
-    -- probe has to be wrapped. GetAsync is the fallback, which is what runs in Studio.
-    local hasHttpGet, httpGet = pcall(function() return game.HttpGet end)
-    local source
-    if hasHttpGet and typeof(httpGet) == "function" then
-        source = game:HttpGet(url)
-    else
-        source = game:GetService("HttpService"):GetAsync(url)
-    end
-    return loadstring(source)()
+    -- HttpGet is the executor's. In Studio there is none, and reading a member that isn't there raises
+    -- an error, so the look is wrapped; there GetAsync does it.
+    local hasHttpGet = pcall(function() return game.HttpGet end)
+    return loadstring(hasHttpGet and game:HttpGet(url) or game:GetService("HttpService"):GetAsync(url))()
 end)()
 
 local Options, Toggles = Library.Options, Library.Toggles
+
+local function notify(title, text) Library:Notify({ Title = title, Description = text, Time = 3 }) end
 
 local function report(what)
     return function(value)
@@ -43,20 +44,19 @@ local function report(what)
             end
             value = #parts > 0 and table.concat(parts, ", ") or "none"
         end
-        Library:Notify({ Title = what, Description = "Value: " .. tostring(value), Time = 3 })
+        notify(what, "Value: " .. tostring(value))
     end
 end
 
 local Window = Library:CreateWindow({
     Title = "FishyUI",
     Footer = "generic example",
+    Icon = "sparkles",
     ToggleKeybind = Enum.KeyCode.RightShift,
-    Center = true,
-    AutoShow = true,
 })
 
 -------------------------------------------------------------------------------------------------------
--- ELEMENTS — one of everything that stacks inside a groupbox
+-- ELEMENTS: one of everything that stacks inside a groupbox
 -------------------------------------------------------------------------------------------------------
 local Elements = Window:AddTab("Elements", nil, "Every control type, with the options that change them")
 
@@ -67,6 +67,10 @@ TogglesBox:AddToggle("BasicToggle", {
     Tooltip = "Hover text appears after a short delay",
     Callback = report("Basic toggle"),
 })
+-- A gear with controls of its own. Labels, dropdowns, inputs and buttons can have one too.
+local Gear = TogglesBox:AddToggle("GearToggle", { Text = "With a gear" }):AddSettings()
+Gear:AddSlider("GearSlider", { Text = "Strength", Default = 5, Min = 1, Max = 10 })
+Gear:AddToggle("GearDetail", { Text = "Only at night" })
 TogglesBox:AddToggle("RiskyToggle", {
     Text = "Risky toggle",
     Risky = true,
@@ -96,6 +100,12 @@ SlidersBox:AddSlider("Prefixed", {
     Text = "Prefixed",
     Default = 250, Min = 0, Max = 1000,
     Prefix = "$",
+    HideMax = false,
+})
+SlidersBox:AddSlider("OwnWords", {
+    Text = "In words of its own",
+    Default = 2, Min = 1, Max = 3,
+    FormatDisplayValue = function(_, value) return ({ "Slow", "Normal", "Fast" })[value] end,
 })
 SlidersBox:AddSlider("Stepped", {
     Text = "Few steps (tick marks)",
@@ -111,24 +121,31 @@ SlidersBox:AddSlider("Compact", {
 local ButtonsBox = Elements:AddRightGroupbox("Buttons")
 ButtonsBox:AddButton({
     Text = "Primary",
-    Func = function() Library:Notify({ Title = "Button", Description = "Primary pressed.", Time = 3 }) end,
+    Icon = "zap",
+    Func = function() notify("Button", "Primary pressed.") end,
 }):AddButton({
     Text = "Secondary",
     Func = function() Library:Notify("Secondary pressed", 3) end,
 })
 ButtonsBox:AddButton({
-    Text = "Destructive (confirm)",
+    Text = "Destructive (second click)",
     DoubleClick = true,
     Risky = true,
     Tooltip = "Asks for a second press while a fuse burns down",
-    Func = function() Library:Notify({ Title = "Confirmed", Description = "Destructive action ran.", Time = 3 }) end,
+    Func = function() notify("Confirmed", "Destructive action ran.") end,
 })
+ButtonsBox:AddButton({
+    Text = "Destructive (question)",
+    Confirm = "Confirm puts this question before Func.",
+    Risky = true,
+    Func = function() notify("Confirmed", "The answer was yes.") end,
+}):AddKeyPicker("ButtonKey", { Default = "None" })
 ButtonsBox:AddButton({ Text = "Disabled", Disabled = true, DisabledTooltip = "Turned off for now" })
 
 local TextBox = Elements:AddRightGroupbox("Labels")
 TextBox:AddLabel("A plain single-line label")
 TextBox:AddLabel("Rich text works too: <font color=\"#8be9a0\">success</font>, <font color=\"#ff7084\">danger</font>.")
-TextBox:AddDivider()
+TextBox:AddDivider("A divider may have a title")
 TextBox:AddLabel("A wrapping label carries a longer explanation across as many lines as it needs, which is the right place for a sentence or two about what a section actually does.", true)
 
 -- Names, numbers and bars. The highest is on top; Set changes a row or adds it.
@@ -138,9 +155,10 @@ Speeds:Set("First", 40)
 Speeds:Set("Second", 31)
 Speeds:Set("Third", 12)
 StatsBox:AddStats({ Max = 100, Suffix = "%" }):Set("Full", 73)
+StatsBox:AddStats({ Text = "Words, and no bars", Bars = false, Sort = false }):Set("Running for", "2h 14m")
 
 local Tabbox = Elements:AddRightTabbox()
-local TabOne = Tabbox:AddTab("First")
+local TabOne = Tabbox:AddTab("First", "house")
 TabOne:AddToggle("TabboxToggleA", { Text = "Inside tab one" })
 TabOne:AddSlider("TabboxSliderA", { Text = "Amount", Default = 2, Min = 0, Max = 10, Compact = true })
 local TabTwo = Tabbox:AddTab("Second")
@@ -148,8 +166,13 @@ TabTwo:AddToggle("TabboxToggleB", { Text = "Inside tab two" })
 local TabThree = Tabbox:AddTab("Third")
 TabThree:AddLabel("Tabboxes share one card between several panels.", true)
 
+local LimitedBox = Elements:AddLeftGroupbox("A card with limits")
+LimitedBox:SetDescription("SetMaxHeight makes a long card scroll. A click on a card's title folds it.")
+LimitedBox:SetMaxHeight(170)
+for i = 1, 6 do LimitedBox:AddCheckbox("Limited" .. i, { Text = "Line " .. i }) end
+
 -------------------------------------------------------------------------------------------------------
--- INPUTS — dropdowns, text fields, keybinds, colours and dependencies
+-- INPUTS: dropdowns, text fields, keybinds, colours and dependencies
 -------------------------------------------------------------------------------------------------------
 local Inputs = Window:AddTab("Inputs", nil, "Pickers, fields and conditional sections")
 
@@ -177,6 +200,19 @@ DropdownBox:AddDropdown("SearchableChoice", {
     Text = "Searchable (long list)",
     Values = { "Ash", "Birch", "Cedar", "Elm", "Fir", "Hazel", "Larch", "Maple", "Oak", "Pine", "Rowan", "Willow" },
     Default = "Maple",
+})
+DropdownBox:AddDropdown("RichChoice", {
+    Text = "Pictures, lines, locked",
+    Values = { "House", "Map", Library:DropdownDivider("Not yet"), "Gift" },
+    Default = "Map",
+    ValueImages = { House = "house", Map = "map", Gift = "gift" },
+    DisabledValues = { "Gift" },
+})
+DropdownBox:AddDropdown("MappedChoice", {
+    Text = "Shown in other words",
+    Values = { low = "Low quality", high = "High quality" },
+    Default = "high",
+    Tooltip = "Its value is the key, low or high",
 })
 DropdownBox:AddDropdown("PlayerChoice", {
     Text = "Players in server",
@@ -207,6 +243,13 @@ FieldBox:AddInput("OnEnter", {
     Placeholder = "Press Enter to apply",
     Callback = report("Commit on Enter"),
 })
+FieldBox:AddInput("Checked", {
+    Text = "Checked by the script",
+    Default = "fish",
+    VerifyValue = function(text) return #text >= 3 end,
+    EmptyReset = "fish",
+    Tooltip = "Less than three letters are refused",
+})
 
 local BindBox = Inputs:AddRightGroupbox("Keybinds and colours")
 BindBox:AddLabel("Standalone keybind"):AddKeyPicker("StandaloneKey", {
@@ -216,6 +259,13 @@ BindBox:AddLabel("Standalone keybind"):AddKeyPicker("StandaloneKey", {
 })
 BindBox:AddToggle("BoundToggle", { Text = "Toggle driven by a key" })
     :AddKeyPicker("BoundKey", { Default = "J", Mode = "Toggle", Text = "Bound toggle", SyncToggleState = true })
+BindBox:AddLabel("Each press runs it"):AddKeyPicker("PressKey", {
+    Default = "P",
+    DefaultModifiers = { "LCtrl" },
+    Mode = "Press",
+    Text = "Pressed",
+    Callback = function() notify("Keybind", Options.PressKey.DisplayValue .. " was pressed.") end,
+})
 BindBox:AddLabel("Solid colour"):AddColorPicker("SolidColor", {
     Default = Color3.fromRGB(157, 91, 255),
     Title = "Solid colour",
@@ -233,19 +283,70 @@ local Dependent = DependBox:AddDependencyBox()
 Dependent:AddSlider("DependentSlider", { Text = "Only visible when on", Default = 30, Min = 0, Max = 100 })
 Dependent:AddDropdown("DependentDropdown", { Text = "Also hidden", Values = { "Left", "Right" }, Default = 1 })
 Dependent:SetupDependencies({ { Toggles.MasterSwitch, true } })
+local DependentCard = DependBox:AddDependencyGroupbox()
+DependentCard:AddLabel("A card of its own, shown while the list above says Right.", true)
+DependentCard:SetupDependencies({ { Toggles.MasterSwitch, true }, { Options.DependentDropdown, "Right" } })
 
 -------------------------------------------------------------------------------------------------------
--- INTERFACE — the library's own settings
+-- MEDIA: a tab that holds tabs, with pictures, videos, 3D and a frame of the script's own
+-------------------------------------------------------------------------------------------------------
+local Media = Window:AddTab({ Name = "Media", Icon = "eye", Description = "Pictures, 3D and frames of your own", SubTabs = true })
+local Pictures = Media:AddSubTab("Pictures", "palette")
+local Models = Media:AddSubTab("3D and frames", "hexagon")
+
+local ImageBox = Pictures:AddLeftGroupbox("Image")
+ImageBox:AddImage("Picture", { Image = "gift", Height = 120 })
+ImageBox:AddLabel("Tint"):AddColorPicker("PictureTint", {
+    Default = Color3.new(1, 1, 1),
+    Callback = function(value) Options.Picture:SetColor(value) end,
+})
+
+local VideoBox = Pictures:AddRightGroupbox("Video")
+VideoBox:AddVideo("Clip", { Looped = true, Height = 120 })
+VideoBox:AddInput("ClipId", {
+    Text = "Asset id",
+    Numeric = true,
+    Finished = true,
+    Placeholder = "Of a video",
+    Callback = function(value) Options.Clip:SetVideo(value) end,
+})
+VideoBox:AddButton("Play", function() Options.Clip:Play() end):AddButton("Pause", function() Options.Clip:Pause() end)
+
+local cube = Instance.new("Part")
+cube.Size, cube.Color = Vector3.new(4, 4, 4), Color3.fromRGB(157, 179, 224)
+local ModelBox = Models:AddLeftGroupbox("Viewport")
+ModelBox:AddViewport("Model", { Object = cube, Interactive = true, Height = 160 })
+ModelBox:AddLabel("Drag turns it, the wheel or two fingers zoom.", true)
+ModelBox:AddButton("Turn", function() Options.Model:Rotate(30, 0) end):AddButton("Focus", function() Options.Model:Focus() end)
+
+local mine = Instance.new("Frame")
+mine.Size, mine.BorderSizePixel = UDim2.fromScale(1, 1), 0
+Library:AddToRegistry(mine, { BackgroundColor3 = "AccentColor" }) -- it follows the look
+Library:UpdateColorsUsingRegistry()
+Models:AddRightGroupbox("Passthrough"):AddUIPassthrough("OwnFrame", { Instance = mine, Height = 40 })
+
+-------------------------------------------------------------------------------------------------------
+-- KEY: a tab of one card, with a box to type a key in. AddCustomTab gives an empty page instead.
+-------------------------------------------------------------------------------------------------------
+local Key = Window:AddKeyTab("Key", "shield", "A page for a key system")
+Key:AddLabel("Any key will do.")
+Key:AddKeyBox(function(key) notify("Key", "You typed: " .. key) end)
+
+-------------------------------------------------------------------------------------------------------
+-- INTERFACE: the library's own settings
 -------------------------------------------------------------------------------------------------------
 local Interface = Window:AddTab("Interface", nil, "Theme, typography, feedback and window behaviour")
 
+local looks = { "Dusk", "Slate", "Sand", "Amethyst", "Glacier", "Sakura", "Aurora", "Onyx", "Frost", "Neon", "Ember", "Midnight", "Smoke", Library:DropdownDivider("Yours") }
+for _, name in ipairs(Library.ThemeOrder) do table.insert(looks, name) end -- the ones the player saved
 local AppearanceBox = Interface:AddLeftGroupbox("Appearance")
 AppearanceBox:AddDropdown("ThemePick", {
     Text = "Theme",
-    Values = Library.ThemeOrder,
+    Values = looks,
     Default = Library.Theme,
     Callback = function(value) Library:SetTheme(value) end,
 })
+AppearanceBox:AddPalette("AccentBar", { Text = "Accent" })
 AppearanceBox:AddButton({ Text = "Customize", Func = function() Library:OpenCustomize() end })
 AppearanceBox:AddLabel("Paint any part of the menu in one colour or a gradient, change the glass and the corners, save your looks and share them with a code.", true)
 
@@ -261,7 +362,7 @@ local FeelBox = Interface:AddRightGroupbox("Feel")
 FeelBox:AddToggle("SoundEnabled", {
     Text = "Interface sounds",
     Default = Library.SoundEnabled,
-    Tooltip = "Glass ticks on toggles, a grain per slider step, a low sweep on tab changes",
+    Tooltip = "Soft taps and chimes, all in one key",
     Callback = function(value) Library:SetSoundEnabled(value) end,
 })
 FeelBox:AddSlider("SoundVolume", {
@@ -279,7 +380,7 @@ WindowBox:AddDropdown("DPI", {
 })
 WindowBox:AddDropdown("NotifySide", {
     Text = "Notifications",
-    Values = { "Left", "Right" },
+    Values = { "Left", "Right", "TopLeft", "TopRight" },
     Default = "Right",
     Callback = function(value) Library:SetNotifySide(value) end,
 })
@@ -289,8 +390,56 @@ WindowBox:AddToggle("ShowKeybinds", {
     Text = "Show keybind list",
     Callback = function(value) Library.KeybindFrame.Visible = value end,
 })
-WindowBox:AddButton({ Text = "Notify", Func = function()
-    Library:Notify({ Title = "Notification", Description = "Toasts stack and burn down a fuse.", Time = 4 })
+WindowBox:AddToggle("SlimSidebar", {
+    Text = "Slim sidebar",
+    Tooltip = "Only the icons. A phone keeps its own layout",
+    Callback = function(value) Window:SetCompact(value) end,
+})
+
+local TellBox = Interface:AddLeftGroupbox("Messages")
+TellBox:AddDropdown("NotifyType", { Text = "Type", Values = { "Info", "Success", "Warning", "Error" }, Default = 1 })
+TellBox:AddButton("Notify", function()
+    Library:Notify({ Title = "Notification", Description = "A click puts it away.", Type = Options.NotifyType.Value, Time = 4 })
+end):AddButton("Steps", function()
+    local progress = Library:Notify({ Title = "Working", Description = "It stays until its last step.", Steps = 5 })
+    for step = 1, 5 do
+        task.wait(0.5)
+        progress:ChangeStep(step)
+    end
+end)
+TellBox:AddButton("Ask", function()
+    Window:AddDialog("DemoQuestion", {
+        Title = "A question",
+        Description = "The last answer can be clicked after two seconds.",
+        Icon = "info",
+        FooterButtons = {
+            No = { Variant = "Ghost", Order = 1 },
+            Yes = { Order = 2, Callback = function() notify("Question", "Yes.") end },
+            Sure = { Title = "Very sure", Variant = "Destructive", Order = 3, WaitTime = 2 },
+        },
+    })
+end):AddButton("Loading screen", function()
+    local Loading = Library:CreateLoading({ Title = "FishyUI", TotalSteps = 3, ShowSidebar = true })
+    Loading:SetMessage("Loading")
+    Loading:SetDescription("The menu comes back when this is done.")
+    Loading.Sidebar:AddLabel("This page takes every control.", true)
+    for step = 1, 3 do
+        task.wait(0.7)
+        Loading:SetCurrentStep(step)
+    end
+    Loading:Continue()
+end)
+
+-- What lies on the screen outside the menu. It can be dragged.
+local OutsideBox = Interface:AddLeftGroupbox("Outside the menu")
+OutsideBox:AddToggle("Watermark", { Text = "Watermark", Callback = function(value)
+    Library:SetWatermark("FishyUI")
+    Library:SetWatermarkVisibility(value)
+end })
+local piece
+OutsideBox:AddToggle("FloatingButton", { Text = "Button on the screen", Callback = function(value)
+    if piece then piece:Destroy() end
+    piece = value and Library:AddDraggableButton("Menu", function() Library:Toggle() end) or nil
 end })
 
 local ResetBox = Interface:AddRightGroupbox("Reset")
@@ -309,9 +458,9 @@ ResetBox:AddButton({
 })
 
 -------------------------------------------------------------------------------------------------------
--- ABOUT — the parts that aren't controls
+-- ABOUT: the parts that aren't controls
 -------------------------------------------------------------------------------------------------------
-local About = Window:AddTab("About", nil, "What this library does that others don't")
+local About = Window:AddTab("About", nil, "What you can do with the menu itself")
 About:UpdateWarningBox({
     Visible = true,
     Title = "Generic example",
@@ -319,9 +468,9 @@ About:UpdateWarningBox({
 })
 
 local FeatureBox = About:AddLeftGroupbox("Try these")
-FeatureBox:AddLabel("Magnetic tabs — hold a sidebar tab, then pull. It lifts out, the others part to leave a gap, and it flies back when you let go.", true)
+FeatureBox:AddLabel("Tabs in your order: pull a sidebar tab, or hold it a moment first with a finger. The others part to leave a gap, and it stays where you let go.", true)
 FeatureBox:AddDivider()
-FeatureBox:AddLabel("Pill: minimise the window and it pours into a pill on the edge of the screen. Slide it along the edges and around the corners, or pull it off to let it float. Shoving the window off a side does the same.", true)
+FeatureBox:AddLabel("Pill: minimise the window and it pours into a pill on the edge of the screen. Slide it along the edges and around the corners, or pull it off to let it float. Shoving the window off a side minimises it too.", true)
 
 local ApiBox = About:AddRightGroupbox("Reading values")
 ApiBox:AddLabel("Every element registers itself, so a script reads state without keeping its own copy.", true)

@@ -1,4 +1,4 @@
-# The most a version may do, in the test menu (hub.luau: 9 tabs, 27 cards). Tab separated: number, limit, what it means.
+# The most a version may do, in the test menu (hub.luau: 9 tabs, 26 cards). Tab separated: number, limit, what it means.
 # Lower a limit when a version beats it. Raise one only when the look is worth it, and say so in the commit.
 load.objects	450	instances once the menu is open, one tab built
 load.writes	2850	properties set while it loads

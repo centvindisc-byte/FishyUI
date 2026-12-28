@@ -4,14 +4,15 @@ A liquid-glass Roblox UI library by Fishy Studios, with the file layout and the 
 [deividcomsono/Obsidian](https://github.com/deividcomsono/Obsidian).
 
 **Writing a script with an AI? Give it [`API.md`](API.md) and nothing else.** It has every call, option, default and value, a
-template to start from and the usual mistakes, in about 2,600 tokens (`Library.lua` is over 90,000):
+template to start from and the usual mistakes, in about 5,700 tokens, with what nearly every script uses in the first 2,700
+(`Library.lua` is over 90,000):
 
 ```
 https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/API.md
 ```
 
-An Obsidian script that keeps to the calls in `API.md` switches over by changing one URL. Obsidian has a few more that
-FishyUI doesn't, such as draggable labels, custom cursors and icon modules.
+An Obsidian script that keeps to the calls in `API.md` switches over by changing the URLs. FishyUI has no mouse cursor of its
+own, and its cards can't be pulled out of the window: calls for those two are accepted and do nothing.
 
 ```lua
 local repo = "https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/"
@@ -57,43 +58,46 @@ A complete, game-agnostic showcase of every element and setting lives in
 
 ## What makes it different
 
-FishyUI adds a set of things most Roblox UI libraries don't have:
-
-- **Liquid glass throughout** — a nine-sliced lensed edge, specular highlights and popups that pour out of what was tapped.
-- **Motion that stays on your hand** — sliders, tabs, the window and the pill sit exactly on the pointer while you hold them,
+- **Liquid glass**: panes with a bright edge, and popups that pour out of what was tapped.
+- **Motion that stays on your hand**: sliders, tabs, the window and the pill sit exactly on the pointer while you hold them,
   keep their speed when you let go, and settle without a wobble. It is the same at 30 and at 240 frames a second, anything
   can be caught or turned around half-way, and one shared driver sleeps when nothing moves.
-- **Search** — the glass in the header, or Ctrl+F, finds any tab, card or control by its words, goes there and rings it.
-- **Cards that fold** — a click on a card's title folds it, and it is still folded next time.
-- **Customize** — an editor of the same glass opens beside the menu. Tap any part of the menu to paint it, in
+- **Search**: the glass in the header, or Ctrl+F, finds any tab, card or control by its words, goes there and rings it.
+- **Cards that fold**: a click on a card's title folds it, and it is still folded next time.
+- **Customize**: an editor of the same glass opens beside the menu. Tap any part of the menu to paint it, in
   one colour or a gradient of up to eight at any angle; change the glass, corners, borders, font, boldness and text size;
   save looks by name and share them with a code. Text colours follow what is behind them, so they stay readable.
-- **Tabs in your own order** — pull a tab to another place with the mouse, or hold it for a moment with a finger. The list
+- **Tabs in your own order**: pull a tab to another place with the mouse, or hold it for a moment with a finger. The list
   scrolls along, pulling it away from the list puts it back, and the order is remembered.
-- **Pill** — minimise, and the window pours into a small pill on the edge of the screen. A click or a tap opens the menu again;
+- **Pill**: minimise, and the window pours into a small pill on the edge of the screen. A click or a tap opens the menu again;
   a right click, or holding it, shows the tabs, and a held press can slide on to one. It can be thrown along all four
   edges and around the corners, comes off when pulled, tucks itself away when left alone, and stays where it was put.
-- **Sounds of its own** — seventeen soft taps and chimes in one key, computed on the player's machine by a few lines of code, so
+- **Sounds of its own**: seventeen soft taps and chimes in one key, computed on the player's machine by a few lines of code, so
   nothing is downloaded. What repeats, like slider steps, is far quieter than what happens once.
-- **Pixel sliders and switches** — small pixels move in the filled part of a slider while it is used,
+- **Pixel sliders and switches**: small pixels move in the filled part of a slider while it is used,
   then rest. A menu nobody touches redraws nothing.
-- **Tab icons** — picked from the tab's name when a script gives none. A script's own icon always wins.
+- **Icons**: tabs, cards and notifications without one get one that fits their name. A script's own icon always wins.
+- **Phones**: the menu fits itself to the screen, both ways up, without a line of code.
 
 ## API
 
 [`API.md`](API.md) is the whole reference, for people as much as for an AI. The build checks that it names every call and
-option there is, and `run.sh test` that its template runs and its defaults are true. In short:
+option there is and that the size it gives is right, and `run.sh test` that its template runs and its defaults are true. In short:
 
 | Call | What |
 |------|------|
 | `Library:CreateWindow(info)` | the window: `Title`, `Footer`, `Brand`, `Size`, `ToggleKeybind`, `Theme`, ... |
-| `Window:AddTab(name, icon, description)` | a tab in the sidebar |
+| `Window:AddTab(name, icon, description)` | a tab in the sidebar; with `SubTabs = true` it holds more tabs, added with `AddSubTab` |
+| `Window:AddKeyTab(name)`, `AddCustomTab(name)` | a page with a box to type a key in; an empty page to fill yourself |
 | `Tab:AddLeftGroupbox(name, icon)`, `AddRightGroupbox`, `AddLeftTabbox`, `AddRightTabbox` | cards in its two columns |
 | `AddToggle`, `AddCheckbox`, `AddSlider`, `AddDropdown`, `AddInput` | controls with a `Value`, kept in `Library.Toggles` or `Library.Options` |
 | `AddButton`, `AddLabel`, `AddDivider`, `AddStats`, `AddPalette` | the rest of a card |
-| `AddKeyPicker`, `AddColorPicker` | go on a toggle or a label |
-| `AddDependencyBox` | a part of a card that shows only while other controls have given values |
-| `Library:Notify(info)` | a notification |
+| `AddImage`, `AddVideo`, `AddViewport`, `AddUIPassthrough` | pictures, videos, 3D models and frames of your own in a card |
+| `AddKeyPicker`, `AddColorPicker`, `AddSettings` | go on a control: a key, a colour, a gear that opens a small card with more controls |
+| `AddDependencyBox`, `AddDependencyGroupbox` | a part of a card, or a card, that shows only while other controls have given values |
+| `Library:Notify(info)`, `Window:AddDialog(info)` | a notification, a question |
+| `Library:CreateLoading(info)` | a loading screen with steps, a side page and an error page |
+| `Library:AddDraggableLabel(text)`, `AddDraggableButton`, `AddDraggableMenu`, `SetWatermark` | pieces on the screen outside the menu |
 
 ### Keybinds
 
@@ -124,7 +128,7 @@ A script picks the starting look with `CreateWindow({ Theme = "Onyx" })` or `Set
 Aurora, Onyx, Frost, Neon, Ember, Midnight or Smoke, or a look the player saved. Once a player has made a look of
 their own it wins over what a script sets while it loads. `Library.ThemeOrder` lists the player's looks.
 
-Notifications stack in the bottom corner (at the top on phones), four at a time; the rest wait their turn.
+Notifications stack in a corner, the bottom right one unless a script says otherwise (at the top on phones), four at a time; the rest wait their turn.
 A click or a swipe puts one away and the pointer resting on one holds it. One can change while it shows:
 
 ```lua
@@ -146,6 +150,9 @@ Window:AddDialog({ Title = "Leave the server?", Buttons = {
 } })
 ```
 
+`AddDialog("name", info)` keeps the question at `Library.Dialogues.name` while it is open. Its text and answers can change
+meanwhile, and an answer can be locked for its first seconds.
+
 ## Addons
 
 **ThemeManager** adds a card to pick, save and reset looks (`ApplyToTab`), and **SaveManager** one for configs (`BuildConfigSection`):
@@ -160,30 +167,36 @@ callbacks, configs and keybinds all work, and reading a field that holds an inst
 `Label.Instance`, `Groupbox.Frame`, `Tab.Page`, ...) builds that tab on the spot. Nothing runs per frame at rest.
 
 `bash tools/speed/run.sh` counts what a version asks of the engine, next to `main` and the limits in
-`tools/speed/limits.txt`, and fails when one is passed. `bash tools/speed/run.sh look` compares what is on screen
-through about 200 moments. `run.sh phone` and `run.sh look-phone` do
-the same on a phone, both ways up. `run.sh feel` measures the motion: how far a control is behind the hand, how
-far it runs past its place and when it is still, at 30 to 240 frames a second. `run.sh test` checks that calls do what they say: a fixed bug gets a check in
-`tools/speed/test.luau`. `run.sh compat` checks that scripts and saved configs from older versions still work, also while
-a player has one file of the old version and one of the new. All need the [`luau`](https://github.com/luau-lang/luau/releases) command and run outside Roblox, in a
-stand-in for its client, so none says anything about frame rate.
+`tools/speed/limits.txt`, and fails when one is passed. Its other modes:
+
+| Mode | What it does |
+|------|------|
+| `look` | compares what is on screen through about 300 moments with another version |
+| `phone`, `look-phone` | the counts and the comparison on a phone, both ways up |
+| `test` | checks that calls do what they say. A fixed bug gets a check in one of the `tools/speed/test*.luau` files |
+| `fit` | opens every control, page and popup on 23 setups (screens, scales, looks, long words). Fails when words are cut off, things lie on each other or edges don't line up |
+| `feel` | measures the motion: how far a control is behind the hand, how far it runs past its place and when it is still, at 30 to 240 frames a second |
+| `compat` | checks that scripts and saved configs from older versions still work, also while a player has one file of the old version and one of the new |
+
+All need the [`luau`](https://github.com/luau-lang/luau/releases) command and run outside Roblox, in a stand-in for its
+client, so none says anything about frame rate.
 
 ## Layout
 
 | Path | What |
 |------|------|
 | `API.md` | The reference: every call, option and default. Short enough to give to an AI. |
-| `Library.lua` | The library as one file — the loadstring target. Generated; do not edit by hand. |
-| `addons/ThemeManager.lua` | The Customize button, custom theme save/load |
-| `addons/SaveManager.lua` | Configs: save, load, autoload, autosave |
-| `examples/demo.lua` | Generic showcase of every element and setting |
+| `Library.lua` | The library as one file, which is what a script loads. Generated; do not edit by hand. |
+| `addons/ThemeManager.lua` | A card to pick, save and reset looks, and to open Customize |
+| `addons/SaveManager.lua` | A card for configs: save, load, autoload, autosave |
+| `examples/demo.lua` | Showcase of every element and setting |
 | `examples/default_look.lua` | A small menu to compare looks with |
 | `examples/sounds.lua` | Plays every sound, the old one next to the new one |
 | `src/` | The library's actual source, split by concern |
 | `tools/build.sh` | Builds `Library.lua` from `src/*.lua` |
 | `tools/bundle.py` | What it does that with: leaves out comments and spacing, and shortens the names of locals |
-| `tools/check_api.py` | Fails the build when `API.md` lacks a call or an option, or names one that isn't there |
-| `tools/speed/` | The counts, comparisons and checks above |
+| `tools/check_api.py` | Fails the build when `API.md` lacks a call or an option, or names one that isn't there, and when the size it gives is wrong |
+| `tools/speed/` | The counts, comparisons and checks above, and the stand-in for Roblox they run in |
 | `tools/sound.sh` | Writes every sound to `build/sounds/` and measures how loud it is |
 | `tools/art/` | Draws the two shared pictures (pixels and icons) and writes them into `src/09_pixels.lua` and `src/09_symbols.lua` |
 

@@ -8,9 +8,9 @@
 #   tools/speed/run.sh look [ref]     do both look and act the same, moment by moment? For changes that must not
 #                                     be seen. A design update is meant to differ here; read it to see where.
 #   tools/speed/run.sh look-phone [ref]   the same on a phone, both ways up.
-#   tools/speed/run.sh test [ref]     does it do what it says? The checks in test.luau, on both versions. Fails when
+#   tools/speed/run.sh test [ref]     does it do what it says? The checks in test*.luau, on both versions. Fails when
 #                                     one doesn't hold in this checkout. ONLY=words runs those whose name has them.
-#   tools/speed/run.sh fit            does everything fit? Every control, page and popup on 20 setups (screens, sizes, scales,
+#   tools/speed/run.sh fit            does everything fit? Every control, page and popup on 23 setups (screens, sizes, scales,
 #                                     looks, long words), measured by fit.luau: words cut off or on other words, buttons on
 #                                     top of each other, uneven rows, edges that don't line up, what leaves the screen.
 #                                     Fails when there is any. ONLY=long runs the setups whose name has that.

@@ -203,9 +203,9 @@ do
 local spots, due = {}, false -- where each was put: one that is somewhere else was moved by the player or the script
 
 local function extent(ui) -- a new one has only the size it was given
-    local size, given, scale = ui.AbsoluteSize, ui.Size, Library.Scales[ui]
+    local size, first, scale = ui.AbsoluteSize, ui.Size, Library.Scales[ui]
     scale = scale and scale.Scale or 1
-    return math.max(size.X, given.X.Offset * scale), math.max(size.Y, given.Y.Offset * scale)
+    return math.max(size.X, first.X.Offset * scale), math.max(size.Y, first.Y.Offset * scale)
 end
 
 -- How wide one may be, before its scale.
