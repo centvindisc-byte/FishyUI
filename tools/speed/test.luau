@@ -1154,6 +1154,17 @@ check("a script's own frame keeps following the colors until its tab opens", fun
 	local new = t.env.Instance.new("Frame") pass:SetInstance(new)
 	same(new.Parent, pass.Holder, "another in place of one that is gone")
 end)
+check("a tooltip goes with what it is about", function(t)
+	t.window() t.settle(1) local L, U2 = t.Library, t.env.UDim2
+	local frame, before = t.env.Instance.new("Frame"), #L.Signals
+	frame.Size, frame.Position, frame.Parent = U2.fromOffset(90, 30), U2.fromOffset(20, 20), L.Floats
+	before = #L.Signals
+	L:AddTooltip("What it is", nil, frame) t.settle(0.5)
+	t.C.move(t.middle(frame)) t.settle(1)
+	same(t.find("What it is") ~= nil, true, "shown")
+	frame:Destroy() t.settle(1)
+	same(t.find("What it is"), nil, "still there") same(#L.Signals, before, "signals")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", function(t)

@@ -178,10 +178,13 @@ end
 function Library:AddTooltip(text, disabledText, target)
     local tip = { Disabled = false }
     local enter, leave = bindTooltip(target, function() return tip.Disabled and disabledText or not tip.Disabled and text end)
-    tip.Signals = { self:GiveSignal(enter), self:GiveSignal(leave) }
+    local gone = target.Destroying:Connect(function() tip:Destroy() end)
+    tip.Signals = { self:GiveSignal(enter), self:GiveSignal(leave), self:GiveSignal(gone) }
     function tip:Destroy()
-        enter:Disconnect()
-        leave:Disconnect()
+        for _, signal in ipairs(tip.Signals) do
+            signal:Disconnect()
+            drop(Library.Signals, signal)
+        end
         if Library.Window then Library.Window._W:HideTooltip(target) end
     end
     return tip
