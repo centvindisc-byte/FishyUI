@@ -843,6 +843,160 @@ end)
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
+check("a phone turned while the menu opens still gets the menu", function(t)
+	pill(t)
+	t.Library:Toggle(true)
+	t.C.step() t.C.step()
+	t.C.resize(393, 852) t.settle(1.5)
+	same(t.Window.Holder.Visible, true, "the menu shows")
+	same(t.Window.Bubble.Visible, false, "the pill shows")
+end, Screens.side)
+check("a window placed for a larger screen opens within reach", function(t)
+	t.window({ Title = "Test", Center = false, Position = t.env.UDim2.fromOffset(2400, 1300) })
+	t.settle(1)
+	local x, y = t.middle(named(t.Window.Main, "BrandHeader"))
+	local wide, tall = t.C.viewport()
+	same(x - 100 < wide and y < tall, true, `the title is on the screen, at {x}, {y}`)
+end)
+check("the menu's size and place hold when they change while it is still moving", function(t)
+	pill(t)
+	t.Library:Toggle(true)
+	while not t.Window.Holder.Visible do t.C.step() end
+	t.Library:SetDPIScale(125) t.settle(1)
+	same(t.Window._W.Scale.Scale, 1.25, "scale after it opened")
+	t.Library:SetDPIScale(100)
+	t.Library:OpenCustomize() t.settle(1) t.Library:CloseCustomize() t.C.step()
+	t.C.resize(700, 420) t.settle(1)
+	local W, place = t.Window._W, t.Window.Holder.Position
+	same(W.Scale.Scale, W:FitScale(), "scale on the smaller screen")
+	same(place, W.KeepInReach(place, W.Scale.Scale), "in reach there")
+end)
+check("a tip goes when the list of its field opens", function(t)
+	t.window():AddDropdown("D", { Values = { "A", "B" }, Tooltip = "Pick one" })
+	t.settle(1)
+	local field = named(t.Window.Main, "Field")
+	t.C.move(t.middle(field)) t.settle(1)
+	same(t.find("Pick one") ~= nil, true, "the tip shows")
+	t.click(field) t.settle(1)
+	same(t.find("Pick one"), nil, "the tip")
+	t.click(t.find("A")) t.settle(1)
+	same(t.find("Pick one"), nil, "the tip after a pick")
+end)
+check("a phone turned while a finger has the menu lets go of it", function(t)
+	t.window() t.settle(1)
+	local W, x, y = t.Window._W, t.middle(named(t.Tab.Page, "Header"))
+	t.C.move(x - 60, y) t.C.down(x - 60, y) t.C.move(x - 60, y + 30) t.C.step()
+	t.C.resize(852, 393) t.C.step()
+	local place = t.Window.Holder.Position
+	t.C.move(x - 40, y + 60) t.C.step() t.C.up(x - 40, y + 60) t.settle(1)
+	same(t.Window.Holder.Position, place, "place, sideways")
+end, Screens.up)
+check("the menu shoved away and called back at once is where it was", function(t)
+	pill(t) t.Library:Toggle(true) t.settle(1)
+	local W, home = t.Window._W, t.Window.Holder.Position
+	local x, y = t.middle(named(t.Window.Main, "BrandHeader"))
+	x -= 80
+	t.C.move(x, y) t.C.down(x, y) t.C.move(1595, y) t.C.step() t.C.up(1595, y) t.C.step()
+	same(t.Library.Toggled, false, "it goes")
+	t.C.key("RightControl") t.settle(1)
+	same(t.Window.Holder.Position, home, "place")
+end)
+check("the pill shows after the menu was closed again while it opened", function(t)
+	local bubble = pill(t)
+	for frames = 0, 12 do
+		t.Library:Toggle(true)
+		for _ = 1, frames do t.C.step() end
+		t.Library:Toggle(false) t.settle(1.5)
+		same(bubble.Visible and bubble:FindFirstChild("Body").BackgroundTransparency, 0, `the glass, closed after {frames} frames`)
+	end
+end)
+for name, screen in { up = Screens.up, side = Screens.side, desk = { viewport = { 1366, 768 } } } do
+	check("a menu scale of its own keeps all of the menu on the screen, " .. name, function(t)
+		t.window() t.settle(1)
+		local W, inset = t.Window._W, t.C.opt.inset
+		for _, percent in { 200, 125, 50 } do
+			t.Library:SetDPIScale(percent) t.settle(1)
+			local _, high = t.C.viewport()
+			local top = W.Holder.AbsolutePosition.Y + inset
+			local bottom = top + W.Holder.AbsoluteSize.Y
+			same(top >= 0 and bottom <= high, true, `at {percent}% from {top} to {bottom} of {high}`)
+		end
+	end, screen)
+end
+check("a tab added, or tabs put in order, while the player carries one", function(t)
+	t.window()
+	for _, name in { "Two", "Three", "Four" } do t.Window:AddTab(name) end
+	t.settle(1)
+	local function carried(act)
+		local x, y = t.middle(t.Window.Tabs[1].Button)
+		t.C.move(x, y) t.C.down(x, y) t.C.step() t.C.move(x, y + 60) t.C.step() t.C.move(x, y + 100) t.settle(0.3)
+		act()
+		t.C.up(x, y + 100) t.settle(1)
+	end
+	carried(function() t.Window:AddTab("Late") end)
+	same(#t.Window.Tabs, 5, "tabs")
+	carried(function() t.Window:SetTabOrder({ "Late", "Four" }) end)
+	same(table.concat(t.Window:GetTabOrder(), " "):sub(1, 9), "Late Four", "order")
+	for _, tab in t.Window.Tabs do same(tab.Entry.Position.Y.Offset, tab.SlotY, tab.Name .. " in its place") end
+end)
+check("the pill tucks away after the menu came and went under a held press", function(t)
+	local shape = pill(t)
+	local x, y = t.middle(shape)
+	t.C.move(x, y) t.C.down(x, y) t.settle(0.8)
+	t.C.key("RightControl") t.settle(0.8) t.C.key("RightControl") t.settle(1)
+	t.C.up(x, y) t.C.move(5, 5) t.settle(7)
+	same(shape.Visible and shape.AbsoluteSize.X < 30, true, "tucked away")
+end)
+check("an open list closes when the phone is turned", function(t)
+	t.window():AddDropdown("D", { Values = { "Aa", "Bb" } })
+	t.settle(1)
+	t.click(named(t.Window.Main, "Field")) t.settle(1)
+	same(t.find("Bb") ~= nil, true, "the list shows")
+	t.C.resize(393, 852) t.settle(1)
+	same(t.find("Bb"), nil, "the list")
+	t.click(named(t.Window.Main, "Field")) t.settle(1)
+	same(t.find("Bb") ~= nil, true, "it opens again")
+end, Screens.side)
+check("a menu made smaller on a small screen opens at that size again", function(t)
+	t.window() t.settle(1)
+	drag(t, named(t.Window.Main, "ResizeGrip"), -400, -400, 6)
+	local holder = t.Window.Holder
+	local size, place = holder.AbsoluteSize, holder.AbsolutePosition
+	t.Library:Toggle(false) t.settle(1.5) t.Library:Toggle(true) t.settle(1)
+	same(holder.AbsoluteSize, size, "size") same(holder.AbsolutePosition, place, "place")
+	t.C.resize(1600, 900) t.settle(1)
+	same(t.Window._W.Scale.Scale, 1, "scale on a large screen")
+end, { viewport = { 640, 400 } })
+check("a tip stays on the screen", function(t)
+	t.window():AddToggle("T", { Tooltip = "What it does" })
+	t.settle(1)
+	local row, C = t.Library.Toggles.T.Holder, t.C
+	drag(t, named(t.Window.Main, "BrandHeader"), 0, 430, 10, { wait = 0.2 })
+	local _, high = C.viewport()
+	local x, y = t.middle(row)
+	drag(t, named(t.Window.Main, "BrandHeader"), 0, high - 24 - y, 10, { wait = 0.2 })
+	x, y = t.middle(row)
+	C.move(x, y) t.settle(1)
+	local tip = t.find("What it does")
+	same(tip ~= nil, true, "it shows")
+	local bottom = tip.AbsolutePosition.Y + tip.AbsoluteSize.Y + C.opt.inset
+	same(bottom <= high, true, `it ends at {bottom} of {high}`)
+end)
+check("tabs that share a name keep their order", function(t)
+	t.window()
+	for _, name in { "Misc", "Other", "Misc" } do t.Window:AddTab(name) end
+	t.settle(1)
+	local before = table.clone(t.Window.Tabs)
+	t.Window:SetTabOrder(t.Window:GetTabOrder()) t.settle(1)
+	for i, tab in before do same(t.Window.Tabs[i] == tab, true, `tab {i} where it was`) end
+end)
+check("the pill keeps clear of a notch that is told of after the phone was turned", function(t)
+	local shape, C = pill(t), t.C
+	C.resize(393, 852) t.settle(1)
+	local thin = shape.AbsoluteSize.X
+	C.opt.notch = { 0, 59, 0, 34 } t.Window.Holder.Size += t.env.UDim2.fromOffset(0, 1) t.settle(1)
+	same(thin - shape.AbsoluteSize.X, 49, "how much less it covers without the notch beside it")
+end, Screens.side)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 

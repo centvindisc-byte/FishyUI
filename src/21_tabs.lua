@@ -1020,6 +1020,7 @@ BuildTabs = function(W)
         end
 
         Tab.Mover = newMover(Tab)
+        endTabDrag(true) -- one in the hand was picked up from a list without this one
         table.insert(Window.Tabs, Tab)
         recallOrder()
         if not Window.ActiveTab then
@@ -1099,14 +1100,15 @@ BuildTabs = function(W)
         Window:_order(names)
     end
     function Window:_order(names)
-        if TabDrag then return end
-        local byName, ordered, used = {}, {}, {}
-        for _, tab in ipairs(Window.Tabs) do byName[tab.Name] = tab end
+        endTabDrag(true)
+        local ordered, used = {}, {}
         for _, tabName in ipairs(names) do
-            local tab = byName[tabName]
-            if tab and not used[tab] then
-                table.insert(ordered, tab)
-                used[tab] = true
+            for _, tab in ipairs(Window.Tabs) do
+                if tab.Name == tabName and not used[tab] then -- two may share a name
+                    table.insert(ordered, tab)
+                    used[tab] = true
+                    break
+                end
             end
         end
         for _, tab in ipairs(Window.Tabs) do

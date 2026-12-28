@@ -428,7 +428,7 @@ function Library:CreateWindow(info)
         }, ResizeGrip), { BackgroundColor3 = "Glyph" }))
     end
 
-    local windowResize
+    local windowResize, madeAt
     local function paintGrip(active)
         for _, line in ipairs(gripLines) do
             Tween(line, Motion.Hover, {
@@ -457,7 +457,7 @@ function Library:CreateWindow(info)
             -- it hangs off the left, it stays in reach.
             Holder.Position = W.KeepInReach(UDim2.new(p.X.Scale, p.X.Offset + (w - startW) * scale / 2, p.Y.Scale, p.Y.Offset + (h - startH) * scale / 2), scale)
         end, function()
-            windowResize = false
+            windowResize, madeAt = false, Scale.Scale -- it stays as large as it was made, until the screen or the menu scale changes
             paintGrip(false)
         end)
     end)
@@ -524,19 +524,26 @@ function Library:CreateWindow(info)
         glide(to, speed, Feel.Glide)
     end
 
+    -- The finger that has the window. Another one on it takes it over; a phone that is turned lets go of it.
+    local held
+    local function hold(input, onMove, onEnd)
+        held = input
+        follow(input, function(position) if held == input then onMove(position) end end, function(speed) if held == input then onEnd(speed) end end)
+    end
+
     function W:BindDrag(handle)
         handle.InputBegan:Connect(function(input)
             -- The editor holds the window in place next to itself.
             if not isPointer(input) or W.Customizing then return end
-            if W.Shape == "up" then return W.PullSheet(input) end
             if W.GoingHome then W.GoingHome:Cancel() end
+            if W.Shape == "up" then return W.PullSheet(input) end
             coast.seen = nil -- caught
             local start, origin = input.Position, Holder.Position
             local _, from = cornerAt(origin, Scale.Scale)
             local _, _, top, bottom = reach(Scale.Scale)
             top, bottom = math.min(top, from) - from, math.max(bottom, from) - from
             local moved = false
-            follow(input, function(position)
+            hold(input, function(position)
                 local delta = position - start
                 moved = moved or delta.Magnitude > 2
                 local y = math.clamp(delta.Y, top, bottom)
@@ -559,7 +566,7 @@ function Library:CreateWindow(info)
         coast.seen = nil
         local rest = W.RestAt or Holder.Position
         local start, pulled = input.Position.Y - Holder.Position.Y.Offset + rest.Y.Offset, 0
-        follow(input, function(position)
+        hold(input, function(position)
             pulled = position.Y - start
             Holder.Position = rest + UDim2.fromOffset(0, pulled > 0 and pulled or -beyond(-pulled, 10))
         end, function(speed)
@@ -575,23 +582,26 @@ function Library:CreateWindow(info)
 
     function W.Arrange()
         if not phone then return end
+        held, W.AfterPour = nil, nil
         local room = screenArea()
         local up = room.Y > room.X
         local shape = up and "up" or "side"
+        if W.Shape ~= shape then beside() end -- what is open lies where its button was
+        W.Shape = shape
         if up then
+            -- The sheet keeps its place on the screen at every menu scale; what is on it grows.
             phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
-            local height = math.min(room.Y * 0.72, 640)
-            Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / phoneScale), math.floor(height / phoneScale))
+            local height, scale = math.min(room.Y * 0.72, 640), W:FitScale()
+            Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / scale), math.floor(height / scale))
             Holder.Position = UDim2.new(0.5, 0, 1, -math.floor(height / 2) - 4)
         else
             phoneScale = math.clamp((room.X - 16) / 636, 1, 1.25)
             local width, height = math.min(room.X - 16, 820), room.Y - 12
             Holder.Size = UDim2.fromOffset(math.floor(width / phoneScale), math.floor(height / phoneScale))
-            Holder.Position = movedTo and W.KeepInReach(movedTo, W:FitScale()) or UDim2.fromScale(0.5, 0.5)
+            Holder.Position = W.KeepInReach(movedTo or UDim2.fromScale(0.5, 0.5), W:FitScale())
         end
         W.RestAt = Holder.Position
         Scale.Scale = W:FitScale()
-        W.Shape = shape
         BrandHeader.Visible = not up
         local indent = 0
         if up then
@@ -693,15 +703,17 @@ function Library:CreateWindow(info)
     end })
 
     function W:FitScale()
-        if phone then return phoneScale * Library.DPIScale end
+        -- Upright a sheet still has room for larger parts; sideways the window has the whole screen as it is.
+        if phone then return phoneScale * math.min(Library.DPIScale, W.Shape == "up" and 1.25 or 1) end
         local vp = screenArea()
         local s = Holder.Size
-        local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)
-        return math.max(0.4, fit) * Library.DPIScale
+        return math.min(madeAt or Library.DPIScale, math.max(0.4, math.min(vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)))
     end
 
     function Window:_rescale()
+        madeAt = nil
         W.Arrange()
+        if W.GoingHome then W.GoingHome:Cancel() end
         if W.Customizing then return W.Customizing.Place(true) end
         Tween(Scale, Motion.Now, { Scale = W:FitScale() }) -- and no longer to what it was growing to
         Scale.Scale = W:FitScale()
@@ -722,18 +734,16 @@ function Library:CreateWindow(info)
 
     screenKnown, topKnown = nil, nil
     mountGui(ScreenGui)
-    W.Arrange()
+    Window:_rescale() -- a place given for a larger screen may lie outside this one
 
     local function screenChanged()
         screenKnown, topKnown = nil, nil
         Window:_rescale()
+        W.OnViewportChanged()
     end
     local camera = Workspace.CurrentCamera
     if camera then
-        Library:GiveSignal(camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-            screenChanged()
-            if W.OnViewportChanged then W.OnViewportChanged() end
-        end))
+        Library:GiveSignal(camera:GetPropertyChangedSignal("ViewportSize"):Connect(screenChanged))
     end
     -- A phone's notch moves to another side when it is turned, which the camera doesn't say.
     Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(screenChanged))
