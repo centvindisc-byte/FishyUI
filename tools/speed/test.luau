@@ -903,6 +903,14 @@ check("a button locked by its own click looks locked", function(t)
 	t.click(button.Holder) t.settle(1)
 	same(button.Holder.BackgroundTransparency, locked.Holder.BackgroundTransparency, "how clear it is")
 end)
+check("a button goes back to its own color when the pointer leaves it held", function(t)
+	local button = t.window():AddButton("Go", function() end)
+	t.settle(1)
+	local color, x, y = button.Holder.BackgroundColor3, t.middle(button.Holder)
+	t.C.move(x, y) t.C.step() t.C.down(x, y) t.settle(0.3)
+	t.C.move(x, y + 200) t.C.step() t.C.up(x, y + 200) t.settle(1)
+	same(button.Holder.BackgroundColor3, color, "color")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

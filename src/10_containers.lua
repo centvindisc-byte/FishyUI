@@ -991,10 +991,9 @@ function Container:AddButton(first, second)
             local function hold(on)
                 if on == held or (on and Looks.Painted.Buttons) then return end
                 held = on
-                Tween(holder, Motion.Hover, {
-                    BackgroundColor3 = on and ButtonLook.Light(Button) or ButtonLook.Color(Button),
-                    BackgroundTransparency = on and 0 or ButtonLook.Clear(Button) - (pointedAt and 0.1 or 0),
-                })
+                -- Two, because the pointer leaving starts another for the second, which ends all that one does.
+                Tween(holder, Motion.Hover, { BackgroundColor3 = on and ButtonLook.Light(Button) or ButtonLook.Color(Button) })
+                Tween(holder, Motion.Hover, { BackgroundTransparency = on and 0 or ButtonLook.Clear(Button) - (pointedAt and 0.1 or 0) })
                 Tween(label, Motion.Hover, { TextColor3 = on and onAccent() or ButtonLook.Text(Button) })
                 if grain then grain.ImageColor3 = on and onAccent() or ButtonLook.Light(Button) end
             end

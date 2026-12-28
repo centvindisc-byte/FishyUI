@@ -2495,7 +2495,8 @@ local function Q(R)
 if R==P or(R and c.Painted.Buttons)then
 return end
 P=R
-ac(L,g.Hover,{BackgroundColor3=R and r.Light(E)or r.Color(E),BackgroundTransparency=R and 0 or r.Clear(E)-(O and.1 or 0)})
+ac(L,g.Hover,{BackgroundColor3=R and r.Light(E)or r.Color(E)})
+ac(L,g.Hover,{BackgroundTransparency=R and 0 or r.Clear(E)-(O and.1 or 0)})
 ac(G,g.Hover,{TextColor3=R and aC()or r.Text(E)})
 if M then
 M.ImageColor3=R and aC()or r.Light(E)end end
