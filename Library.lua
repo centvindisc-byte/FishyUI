@@ -536,7 +536,7 @@ if not data.version and data.current=="FISHY1.bAmethyst" and not look.mine then 
 table.clear(Looks.Saved)
 for _,entry in ipairs(typeof(data.saved)=="table" and data.saved or{})do
 local kept=typeof(entry)=="table" and Looks.Decode(entry.code)
-local name=kept and Looks.CleanName(entry.name)
+local name=kept and Looks.FreeName(Looks.CleanName(entry.name))-- "Dusk" was free before the library had one
 if kept and name~="" and #Looks.Saved<24 then table.insert(Looks.Saved,{name=name,look=kept})end
 end
 elseif isfile(THEME_FILE)then
@@ -1894,7 +1894,7 @@ end
 end)
 end
 local function clearPrefs()
-Prefs.FontFamily,Prefs.Pill="Gotham",""
+Prefs.FontFamily,Prefs.Pill,Prefs.SoundEnabled,Prefs.SoundVolume="Gotham","",true,0.6
 if typeof(delfile)=="function" and typeof(isfile)=="function" then
 pcall(function()
 if isfile(PREFS_FILE)then delfile(PREFS_FILE)end
@@ -9783,6 +9783,7 @@ if W and W.Customizing then W.Customizing.Refresh()end
 end
 function Library:FactoryReset()
 clearPrefs()
+applySoundPrefs()
 self.AccentGradient=nil
 self:_showLook({base=Looks.START,paint={},set={}},THEME_MORPH_TIME)
 Looks.Save()

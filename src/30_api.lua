@@ -137,10 +137,11 @@ function Library:SetAccentGradient(sequence)
     if W and W.Customizing then W.Customizing.Refresh() end
 end
 
--- Back to the font and the look a new player starts with.
+-- Back to the font, the sounds and the look a new player starts with.
 -- Looks the player saved by name are theirs, and stay.
 function Library:FactoryReset()
     clearPrefs()
+    applySoundPrefs()
     self.AccentGradient = nil
     self:_showLook({ base = Looks.START, paint = {}, set = {} }, THEME_MORPH_TIME)
     Looks.Save()

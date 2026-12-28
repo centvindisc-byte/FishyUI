@@ -283,6 +283,7 @@ function ThemeManager:CreateThemeManager(groupbox)
             local start = library.StartTheme or "Amethyst"
             library:SetTheme(start)
             self:SaveDefault(start)
+            library:Notify({ Title = "Theme", Description = "The look is back to " .. start, Time = 4 }) -- it may have been on it already
         end,
     })
 

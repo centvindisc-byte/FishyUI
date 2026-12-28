@@ -274,6 +274,30 @@ check("nothing stays behind after a notification that follows an unload", functi
 	t.Library:Notify("Bye", 1) t.settle(6)
 	same(t.C.live().parented, 0, "instances left")
 end)
+for name, looks in {
+	["a new player"] = false, -- on Dusk already, so all there is to see is the word that it was done
+	["a violet from before Dusk"] = '{"current":"FISHY1.bAmethyst","mine":true,"saved":[]}',
+	["a look painted by hand"] = '{"version":2,"current":"FISHY1.bDusk.p1_90_2244AA00","mine":true,"saved":[]}',
+	["a saved look called Dusk"] = '{"current":"FISHY1.bAmethyst.p1_90_2244AA00","mine":true,"saved":[{"name":"Dusk","code":"FISHY1.bAmethyst.p1_90_2244AA00"}]}',
+} do
+	check("Reset look, from " .. name, function(t)
+		t.window() t.addons()
+		t.Theme:ApplyToTab(t.Tab)
+		t.settle(1)
+		t.Tab.Scroller.CanvasPosition = t.env.Vector2.new(0, 200) t.settle(0.5)
+		t.click(t.find("Reset look")) t.settle(1)
+		same(t.Library.Scheme.BackgroundColor:ToHex(), "292a2e", "window color")
+		same(t.Library.Scheme.AccentColor:ToHex(), "8999b8", "accent")
+		same(t.find("The look is back to Dusk") ~= nil, true, "it says so")
+		if name:find("called") then same(t.Library.ThemeOrder[2], "Dusk 2", "the saved look is still there") end
+	end, { files = looks and { ["FishyUI/looks.json"] = looks } or {} })
+end
+check("a factory reset brings the sounds back", function(t)
+	t.window()
+	t.Library:SetSoundEnabled(false) t.Library:SetSoundVolume(0.1)
+	t.Library:FactoryReset() t.settle(1)
+	same(t.Library.SoundEnabled, true, "sound") same(t.Library.SoundVolume, 0.6, "volume")
+end)
 check("a theme name can't leave its folder", function(t)
 	t.window() t.addons()
 	t.Theme:ApplyToTab(t.Tab)

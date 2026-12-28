@@ -606,7 +606,7 @@ function Looks.Load()
             table.clear(Looks.Saved)
             for _, entry in ipairs(typeof(data.saved) == "table" and data.saved or {}) do
                 local kept = typeof(entry) == "table" and Looks.Decode(entry.code)
-                local name = kept and Looks.CleanName(entry.name)
+                local name = kept and Looks.FreeName(Looks.CleanName(entry.name)) -- "Dusk" was free before the library had one
                 if kept and name ~= "" and #Looks.Saved < 24 then table.insert(Looks.Saved, { name = name, look = kept }) end
             end
         elseif isfile(THEME_FILE) then

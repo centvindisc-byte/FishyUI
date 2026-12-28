@@ -32,7 +32,7 @@ local function loadPrefs()
 end
 
 local function clearPrefs()
-    Prefs.FontFamily, Prefs.Pill = "Gotham", ""
+    Prefs.FontFamily, Prefs.Pill, Prefs.SoundEnabled, Prefs.SoundVolume = "Gotham", "", true, 0.6
     if typeof(delfile) == "function" and typeof(isfile) == "function" then
         pcall(function()
             if isfile(PREFS_FILE) then delfile(PREFS_FILE) end
