@@ -281,7 +281,7 @@ function Container:AddDropdown(idx, info)
                         Dropdown.Value = entry.Key
                     end
                     fire()
-                    W:ClosePopup()
+                    if open then W:ClosePopup() end -- a callback may have opened a dialog in its place
                 end
             end)
         end

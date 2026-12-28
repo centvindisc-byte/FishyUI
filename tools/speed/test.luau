@@ -829,6 +829,14 @@ check("a held key lets go when the player goes to another program", function(t)
 	t.C.windowFocus(false) t.settle(0.2)
 	same(t.Library.Options.A:GetState(), false, "after leaving")
 end)
+check("a dropdown's callback can open a dialog", function(t)
+	local drop = t.window():AddDropdown("D", { Values = { "One", "Two" }, Callback = function() t.Window:AddDialog({ Title = "Sure?" }) end })
+	t.settle(1)
+	t.click(named(drop.Holder, "Field")) t.settle(0.6)
+	t.click(t.find("Two")) t.settle(0.6)
+	same(t.find("Sure?") ~= nil, true, "the dialog shows")
+	same(named(t.Library.ScreenGui, "DropdownDrawer"), nil, "the list")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

@@ -3379,7 +3379,8 @@ if p.Value==cm.Key and p.AllowNull then
 p.Value=nil else
 p.Value=cm.Key end
 I()
-o:ClosePopup()end end)end
+if J then
+o:ClosePopup()end end end)end
 local function bW()
 local cm=ad(0,#aZ*i-aA)
 local cn=af(V.CanvasPosition.Y/o.Scale.Scale,0,cm)
