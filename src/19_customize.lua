@@ -192,6 +192,10 @@ do
             -- Editing
             -------------------------------------------------------------------------------------------
             local function repaint(skip)
+                if Library.ThemeMorph then -- on its way to the look as it was before this edit
+                    Library.ThemeMorph:Disconnect()
+                    Library.ThemeMorph = nil
+                end
                 local tokens, painted = Looks.Resolve(Looks.Current)
                 Looks.Painted = painted
                 for key, value in pairs(tokens) do Glass[key] = value end

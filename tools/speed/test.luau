@@ -816,6 +816,13 @@ check("Undo after Add gives a part its own color back", function(t)
 	t.click(t.find("Undo", pane))
 	same(savedLook(t), "FISHY1.bDusk", "look")
 end)
+check("an edit right after another look is what shows", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Window")
+	t.click(t.find("Surprise me", pane)) t.settle(0.03)
+	t.click(seen(pane, "Hex")) t.C.erase(9) t.C.enter("102030") t.C.key("Return") t.settle(1)
+	same(t.Library.Themes["My look"].PaneTop:ToHex(), "102030", "top of the window")
+end)
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

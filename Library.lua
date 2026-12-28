@@ -4601,6 +4601,9 @@ local R=false
 local S={}
 local T,U
 local function V(W)
+if g.ThemeMorph then
+g.ThemeMorph:Disconnect()
+g.ThemeMorph=nil end
 local X,Y=c.Resolve(c.Current)
 c.Painted=Y
 for Z,_ in pairs(X)do
