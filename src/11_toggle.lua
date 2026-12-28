@@ -95,7 +95,7 @@ local function buildCheckbox(row, Toggle)
         LayoutOrder = 1000,
         ZIndex = 3,
     })
-    FieldMaterial(box, 6)
+    FieldMaterial(box, 6, true)
     local fill = Themed(New("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),

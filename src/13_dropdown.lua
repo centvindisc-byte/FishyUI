@@ -253,7 +253,7 @@ function Container:AddDropdown(idx, info)
                     Size = UDim2.fromOffset(16, 16),
                     ZIndex = 4,
                 }, item)
-                FieldMaterial(box, 5)
+                FieldMaterial(box, 5, true)
                 local fill = New("Frame", {
                     Size = UDim2.fromScale(1, 1),
                     BackgroundColor3 = Glass.Accent,

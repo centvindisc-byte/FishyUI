@@ -219,10 +219,9 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
     local base = Themed(New("Frame", {
         Name = "Depth",
         Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 0.45,
         BorderSizePixel = 0,
         ZIndex = 4,
-    }, cap), { BackgroundColor3 = "Shadow" })
+    }, cap), { BackgroundColor3 = "Ink", BackgroundTransparency = function() return 0.45 + 0.4 * paleness() end })
     Corner(base, 6)
     face = Themed(New("Frame", {
         Name = "Face",

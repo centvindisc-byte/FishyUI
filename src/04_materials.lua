@@ -24,7 +24,7 @@ local function GlassEdge(parent, radius, transparency, zIndex)
         SliceCenter = Rect.new(50, 50, 78, 78),
         SliceScale = math.max(radius, 1) / L.SliceBaseRadius,
         ZIndex = zIndex or 1,
-    }, parent), { ImageColor3 = "Rim" })
+    }, parent), { ImageColor3 = function() return Looks.Current.paint.Edge and Color3.new(1, 1, 1) or Glass.Rim end })
     themedTransparency(edge, "ImageTransparency", transparency)
     Themed(New("UIGradient", {
         Rotation = 104,
@@ -79,14 +79,14 @@ end
 
 -- Window-grade glass: theme-tinted body lit from the top-left, rim, top-edge specular and lensed edge.
 -- The window, bubble, popups and notifications all use it so they read as one material.
-local function PaneMaterial(frame, radius, edgeZ, isWindow)
+local function PaneMaterial(frame, radius, edgeZ, isWindow, solid)
     frame.BackgroundColor3 = Color3.new(1, 1, 1)
     frame.BorderSizePixel = 0
     Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PaneTransparency" })
     local corner = Corner(frame, radius)
     Themed(New("UIGradient", {
         Rotation = 115,
-        Transparency = NumberSequence.new({
+        Transparency = if solid then NumberSequence.new(0) else NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0.05),
             NumberSequenceKeypoint.new(1, if isWindow then 0.08 else 0.2),
         }),
@@ -115,7 +115,7 @@ local function paleness()
 end
 
 local function cardTransparency() return 1 - Glass.CardFill end
-local function cardRim() return 0.68 + Glass.BorderTransparency * 0.3 end
+local function cardRim() return Looks.Current.paint.Borders and 0.4 or 0.68 + Glass.BorderTransparency * 0.3 end
 
 -- What sits behind words, on a card and in the sidebar: a quiet fill of the window's own deep colour, so
 -- the game stays out of the text.
@@ -125,11 +125,14 @@ end
 
 -- The empty part of a switch or a slider.
 local function trackTransparency() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end
-local function trackRim() return Glass.Rim:Lerp(Glass.LensTint, paleness()) end
+-- A control keeps an outline a finger can find where the window's own border has gone quiet.
+local function trackRim()
+    return if Looks.Current.paint.Borders then Glass.Rim else Glass.Rim:Lerp(Glass.LensTint, math.max(paleness(), 0.85))
+end
 
--- Popups sit over busy content, so they use the same glass nearly opaque.
+-- Popups sit over the menu's own words, so theirs is the same glass without the parts that let more through.
 local function PopupMaterial(frame, radius, edgeZ)
-    local pane = PaneMaterial(frame, radius, edgeZ)
+    local pane = PaneMaterial(frame, radius, edgeZ, false, true)
     Themed(frame, { BackgroundTransparency = "PopupClear" })
     return pane
 end
@@ -146,22 +149,26 @@ end
 -- Etched well for inputs and dropdown fields: darker than its surroundings and shaded at the top, where
 -- the lip casts a shadow. Kept at least half-opaque so the field stays visible over busy content on
 -- see-through themes.
-local function FieldMaterial(frame, radius)
+-- `plain` is for a check box: one filled with the painted color of the fields would look ticked.
+local function FieldMaterial(frame, radius, plain)
+    local function painted() return not plain and Looks.Painted.Fields end
     frame.BorderSizePixel = 0
     Themed(frame, {
-        BackgroundColor3 = function() return Looks.Painted.Fields and Color3.new(1, 1, 1) or Glass.Field end,
+        BackgroundColor3 = function() return painted() and Color3.new(1, 1, 1) or Glass.Field end,
         BackgroundTransparency = function()
-            if Looks.Painted.Fields then return 0.12 end
+            if painted() then return 0.12 end
             return math.min(Glass.FieldTransparency, 0.5 + 0.4 * math.max(paleness(), Glass.Field.G))
         end,
     })
     Shape.Corner(frame, radius, "ButtonCorner", 9)
-    Themed(New("UIGradient", {
+    local shade = New("UIGradient", {
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 0),
             NumberSequenceKeypoint.new(1, 0.35),
         }),
-    }, frame), paintBinding("Fields", 90))
+        Rotation = 90,
+    }, frame)
+    if not plain then Themed(shade, paintBinding("Fields", 90)) end
     return Themed(Shape.Border(frame, 0.78), { Color = trackRim })
 end
 
@@ -193,13 +200,16 @@ local function GlassKnob(parent, size, radius, zIndex)
         ZIndex = zIndex,
     }, parent), {
         -- Themes with a pale accent have a dark Knob, which would vanish on an empty track.
-        BackgroundColor3 = function() return Glass.Knob.G > 0.5 and Glass.Knob or Color3.new(1, 1, 1) end,
+        BackgroundColor3 = function() return (Looks.Current.paint.Knobs or Glass.Knob.G > 0.5) and Glass.Knob or Color3.new(1, 1, 1) end,
     })
     if radius then Corner(knob, radius) end
     Themed(New("UIGradient", { Rotation = 90 }, knob), {
         Color = function() return ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1):Lerp(Glass.AccentDeep, 0.14)) end,
     })
-    Themed(New("UIStroke", { Thickness = 1, Transparency = 0.65 }, knob), { Color = "Shadow" })
+    -- A dark knob is ringed in light, or it would be a hole in the track.
+    Themed(New("UIStroke", { Thickness = 1, Transparency = 0.65 }, knob), {
+        Color = function() return Looks.Current.paint.Knobs and Looks.Luminance(Glass.Knob) < 0.2 and Color3.new(1, 1, 1) or Glass.Ink end,
+    })
     return knob
 end
 
@@ -495,7 +505,7 @@ function Turned.Sort()
                     if #Turned.New > 0 then Turned.Sort() end
                     Turned.Look({ [scroller] = true })
                 end
-                for _, property in ipairs({ "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" }) do
+                for _, property in ipairs({ "CanvasPosition", "AbsoluteSize", "AbsoluteCanvasSize" }) do
                     scroller:GetPropertyChangedSignal(property):Connect(look)
                 end
                 scroller.Destroying:Connect(function() Turned.Lists[scroller] = nil end)
@@ -561,7 +571,7 @@ local function CheckGlyph(parent, zIndex)
     }, holder), { BackgroundColor3 = onAccent })
     local long = Themed(New("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromOffset(7.0, 5.9),
+        Position = UDim2.fromOffset(7.3, 5.6),
         Size = UDim2.fromOffset(0, 2),
         Rotation = -50,
         BorderSizePixel = 0,

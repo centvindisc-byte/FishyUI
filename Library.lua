@@ -241,11 +241,21 @@ local grey = math.min(1, sat * 2) -- a grey window gets grey light, not a tint o
 local function tint(s, v) return Color3.fromHSV(hue, s * grey, v) end
 local dark = 0.3 * mean.R + 0.59 * mean.G + 0.11 * mean.B < 0.6
 if dark then
-tokens.Rim, tokens.EdgeMid, tokens.EdgeLow = tint(0.14, 1), tint(0.09, 1), tint(0.32, 0.96)
+local least, sum = 1, 0
+for i = 0, 4 do
+local c = Looks.Sample(window, i / 4)
+local shine = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
+least, sum = math.min(least, shine), sum + shine / 5
+end
+local lit = math.clamp((least + sum) / 2 / 0.38, 0, 1)
+lit = lit * lit * (3 - 2 * lit)
+local function follow(from, to) return from + (to - from) * lit end
+tokens.Rim, tokens.EdgeMid, tokens.EdgeLow = tint(0.26, follow(0.58, 1)), tint(0.2, follow(0.5, 1)), tint(0.4, follow(0.45, 0.96))
 tokens.LensTint, tokens.Field, tokens.Glyph = tint(0.16, 1), tint(0.6, 0.02), tint(0.14, 0.88)
 tokens.TextPrimary, tokens.TextSecondary, tokens.TextMuted = tint(0.03, 1), tint(0.08, 0.95), tint(0.11, 0.9)
-tokens.PaneTransparency, tokens.EdgeTransparency, tokens.BorderTransparency = 0.3, 0.6, 0.46
-tokens.SheenTransparency, tokens.FieldTransparency, tokens.ShadowTransparency = 0.88, 0.72, 0.55
+tokens.PaneTransparency, tokens.EdgeTransparency = 0.3, paint.Edge and 0.6 or follow(0.8, 0.6)
+tokens.BorderTransparency = follow(0.66, 0.5)
+tokens.SheenTransparency, tokens.FieldTransparency, tokens.ShadowTransparency = follow(0.95, 0.88), 0.72, 0.55
 tokens.Shadow, tokens.Ink, tokens.Deep = tint(0.6, 0.03), tint(0.7, 0.08), mean:Lerp(black, 0.8)
 tokens.CardFill = 0.5
 else
@@ -274,6 +284,7 @@ local stops = paint.Accent.stops
 tokens.Accent = stops[#stops].color
 tokens.AccentDeep = #stops > 1 and stops[1].color or stops[1].color:Lerp(black, 0.2)
 end
+if paint.Borders then tokens.BorderTransparency = 0.12 end -- a picked color shows as picked
 if set.Clear then tokens.WindowClear = set.Clear / 100 end
 if set.Cards then tokens.CardFill = set.Cards / 100 end
 if set.Edge then tokens.EdgeTransparency = 1 - set.Edge / 100 end
@@ -333,6 +344,20 @@ if Looks.Contrast(tokens[token], pane) >= Looks.READABLE then break end
 tokens[token] = tokens[token]:Lerp(bright, 0.08)
 end
 end
+end
+end
+if guard then
+local card = painted.Cards and painted.Cards.Color or tokens.PaneMid:Lerp(tokens.Deep, tokens.CardFill)
+for _, token in ipairs({ "Danger", "Warning", "Success" }) do
+for _ = 1, 30 do
+local on = painted.Buttons and painted.Buttons.Color or card
+if math.min(Looks.Contrast(tokens[token], card), Looks.Contrast(tokens[token], on)) >= Looks.READABLE then break end
+tokens[token] = tokens[token]:Lerp(light and white or black, 0.08)
+end
+end
+for _ = 1, 30 do
+if Looks.Contrast(tokens.Accent, card) >= (light and 3 or 2) and Looks.Contrast(tokens.Accent, tokens.PaneMid) >= 1.8 then break end
+tokens.Accent = tokens.Accent:Lerp(light and white or black, 0.08)
 end
 end
 return tokens, painted
@@ -503,10 +528,12 @@ local entry = Looks.Find(name)
 return entry and (Looks.Resolve(entry.look)) or nil
 end })
 local function paneGradientColor()
+local paint = Looks.Painted.Window
+local reach = if paint and #paint.Stops > 1 then 0.3 else 1
 return ColorSequence.new({
-ColorSequenceKeypoint.new(0.0, Glass.PaneTop),
+ColorSequenceKeypoint.new(0.0, Glass.PaneMid:Lerp(Glass.PaneTop, reach)),
 ColorSequenceKeypoint.new(0.5, Glass.PaneMid),
-ColorSequenceKeypoint.new(1.0, Glass.PaneBottom),
+ColorSequenceKeypoint.new(1.0, Glass.PaneMid:Lerp(Glass.PaneBottom, reach)),
 })
 end
 local function onAccent()
@@ -527,7 +554,7 @@ ColorSequenceKeypoint.new(1.0, Glass.PaneBottom:Lerp(haze, lift)),
 end
 local function edgeGradientColor()
 return ColorSequence.new({
-ColorSequenceKeypoint.new(0.00, Color3.new(1, 1, 1)),
+ColorSequenceKeypoint.new(0.00, Looks.Current.paint.Edge and Glass.EdgeMid or Color3.new(1, 1, 1)),
 ColorSequenceKeypoint.new(0.40, Glass.EdgeMid),
 ColorSequenceKeypoint.new(1.00, Glass.EdgeLow),
 })
@@ -1097,7 +1124,7 @@ ScaleType = Enum.ScaleType.Slice,
 SliceCenter = Rect.new(50, 50, 78, 78),
 SliceScale = math.max(radius, 1) / L.SliceBaseRadius,
 ZIndex = zIndex or 1,
-}, parent), { ImageColor3 = "Rim" })
+}, parent), { ImageColor3 = function() return Looks.Current.paint.Edge and Color3.new(1, 1, 1) or Glass.Rim end })
 themedTransparency(edge, "ImageTransparency", transparency)
 Themed(New("UIGradient", {
 Rotation = 104,
@@ -1145,14 +1172,14 @@ NumberSequenceKeypoint.new(1, 1),
 }, line)
 return line
 end
-local function PaneMaterial(frame, radius, edgeZ, isWindow)
+local function PaneMaterial(frame, radius, edgeZ, isWindow, solid)
 frame.BackgroundColor3 = Color3.new(1, 1, 1)
 frame.BorderSizePixel = 0
 Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PaneTransparency" })
 local corner = Corner(frame, radius)
 Themed(New("UIGradient", {
 Rotation = 115,
-Transparency = NumberSequence.new({
+Transparency = if solid then NumberSequence.new(0) else NumberSequence.new({
 NumberSequenceKeypoint.new(0, 0.05),
 NumberSequenceKeypoint.new(1, if isWindow then 0.08 else 0.2),
 }),
@@ -1175,14 +1202,16 @@ local c = Glass.PaneMid
 return math.clamp((c.R * 0.3 + c.G * 0.6 + c.B * 0.1 - 0.35) / 0.3, 0, 1)
 end
 local function cardTransparency() return 1 - Glass.CardFill end
-local function cardRim() return 0.68 + Glass.BorderTransparency * 0.3 end
+local function cardRim() return Looks.Current.paint.Borders and 0.4 or 0.68 + Glass.BorderTransparency * 0.3 end
 local function plateColor(part)
 return function() return Looks.Painted[part] and Color3.new(1, 1, 1) or Glass.Deep end
 end
 local function trackTransparency() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end
-local function trackRim() return Glass.Rim:Lerp(Glass.LensTint, paleness()) end
+local function trackRim()
+return if Looks.Current.paint.Borders then Glass.Rim else Glass.Rim:Lerp(Glass.LensTint, math.max(paleness(), 0.85))
+end
 local function PopupMaterial(frame, radius, edgeZ)
-local pane = PaneMaterial(frame, radius, edgeZ)
+local pane = PaneMaterial(frame, radius, edgeZ, false, true)
 Themed(frame, { BackgroundTransparency = "PopupClear" })
 return pane
 end
@@ -1193,22 +1222,25 @@ Shape.Corner(frame, radius, "CardCorner", 12)
 Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90))
 return Themed(Shape.Border(frame), { Color = "Rim", Transparency = cardRim })
 end
-local function FieldMaterial(frame, radius)
+local function FieldMaterial(frame, radius, plain)
+local function painted() return not plain and Looks.Painted.Fields end
 frame.BorderSizePixel = 0
 Themed(frame, {
-BackgroundColor3 = function() return Looks.Painted.Fields and Color3.new(1, 1, 1) or Glass.Field end,
+BackgroundColor3 = function() return painted() and Color3.new(1, 1, 1) or Glass.Field end,
 BackgroundTransparency = function()
-if Looks.Painted.Fields then return 0.12 end
+if painted() then return 0.12 end
 return math.min(Glass.FieldTransparency, 0.5 + 0.4 * math.max(paleness(), Glass.Field.G))
 end,
 })
 Shape.Corner(frame, radius, "ButtonCorner", 9)
-Themed(New("UIGradient", {
+local shade = New("UIGradient", {
 Transparency = NumberSequence.new({
 NumberSequenceKeypoint.new(0, 0),
 NumberSequenceKeypoint.new(1, 0.35),
 }),
-}, frame), paintBinding("Fields", 90))
+Rotation = 90,
+}, frame)
+if not plain then Themed(shade, paintBinding("Fields", 90)) end
 return Themed(Shape.Border(frame, 0.78), { Color = trackRim })
 end
 local function AccentFill(parent, zIndex, color, part)
@@ -1235,13 +1267,15 @@ Size = UDim2.fromOffset(size, size),
 BorderSizePixel = 0,
 ZIndex = zIndex,
 }, parent), {
-BackgroundColor3 = function() return Glass.Knob.G > 0.5 and Glass.Knob or Color3.new(1, 1, 1) end,
+BackgroundColor3 = function() return (Looks.Current.paint.Knobs or Glass.Knob.G > 0.5) and Glass.Knob or Color3.new(1, 1, 1) end,
 })
 if radius then Corner(knob, radius) end
 Themed(New("UIGradient", { Rotation = 90 }, knob), {
 Color = function() return ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1):Lerp(Glass.AccentDeep, 0.14)) end,
 })
-Themed(New("UIStroke", { Thickness = 1, Transparency = 0.65 }, knob), { Color = "Shadow" })
+Themed(New("UIStroke", { Thickness = 1, Transparency = 0.65 }, knob), {
+Color = function() return Looks.Current.paint.Knobs and Looks.Luminance(Glass.Knob) < 0.2 and Color3.new(1, 1, 1) or Glass.Ink end,
+})
 return knob
 end
 local function GlassLens(parent, radius, zIndex)
@@ -1496,7 +1530,7 @@ local function look()
 if #Turned.New > 0 then Turned.Sort() end
 Turned.Look({ [scroller] = true })
 end
-for _, property in ipairs({ "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" }) do
+for _, property in ipairs({ "CanvasPosition", "AbsoluteSize", "AbsoluteCanvasSize" }) do
 scroller:GetPropertyChangedSignal(property):Connect(look)
 end
 scroller.Destroying:Connect(function() Turned.Lists[scroller] = nil end)
@@ -1557,7 +1591,7 @@ ZIndex = zIndex,
 }, holder), { BackgroundColor3 = onAccent })
 local long = Themed(New("Frame", {
 AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.fromOffset(7.0, 5.9),
+Position = UDim2.fromOffset(7.3, 5.6),
 Size = UDim2.fromOffset(0, 2),
 Rotation = -50,
 BorderSizePixel = 0,
@@ -1932,8 +1966,8 @@ if not index then return nil end
 return Vector2.new((index - 1) * ICON_CELL, FIELD_FRAMES * FIELD_ROW)
 end
 local function pixelColor(part)
-local paint = Looks.Painted[part]
-local accent = paint and paint.Color or Glass.Accent
+local paint = Looks.Painted[part] or Looks.Painted.Accent
+local accent = paint and paint.Stops[#paint.Stops].color or Glass.Accent
 if 0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B > 0.85 then
 return Glass.Ink:Lerp(Glass.AccentDeep, 0.25)
 end
@@ -2793,7 +2827,7 @@ Size = UDim2.fromOffset(20, 20),
 LayoutOrder = 1000,
 ZIndex = 3,
 })
-FieldMaterial(box, 6)
+FieldMaterial(box, 6, true)
 local fill = Themed(New("Frame", {
 AnchorPoint = Vector2.new(0.5, 0.5),
 Position = UDim2.fromScale(0.5, 0.5),
@@ -3478,7 +3512,7 @@ Position = UDim2.new(1, -8, 0.5, 0),
 Size = UDim2.fromOffset(16, 16),
 ZIndex = 4,
 }, item)
-FieldMaterial(box, 5)
+FieldMaterial(box, 5, true)
 local fill = New("Frame", {
 Size = UDim2.fromScale(1, 1),
 BackgroundColor3 = Glass.Accent,
@@ -4120,10 +4154,9 @@ ZIndex = 4,
 local base = Themed(New("Frame", {
 Name = "Depth",
 Size = UDim2.fromScale(1, 1),
-BackgroundTransparency = 0.45,
 BorderSizePixel = 0,
 ZIndex = 4,
-}, cap), { BackgroundColor3 = "Shadow" })
+}, cap), { BackgroundColor3 = "Ink", BackgroundTransparency = function() return 0.45 + 0.4 * paleness() end })
 Corner(base, 6)
 face = Themed(New("Frame", {
 Name = "Face",
@@ -4903,6 +4936,10 @@ color = color:Lerp(Glass.TextPrimary, 0.12)
 end
 return color
 end
+function Looks.Hairline(sample)
+return Themed(New("UIStroke", { Transparency = 0.72, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, sample), { Color = "Glyph" })
+end
+function Looks.RingColor(color) return Looks.Luminance(color) > 0.8 and Color3.fromRGB(52, 52, 60) or WHITE end
 local function icon(parent, name, size, zIndex, tone)
 local spot = sheetIcon(name, "")
 if not spot then return nil end
@@ -5054,7 +5091,7 @@ Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 4,
 }, W.Overlay)
 local Ring = New("Frame", { Name = "PaintRing", BackgroundTransparency = 1, Visible = false, ZIndex = 6 }, W.Overlay)
 local ringCorner = Corner(Ring, 12)
-New("UIStroke", { Color = WHITE, Thickness = 2 }, Ring)
+Themed(New("UIStroke", { Thickness = 2 }, Ring), { Color = "TextPrimary" })
 local function moveRing(target)
 ringTarget = target
 if not target or current ~= 1 then
@@ -5193,12 +5230,14 @@ BackgroundColor3 = WHITE, BorderSizePixel = 0, Active = true, ZIndex = 4,
 }, editor)
 Corner(ramp, 9)
 local rampGradient = New("UIGradient", {}, ramp)
+Looks.Hairline(ramp)
 local tile = New("TextButton", {
 Name = "Direction", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(14 + inner - tileSize, rampY),
 Size = UDim2.fromOffset(tileSize, tileSize), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 4,
 }, editor)
 Corner(tile, 11)
 local tileGradient = New("UIGradient", {}, tile)
+Looks.Hairline(tile)
 local arrow = New("Frame", {
 Name = "Arrow", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
 Size = UDim2.fromOffset(18, 18), ZIndex = 5,
@@ -5342,7 +5381,7 @@ button.MouseButton1Click:Connect(function()
 playSound("Press")
 pick(entry.Key)
 end)
-swatches[entry] = { Dab = dab, Name = name }
+swatches[entry] = { Dab = dab, Name = name, Line = Looks.Hairline(dab) }
 end
 pageRender = function()
 local stops, paint = stopsOf()
@@ -5379,10 +5418,10 @@ for i, stop in ipairs(stops) do
 if not knobs[i] then
 knobs[i] = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = 9 }, field)
 Corner(knobs[i], 9)
-New("UIStroke", { Color = WHITE, Thickness = 3 }, knobs[i])
+New("UIStroke", { Thickness = 3 }, knobs[i])
 chips[i] = New("Frame", { Name = "Stop", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), BorderSizePixel = 0, ZIndex = 6 }, ramp)
 Corner(chips[i], 6)
-chipStrokes[i] = New("UIStroke", { Color = WHITE }, chips[i])
+chipStrokes[i] = New("UIStroke", {}, chips[i])
 end
 local on = i == selected
 local x, y = fieldPlace(stop.color)
@@ -5390,6 +5429,8 @@ if on and dragged then x, y = dragged[1], dragged[2] end
 local knob, chip = knobs[i], chips[i]
 put(knob, "BackgroundColor3", stop.color)
 put(chip, "BackgroundColor3", stop.color)
+put(chipStrokes[i], "Color", Looks.RingColor(stop.color))
+put(knob:FindFirstChildOfClass("UIStroke"), "Color", Looks.RingColor(stop.color))
 put(knob, "Position", UDim2.fromScale(x, y))
 put(knob, "Size", on and UDim2.fromOffset(30, 30) or UDim2.fromOffset(22, 22))
 put(knob, "ZIndex", on and 10 or 9)
@@ -5409,6 +5450,7 @@ if picked ~= part then
 picked = part
 pickRing.Parent = swatches[part].Dab
 for entry, bits in pairs(swatches) do
+bits.Line.Enabled = part ~= entry
 bits.Name.TextColor3 = part == entry and Glass.TextPrimary or Glass.TextMuted
 end
 end
@@ -5672,7 +5714,7 @@ settle()
 end)
 dot = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 24), BorderSizePixel = 0, ZIndex = 9 }, field)
 Corner(dot, 8)
-New("UIStroke", { Color = WHITE, Thickness = 3 }, dot)
+local dotRing = New("UIStroke", { Thickness = 3 }, dot)
 local foot = 46 + math.floor(fieldRows * cell + 0.5) + 4
 local reset = link(color, "Reset", 13, 14 + inner - 44, foot, 44, "TextMuted", function()
 remember()
@@ -5683,7 +5725,7 @@ settle()
 end, { Height = 30, Align = Enum.TextXAlignment.Right })
 local readable = New("TextButton", { Name = "Readable", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(14, foot), Size = UDim2.fromOffset(206, 30), ZIndex = 9 }, color)
 local mark = New("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(32, 18), ZIndex = 9 }, readable)
-FieldMaterial(mark, 7)
+FieldMaterial(mark, 7, true)
 local markFill = AccentFill(mark, 10, toggleSequence, "Toggles")
 markFill.Size = UDim2.fromScale(1, 1)
 Shape.Corner(markFill, 7, "SwitchCorner", 8)
@@ -5718,6 +5760,7 @@ local tone = paint and paint.stops[1].color or restingStops(key)[1].color
 local x, y = fieldPlace(tone)
 if dragged then x, y = dragged[1], dragged[2] end
 dot.Position, dot.BackgroundColor3 = UDim2.fromScale(x, y), tone
+dotRing.Color = Looks.RingColor(tone)
 local painted = false
 for i, part in ipairs(TEXT_PARTS) do
 if (chosen == 1 or chosen == i + 1) and Looks.Current.paint[part] then painted = true end
@@ -5991,6 +6034,7 @@ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -CUSTOMIZE_PAD, 0, 6), 
 }, Foot), { FontFace = function() return Fonts.Bold end })
 done.Text = ""
 Shape.Corner(done, 12, "ButtonCorner", 9)
+Looks.Hairline(done)
 Themed(New("UIGradient", {}, done), { Color = accentSequence })
 words(done, "Done", 14, 0, 0, 124, onAccent, { Bold = true, Align = Enum.TextXAlignment.Center, Height = 38, Z = 9 })
 done.MouseButton1Click:Connect(function()
@@ -7980,7 +8024,7 @@ Position = UDim2.new(0, 0, 0.5, 0),
 Size = UDim2.fromOffset(18, 18),
 ZIndex = 503,
 }, skipBox)
-FieldMaterial(skipMark, 5)
+FieldMaterial(skipMark, 5, true)
 local skipFill = Themed(New("Frame", {
 Size = UDim2.fromScale(1, 1),
 BackgroundTransparency = 1,
