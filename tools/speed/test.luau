@@ -895,6 +895,14 @@ check("a color panel opened twice still works", function(t)
 	picker:SetValueRGB(t.env.Color3.new(0, 0, 1)) t.settle(0.2)
 	same(t.find("#0000FF") ~= nil, true, "the new color in the field")
 end)
+check("a button locked by its own click looks locked", function(t)
+	local box, button = t.window(), nil
+	button = box:AddButton({ Text = "Once", Func = function() button:SetDisabled(true) end })
+	local locked = box:AddButton({ Text = "Locked", Disabled = true })
+	t.settle(1)
+	t.click(button.Holder) t.settle(1)
+	same(button.Holder.BackgroundTransparency, locked.Holder.BackgroundTransparency, "how clear it is")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

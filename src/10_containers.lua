@@ -972,7 +972,7 @@ function Container:AddButton(first, second)
             function paintDisabled()
                 label.TextTransparency = Button.Disabled and 0.55 or 0
                 rim.Transparency = ButtonLook.Rim(Button)
-                holder.BackgroundColor3, holder.BackgroundTransparency = ButtonLook.Color(Button), ButtonLook.Clear(Button)
+                Tween(holder, Motion.Now, { BackgroundColor3 = ButtonLook.Color(Button), BackgroundTransparency = ButtonLook.Clear(Button) }) -- over what its own press has started
             end
             paintDisabled()
 

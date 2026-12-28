@@ -2477,7 +2477,7 @@ return r.Text(E)end})
 function J()
 G.TextTransparency=E.Disabled and.55 or 0
 H.Transparency=r.Rim(E)
-L.BackgroundColor3,L.BackgroundTransparency=r.Color(E),r.Clear(E)end
+ac(L,g.Now,{BackgroundColor3=r.Color(E),BackgroundTransparency=r.Clear(E)})end
 J()
 local M
 local function N(O)
