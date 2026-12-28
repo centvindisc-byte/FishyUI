@@ -735,6 +735,27 @@ check("a dropdown's disabled value can't be picked, and values can be added", fu
 	same(drop.Value, "Three", "value")
 end)
 
+check("every sound is written once, is a whole WAV file and never too loud", function(t)
+	t.window() t.settle(1)
+	local names = ("Hover Tick End Press ToggleOn ToggleOff Tab Open Close Lift Drop Deploy Ask Notify Success Warning Error"):split(" ")
+	for _, name in names do t.Library:PlaySound(name) t.settle(0.4) end
+	local count = 0
+	for path, data in t.C.files do
+		if path:find("%.wav$") then
+			count += 1
+			local file = buffer.fromstring(data)
+			same(data:sub(1, 4) .. data:sub(9, 16) .. data:sub(37, 40), "RIFFWAVEfmt data", path)
+			same(buffer.readu32(file, 40), #data - 44, path .. ", its length")
+			local most = 0
+			for at = 44, #data - 2, 2 do most = math.max(most, math.abs(buffer.readi16(file, at))) end
+			same(most <= 23000 and most > 22000, true, `{path}, its peak {most}`)
+			same(math.abs(buffer.readi16(file, #data - 2)) < 40, true, path .. " ends quietly")
+		end
+	end
+	same(count, #names, "files")
+	same(#t.C.errors, 0, "errors")
+end)
+
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}
 	for i, c in checks do

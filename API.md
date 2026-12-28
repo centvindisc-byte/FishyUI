@@ -57,7 +57,7 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 - `SetTheme(name)`: Dusk (default) Slate Sand Amethyst Glacier Sakura Aurora Onyx Frost Neon Ember Midnight Smoke. A look the player made wins over it.
 - `SetAccentGradient(ColorSequence?)`, `ApplyScheme({ BackgroundColor?, MainColor?, AccentColor?, OutlineColor?, FontColor?, RedColor?, DarkColor? })` (Color3s), `GetScheme()`
 - `SetFontFamily(name)`: Gotham Builder Roboto Nunito Ubuntu Source Titillium Josefin Oswald Merriweather Fredoka Mono
-- `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right")`, `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)`, `FactoryReset()`
+- `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right")`, `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)` (Hover Tick End Press ToggleOn ToggleOff Tab Open Close Lift Drop Deploy Ask Notify Success Warning Error), `FactoryReset()`
 - `OpenCustomize(page?, part?)` (page "Paint" "Glass" "Shape" "Fonts" "Looks"), `CloseCustomize()`: the player's look editor
 - `GiveSignal(connection)`: disconnected on Unload. `SafeCallback(fn, ...)`: runs fn in its own thread, errors become warnings.
 - Fields: `Toggles Options Labels` (by idx), `Unloaded`, `Toggled` (menu open), `IsMobile`, `Theme`, `ThemeOrder` (the player's looks), `ToggleKeybind`
