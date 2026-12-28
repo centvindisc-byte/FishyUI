@@ -18,7 +18,6 @@ local function GlassEdge(parent, radius, transparency, zIndex)
         Name = "GlassEdge",
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
-        BorderSizePixel = 0,
         Image = Assets.GlassEdge,
         ScaleType = Enum.ScaleType.Slice,
         SliceCenter = Rect.new(50, 50, 78, 78),
@@ -59,7 +58,6 @@ local function Specular(parent, inset, transparency, zIndex)
         Position = UDim2.new(0.5, 0, 0, 1),
         Size = UDim2.new(1, -inset, 0, 1),
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
         ZIndex = zIndex or 1,
     }, parent), { BackgroundTransparency = function()
         return 1 - (1 - transparency) * (1 - Glass.Calm)
@@ -117,7 +115,6 @@ local function solidRim() return math.max(0, Glass.BorderTransparency - 0.12) en
 -- The window, bubble, popups and notifications all use it so they read as one material.
 local function PaneMaterial(frame, radius, edgeZ, isWindow)
     frame.BackgroundColor3 = Color3.new(1, 1, 1)
-    frame.BorderSizePixel = 0
     Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PaneTransparency" })
     local corner = Corner(frame, radius)
     local wash = Themed(New("UIGradient", {
@@ -149,6 +146,12 @@ end
 
 -- The empty part of a switch or a slider.
 local function trackTransparency() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end
+-- The knob of a switch that is off, sunk a little into the card. On a pale track it isn't, or it would be gone. A
+-- window the player painted keeps the look it was saved with.
+local function restingMark()
+    local pale = not Looks.Painted.Window and math.max(paleness(), math.clamp(Glass.Field.G * 2 - 1, 0, 1)) or 0
+    return Glass.Glyph:Lerp(Glass.Deep, 0.4 * (1 - pale))
+end
 -- A control keeps an outline a finger can find where the window's own border has gone quiet.
 local function trackRim()
     return if Looks.Current.paint.Borders then Glass.Rim else Glass.Rim:Lerp(Glass.LensTint, math.max(paleness(), 0.85))
@@ -214,7 +217,6 @@ end
 
 -- Groupbox card: a surface of its own on the pane.
 local function CardMaterial(frame, radius)
-    frame.BorderSizePixel = 0
     Themed(frame, { BackgroundColor3 = plateColor("Cards"), BackgroundTransparency = cardTransparency })
     Shape.Corner(frame, radius, "CardCorner", 12)
     Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90))
@@ -227,7 +229,6 @@ end
 -- `plain` is for a check box: one filled with the painted color of the fields would look ticked.
 local function FieldMaterial(frame, radius, plain)
     local function painted() return not plain and Looks.Painted.Fields end
-    frame.BorderSizePixel = 0
     Themed(frame, {
         BackgroundColor3 = function() return painted() and Color3.new(1, 1, 1) or Glass.Field end,
         BackgroundTransparency = function()
@@ -263,7 +264,6 @@ local function AccentFill(parent, zIndex, color, part)
     local fill = New("Frame", {
         Name = "Fill",
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent)
     Themed(New("UIGradient", {}, fill), {
@@ -282,7 +282,6 @@ local function GlassKnob(parent, size, radius, zIndex)
         Name = "Knob",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Size = UDim2.fromOffset(size, size),
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent), {
         -- Themes with a pale accent have a dark Knob, which would vanish on an empty track.
@@ -298,7 +297,12 @@ end
 
 -- What marks the chosen one of several, everywhere: a plate tinted with the accent, or with what the player painted
 -- the tabs. A wide one thins out to the right; a `short` one, in a strip of choices, is the same all over.
-local function plateClear() return Looks.Painted.Tabs and 0.25 or 0.62 end
+-- A theme's palest accents tint it less, or the white name on it wouldn't read; in steps, so a change of theme rarely
+-- repaints it.
+local function plateClear()
+    if Looks.Painted.Tabs then return 0.25 end
+    return if Looks.Painted.Accent or Looks.Painted.Window then 0.62 else 0.62 + 0.04 * math.ceil(math.max(0, Looks.Luminance(Glass.Accent) - 0.5) * 12.5)
+end
 local function ChosenPlate(parent, radius, zIndex, rim, short)
     local plate = Themed(New("Frame", {
         Name = "Lens",
@@ -306,7 +310,6 @@ local function ChosenPlate(parent, radius, zIndex, rim, short)
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromScale(1, 1),
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent), { BackgroundTransparency = plateClear })
     Corner(plate, radius)
@@ -323,7 +326,6 @@ local function LitTile(parent, zIndex, width, height, radius)
         AnchorPoint = Vector2.new(0.5, 0.5),
         Size = UDim2.fromOffset(width, height),
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent)
     Corner(tile, radius or 8)
@@ -340,7 +342,6 @@ local function Pulse(parent, zIndex)
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(0, 0),
         BackgroundTransparency = 0.72,
-        BorderSizePixel = 0,
         ZIndex = zIndex or 5,
     }, parent), { BackgroundColor3 = "Accent" })
     Corner(ring, 999)
@@ -352,15 +353,13 @@ local function Pulse(parent, zIndex)
 end
 
 -- One of the buttons in the window's top-right corner. They lie on one key, so each lights up its own part of it
--- when it is pointed at; that plate is made the first time.
-local function HeaderButton(parent, name, rightOffset)
+-- when it is pointed at; that plate is made the first time. `place` counts them from the right.
+local function HeaderButton(parent, name, place)
     local button = New("TextButton", {
         Name = name,
-        Text = "",
-        AutoButtonColor = false,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, rightOffset, 0, 13),
+        Position = UDim2.new(1, -L.PagePadding - place * L.HeaderButton, 0, 14),
         Size = UDim2.fromOffset(L.HeaderButton, L.HeaderButton),
         ZIndex = 20,
     }, parent)
@@ -373,7 +372,6 @@ local function HeaderButton(parent, name, rightOffset)
                 Position = UDim2.fromScale(0.5, 0.5),
                 Size = UDim2.new(1, -6, 0, 24),
                 BackgroundTransparency = 1,
-                BorderSizePixel = 0,
                 ZIndex = 20,
             }, button), { BackgroundColor3 = "LensTint" })
             Corner(plate, 7)
@@ -402,18 +400,15 @@ end
 local function PopupClose(panel, W)
     local button = New("TextButton", {
         Name = "Close",
-        Text = "",
-        AutoButtonColor = false,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, -10, 0, 10),
+        Position = UDim2.new(1, -12, 0, 10),
         Size = UDim2.fromOffset(18, 18),
         ZIndex = 30,
     }, panel)
     local plate = Themed(New("Frame", {
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 0.9,
-        BorderSizePixel = 0,
         ZIndex = 30,
     }, button), { BackgroundColor3 = "LensTint" })
     Corner(plate, 6)
@@ -421,7 +416,6 @@ local function PopupClose(panel, W)
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(9, 2),
-        BorderSizePixel = 0,
         ZIndex = 31,
     }, button), { BackgroundColor3 = "TextSecondary" })
     Corner(bar, 1)
@@ -447,7 +441,7 @@ local function LiquidMover(track, body, config, flare)
     local vertical = config.Axis ~= "X"
     local baseA, baseB = vertical and track.Position.X or track.Position.Y, vertical and track.Size.X or track.Size.Y
     local mover = {
-        Whole = true,
+        Whole = true, Late = true,
         value = 0,
         velocity = 0,
         target = 0,
@@ -468,7 +462,8 @@ local function LiquidMover(track, body, config, flare)
     local function render()
         local speed = math.abs(mover.velocity)
         local stretch = math.min(config.MaxStretch, speed * config.StretchPerSpeed)
-        local start = mover.value - stretch * (mover.velocity >= 0 and 0.65 or 0.35)
+        local start = math.floor(mover.value - stretch * (mover.velocity >= 0 and 0.65 or 0.35) + 0.5)
+        stretch = math.floor(stretch + 0.5)
         local thin = (stretch / config.MaxStretch) * config.Squash
         local press = math.max(0, mover.press)
         if vertical then
@@ -623,7 +618,6 @@ local function Chevron(parent, zIndex)
             Position = UDim2.new(0.5, 0, 0.5, i == 1 and -2 or 2),
             Size = UDim2.fromOffset(6, 1.5),
             Rotation = rotation,
-            BorderSizePixel = 0,
             ZIndex = zIndex,
         }, holder)
         Turned.Add(lines[i])
@@ -646,7 +640,6 @@ local function CheckGlyph(parent, zIndex)
         Position = UDim2.fromOffset(2.9, 7.3),
         Size = UDim2.fromOffset(0, 2),
         Rotation = 45,
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, holder), { BackgroundColor3 = onAccent })
     local long = Themed(New("Frame", {
@@ -654,7 +647,6 @@ local function CheckGlyph(parent, zIndex)
         Position = UDim2.fromOffset(7.3, 5.6),
         Size = UDim2.fromOffset(0, 2),
         Rotation = -50,
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, holder), { BackgroundColor3 = onAccent })
     Corner(short, 1)

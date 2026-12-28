@@ -25,6 +25,7 @@ local SaveManager = {
     Folder = "FishyUI",
     SubFolder = "",
     Ignore = {},
+    LoadingOrder = nil, -- element types, first to last; see SetLoadingOrder
     Options = {},
 }
 
@@ -103,11 +104,11 @@ SaveManager.Parser = {
     },
     KeyPicker = {
         Save = function(idx, object)
-            return { type = "KeyPicker", idx = idx, key = tostring(object.Value), mode = tostring(object.Mode) }
+            return { type = "KeyPicker", idx = idx, key = tostring(object.Value), mode = tostring(object.Mode), modifiers = object.Modifiers }
         end,
         Load = function(idx, data, library)
             local object = library.Options[idx]
-            if object then object:SetValue({ data.key, data.mode }) end
+            if object then object:SetValue({ data.key, data.mode, data.modifiers }) end
         end,
     },
 }
@@ -175,13 +176,11 @@ end
 -------------------------------------------------------------------------------------------------------
 -- Save / load / delete
 -------------------------------------------------------------------------------------------------------
-function SaveManager:Save(name)
-    if not fileSupport then return false, "no file access" end
-    if not name or name == "" then return false, "no config name" end
+-- What the controls are set to, as the text of a config: the text and true, or "", false and why not.
+function SaveManager:SaveJSON(name)
     local library = self.Library
-    if not library then return false, "no library" end
-
-    local data = { objects = {} }
+    if not library then return "", false, "no library" end
+    local data = { name = name, objects = {} }
     for idx, object in pairs(library.Toggles) do
         if not self.Ignore[idx] then
             table.insert(data.objects, self.Parser.Toggle.Save(idx, object))
@@ -193,29 +192,35 @@ function SaveManager:Save(name)
             table.insert(data.objects, parser.Save(idx, object))
         end
     end
-
-    self:BuildFolderTree()
     local ok, encoded = pcall(HttpService.JSONEncode, HttpService, data)
-    if not ok then return false, "encode failed" end
-    local written = pcall(function()
-        writefile(string.format("%s/%s.json", self:ConfigFolder(), name), encoded)
-    end)
-    if written then self.Current, self.Dirty = name, false end
-    return written, written and nil or "write failed"
+    if not ok then return "", false, "encode failed" end
+    return encoded, true
 end
 
-function SaveManager:Load(name)
+function SaveManager:Save(name)
     if not fileSupport then return false, "no file access" end
     if not name or name == "" then return false, "no config name" end
+    local encoded, ok, err = self:SaveJSON(name)
+    if not ok then return false, err end
+    self:BuildFolderTree()
+    local written = pcall(writefile, string.format("%s/%s.json", self:ConfigFolder(), name), encoded)
+    if written then self.Current, self.Dirty = name, false end
+    return written, if written then nil else "write failed"
+end
+
+-- Sets the controls from the text of a config, Obsidian's too.
+function SaveManager:LoadJSON(text)
     local library = self.Library
     if not library then return false, "no library" end
-
-    local path = string.format("%s/%s.json", self:ConfigFolder(), name)
-    if not isfile(path) then return false, "config does not exist" end
-
-    local ok, decoded = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
+    local ok, decoded = pcall(HttpService.JSONDecode, HttpService, text)
     if not ok or typeof(decoded) ~= "table" or typeof(decoded.objects) ~= "table" then
         return false, "decode failed"
+    end
+    local order = self.LoadingOrder
+    if order then
+        local place = {}
+        for i, entry in ipairs(decoded.objects) do place[entry] = (table.find(order, entry.type) or #order + 1) * 1e6 + i end
+        table.sort(decoded.objects, function(a, b) return place[a] < place[b] end)
     end
 
     self:Flush() -- what was changed under the config before this one
@@ -227,8 +232,26 @@ function SaveManager:Load(name)
             pcall(parser.Load, entry.idx, entry, library)
         end
     end
-    self.Loading, self.Current = false, name
+    self.Loading = false
     return true
+end
+
+function SaveManager:Load(name)
+    if not fileSupport then return false, "no file access" end
+    if not name or name == "" then return false, "no config name" end
+    if not self.Library then return false, "no library" end
+    local path = string.format("%s/%s.json", self:ConfigFolder(), name)
+    if not isfile(path) then return false, "config does not exist" end
+    local read, text = pcall(readfile, path)
+    if not read then return false, "read failed" end
+    local ok, err = self:LoadJSON(text)
+    if ok then self.Current = name end
+    return ok, err
+end
+
+-- Loads the types in `order` first, in that order: SetLoadingOrder(true, { "Dropdown", "Toggle" }).
+function SaveManager:SetLoadingOrder(on, order)
+    self.LoadingOrder = if on then order or self.LoadingOrder else nil
 end
 
 function SaveManager:Delete(name)
@@ -272,6 +295,17 @@ function SaveManager:GetAutoloadConfig()
     local ok, name = pcall(readfile, path)
     if ok and typeof(name) == "string" and name ~= "" then return name end
     return nil
+end
+
+-- Obsidian's names for the two.
+function SaveManager:SaveAutoloadConfig(name)
+    if not table.find(self:RefreshConfigList(), name) then return false, "config does not exist" end
+    return self:SetAutoloadConfig(name)
+end
+
+function SaveManager:DeleteAutoLoadConfig()
+    if not self:GetAutoloadConfig() then return false, "autoload config is not set" end
+    return self:SetAutoloadConfig("")
 end
 
 function SaveManager:LoadAutoloadConfig()
@@ -341,10 +375,10 @@ end
 -------------------------------------------------------------------------------------------------------
 -- UI
 -------------------------------------------------------------------------------------------------------
-function SaveManager:BuildConfigSection(tab)
+function SaveManager:BuildConfigSection(tab, icon)
     local library = self.Library
     if not library or not tab then return end
-    local groupbox = tab:AddRightGroupbox("Configuration")
+    local groupbox = tab:AddRightGroupbox("Configuration", icon)
     local quiet = true -- while this file sets the controls itself
 
     local function say(text)
@@ -375,7 +409,7 @@ function SaveManager:BuildConfigSection(tab)
         end,
     })
     autosave = groupbox:AddToggle("SaveManager_Autosave", {
-        Text = "Save changes by itself",
+        Text = "Autosave",
         Callback = function(on)
             if quiet then return end
             if not self:SetAutosave(on) then say("This executor can't save files.") end
@@ -401,6 +435,7 @@ function SaveManager:BuildConfigSection(tab)
         Text = "Delete",
         Risky = true,
         Confirm = "The config in use is deleted. Your settings stay as they are now.",
+        DoubleClick = true, -- an older Library.lua doesn't know Confirm
         Func = function()
             local name = self.Current
             if not name then return say("Pick a config first.") end

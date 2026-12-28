@@ -9,7 +9,8 @@
 -------------------------------------------------------------------------------------------------------
 BuildTabs = function(W)
     local Window, Sidebar, Content, DragLayer, Scale = W.Window, W.Sidebar, W.Content, W.DragLayer, W.Scale
-    local CHIP_WIDTH = L.SidebarWidth - L.SidebarInset * 2
+    local PAD = L.SidebarPad
+    local CHIP_WIDTH = L.SidebarWidth - 8 - PAD * 2
     local TabDrag -- the lifted tab, if any
     local function without(list, excluded)
         local out = {}
@@ -27,25 +28,23 @@ BuildTabs = function(W)
     local IndicatorTrack = New("Frame", {
         Name = "Indicator",
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(1, 0), -- the sidebar cuts off what is outside it, so the outline stays inside
-        Size = UDim2.new(1, -2, 0, L.TabHeight - 2),
+        Size = UDim2.new(1, 0, 0, L.TabHeight),
         Visible = false,
         ZIndex = 6,
     }, Sidebar)
-    local IndicatorLens = ChosenPlate(IndicatorTrack, 11, 6, true)
-    LitTile(IndicatorLens, 7, 28, 28).Position = UDim2.new(0, L.RailX - 1, 0.5, 0)
+    local IndicatorLens = ChosenPlate(IndicatorTrack, L.TabRadius, 6, true)
+    LitTile(IndicatorLens, 7, 28, 28).Position = UDim2.new(0, L.RailX, 0.5, 0)
     local grain = Looks.Grain(IndicatorLens, 7, 78, 30, 424, Ramp(0, 1, 0.3, 0.9, 1, 0.3), { ImageColor3 = "Accent", ImageTransparency = function() return Looks.Faint(0.25) end })
     if grain then
         grain.AnchorPoint = Vector2.new(1, 0.5)
         grain.Position = UDim2.new(1, W.Phone and -6 or -30, 0.5, 0) -- clear of the arrow, which phones don't have
     end
     local Indicator = LiquidMover(IndicatorTrack, IndicatorLens, Springs.TabLens)
-    Indicator.length = L.TabHeight - 2
     Indicator:SetTarget(function()
         local tab = Window.ActiveTab
         if not tab then return 0 end
         -- While the active tab is carried, the lens waits in the gap where it will land.
-        return (if TabDrag and TabDrag.tab == tab then tab.SlotY else tab.Entry.Position.Y.Offset) + 1
+        return if TabDrag and TabDrag.tab == tab then tab.SlotY else tab.Entry.Position.Y.Offset
     end)
 
     -- The gap a carried tab will land in; built the first time a tab is picked up.
@@ -63,7 +62,6 @@ BuildTabs = function(W)
             Position = UDim2.fromScale(0.5, 0.5),
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
-            BorderSizePixel = 0,
             ZIndex = 5,
         }, SlotTrack), { BackgroundColor3 = "LensTint" })
         Corner(SlotBody, L.TabRadius)
@@ -91,7 +89,7 @@ BuildTabs = function(W)
         function mover:Step(dt)
             if TabDrag and TabDrag.tab == tab then return false end -- in the hand
             self.at, self.speed = Animator.Solve(self.at, self.speed, self.to, Feel.Move, 1, dt)
-            self.drawer, self.pace = Animator.Solve(self.drawer, self.pace, self.drawerTo, 260, 1, dt)
+            self.drawer, self.pace = Animator.Solve(self.drawer, self.pace, self.drawerTo, Feel.Move, 1, dt)
             if math.abs(self.at - self.to) + math.abs(self.drawer - self.drawerTo) > 0.3 or math.abs(self.speed) + math.abs(self.pace) > 6 then return true end
             self.at, self.speed, self.drawer, self.pace = self.to, 0, self.drawerTo, 0
             return false
@@ -121,22 +119,22 @@ BuildTabs = function(W)
     local barTile -- under the open tab's icon, in the bar of an upright phone
     local barStep = 0 -- how wide a tab of the bar is
     local function layoutBar(animate, order)
-        local wide = W.Holder.Size.X.Offset + Sidebar.Size.X.Offset -- as W.Arrange set it: reading it back would lay the window out again
+        local wide = W.Holder.Size.X.Offset + Sidebar.Size.X.Offset - PAD * 2 -- as W.Arrange set it: reading it back would lay the window out again
         local count = #Window.Tabs
-        barStep = math.floor(count <= 5 and wide / math.max(1, count) or math.max(58, wide / 5.35))
+        barStep = math.floor(count <= 5 and wide / math.max(1, count) or math.max(56, wide / 5.5)) -- half of the next one shows that there are more
         for i, tab in ipairs(order or Window.Tabs) do
             tab.SlotY = (i - 1) * barStep
             tab.Entry.AnchorPoint, tab.Entry.Size = Vector2.zero, UDim2.new(0, barStep, 1, 0)
             tab.Mover:Go(tab.SlotY, 0, animate)
             if not animate then tab.Mover:Render() end
         end
-        Sidebar.CanvasSize = UDim2.fromOffset(count * barStep, 0)
+        Sidebar.CanvasSize = UDim2.fromOffset(count * barStep + PAD * 2, 0)
         canvasHeight = count * barStep
         local at = table.find(order or Window.Tabs, Window.ActiveTab)
         if not at then return end
         if not barTile then barTile = LitTile(Sidebar, 5, 44, 27) end
         barTile.Visible = true
-        local spot = { Position = UDim2.fromOffset(math.floor((at - 0.5) * barStep), 18) }
+        local spot = { Position = UDim2.fromOffset(math.floor((at - 0.5) * barStep), 19) }
         if animate then Tween(barTile, Motion.Move, spot) else barTile.Position = spot.Position end
         if TabDrag then return end
         -- The open tab is kept in sight.
@@ -160,7 +158,7 @@ BuildTabs = function(W)
         local canvas = math.max(0, y - L.TabGap)
         if canvas ~= canvasHeight then
             canvasHeight = canvas
-            Sidebar.CanvasSize = UDim2.fromOffset(0, canvas)
+            Sidebar.CanvasSize = UDim2.fromOffset(0, canvas + PAD * 2)
         end
         if animate then Indicator:Wake(0.7) else Indicator:Snap() end
     end
@@ -195,10 +193,10 @@ BuildTabs = function(W)
         for i, section in ipairs(tab.Sections) do
             local label = section.Label
             label.TextTransparency = 1
-            label.Position = UDim2.fromOffset(L.SubLabelX + 8, 0)
+            label.Position = UDim2.fromOffset(L.LabelX + 8, 0)
             task.delay(0.06 + i * 0.035, function()
                 if tab.EffectToken ~= token then return end
-                Tween(label, Motion.Enter, { TextTransparency = 0, Position = UDim2.fromOffset(L.SubLabelX, 0) })
+                Tween(label, Motion.Enter, { TextTransparency = 0, Position = UDim2.fromOffset(L.LabelX, 0) })
             end)
         end
         tab.BeadBody.BackgroundTransparency = 1
@@ -214,7 +212,7 @@ BuildTabs = function(W)
         if not tab.Bead then return end
         Tween(tab.BeadBody, Motion.Exit, { BackgroundTransparency = 1 })
         for _, section in ipairs(tab.Sections) do
-            Tween(section.Label, Motion.Exit, { TextTransparency = 1, Position = UDim2.fromOffset(L.SubLabelX, 0) })
+            Tween(section.Label, Motion.Exit, { TextTransparency = 1, Position = UDim2.fromOffset(L.LabelX, 0) })
         end
     end
 
@@ -303,8 +301,8 @@ BuildTabs = function(W)
     end
     local function slotInWindow(slot)
         local place = Sidebar.Position
-        if W.Shape == "up" then return Vector2.new(place.X.Offset + slot - scrolled(), W.Holder.Size.Y.Offset + place.Y.Offset) end
-        return Vector2.new(place.X.Offset, place.Y.Offset + slot - scrolled())
+        if W.Shape == "up" then return Vector2.new(place.X.Offset + PAD + slot - scrolled(), W.Holder.Size.Y.Offset + place.Y.Offset + PAD) end
+        return Vector2.new(place.X.Offset + PAD, place.Y.Offset + PAD + slot - scrolled())
     end
 
     local function showDropSlot(visible)
@@ -346,7 +344,8 @@ BuildTabs = function(W)
         -- Held near an end of the list, it scrolls: the nearer, the faster.
         local place = Sidebar.Position
         local room = up and W.Holder.Size.X.Offset + Sidebar.Size.X.Offset or W.Holder.Size.Y.Offset + Sidebar.Size.Y.Offset
-        local at = up and self.x - place.X.Offset or self.y - place.Y.Offset
+        room -= PAD * 2
+        local at = (up and self.x - place.X.Offset or self.y - place.Y.Offset) - PAD
         local size, most = up and barStep or L.TabHeight, math.max(0, (canvasHeight or 0) - room)
         local push = if at < 16 then at - 16 elseif at + size > room - 16 then at + size - room + 16 else 0
         local before = scrolled()
@@ -397,7 +396,7 @@ BuildTabs = function(W)
         Carrier.x, Carrier.y, Carrier.vx, Carrier.vy = start.X, start.Y, 0, 0
 
         tab.Entry.Parent, tab.Entry.AnchorPoint = DragLayer, Vector2.new(0.5, 0)
-        tab.Entry.Size = UDim2.fromOffset(width, up and W.Holder.Size.Y.Offset * Sidebar.Size.Y.Scale + Sidebar.Size.Y.Offset or L.TabHeight)
+        tab.Entry.Size = UDim2.fromOffset(width, up and Sidebar.Size.Y.Offset - PAD * 2 or L.TabHeight)
         tab.Drawer.Size = UDim2.new(1, 0, 0, 0)
         tab.Entry.Position = UDim2.fromOffset(start.X + width / 2, start.Y)
 
@@ -420,7 +419,7 @@ BuildTabs = function(W)
             buildDropSlot()
             if Window.ActiveTab ~= tab then showDropSlot(true) end
         end
-        playSound("Press")
+        playSound("Lift")
         layout(true)
         Animator.Wake(Carrier)
     end
@@ -476,7 +475,7 @@ BuildTabs = function(W)
         drag.releasing = land
         speed = speed / Scale.Scale
         Carrier.vx, Carrier.vy = math.clamp(speed.X, -900, 900), math.clamp(speed.Y, -900, 900)
-        playSound("ToggleOff")
+        playSound("Drop")
         Animator.Wake(Carrier)
     end
     W.EndTabDrag = function() endTabDrag(true) end
@@ -523,10 +522,7 @@ BuildTabs = function(W)
         -- The button is also the plate that lights up under the pointer and while the tab is carried.
         local Button = Themed(New("TextButton", {
             Name = "Button",
-            Text = "",
-            AutoButtonColor = false,
             BackgroundTransparency = 1,
-            BorderSizePixel = 0,
             Size = UDim2.new(1, 0, 0, L.TabHeight),
             ZIndex = 10,
         }, Entry), { BackgroundColor3 = "LensTint" })
@@ -561,7 +557,6 @@ BuildTabs = function(W)
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.new(0, L.RailX, 0.5, 0),
                 Size = UDim2.fromOffset(22, 22),
-                BorderSizePixel = 0,
                 ZIndex = 11,
             }, Button), { BackgroundColor3 = "LensTint", BackgroundTransparency = function() return isActive() and 1 or 0.9 end })
             Corner(Tab.MarkTile, 7)
@@ -575,8 +570,8 @@ BuildTabs = function(W)
             Name = "Label",
             Text = name,
             TextSize = 14,
-            Position = UDim2.fromOffset(L.IconX + L.IconSize + 12, 0),
-            Size = UDim2.new(1, -(L.IconX + L.IconSize + 12 + 28), 1, 0),
+            Position = UDim2.fromOffset(L.LabelX, 0),
+            Size = UDim2.new(1, -(L.LabelX + 28), 1, 0),
             ZIndex = 11,
         }), {
             TextColor3 = function() return isActive() and Glass.TextPrimary or Glass.TextSecondary end,
@@ -622,7 +617,7 @@ BuildTabs = function(W)
                 Name = "Title",
                 Text = name,
                 TextSize = 20,
-                Position = UDim2.fromOffset(L.PagePadding + 4, description and 12 or 0),
+                Position = UDim2.fromOffset(L.PagePadding + 4, description and 9 or 0),
                 -- Clears the header buttons (customize, minimise) on the right.
                 Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, description and 24 or L.PageHeaderHeight),
                 ZIndex = 6,
@@ -633,7 +628,7 @@ BuildTabs = function(W)
                     Text = description,
                     FontFace = FONT_MEDIUM,
                     TextSize = 12,
-                    Position = UDim2.fromOffset(L.PagePadding + 4, 36),
+                    Position = UDim2.fromOffset(L.PagePadding + 4, 33),
                     Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, 16),
                     ZIndex = 6,
                 }), { TextColor3 = "TextMuted" })
@@ -642,7 +637,6 @@ BuildTabs = function(W)
             Scroller = New("ScrollingFrame", {
                 Name = "Scroller",
                 BackgroundTransparency = 1,
-                BorderSizePixel = 0,
                 Position = UDim2.fromOffset(0, L.PageHeaderHeight),
                 Size = UDim2.new(1, -4, 1, -L.PageHeaderHeight), -- its bar stands clear of the window's edge
                 CanvasSize = UDim2.new(),
@@ -655,7 +649,7 @@ BuildTabs = function(W)
             Themed(Scroller, { ScrollBarImageColor3 = "Glyph" })
             New("UIPadding", {
                 PaddingTop = UDim.new(0, 2),
-                PaddingBottom = UDim.new(0, L.PagePadding),
+                PaddingBottom = UDim.new(0, W.Phone and L.PagePadding or 2),
                 PaddingLeft = UDim.new(0, L.PagePadding),
                 PaddingRight = UDim.new(0, L.PagePadding - 4),
             }, Scroller)
@@ -836,8 +830,6 @@ BuildTabs = function(W)
         local function buildSubTab(section)
             local SubButton = New("TextButton", {
                 Name = "Sub_" .. section.Name,
-                Text = "",
-                AutoButtonColor = false,
                 BackgroundTransparency = 1,
                 Position = UDim2.fromOffset(0, L.DrawerPadTop + (section.Index - 1) * L.SubHeight),
                 Size = UDim2.new(1, 0, 0, L.SubHeight),
@@ -849,8 +841,8 @@ BuildTabs = function(W)
                 FontFace = FONT_MEDIUM,
                 TextSize = 13,
                 TextTransparency = Tab.Open and 0 or 1,
-                Position = UDim2.fromOffset(L.SubLabelX, 0),
-                Size = UDim2.new(1, -(L.SubLabelX + 8), 1, 0),
+                Position = UDim2.fromOffset(L.LabelX, 0),
+                Size = UDim2.new(1, -(L.LabelX + 8), 1, 0),
                 ZIndex = 12,
             }), { TextColor3 = function() return Tab.ActiveSection == section and Glass.TextPrimary or Glass.TextMuted end })
 
@@ -872,8 +864,8 @@ BuildTabs = function(W)
             local track = New("Frame", {
                 Name = "Bead",
                 BackgroundTransparency = 1,
-                Position = UDim2.fromOffset(L.SubLabelX - 12, 0),
-                Size = UDim2.new(1, 12 - L.SubLabelX, 0, L.BeadHeight),
+                Position = UDim2.fromOffset(L.LabelX - 12, 0),
+                Size = UDim2.new(1, 12 - L.LabelX, 0, L.BeadHeight),
                 ZIndex = 11,
             }, Drawer)
             local plate = ChosenPlate(track, 8, 11)
@@ -918,14 +910,14 @@ BuildTabs = function(W)
             return Tab.CardOrder
         end
 
-        function Tab:AddLeftGroupbox(groupName, groupIcon, collapsed)
-            local groupbox = newGroupbox(W, host, function() return LeftColumn end, groupName, groupIcon, nextCardOrder(), collapsed)
+        function Tab:AddLeftGroupbox(groupName, groupIcon, visible, collapsed, fixed)
+            local groupbox = newGroupbox(W, host, function() return LeftColumn end, groupName, groupIcon, nextCardOrder(), visible, collapsed, fixed)
             addSection(groupName, groupbox)
             return groupbox
         end
 
-        function Tab:AddRightGroupbox(groupName, groupIcon, collapsed)
-            local groupbox = newGroupbox(W, host, function() return RightColumn end, groupName, groupIcon, nextCardOrder(), collapsed)
+        function Tab:AddRightGroupbox(groupName, groupIcon, visible, collapsed, fixed)
+            local groupbox = newGroupbox(W, host, function() return RightColumn end, groupName, groupIcon, nextCardOrder(), visible, collapsed, fixed)
             addSection(groupName, groupbox)
             return groupbox
         end
@@ -969,7 +961,7 @@ BuildTabs = function(W)
                 New("UIPadding", { PaddingTop = UDim.new(0, 11), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 52), PaddingRight = UDim.new(0, 14) }, words)
                 stackLayout(words, 2)
                 local tile = Themed(New("Frame", {
-                    Name = "Tile", BackgroundTransparency = 0.8, BorderSizePixel = 0, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(28, 28), ZIndex = 3,
+                    Name = "Tile", BackgroundTransparency = 0.8, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(28, 28), ZIndex = 3,
                 }, box), { BackgroundColor3 = tone })
                 Corner(tile, 8)
                 notice = { Box = box, Tile = tile }
@@ -1049,12 +1041,12 @@ BuildTabs = function(W)
         local up = W.Shape == "up"
         local icon, label = tab.Button:FindFirstChild("Icon"), tab.Label
         tab.Button.Size = up and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, L.TabHeight)
-        if icon then icon.Position = up and UDim2.new(0.5, 0, 0, 18) or UDim2.new(0, L.RailX, 0.5, 0) end
+        if icon then icon.Position = up and UDim2.new(0.5, 0, 0, 19) or UDim2.new(0, L.RailX, 0.5, 0) end
         Sized[label], label.TextSize = nil, up and 11 or 14
         if not up then sized(label) end
         label.TextXAlignment = up and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
-        label.Position = up and UDim2.fromOffset(1, 34) or UDim2.fromOffset(L.IconX + L.IconSize + 12, 0)
-        label.Size = up and UDim2.new(1, -2, 0, 15) or UDim2.new(1, -(L.IconX + L.IconSize + 12 + 20), 1, 0)
+        label.Position = up and UDim2.fromOffset(1, 35) or UDim2.fromOffset(L.LabelX, 0)
+        label.Size = up and UDim2.new(1, -2, 0, 15) or UDim2.new(1, -(L.LabelX + 20), 1, 0)
         if not up then tab.Entry.AnchorPoint = Vector2.new(0.5, 0) end
     end
     -- One column where there is only room for one, the right one's cards after the left one's.

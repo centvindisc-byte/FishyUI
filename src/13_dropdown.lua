@@ -6,7 +6,7 @@
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local DROPDOWN_ITEM_HEIGHT = Library.IsMobile and 37 or 32
 local DROPDOWN_FOOT = 38
-local DROPDOWN_MAX_VISIBLE = 7
+local DROPDOWN_MAX_VISIBLE, DROPDOWN_LEAST = 7, 4 -- with room for fewer than the least, it covers its field
 local DROPDOWN_SEARCH_AFTER = 8
 
 function Container:AddDropdown(idx, info)
@@ -122,10 +122,20 @@ function Container:AddDropdown(idx, info)
         for _, entry in ipairs(list) do
             if #entry.Label > longest - 3 then width = math.max(width, math.min(320, textWidth(entry.Label, 13, Enum.Font.GothamMedium) * 1.05 + 62)) end
         end
-        width = math.ceil(width)
+        -- One edge always lines up with the field's: the left one, or the right one where the window ends too soon.
+        local at, own, window = W:ToLocal(field.AbsolutePosition), field.AbsoluteSize / W.Scale.Scale, W.Holder.Size
+        local right = at.X + own.X
+        local fromRight = at.X + width > window.X.Offset - L.PagePadding
+        if fromRight and right - width < L.PagePadding then width = holder.AbsoluteSize.X / W.Scale.Scale end
+        width = math.floor(width + 0.5)
         local footHeight = Dropdown.Multi and #list > 1 and DROPDOWN_FOOT or 0
-        local listHeight = math.min(#list, DROPDOWN_MAX_VISIBLE) * DROPDOWN_ITEM_HEIGHT
-        local height = 12 + searchHeight + math.max(listHeight, DROPDOWN_ITEM_HEIGHT) + footHeight
+        local edges = 12 + searchHeight + footHeight
+        -- As many rows as fit under the field or above it, else as many as the window has room for.
+        local most = (math.max(window.Y.Offset - at.Y - own.Y, at.Y) - 15 - edges) // DROPDOWN_ITEM_HEIGHT
+        if most < DROPDOWN_LEAST then most = (window.Y.Offset - 16 - edges) // DROPDOWN_ITEM_HEIGHT end
+        most = math.clamp(most, 1, DROPDOWN_MAX_VISIBLE)
+        local function heightOf(count) return edges + math.clamp(count, 1, most) * DROPDOWN_ITEM_HEIGHT end
+        local height = heightOf(#list)
 
         local panel = New("Frame", {
             Name = "DropdownDrawer",
@@ -135,6 +145,8 @@ function Container:AddDropdown(idx, info)
         }, nil)
         PopupMaterial(panel, 12, 40)
         W:PlacePopup(panel, field, 6, height)
+        if fromRight then panel.Position = UDim2.fromOffset(right - width, panel.Position.Y.Offset) end
+        local pour
 
         local search
         if searchable then
@@ -144,7 +156,7 @@ function Container:AddDropdown(idx, info)
                 Themed(glass, { ImageColor3 = "TextMuted" })
             end
             Themed(New("Frame", {
-                Position = UDim2.fromOffset(10, searchHeight + 1), Size = UDim2.new(1, -20, 0, 1), BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 3,
+                Position = UDim2.fromOffset(10, searchHeight + 1), Size = UDim2.new(1, -20, 0, 1), BackgroundTransparency = 0.82, ZIndex = 3,
             }, panel), { BackgroundColor3 = "Rim" })
             search = Themed(New("TextBox", {
                 BackgroundTransparency = 1,
@@ -163,9 +175,8 @@ function Container:AddDropdown(idx, info)
 
         local scroller = New("ScrollingFrame", {
             BackgroundTransparency = 1,
-            BorderSizePixel = 0,
             Position = UDim2.fromOffset(0, 6 + searchHeight),
-            Size = UDim2.new(1, 0, 1, -(12 + searchHeight + footHeight)),
+            Size = UDim2.new(1, 0, 1, -edges),
             CanvasSize = UDim2.new(),
             ScrollBarThickness = 2,
             ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -180,7 +191,7 @@ function Container:AddDropdown(idx, info)
             Visible = false,
             ZIndex = 2,
         }, scroller)
-        local lensBody = Themed(New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0, ZIndex = 2 }, lensTrack), { BackgroundColor3 = "LensTint" })
+        local lensBody = Themed(New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.92, ZIndex = 2 }, lensTrack), { BackgroundColor3 = "LensTint" })
         Corner(lensBody, 8)
         local lens = LiquidMover(lensTrack, lensBody, Springs.ListLens)
         -- It fades in under the pointer, and out when the pointer has left the list.
@@ -191,7 +202,7 @@ function Container:AddDropdown(idx, info)
         -- Rows are built only as they scroll into view, plus a couple either side. Opening a long list used
         -- to build every row at once and each search keystroke rebuilt
         -- them all, a visible hitch on a slow device; the rows on screen come out exactly the same.
-        local VIEW_HEIGHT = height - (12 + searchHeight + footHeight)
+        local VIEW_HEIGHT = height - edges
         local rows, shown, built, reveals = {}, {}, {}, {}
         remark = function()
             for _, reveal in pairs(reveals) do reveal() end
@@ -202,8 +213,6 @@ function Container:AddDropdown(idx, info)
             local rowY = (index - 1) * DROPDOWN_ITEM_HEIGHT
             local item = New("TextButton", {
                 Name = entry.Label,
-                Text = "",
-                AutoButtonColor = false,
                 BackgroundTransparency = 1,
                 Position = UDim2.fromOffset(6, rowY),
                 Size = UDim2.new(1, -12, 0, DROPDOWN_ITEM_HEIGHT),
@@ -320,6 +329,7 @@ function Container:AddDropdown(idx, info)
                 nothing = Themed(Text(scroller, { FontFace = FONT_MEDIUM, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.new(1, 0, 0, DROPDOWN_ITEM_HEIGHT), ZIndex = 4 }), { TextColor3 = "TextMuted" })
             end
             if nothing then nothing.Visible, nothing.Text = #shown == 0, needle and "Nothing found" or "Nothing here yet" end
+            if pour then pour.Fit(heightOf(#shown)) end
         end
         scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(fillView)
         build(nil)
@@ -334,7 +344,7 @@ function Container:AddDropdown(idx, info)
         if footHeight > 0 then
             local function link(text, side, act)
                 local button = Themed(New("TextButton", {
-                    Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 0.88, BorderSizePixel = 0, TextSize = 12,
+                    Name = text, Text = text, BackgroundTransparency = 0.88, TextSize = 12,
                     AnchorPoint = Vector2.new(side, 1), Position = UDim2.new(side, 6 - 12 * side, 1, -6), Size = UDim2.new(0.5, -9, 0, footHeight - 8), ZIndex = 4,
                 }, panel), { TextColor3 = "TextPrimary", BackgroundColor3 = "LensTint", FontFace = FONT_BOUND.Bold.FontFace })
                 Corner(button, 8)
@@ -358,7 +368,7 @@ function Container:AddDropdown(idx, info)
 
         Tween(fieldStroke, Motion.Hover, { Transparency = 0.35 })
         fold(true)
-        local pour = Motion.Pour(W, panel, field, width, height)
+        pour = Motion.Pour(W, panel, field, width, height)
         W:OpenPopup(pour.Shell, function()
             open, remark = false, nil
             Tween(fieldStroke, Motion.Leave, { Transparency = Dropdown.Disabled and 0.9 or 0.78 })
@@ -462,7 +472,7 @@ function Container:AddDropdown(idx, info)
         holder = New("Frame", {
             Name = "Dropdown",
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, titled and 54 or 32),
+            Size = UDim2.new(1, 0, 0, titled and L.RowHeight + 22 or L.RowHeight),
             LayoutOrder = order,
             Visible = visible,
         })
@@ -476,11 +486,9 @@ function Container:AddDropdown(idx, info)
         end
         field = New("TextButton", {
             Name = "Field",
-            Text = "",
-            AutoButtonColor = false,
             AnchorPoint = Vector2.new(0, 1),
             Position = UDim2.new(0, 0, 1, 0),
-            Size = UDim2.new(1, 0, 0, 32),
+            Size = UDim2.new(1, 0, 0, L.RowHeight),
             ZIndex = 2,
         }, holder)
         fieldStroke = FieldMaterial(field, 9)
@@ -509,7 +517,7 @@ function Container:AddDropdown(idx, info)
 
         -- Wide enough for the longest thing it may have to say.
         local function need()
-            local length, long = 0, "Nothing yet"
+            local length, long = 0, info.Placeholder or "Select..."
             for _, entry in ipairs(entries()) do
                 if #entry.Label > length then length, long = #entry.Label, entry.Label end
             end
@@ -517,7 +525,7 @@ function Container:AddDropdown(idx, info)
             return textWidth(long, 13, Enum.Font.GothamMedium) * 1.06 + 46
         end
         if titled then
-            local fit = FieldRow(parent, holder, label, field, 32, need)
+            local fit = FieldRow(parent, holder, label, field, need)
             refit = function()
                 fieldWidth = fit() or fieldWidth
                 refreshDisplay()
@@ -529,9 +537,8 @@ function Container:AddDropdown(idx, info)
                 fieldWidth = width
                 return refreshDisplay
             end)
-            Shape.Bind(display, function() if fieldWidth > 0 then refreshDisplay() end end)
         end
-        refreshDisplay()
+        Shape.Bind(display, refit or refreshDisplay) -- another text size needs another width
         Themed(display, { TextColor3 = function()
             return display.Text == (info.Placeholder or "Select...") and Glass.TextMuted or Glass.TextPrimary
         end })

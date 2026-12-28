@@ -233,19 +233,20 @@ end
 
 -- A named field: the name to its left where both fit on one line, above it where they don't. `need` says how
 -- wide the field has to be. Returns the function that looks again, for when either changes.
-function FieldRow(container, holder, label, field, height, need)
+function FieldRow(container, holder, label, field, need)
     local width, put = 0, PropertyCache()
     local function fit()
         if width == 0 then return end
         local name, room = textWidth(label.Text, 13, Enum.Font.GothamMedium) * 1.04 + 12, width
         local wants = need()
         local beside = name + wants <= room
-        local wide = math.floor(beside and math.min(room - name, math.max(wants, room * 0.52)) or room)
-        put(holder, "Size", UDim2.new(1, 0, 0, beside and height or height + 22))
+        -- Short ones are all as wide, so the fields of a card end up under each other.
+        local wide = math.floor(beside and math.min(room - name, math.max(wants, room * 0.52, 104)) or room)
+        put(holder, "Size", UDim2.new(1, 0, 0, beside and L.RowHeight or L.RowHeight + 22))
         put(label, "Size", beside and UDim2.new(1, -wide - 8, 1, 0) or UDim2.new(1, 0, 0, 18))
         put(field, "AnchorPoint", Vector2.new(1, 1))
         put(field, "Position", UDim2.fromScale(1, 1))
-        put(field, "Size", UDim2.new(0, wide, 0, height))
+        put(field, "Size", UDim2.new(0, wide, 0, L.RowHeight))
         return wide
     end
     container.Host:Track(holder, function(now)
@@ -258,11 +259,11 @@ end
 -- A row with the label on the left and, on the right, the element's own control and whatever keycaps and
 -- colour orbs are added to it. The control sits in the row by itself until something joins it; then the
 -- two share a strip, and the label gives up width as the strip grows.
-function AccessoryRow(container, height, order)
+function AccessoryRow(container, order, words) -- `words`: only text, which stands closer until something joins it
     local row = New("Frame", {
         Name = "Row",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, height),
+        Size = UDim2.new(1, 0, 0, words and 22 or L.RowHeight),
         LayoutOrder = order,
     })
     local label = Themed(Text(row, {
@@ -285,6 +286,7 @@ function AccessoryRow(container, height, order)
 
     function view.Strip()
         if strip then return strip end
+        if words then row.Size = UDim2.new(1, 0, 0, L.RowHeight) end
         strip = New("Frame", {
             Name = "Accessories",
             BackgroundTransparency = 1,
@@ -299,7 +301,7 @@ function AccessoryRow(container, height, order)
             HorizontalAlignment = Enum.HorizontalAlignment.Right,
             VerticalAlignment = Enum.VerticalAlignment.Center,
             SortOrder = Enum.SortOrder.LayoutOrder,
-            Padding = UDim.new(0, 6),
+            Padding = UDim.new(0, 5),
         }, strip)
         if control then
             control.AnchorPoint, control.Position = Vector2.zero, UDim2.new()
@@ -307,7 +309,7 @@ function AccessoryRow(container, height, order)
         end
         strip.Parent = row
         container.Host:Track(strip, function(width)
-            return function() label.Size = UDim2.new(1, -width - 10, 1, 0) end
+            return function() label.Size = UDim2.new(1, -width - 6, 1, 0) end
         end)
         return strip
     end
@@ -358,7 +360,6 @@ local function CardHeader(parent, title, icon)
             AnchorPoint = Vector2.new(0, 0.5),
             Position = UDim2.fromScale(0, 0.5),
             Size = UDim2.fromOffset(4, 13),
-            BorderSizePixel = 0,
             ZIndex = 3,
         }, header), { BackgroundColor3 = "Accent" })
         Corner(bead, 2)
@@ -384,7 +385,7 @@ local function newCard(column, name, order)
     CardMaterial(card, L.CardRadius)
     New("UIPadding", {
         PaddingTop = UDim.new(0, L.CardPadding),
-        PaddingBottom = UDim.new(0, L.CardPadding + 2),
+        PaddingBottom = UDim.new(0, L.CardPadding),
         PaddingLeft = UDim.new(0, L.CardPadding),
         PaddingRight = UDim.new(0, L.CardPadding),
     }, card)
@@ -392,25 +393,35 @@ local function newCard(column, name, order)
     return card, card
 end
 
-function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
+function newGroupbox(W, host, getColumn, title, icon, order, visible, collapsed, fixed)
     local groupbox = newContainer(W, host)
     groupbox.Name = title
-    local key, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil
+    local key, card, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil, nil
+    groupbox.Visible = visible ~= false
     groupbox.Collapsed = collapsed == true
-    if Prefs.Folds[key] ~= nil then groupbox.Collapsed = Prefs.Folds[key] end
+    if Prefs.Folds[key] ~= nil and not fixed then groupbox.Collapsed = Prefs.Folds[key] end
     -- Folds the card to its header, or opens it. What the player did with a click is kept for next time.
     function groupbox:SetCollapsed(value, instant)
         if self.Collapsed == (value == true) then return end
         self.Collapsed = value == true
         if fold then fold(instant == true or not host:Seen()) end
     end
+    function groupbox:SetVisible(value)
+        self.Visible = value
+        if card then card.Visible = value end
+    end
     host:Mount(function()
-        local card, body = newCard(nil, "Groupbox_" .. title, order)
+        local body
+        card, body = newCard(nil, "Groupbox_" .. title, order)
+        card.Visible = groupbox.Visible
         local header, label = CardHeader(body, title, icon)
-        label.Size -= UDim2.fromOffset(22, 0)
-        local hit = New("TextButton", { Name = "Fold", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -10), Size = UDim2.new(1, 0, 1, 18), ZIndex = 4 }, header)
-        local turn, mark = FoldMark(header, 3, "TextMuted")
-        mark.Position = UDim2.new(1, -7, 0.5, 0)
+        local turn
+        if not fixed then
+            label.Size -= UDim2.fromOffset(22, 0)
+            local mark
+            turn, mark = FoldMark(header, 3, "TextMuted")
+            mark.Position = UDim2.new(1, -7, 0.5, 0)
+        end
         local content = New("Frame", {
             Name = "Content",
             BackgroundTransparency = 1,
@@ -424,7 +435,7 @@ function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
         local full, spring = 0, nil
         function fold(instant)
             local open = groupbox.Collapsed and 0 or 1
-            turn(open == 1, instant)
+            if turn then turn(open == 1, instant) end
             if not spring then
                 -- The space above the content folds with it.
                 gap.Padding = UDim.new()
@@ -441,14 +452,18 @@ function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
             full = layout.AbsoluteContentSize.Y / W.Scale.Scale + 9
             spring:Set(open)
         end
-        turn(not groupbox.Collapsed, true)
         if groupbox.Collapsed then content.Visible = false end
-        hit.MouseButton1Click:Connect(function()
-            groupbox:SetCollapsed(not groupbox.Collapsed)
-            Prefs.Folds[key] = if groupbox.Collapsed == (collapsed == true) then nil else groupbox.Collapsed
-            savePrefs()
-            playSound(groupbox.Collapsed and "ToggleOff" or "ToggleOn")
-        end)
+        if turn then
+            turn(not groupbox.Collapsed, true)
+            -- Out to the card's edges, and down to where the first control's own reach begins.
+            local hit = New("TextButton", { Name = "Fold", BackgroundTransparency = 1, Position = UDim2.fromOffset(-L.CardPadding, -L.CardPadding), Size = UDim2.new(1, L.CardPadding * 2, 1, L.CardPadding + 6), ZIndex = 4 }, header)
+            hit.MouseButton1Click:Connect(function()
+                groupbox:SetCollapsed(not groupbox.Collapsed)
+                Prefs.Folds[key] = if groupbox.Collapsed == (collapsed == true) then nil else groupbox.Collapsed
+                savePrefs()
+                playSound(groupbox.Collapsed and "ToggleOff" or "ToggleOn")
+            end)
+        end
         card.Parent = getColumn()
     end)
     return groupbox
@@ -492,7 +507,7 @@ function newTabbox(W, host, getColumn, order)
         card, body = newCard(nil, "Tabbox", order)
         track = New("Frame", {
             Name = "Segments",
-            Size = UDim2.new(1, 0, 0, 30),
+            Size = UDim2.new(1, 0, 0, L.RowHeight),
             LayoutOrder = 1,
         }, body)
         FieldMaterial(track, 9)
@@ -548,8 +563,6 @@ function newTabbox(W, host, getColumn, order)
             tab.Frame = content
             tab.Button = New("TextButton", {
                 Name = name,
-                Text = "",
-                AutoButtonColor = false,
                 BackgroundTransparency = 1,
                 ZIndex = 4,
             }, track)
@@ -557,7 +570,8 @@ function newTabbox(W, host, getColumn, order)
                 Text = name,
                 TextSize = 12,
                 TextXAlignment = Enum.TextXAlignment.Center,
-                Size = UDim2.fromScale(1, 1),
+                Position = UDim2.fromOffset(4, 0),
+                Size = UDim2.new(1, -8, 1, 0),
                 ZIndex = 5,
             }), { TextColor3 = function() return tabbox.ActiveTab == tab and Glass.TextPrimary or Glass.TextMuted end })
             tab.Button.MouseButton1Click:Connect(function() tab:Show() end)
@@ -659,7 +673,7 @@ function Container:AddLabel(first, second)
             }), { TextColor3 = "TextSecondary" })
             Label.Instance = textInst
         else
-            row = AccessoryRow(self, 22, order)
+            row = AccessoryRow(self, order, true)
             textInst = row.Label
             textInst.Text = Label.Text
             Label.Instance = row.Row
@@ -844,7 +858,6 @@ local function buildDivider(parent, order)
             Position = UDim2.new(side, 0, 0.5, 0),
             Size = UDim2.new(0.5, -9, 0, 1),
             BackgroundTransparency = 0.55,
-            BorderSizePixel = 0,
         }, row), { BackgroundColor3 = "Rim" })
         New("UIGradient", {
             Rotation = side == 0 and 0 or 180,
@@ -856,7 +869,6 @@ local function buildDivider(parent, order)
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(4, 4),
         BackgroundTransparency = 0.15,
-        BorderSizePixel = 0,
     }, row), { BackgroundColor3 = "Accent" })
     Corner(dot, 1)
 end
@@ -904,7 +916,7 @@ function Container:AddButton(first, second)
         strip = New("Frame", {
             Name = "Buttons",
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 32),
+            Size = UDim2.new(1, 0, 0, L.RowHeight),
             LayoutOrder = order,
         }, self.Frame)
         New("UIListLayout", {
@@ -945,9 +957,6 @@ function Container:AddButton(first, second)
         local function build()
             local holder = Themed(New("TextButton", {
                 Name = "Button",
-                Text = "",
-                AutoButtonColor = false,
-                BorderSizePixel = 0,
                 LayoutOrder = place,
                 ClipsDescendants = true,
                 Visible = not hidden[Button],
@@ -1052,7 +1061,7 @@ function Container:AddButton(first, second)
                 if Button.Disabled then return end
                 Pulse(holder, 3)
                 playSound(Button.Risky and "Close" or "Press")
-                if Button.DoubleClick and not armedToken then
+                if Button.DoubleClick and not buttonInfo.Confirm and not armedToken then
                     local token = {}
                     armedToken = token
                     label.Text = "Click again to confirm"
@@ -1061,7 +1070,6 @@ function Container:AddButton(first, second)
                         Name = "Fuse",
                         AnchorPoint = Vector2.new(0.5, 1),
                         Position = UDim2.new(0.5, 0, 1, 0),
-                        BorderSizePixel = 0,
                         ZIndex = 4,
                     }, holder), { BackgroundColor3 = "Warning" })
                     fuse.Size = UDim2.new(1, 0, 0, 2)

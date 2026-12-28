@@ -121,6 +121,14 @@ end
 
 -- The first letter of a tab's name, for a tab without an icon.
 function Looks.Initial(name) return (name:match("^%s*([%z\1-\127\194-\244][\128-\191]*)") or "?"):upper() end
+-- Puts a tab's icon into `icon`, or shows its first letter in `letter` where it has none.
+function Looks.ShowTab(put, icon, letter, tab, name)
+    local image = tab and tab.IconImage
+    put(icon, "Visible", image ~= nil)
+    put(letter, "Visible", image == nil)
+    if not image then return put(letter, "Text", Looks.Initial(tab and tab.Name or name)) end
+    for _, key in ipairs({ "Image", "ImageRectOffset", "ImageRectSize" }) do put(icon, key, image[key]) end
+end
 
 -- White cells on a dark or strong accent, deep ones on a pale accent such as Smoke's.
 local function pixelColor(part)
@@ -199,7 +207,6 @@ function PixelField(parent, zIndex, color, rest)
         Position = UDim2.new(0, 3, 0.5, 0), -- clear of the squircle's corners
         Size = UDim2.new(1, -6, 0, FIELD_ROW / 2),
         BackgroundTransparency = image and 1 or 0,
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent), { [image and "ImageColor3" or "BackgroundColor3"] = color })
     local gradient, following -- `following`: the next picture, there only while the two melt together

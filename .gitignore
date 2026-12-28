@@ -4,3 +4,4 @@
 build/
 tools/speed/.run*
 Library.lua.loose
+__pycache__/

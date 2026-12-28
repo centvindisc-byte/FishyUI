@@ -9,6 +9,7 @@ local PICKER_WIDTH = 232
 local PICKER_INNER = PICKER_WIDTH - 24
 local PICKER_FIELD_HEIGHT = 143 -- 16 by 11 cells
 local RAIL = 16
+local CURSOR = 13 -- half of the field's cursor, which stays inside the field
 
 function hueSequence()
     local keypoints = {}
@@ -50,8 +51,6 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
     container:Mount(function()
         orbButton = New("TextButton", {
             Name = "ColorOrb",
-            Text = "",
-            AutoButtonColor = false,
             BackgroundTransparency = 1,
             Size = UDim2.fromOffset(22, 22),
             LayoutOrder = 600,
@@ -60,9 +59,8 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         orb = New("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
-            Size = UDim2.fromOffset(18, 18),
+            Size = UDim2.fromOffset(20, 20), -- as big as a check box, and as far to the right
             BackgroundColor3 = ColorPicker.Value,
-            BorderSizePixel = 0,
             ZIndex = 4,
         }, orbButton)
         Corner(orb, 6)
@@ -83,8 +81,8 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         orb.BackgroundTransparency = ColorPicker.Transparency or 0
         if not panelRefs then return end
         panelRefs.Field.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
-        panelRefs.Cursor.BackgroundColor3 = ColorPicker.Value
-        panelRefs.Cursor.Position = UDim2.fromScale(saturation, 1 - brightness)
+        panelRefs.Cursor.Color.BackgroundColor3 = ColorPicker.Value
+        panelRefs.Cursor.Position = UDim2.new(saturation, CURSOR - CURSOR * 2 * saturation, 1 - brightness, CURSOR * 2 * brightness - CURSOR)
         panelRefs.HueThumb.Position = UDim2.new(hue, 7 - 14 * hue, 0.5, 0)
         panelRefs.Preview.BackgroundColor3 = ColorPicker.Value
         if panelRefs.AlphaThumb then
@@ -114,8 +112,8 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
 
         Themed(Text(panel, {
             Text = ColorPicker.Title,
-            TextSize = 12,
-            Position = UDim2.fromOffset(12, 12),
+            TextSize = 13,
+            Position = UDim2.fromOffset(12, 10),
             Size = UDim2.new(1, -42, 0, 18),
             ZIndex = 2,
         }), { TextColor3 = "TextPrimary" })
@@ -125,32 +123,24 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         local field = New("Frame", {
             Position = UDim2.fromOffset(12, y),
             Size = UDim2.fromOffset(PICKER_INNER, PICKER_FIELD_HEIGHT),
-            BorderSizePixel = 0,
             ZIndex = 2,
         }, panel)
         Corner(field, 8)
-        local whiteWash = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 3 }, field)
+        local whiteWash = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3 }, field)
         Corner(whiteWash, 8)
         New("UIGradient", { Transparency = NumberSequence.new(0, 1) }, whiteWash)
-        local blackWash = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 4 }, field)
+        local blackWash = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 4 }, field)
         Corner(blackWash, 8)
         New("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0) }, blackWash)
         Looks.Cells(field, 16, 11, 5, 8)
-        local cursor = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Size = UDim2.fromOffset(20, 20),
-            BorderSizePixel = 0,
-            ZIndex = 6,
-        }, field)
-        Corner(cursor, 7)
-        New("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, cursor)
+        local cursor = GlassKnob(field, CURSOR * 2, 9, 6)
+        Corner(New("Frame", { Name = "Color", Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), ZIndex = 6 }, cursor), 6)
         y += PICKER_FIELD_HEIGHT + 12
 
         local hueRail = New("Frame", {
             Position = UDim2.fromOffset(12, y),
             Size = UDim2.fromOffset(PICKER_INNER, RAIL),
             BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
             ZIndex = 2,
         }, panel)
         Corner(hueRail, 7)
@@ -167,7 +157,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
                 ZIndex = 2,
             }, panel)
             FieldMaterial(alphaRail, 7)
-            local alphaFill = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 3 }, alphaRail)
+            local alphaFill = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 3 }, alphaRail)
             Corner(alphaFill, 7)
             alphaGradient = New("UIGradient", { Color = ColorSequence.new(ColorPicker.Value), Transparency = NumberSequence.new(0, 1) }, alphaFill)
             Looks.Cells(alphaFill, 26, 2, 4, 7)
@@ -181,17 +171,16 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         y += 4
 
         local preview = New("Frame", {
-            Position = UDim2.fromOffset(12, y + 2),
-            Size = UDim2.fromOffset(26, 26),
+            Position = UDim2.fromOffset(12, y),
+            Size = UDim2.fromOffset(30, 30),
             BackgroundColor3 = ColorPicker.Value,
-            BorderSizePixel = 0,
             ZIndex = 2,
         }, panel)
         Corner(preview, 8)
         Themed(New("UIStroke", { Transparency = 0.4 }, preview), { Color = "Rim" })
         local hexWell = New("Frame", {
-            Position = UDim2.fromOffset(46, y),
-            Size = UDim2.fromOffset(PICKER_INNER - 34, 30),
+            Position = UDim2.fromOffset(50, y),
+            Size = UDim2.fromOffset(PICKER_INNER - 38, 30),
             ZIndex = 2,
         }, panel)
         FieldMaterial(hexWell, 8)
@@ -222,7 +211,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         handle(field, cursor, function() return saturation, 1 - brightness end, function(x, fraction)
             saturation, brightness = x, 1 - fraction
             commit()
-        end)
+        end, CURSOR)
         handle(hueRail, hueThumb, function() return hue end, function(x)
             hue = x
             commit()
