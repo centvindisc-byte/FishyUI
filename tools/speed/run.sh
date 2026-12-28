@@ -9,7 +9,7 @@
 #                                     be seen. A design update is meant to differ here; read it to see where.
 #   tools/speed/run.sh look-phone [ref]   the same on a phone, both ways up.
 #   tools/speed/run.sh test [ref]     does it do what it says? The checks in test.luau, on both versions. Fails when
-#                                     one doesn't hold in this checkout.
+#                                     one doesn't hold in this checkout. ONLY=words runs those whose name has them.
 #   tools/speed/run.sh feel [ref]     how the controls move under a hand: lag, overshoot, time to rest, at 30 to 240 fps.
 #
 # Needs the `luau` command (github.com/luau-lang/luau/releases) on the PATH, or LUAU=/path/to/luau.
@@ -67,8 +67,9 @@ if [ $mode = feel ]; then
 fi
 
 if [ $mode = test ]; then
-  for v in was now; do one "test-$v" "for _, r in require(\"../test\")(require(\"./$v/all\")) do print(if r.error then \"FAIL\" else \"ok\", r.name, ((r.error or \"\"):gsub(\"%s+\", \" \"))) end"; done
+  for v in was now; do for p in 1 2 3 4; do one "test-$v-$p" "for _, r in require(\"../test\")(require(\"./$v/all\"), ${ONLY:+\"}${ONLY:-nil}${ONLY:+\"}, $p, 4) do print(if r.error then \"FAIL\" else \"ok\", r.name, ((r.error or \"\"):gsub(\"%s+\", \" \"))) end"; done; done
   wait
+  for v in was now; do cat "$run/test-$v-"[1-4].txt > "$run/test-$v.txt"; done
   paste "$run/test-was.txt" "$run/test-now.txt" | awk -F'\t' -v ref="$ref" '
     NF < 5 { print; bad++; next }
     { n++; if ($4 != "ok") bad++; if ($1 != "ok" && $4 == "ok") fixed++

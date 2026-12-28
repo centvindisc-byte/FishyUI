@@ -1680,9 +1680,9 @@ function StandIn.new(options)
 		deliver("InputChanged", i, list)
 	end)
 	B.leave = acting(function() hover(nil) end)
-	B.down = acting(function(x, y)
+	B.down = acting(function(x, y, right)
 		mouse = Vector2.new(x, y)
-		local kind = opt.touch and Enum.UserInputType.Touch or Enum.UserInputType.MouseButton1
+		local kind = if right then Enum.UserInputType.MouseButton2 elseif opt.touch then Enum.UserInputType.Touch else Enum.UserInputType.MouseButton1
 		B.lastInput = kind
 		local ly = y - opt.inset
 		local list = hover(x, ly)
@@ -1692,7 +1692,7 @@ function StandIn.new(options)
 		for _, r in list do if sinks(r) then top = r break end end
 		if B.focus and top ~= B.focus then B.blurBox(false, i) end
 		deliver("InputBegan", i, list)
-		if top and top.p.Interactable ~= false then
+		if top and top.p.Interactable ~= false and not right then
 			B.pressed.on = top
 			if top.c.isa.GuiButton then top.p.GuiState = Enum.GuiState.Press touch(top) fire(top, "MouseButton1Down", x, y) end
 		end

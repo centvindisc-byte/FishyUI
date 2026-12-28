@@ -12,7 +12,7 @@ return function(sources)
 		local C = Roblox.new(options)
 		C.out = function() end
 		local L = assert(C.env.loadstring(sources.library, "=Library"))()
-		local W = L:CreateWindow({ Title = "Feel" })
+		local W = L:CreateWindow({ Title = "Feel", Bubble = options.bubble })
 		local tab = W:AddTab("Main")
 		for i = 2, 5 do W:AddTab("Tab" .. i) end
 		local box = tab:AddLeftGroupbox("A")
@@ -161,6 +161,27 @@ return function(sources)
 		local path = watch(t, 60, 1, function() return holder.Position.X.Offset end)
 		local over, still = about(path, from, path[#path][2])
 		put("window thrown at 480 px/s: glides", path[#path][2] - from, "px") put("window: past its place", over, "px") put("window: still after", still * 1000, "ms")
+	end
+	do -- the pill, along its edge and thrown
+		local t = start({ bubble = true })
+		local C = t.C
+		t.L:Toggle(false)
+		for _ = 1, 90 do C.step(1 / 60) end
+		local shape = t.W.Bubble
+		local function at() return shape.AbsolutePosition.Y + shape.AbsoluteSize.Y / 2 + C.opt.inset end
+		local x, y = 1590, at() + 20
+		C.move(x, y) C.step(1 / 60) C.down(x, y) C.step(1 / 60)
+		for _ = 1, 40 do y -= 5 C.move(x, y) C.step(1 / 60) end
+		put("pill: behind at 300 px/s", (20 - (y - at())) / 300 * 1000, "ms")
+		for _ = 1, 10 do y += 10 C.move(x, y) C.step(1 / 60) end
+		C.up(x, y)
+		local from = at()
+		local path = watch(t, 60, 1.5, at)
+		local over, still = about(path, from, path[#path][2])
+		put("pill thrown at 600 px/s: glides", path[#path][2] - from, "px") put("pill: past its place", over, "px") put("pill: still after", still * 1000, "ms")
+		local most, last = 0, from
+		for _, p in path do most = math.max(most, math.abs(p[2] - last) * 60) last = p[2] end
+		put("pill: fastest after it was let go", most, "px/s")
 	end
 	return out
 end

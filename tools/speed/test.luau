@@ -510,11 +510,95 @@ check("the window can be thrown, caught and still be in reach", function(t)
 	t.settle(5)
 	same(table.concat(t.C.live().steppers, ", "), "", "still running at rest")
 end)
+------------------------------------------------------------------------------------------------------- the pill
+local function pill(t)
+	t.window({ Title = "Test", Bubble = true })
+	for _, name in { "Two", "Three" } do t.Window:AddTab(name) end
+	t.settle(1)
+	t.Library:Toggle(false)
+	t.settle(1.5)
+	return t.Window.Bubble
+end
+local function showing(t, u) while u and u.ClassName ~= "ScreenGui" do if u.Visible == false then return false end u = u.Parent end return true end
+for _, shape in { "desk", "up", "side" } do
+	local screen = Screens[shape]
+	check("a click on the pill opens the menu, " .. shape, function(t)
+		local shape = pill(t)
+		t.settle(6) -- tucked away
+		t.click(shape) t.settle(1.5)
+		same(t.Library.Toggled, true, "open")
+		same(t.Window.Holder.Visible, true, "the window shows")
+		same(shape.Visible, false, "the pill shows")
+		same(table.concat(t.C.live().steppers, ", "), "", "still running at rest")
+		same(#t.C.errors, 0, "errors")
+	end, screen)
+	check("holding the pill opens the tabs, " .. shape, function(t)
+		local shape = pill(t)
+		local x, y = t.middle(shape)
+		t.C.move(x, y) t.C.step() t.C.down(x, y) t.settle(0.8) t.C.up(x, y) t.settle(0.5)
+		same(t.Library.Toggled, false, "open")
+		local row = named(shape, "Tab_Two")
+		same(row ~= nil and showing(t, row), true, "the tabs show")
+		t.click(row) t.settle(1.5)
+		same(t.Library.Toggled, true, "open after a tab was picked")
+		same(t.Window.ActiveTab.Name, "Two", "tab")
+		same(#t.C.errors, 0, "errors")
+	end, screen)
+	check("a held press slides on to a tab, " .. shape, function(t)
+		local shape = pill(t)
+		local x, y = t.middle(shape)
+		t.C.move(x, y) t.C.step() t.C.down(x, y) t.settle(0.8)
+		local tx, ty = t.middle(named(shape, "Tab_Three"))
+		t.C.move((x + tx) / 2, (y + ty) / 2) t.C.step() t.C.move(tx, ty) t.C.step() t.C.up(tx, ty) t.settle(1.5)
+		same(t.Library.Toggled, true, "open")
+		same(t.Window.ActiveTab.Name, "Three", "tab")
+	end, screen)
+end
+check("pointing at the pill opens nothing, and a right click opens its tabs", function(t)
+	local shape = pill(t)
+	t.settle(6)
+	local tucked = shape.AbsoluteSize.X
+	local x, y = t.middle(shape)
+	t.C.move(1590, y) t.settle(5)
+	same(shape.AbsoluteSize.X > tucked, true, "it came out and stays")
+	same(t.Library.Toggled, false, "open")
+	same(named(shape, "Tab_Two"), nil, "tabs")
+	t.C.down(1590, y, true) t.C.step() t.C.up(1590, y) t.settle(0.5)
+	same(named(shape, "Tab_Two") ~= nil, true, "tabs after a right click")
+	t.C.move(300, 300) t.settle(2)
+	same(showing(t, named(shape, "Tab_Two")), true, "they stay when the pointer leaves")
+	t.C.down(300, 300) t.C.step() t.C.up(300, 300) t.settle(0.5)
+	same(showing(t, named(shape, "Tab_Two")), false, "they close with a press beside them")
+	t.settle(6)
+	same(shape.AbsoluteSize.X, tucked, "tucked away again")
+	same(table.concat(t.C.live().steppers, ", "), "", "still running at rest")
+end)
+check("the pill goes around a corner, comes off, floats and docks again", function(t)
+	local shape = pill(t)
+	local x, y = t.middle(shape)
+	x = 1590
+	t.C.move(x, y) t.C.step() t.C.down(x, y) t.C.step()
+	for i = 1, 20 do t.C.move(x, y - (y - 40) * i / 20) t.C.step() end
+	for i = 1, 20 do t.C.move(x - 500 * i / 20, 40) t.C.step() end
+	t.C.up(x - 500, 40) t.settle(1)
+	same(shape.AbsolutePosition.Y + t.C.opt.inset < 1, true, "it is on the top edge")
+	x, y = t.middle(shape)
+	y = 20
+	t.C.move(x, y) t.C.step() t.C.down(x, y) t.C.step()
+	for i = 1, 20 do t.C.move(x, y + 400 * i / 20) t.C.step() end
+	for _ = 1, 6 do t.C.step() end
+	t.C.up(x, y + 400) t.settle(1)
+	local _, my = t.middle(shape)
+	same(math.abs(my - y - 400) < 30, true, `it floats where it was left ({my})`)
+	t.click(shape) t.settle(1.5)
+	same(t.Library.Toggled, true, "a click opens it there too")
+	same(#t.C.errors, 0, "errors")
+end)
 
-return function(sources, only)
+return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}
-	for _, c in checks do
-		if not only or c.name:find(only, 1, true) then
+	for i, c in checks do
+		if (not only or c.name:find(only, 1, true)) and (not part or i % parts == part - 1) then
 			math.randomseed(7)
 			local ok, err = pcall(function() c.run(start(sources, c.options)) end)
 			table.insert(out, { name = c.name, error = not ok and tostring(err) or nil })
