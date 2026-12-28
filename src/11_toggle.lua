@@ -9,7 +9,7 @@ local SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_KNOB = 44, 24, 18
 local SWITCH_OFF = 14 -- the knob of a switch that is off
 local SWITCH_RADIUS, SWITCH_KNOB_RADIUS = 8, 5 -- plain arcs this size are within 0.2 px of a true squircle
 
--- Draws a switch and returns `render(instant)`, `dim(dimmed)`, `press(amount)` and `wake()`.
+-- Draws a switch and returns `render(instant)`, `dim()`, `press(amount)` and `hover(on)`.
 local function buildSwitch(row, Toggle)
     local track = Themed(New("Frame", {
         Name = "Switch",
@@ -78,10 +78,14 @@ local function buildSwitch(row, Toggle)
     local function fillClear() return Toggle.Value and (Toggle.Disabled and 0.6 or 0) or 1 end
 
     local view = {}
+    local hovered = false
     function view.render(instant)
         local on = Toggle.Value
         if on and not fill then light() end
-        if fill then pixels.Label.Visible = on and not Toggle.Disabled end
+        if fill then
+            pixels:Show(on and not Toggle.Disabled, instant)
+            pixels:Hover(on and hovered and not Toggle.Disabled)
+        end
         local color, clear = knobLook()
         rim.Transparency = on and 0.55 or 0.78
         if instant then
@@ -92,7 +96,7 @@ local function buildSwitch(row, Toggle)
             travelSpring:Set(on and 1 or 0)
             if fill then Tween(fill, Motion.Hover, { BackgroundTransparency = fillClear() }) end
             Tween(knob, Motion.Hover, { BackgroundColor3 = color })
-            if on then pixels:Wake(1.5) end
+            if on then pixels:Wake(1.2) end
         end
     end
     function view.dim()
@@ -110,8 +114,9 @@ local function buildSwitch(row, Toggle)
         end
         pressSpring:Set(amount)
     end
-    function view.wake()
-        if Toggle.Value then pixels:Wake(0.9) end
+    function view.hover(on)
+        hovered = on
+        if fill then pixels:Hover(on and Toggle.Value) end
     end
     row.SetControl(track, SWITCH_WIDTH)
     return view
@@ -141,7 +146,7 @@ local function buildCheckbox(row, Toggle)
             fill.BackgroundTransparency, fill.Size = clear(), size()
         else
             Tween(fill, Motion.Hover, { BackgroundTransparency = clear() })
-            Tween(fill, on and Motion.Pop or Motion.FadeOut, { Size = size() })
+            Tween(fill, on and Motion.Pop or Motion.PopOut, { Size = size() })
         end
         reveal(on, instant)
     end
@@ -203,15 +208,18 @@ function Container:AddToggle(idx, info)
         hit.MouseEnter:Connect(function()
             if not Toggle.Disabled then
                 Tween(hit, Motion.Hover, { BackgroundTransparency = 0.94 })
-                if view.wake then view.wake() end
+                if view.hover then view.hover(true) end
                 playSound("Hover")
             end
             local tip = Toggle.Disabled and info.DisabledTooltip or Toggle.Tooltip
             if tip and tip ~= "" then W:ShowTooltip(hit, tip) end
         end)
         hit.MouseLeave:Connect(function()
-            Tween(hit, Motion.Hover, { BackgroundTransparency = 1 })
-            if view.press then view.press(0) end
+            Tween(hit, Motion.Leave, { BackgroundTransparency = 1 })
+            if view.press then
+                view.press(0)
+                view.hover(false)
+            end
             W:HideTooltip(hit)
         end)
         if view.press then

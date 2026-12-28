@@ -180,8 +180,15 @@ function Container:AddDropdown(idx, info)
             Visible = false,
             ZIndex = 2,
         }, scroller)
-        local lensBody = GlassLens(lensTrack, 7, 2)
+        local lensBody, lensEdge = GlassLens(lensTrack, 7, 2)
         local lens = LiquidMover(lensTrack, lensBody, Springs.ListLens)
+        -- It fades in under the pointer, and out when the pointer has left the list.
+        local lightLens = Fader({
+            { lensBody, "BackgroundTransparency" }, { lensBody:FindFirstChildOfClass("UIStroke"), "Transparency" },
+            { lensEdge, "ImageTransparency" }, { lensBody.Specular, "BackgroundTransparency" },
+        })
+        lightLens(0)
+        local pointed
 
         -- Rows are built only as they scroll into view, plus a couple either side. Opening a long list used
         -- to build every row at once and each search keystroke rebuilt
@@ -210,7 +217,7 @@ function Container:AddDropdown(idx, info)
                 FontFace = FONT_MEDIUM,
                 TextSize = 13,
                 Position = UDim2.fromOffset(10, 0),
-                Size = UDim2.new(1, -40, 1, 0),
+                Size = UDim2.new(0, width - 52, 1, 0), -- its full width at once: the list is narrower while it pours
                 TextColor3 = isSelected(entry.Key) and Glass.TextPrimary or Glass.TextSecondary,
                 ZIndex = 4,
             })
@@ -225,7 +232,7 @@ function Container:AddDropdown(idx, info)
                 Corner(plate, 8)
                 rim = New("UIStroke", { Color = Glass.Rim, Thickness = 1, Transparency = 1 }, plate)
                 check = Symbol(item, "check", nil, 16, 4) or New("Frame", { Size = UDim2.fromOffset(6, 6), AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0 }, item)
-                check.Position = UDim2.new(1, -16, 0.5, 0)
+                check.Position = UDim2.new(0, width - 28, 0.5, 0)
                 check[check:IsA("ImageLabel") and "ImageColor3" or "BackgroundColor3"] = solidAccent()
             end
             local chosen
@@ -253,13 +260,20 @@ function Container:AddDropdown(idx, info)
                 lens:SetTarget(rowY)
                 if not lensTrack.Visible then lens:Snap() end
                 lensTrack.Visible = true
+                if not pointed then lightLens(1, Motion.Hover) end
+                pointed = index
                 if not isSelected(entry.Key) then
                     Tween(itemLabel, Motion.Hover, { TextColor3 = Glass.TextPrimary })
                 end
             end)
             item.MouseLeave:Connect(function()
+                task.defer(function()
+                    if pointed ~= index or not item.Parent then return end
+                    pointed = nil
+                    lightLens(0, Motion.Leave)
+                end)
                 if not isSelected(entry.Key) then
-                    Tween(itemLabel, Motion.Hover, { TextColor3 = Glass.TextSecondary })
+                    Tween(itemLabel, Motion.Leave, { TextColor3 = Glass.TextSecondary })
                 end
             end)
             item.MouseButton1Click:Connect(function()
@@ -312,7 +326,8 @@ function Container:AddDropdown(idx, info)
         build(nil)
         if search then
             search:GetPropertyChangedSignal("Text"):Connect(function()
-                lensTrack.Visible = false
+                lensTrack.Visible, pointed = false, nil
+                lightLens(0)
                 build(search.Text)
             end)
         end
@@ -341,14 +356,13 @@ function Container:AddDropdown(idx, info)
 
         Tween(fieldStroke, Motion.Hover, { Transparency = 0.35 })
         fold(true)
-        W:OpenPopup(panel, function()
+        local pour = Motion.Pour(W, panel, field, width, height)
+        W:OpenPopup(pour.Shell, function()
             open, remark = false, nil
-            Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 })
+            Tween(fieldStroke, Motion.Leave, { Transparency = 0.78 })
             fold(false)
-            Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(width, 0) })
-            task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
+            pour.Close()
         end)
-        Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(width, height) })
     end
 
     -------------------------------------------------------------------------------------------------
@@ -486,7 +500,7 @@ function Container:AddDropdown(idx, info)
             if tip and tip ~= "" then W:ShowTooltip(field, tip) end
         end)
         field.MouseLeave:Connect(function()
-            if not open then Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 }) end
+            if not open then Tween(fieldStroke, Motion.Leave, { Transparency = 0.78 }) end
             W:HideTooltip(field)
         end)
 
@@ -508,6 +522,7 @@ function Container:AddDropdown(idx, info)
         end
         if Dropdown.Multi then
             parent.Host:Track(field, function(width)
+                if field:FindFirstChildOfClass("UIScale") then return function() end end -- it only gives a little as its list comes back
                 fieldWidth = width
                 return refreshDisplay
             end)

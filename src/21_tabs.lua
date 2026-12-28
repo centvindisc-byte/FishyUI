@@ -239,30 +239,49 @@ BuildTabs = function(W)
         end
     end
 
-    -- Cards materialise one after another when a page is opened, top of each column first, so the page
-    -- assembles itself instead of appearing all at once. Only the glass fades — nothing here touches
-    -- layout, so the cards never shift while they arrive.
-    local function playPageIntro(tab)
-        tab.IntroToken += 1
-        local token = tab.IntroToken
-        for i, section in ipairs(tab.Sections) do
-            local card = section.Box.Card
-            local stroke = card:FindFirstChildOfClass("UIStroke")
-            -- Rest values come from the theme tokens, never from the card's current transparency: a
-            -- second intro starting while the first is still tweening would otherwise capture a
-            -- mid-animation value and make that the card's permanent resting state.
-            card.BackgroundTransparency = 1
-            if stroke then stroke.Transparency = 1 end
-            task.delay(0.03 + (i - 1) * 0.045, function()
-                if tab.IntroToken ~= token then
-                    -- Switched away before this card's turn: snap it back rather than strand it invisible.
-                    card.BackgroundTransparency = cardTransparency()
-                    if stroke then stroke.Transparency = cardRim() end
-                    return
-                end
-                Tween(card, Motion.Intro, { BackgroundTransparency = cardTransparency() })
-                if stroke then Tween(stroke, Motion.Intro, { Transparency = cardRim() }) end
-            end)
+    -- The pages lie one above the other in the order of their tabs, as one strip: the open page leaves the way the
+    -- new one comes from. In the bar of an upright phone they lie side by side. The new page's columns follow a
+    -- little behind it, the right one last.
+    local pager = {}
+    local function slidePages(old, new, way)
+        if pager.old then
+            pager.old.Page.Position = UDim2.new()
+            pager.old.Page.Visible = false
+        end
+        if pager.new then pager:Rest() end
+        pager.old, pager.new, pager.way, pager.flat = old, new, way, W.Shape == "up"
+        pager.value, pager.velocity, pager.lag, pager.lagSpeed = 1, 0, 1, 0
+        -- The page further down starts where the cards of the one above it end.
+        local above = way > 0 and old or new
+        local full = W.Holder.Size.Y.Offset + Content.Size.Y.Offset
+        pager.length = if pager.flat then W.Holder.Size.X.Offset else math.min(full, above and above.Tall or full)
+        pager:Render()
+        Animator.Wake(pager)
+    end
+    function pager:Step(dt)
+        self.velocity += (-210 * self.value - 26.7 * self.velocity) * dt
+        self.value += self.velocity * dt
+        self.lagSpeed += (-120 * self.lag - 18.6 * self.lagSpeed) * dt
+        self.lag += self.lagSpeed * dt
+        if math.abs(self.value) + math.abs(self.lag) > 0.004 or math.abs(self.velocity) + math.abs(self.lagSpeed) > 0.04 then return true end
+        self.value, self.lag = 0, 0
+        return false
+    end
+    function pager:Place(tab, at, left, right)
+        tab.Page.Position = self.flat and UDim2.fromOffset(at, 0) or UDim2.fromOffset(0, at)
+        if self.flat or W.Phone or not tab.Left then return end
+        tab.Left.Position, tab.Right.Position = UDim2.fromOffset(0, left), UDim2.new(0.5, L.ColumnGap / 2, 0, right)
+    end
+    function pager:Rest() self:Place(self.new, 0, 0, 0) end
+    function pager:Render()
+        local at, lag = math.floor(self.value * self.length + 0.5), self.way * self.lag
+        self:Place(self.new, self.way * at, math.floor(lag * 26 + 0.5), math.floor(lag * 80 + 0.5))
+        if not self.old then return end
+        if self.value > 0.003 then
+            self.old.Page.Position = self.flat and UDim2.fromOffset(self.way * (at - self.length), 0) or UDim2.fromOffset(0, self.way * (at - self.length))
+        else
+            self.old.Page.Visible, self.old.Page.Position = false, UDim2.new()
+            self.old = nil
         end
     end
 
@@ -502,7 +521,7 @@ BuildTabs = function(W)
 
         -- What the page holds is built the first time the tab is opened (see 10_containers.lua).
         local host = newHost(W)
-        local Tab = setmetatable({ Name = name, Description = description, Sections = {}, Open = false, EffectToken = 0, IntroToken = 0, SlotY = 0, CardOrder = 0 }, host.Meta)
+        local Tab = setmetatable({ Name = name, Description = description, Sections = {}, Open = false, EffectToken = 0, SlotY = 0, CardOrder = 0 }, host.Meta)
         Tab.Host = host
         local function isActive() return Window.ActiveTab == Tab end
 
@@ -670,7 +689,7 @@ BuildTabs = function(W)
                 return frame
             end
             LeftColumn, RightColumn = column("Left"), column("Right")
-            Tab.Columns = Columns
+            Tab.Columns, Tab.Left, Tab.Right = Columns, LeftColumn, RightColumn
             if W.Phone then W.ArrangeColumns(Tab) end
             Tab.Page, Tab.Scroller = Page, Scroller
 
@@ -716,6 +735,9 @@ BuildTabs = function(W)
             end
 
             local previous = Window.ActiveTab
+            FieldDriver.Release()
+            -- How far down its cards reach, read before anything moves: after a change it would lay the window out again.
+            if previous and previous.Host.Built then previous.Tall = L.PageHeaderHeight + previous.Scroller.AbsoluteCanvasSize.Y / Scale.Scale + 10 end
             host.Scope.hidden = false
             host:Build()
             freshenScope(host.Scope)
@@ -730,12 +752,9 @@ BuildTabs = function(W)
             end
             if previous then
                 previous.Host.Scope.hidden = true
-                if previous.Host.Built then previous.Page.Visible = false end
             end
             Page.Visible = true
-            Scroller.Position = UDim2.fromOffset(0, L.PageHeaderHeight + 10)
-            Tween(Scroller, Motion.Settle, { Position = UDim2.fromOffset(0, L.PageHeaderHeight) })
-            playPageIntro(Tab)
+            slidePages(previous and previous.Host.Built and previous or nil, Tab, previous and table.find(Window.Tabs, Tab) < table.find(Window.Tabs, previous) and -1 or 1)
             if #Tab.Sections > 0 and not W.Phone then
                 Tab.Open = true
                 openDrawerEffects(Tab)
@@ -753,9 +772,9 @@ BuildTabs = function(W)
         end)
         Button.MouseLeave:Connect(function()
             if TabDrag and TabDrag.tab == Tab then return end -- carried, it has a plate of its own
-            Tween(Hover, Motion.Hover, { BackgroundTransparency = 1 })
+            Tween(Hover, Motion.Leave, { BackgroundTransparency = 1 })
             if Window.ActiveTab ~= Tab then
-                Tween(Tab.Label, Motion.Hover, { TextColor3 = Glass.TextSecondary })
+                Tween(Tab.Label, Motion.Leave, { TextColor3 = Glass.TextSecondary })
             end
             Indicator:SetPressed(false)
         end)
@@ -839,7 +858,7 @@ BuildTabs = function(W)
                 if Tab.ActiveSection ~= section then Tween(section.Label, Motion.Hover, { TextColor3 = Glass.TextSecondary }) end
             end)
             SubButton.MouseLeave:Connect(function()
-                if Tab.ActiveSection ~= section then Tween(section.Label, Motion.Hover, { TextColor3 = Glass.TextMuted }) end
+                if Tab.ActiveSection ~= section then Tween(section.Label, Motion.Leave, { TextColor3 = Glass.TextMuted }) end
             end)
             SubButton.MouseButton1Click:Connect(function()
                 selectSection(Tab, section, false)

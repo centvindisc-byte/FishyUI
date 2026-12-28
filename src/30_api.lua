@@ -8,6 +8,7 @@ function Library:Toggle(value)
     local W = self.Window._W
     if W and W.Customizing and not value then W.Customizing.Close(true) end
     self.Toggled = value
+    if not value then FieldDriver.Release() end
     self.Window:_setVisible(value)
 end
 

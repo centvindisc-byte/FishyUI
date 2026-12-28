@@ -2,6 +2,8 @@
 -- Input: an etched glass field. Focusing it lights its rim in the accent; a numeric field that's handed a
 -- letter shakes it off. A locked one sinks back into its card.
 -------------------------------------------------------------------------------------------------------
+do
+local SHAKE = TweenInfo.new(0.05, Enum.EasingStyle.Sine)
 function Container:AddInput(idx, info)
     info = info or {}
     local W = self.W
@@ -106,7 +108,7 @@ function Container:AddInput(idx, info)
                     -- Typing several rejected characters quickly starts overlapping shakes; without the
                     -- token whichever step lands last wins and the field can be left parked off-centre.
                     if token ~= shakeToken then return end
-                    field.Position = UDim2.new(field.AnchorPoint.X, offset, 1, 0)
+                    Tween(field, SHAKE, { Position = UDim2.new(field.AnchorPoint.X, offset, 1, 0) })
                 end)
             end
         end
@@ -135,7 +137,7 @@ function Container:AddInput(idx, info)
             Tween(fieldStroke, Motion.Hover, { Transparency = 0.1, Color = Glass.Accent })
         end)
         box.FocusLost:Connect(function(enterPressed)
-            Tween(fieldStroke, Motion.Hover, { Transparency = 0.78, Color = trackRim() })
+            Tween(fieldStroke, Motion.Leave, { Transparency = 0.78, Color = trackRim() })
             if Input.Finished and enterPressed and box.Text ~= Input.Value then commit(box.Text) end
         end)
         bindTooltip(W, field, function()
@@ -186,4 +188,5 @@ function Container:AddInput(idx, info)
 
     if idx then Library.Options[idx] = Input end
     return Input
+end
 end

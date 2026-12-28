@@ -34,6 +34,8 @@ local TOP, RIGHT, BOTTOM, LEFT = SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT
 local PILL_SIDES = { "Top", "Right", "Bottom", "Left" }
 
 local LookText = Text
+local SHRINK = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+local GROW = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, 0, false, 0.07) -- once the other has nearly gone
 BuildPill = function(W)
     -- The pill's text keeps its size whatever the look says; only how wide the font runs matters here.
     local function Text(parent, props) return LookText(parent, props, true) end
@@ -107,34 +109,42 @@ BuildPill = function(W)
                 end
             end
             local strength
-            local function paint()
+            local function paint(softly)
                 for _, bit in ipairs(bits) do
                     local lit = bit.Column < (strength or 0)
-                    bit.Frame.BackgroundColor3 = if lit then Telemetry.StrengthColor(strength) else Glass.Glyph
-                    bit.Frame.BackgroundTransparency = lit and 0 or 0.65
+                    local color, clear = if lit then Telemetry.StrengthColor(strength) else Glass.Glyph, lit and 0 or 0.65
+                    if softly then
+                        Tween(bit.Frame, Motion.Leave, { BackgroundColor3 = color, BackgroundTransparency = clear })
+                    else
+                        bit.Frame.BackgroundColor3, bit.Frame.BackgroundTransparency = color, clear
+                    end
                 end
             end
             return holder, function(now, repaint)
                 if now == strength and not repaint then return end
+                local softly = strength ~= nil and not repaint
                 strength = now
-                paint()
+                paint(softly)
             end
         end
 
+        local Face = New("Frame", {
+            Name = "Face", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 5,
+        }, Inner)
         local Icon = Themed(New("ImageLabel", {
             Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(20, 20), ScaleType = Enum.ScaleType.Fit, ZIndex = 5,
-        }, Inner), { ImageColor3 = solidAccent })
+        }, Face), { ImageColor3 = solidAccent })
         -- A tab with no icon shows its first letter.
-        local Letter = Themed(Text(Inner, {
+        local Letter = Themed(Text(Face, {
             Name = "Letter", Text = "", TextSize = 16, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 20),
             TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5,
         }), { TextColor3 = solidAccent })
-        local Signal, paintSignal = signal(Inner)
-        local Ping = Themed(Text(Inner, {
+        local Signal, paintSignal = signal(Face)
+        local Ping = Themed(Text(Face, {
             Name = "Ping", Text = "--", TextSize = 13, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(36, 16),
             TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None, ZIndex = 5,
         }), { TextColor3 = "TextPrimary" })
-        local Title = Themed(Text(Inner, {
+        local Title = Themed(Text(Face, {
             Name = "Label", Text = titleText, TextSize = 14, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 41, 0.5, 0), Size = UDim2.new(1, -112, 0, 20), Visible = false, ZIndex = 5,
         }), { TextColor3 = "TextPrimary" })
         local titleWidth, floatWidth
@@ -144,6 +154,28 @@ BuildPill = function(W)
         end
         fitTitle()
         local Sliver = New("Frame", { Name = "Sliver", BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5), Visible = false, ZIndex = 5 }, Inner)
+        -- What it says and the three dots swap places by shrinking and growing, one property for all of it.
+        local faces = {}
+        for name, frame in pairs({ Full = Face, Tuck = Sliver }) do
+            faces[name] = { Frame = frame, Scale = New("UIScale", { Scale = 0 }, frame), On = false, Token = 0 }
+        end
+        local function showFace(name, on, instant, swapping)
+            local face = faces[name]
+            if on == face.On and not instant then return end
+            face.On = on
+            face.Token += 1
+            local token = face.Token
+            if instant or not Shape.Visible then
+                Tween(face.Scale, TweenInfo.new(0), { Scale = on and 1 or 0 })
+                face.Scale.Scale = on and 1 or 0
+                face.Frame.Visible = on
+                return
+            end
+            face.Frame.Visible = true
+            if on and swapping then face.Scale.Scale = 0 elseif on then face.Scale.Scale = 0.55 end
+            Tween(face.Scale, if not on then SHRINK elseif swapping then GROW else Motion.Reveal, { Scale = on and 1 or 0 })
+            if not on then task.delay(SHRINK.Time, function() if token == face.Token then face.Frame.Visible = false end end) end
+        end
         local slivers = {}
         for i = 1, 3 do
             slivers[i] = New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, Size = UDim2.fromOffset(3, 3), ZIndex = 5 }, Sliver)
@@ -152,12 +184,11 @@ BuildPill = function(W)
 
         local Hit = New("TextButton", { Name = "Hitbox", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 6 }, Shape)
 
-        local function showIcon(on)
+        local function showIcon()
             local tab = Window.ActiveTab
             local image = tab and tab.IconImage
-            put(Icon, "Visible", on and image ~= nil)
-            put(Letter, "Visible", on and image == nil)
-            if not on then return end
+            put(Icon, "Visible", image ~= nil)
+            put(Letter, "Visible", image == nil)
             if image then
                 put(Icon, "Image", image.Image)
                 put(Icon, "ImageRectOffset", image.ImageRectOffset)
@@ -465,11 +496,16 @@ BuildPill = function(W)
             local small = mode == "Drag" and not float -- on the move only the icon stays
             local full = not list and not tuck and mode ~= "Window"
             if List then put(List.Frame, "Visible", list) end
-            put(Sliver, "Visible", tuck)
-            put(Title, "Visible", float and full)
-            put(Signal, "Visible", full and not small)
-            put(Ping, "Visible", full and not small)
-            showIcon(full)
+            local swap = not (list or mode == "Window") -- the list and the window bring their own
+            local both = faces.Full.On or faces.Tuck.On
+            showFace("Full", full, not swap, both)
+            showFace("Tuck", tuck, not swap, both)
+            if full then
+                put(Title, "Visible", float)
+                put(Signal, "Visible", not small)
+                put(Ping, "Visible", not small)
+                showIcon()
+            end
             if tuck then
                 for i, bit in ipairs(slivers) do
                     put(bit, "Position", UDim2.new(0.5, flat and (i - 2) * 7 or 0, 0.5, flat and 0 or (i - 2) * 7))
@@ -595,7 +631,7 @@ BuildPill = function(W)
                             playSound("Hover")
                         end)
                         row.Button.MouseLeave:Connect(function()
-                            if Window.ActiveTab ~= tab then Tween(row.Plate, Motion.Hover, { BackgroundTransparency = 1 }) end
+                            if Window.ActiveTab ~= tab then Tween(row.Plate, Motion.Leave, { BackgroundTransparency = 1 }) end
                         end)
                         row.Button.InputBegan:Connect(function(input) beginPress(input) end)
                         row.Button.MouseButton1Click:Connect(function()

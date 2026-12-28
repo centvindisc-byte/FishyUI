@@ -4,7 +4,7 @@
 -- Both come from one small picture carried in this file (tools/art/sheet.py draws it). It holds the pixel
 -- field as six frames that loop, light running evenly through them, and 24 Lucide icons (ISC licence).
 -- A field is a single ImageLabel; stepping it is one property write, twelve times a second, and only
--- while its control is in use. At rest nothing runs.
+-- while its control is in use. As it slows down a second one joins it for a moment. At rest nothing runs.
 -------------------------------------------------------------------------------------------------------
 local ICON_CELL, carriedPicture, sheet, sheetIcon, togglePixels, sliderPixels, FieldDriver, PixelField, PixelBurst
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
@@ -12,7 +12,6 @@ local SHEET_PNG = "iVBORw0KGgoAAAANSUhEUgAABAAAAAEYBAMAAAAwjpnhAAAAG1BMVEX//////
 local SHEET_FILE = THEME_FILE_FOLDER .. "/sheet1.png"
 local FIELD_WIDTH, FIELD_FRAMES, FIELD_ROW
 FIELD_WIDTH, FIELD_FRAMES, FIELD_ROW, ICON_CELL = 1024, 6, 40, 40
-local FIELD_RATE = 1 / 12
 
 local ICON_NAMES = {
     "house", "sprout", "scroll", "hexagon", "globe", "user", "settings", "swords", "eye", "crosshair", "zap", "coins",
@@ -114,12 +113,21 @@ end
 function togglePixels() return pixelColor("Toggles") end
 function sliderPixels() return pixelColor("Sliders") end
 
-FieldDriver = { live = {}, frame = 0, connection = nil }
+-- Every field runs at a pace of its own. Pointed at, it comes up to speed; let go of, it runs out like a wheel,
+-- slower and slower, and stops exactly on a picture. While it is slow each picture melts into the next.
+FieldDriver = { live = {}, connection = nil }
+local FIELD_SPEED = 12 -- pictures a second
+local FIELD_COAST = 0.42 -- seconds it keeps rolling, more or less
 
 function FieldDriver.Stop()
     if FieldDriver.connection then FieldDriver.connection:Disconnect() end
     FieldDriver.connection = nil
     table.clear(FieldDriver.live)
+end
+
+-- What was pointed at is gone from the screen, so nothing will say that the pointer has left it.
+function FieldDriver.Release()
+    for field in pairs(FieldDriver.live) do field.hovered, field.held = false, false end
 end
 
 -- A patch of the same pixels that never moves, for a surface to fade into. `fade` is its transparency from left
@@ -168,7 +176,8 @@ local GATHER = NumberSequence.new({
 })
 
 -- The field across the whole width of `parent`. :Fit(width) keeps the cells square when that width
--- changes, :Wake(seconds) lets it run for a moment, :Hold(true) keeps it running until let go.
+-- changes, :Wake(seconds) lets it run for a moment, :Hover(true) and :Hold(true) keep it running until let
+-- go, :Show(on) fades it in or out.
 function PixelField(parent, zIndex, color, rest)
     local image = sheet()
     local label = Themed(New(image and "ImageLabel" or "Frame", {
@@ -180,7 +189,7 @@ function PixelField(parent, zIndex, color, rest)
         BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent), { [image and "ImageColor3" or "BackgroundColor3"] = color })
-    local gradient
+    local gradient, following -- `following`: the next picture, there only while the two melt together
     if image then
         label.Image = image
         label.ImageTransparency = rest
@@ -192,14 +201,36 @@ function PixelField(parent, zIndex, color, rest)
         gradient = New("UIGradient", { Transparency = NumberSequence.new(points) }, label)
     end
 
-    local field = { Label = label, width = 0, height = FIELD_ROW / 2, from = 0, restAt = 0, held = false, rest = rest }
+    local field = {
+        Label = label, width = 0, height = FIELD_ROW / 2, from = 0, restAt = 0, held = false, hovered = false, soft = false,
+        phase = 0, pace = 0, glow = 0, shown = 1, showing = true,
+    }
+    local put = PropertyCache()
 
     function field:Draw()
-        if image then
-            label.ImageRectOffset = Vector2.new(self.from, FieldDriver.frame * FIELD_ROW)
-        else
-            gradient.Offset = Vector2.new(FieldDriver.frame / FIELD_FRAMES * 0.25, 0)
+        if not image then
+            put(gradient, "Offset", Vector2.new(self.phase % FIELD_FRAMES / FIELD_FRAMES * 0.25, 0))
+            return
         end
+        local picture = math.floor(self.phase)
+        local light = (1 - rest + 0.2 * self.glow) * self.shown
+        local function show(target, index, share)
+            put(target, "ImageRectOffset", Vector2.new(self.from, index % FIELD_FRAMES * FIELD_ROW))
+            put(target, "ImageTransparency", 1 - math.floor(math.min(1, light) * share * 40 + 0.5) / 40)
+        end
+        local blend = 0
+        if self.soft and self.stop and self.pace < FIELD_SPEED * 0.7 then
+            blend = math.clamp((self.phase - picture - 0.5) * (1 + self.pace / 3) + 0.5, 0, 1)
+            if not following then
+                following = label:Clone()
+                following.Parent = parent
+            end
+            show(following, picture + 1, math.sin(blend * math.pi / 2))
+        elseif following then
+            following:Destroy()
+            following = nil
+        end
+        show(label, picture, math.cos(blend * math.pi / 2))
     end
 
     function field:Fit(width, height)
@@ -210,36 +241,89 @@ function PixelField(parent, zIndex, color, rest)
         self.width, self.height = width, height
         -- The cells grow with the track. Past the end of the picture they stretch a little instead.
         if image then label.ImageRectSize = Vector2.new(math.min(width * FIELD_ROW / height, FIELD_WIDTH), FIELD_ROW) end
+        if following then following.Size, following.ImageRectSize = label.Size, label.ImageRectSize end
     end
 
-    function field:Wake(seconds)
-        if Library.Unloaded or Looks.Current.still then return end
-        self.restAt = math.max(self.restAt, os.clock() + seconds)
-        if FieldDriver.live[self] then return end
-        FieldDriver.live[self] = true
-        if image then Tween(label, Motion.Hover, { ImageTransparency = math.max(0, rest - 0.2) }) end
+    function field:Step(dt, now)
+        if self.held or self.hovered or now < self.restAt then
+            self.stop = nil
+            self.pace += (FIELD_SPEED - self.pace) * (1 - math.exp(-dt / 0.16))
+            self.phase += self.pace * dt
+        else
+            if not self.stop then
+                -- The first whole picture that lies far enough ahead, and the brake that ends right on it.
+                self.stop = math.ceil(self.phase + self.pace * FIELD_COAST)
+                self.brake = (self.stop - self.phase) / math.max(self.pace, 1.5)
+            end
+            local left = (self.stop - self.phase) * math.exp(-dt / self.brake)
+            self.phase, self.pace = self.stop - left, left / self.brake
+            if left < 0.03 then self.phase, self.pace = self.stop, 0 end
+        end
+        self.glow += (self.pace / FIELD_SPEED - self.glow) * (1 - math.exp(-dt / 0.14))
+        local want = self.showing and 1 or 0
+        self.shown += (want - self.shown) * (1 - math.exp(-dt / 0.09))
+        if math.abs(want - self.shown) < 0.02 then self.shown = want end
+        if not self.showing and self.shown == 0 or self.pace == 0 and self.stop and self.glow < 0.02 and self.shown == want then
+            self.glow, self.pace, self.soft = 0, 0, false
+            self.phase = (self.stop or math.ceil(self.phase)) % FIELD_FRAMES
+            self.stop = nil
+            label.Visible = self.showing
+            return false
+        end
+        return true
+    end
+
+    local function start()
+        if FieldDriver.live[field] then return end
+        FieldDriver.live[field] = true
         if FieldDriver.connection then return end
-        local since = 0
         FieldDriver.connection = RunService.Heartbeat:Connect(function(dt)
-            since += dt
-            if since < FIELD_RATE then return end
-            since = 0
-            FieldDriver.frame = (FieldDriver.frame + 1) % FIELD_FRAMES
+            dt = math.min(dt, 0.1)
             local now = os.clock()
             for live in pairs(FieldDriver.live) do
+                if not live:Step(dt, now) then FieldDriver.live[live] = nil end
                 live:Draw()
-                if not live.held and now >= live.restAt then
-                    FieldDriver.live[live] = nil
-                    if image then Tween(live.Label, Motion.Settle, { ImageTransparency = live.rest }) end
-                end
             end
             if next(FieldDriver.live) == nil then FieldDriver.Stop() end
         end)
     end
 
+    function field:Wake(seconds)
+        if Library.Unloaded or Looks.Current.still or not self.showing then return end
+        self.restAt = math.max(self.restAt, os.clock() + seconds)
+        start()
+    end
+
     function field:Hold(held)
-        self.held = held
-        self:Wake(held and 0 or 0.9)
+        self.held = held and not Looks.Current.still
+        self.soft = true
+        if held then self:Wake(0) end
+    end
+
+    -- A finger has no hover to end, so after a tap it runs for a moment.
+    function field:Hover(hovered)
+        if hovered and UserInputService:GetLastInputType() == Enum.UserInputType.Touch then
+            self.soft = true
+            return self:Wake(0.9)
+        end
+        self.hovered = hovered and not Looks.Current.still
+        if hovered then
+            self.soft = true
+            self:Wake(0)
+        end
+    end
+
+    function field:Show(on, instant)
+        if on == self.showing and not instant then return end
+        self.showing = on
+        if on then label.Visible = true end
+        if instant then
+            self.shown = on and 1 or 0
+            label.Visible = on
+            self:Draw()
+        else
+            start()
+        end
     end
 
     field:Draw()

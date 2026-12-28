@@ -215,7 +215,7 @@ function Library:CreateWindow(info)
         end
     end
 
-    local Tooltip, TooltipText, TooltipScale -- built for the first tooltip shown
+    local Tooltip, TooltipText, TooltipScale, fadeTooltip -- built for the first tooltip shown
     local function buildTooltip()
         Tooltip = New("Frame", {
             Name = "Tooltip",
@@ -224,7 +224,10 @@ function Library:CreateWindow(info)
             Visible = false,
             ZIndex = 50,
         }, Overlay)
-        PopupMaterial(Tooltip, 8, 20)
+        local pane = PopupMaterial(Tooltip, 8, 20)
+        -- The padding is for the words; the light on the glass goes all the way round.
+        pane.Edge.Position, pane.Edge.Size = UDim2.fromOffset(-9, -6), UDim2.new(1, 18, 1, 12)
+        pane.Specular.Position = UDim2.new(0.5, 0, 0, -5)
         New("UIPadding", {
             PaddingTop = UDim.new(0, 6),
             PaddingBottom = UDim.new(0, 6),
@@ -236,12 +239,14 @@ function Library:CreateWindow(info)
             TextSize = 12,
             TextWrapped = true,
             TextTruncate = Enum.TextTruncate.None,
-            AutomaticSize = Enum.AutomaticSize.XY,
-            Size = UDim2.fromOffset(0, 0),
+            AutomaticSize = Enum.AutomaticSize.Y,
             ZIndex = 51,
         }), { TextColor3 = "TextSecondary" })
-        New("UISizeConstraint", { MaxSize = Vector2.new(240, 400) }, TooltipText)
         TooltipScale = New("UIScale", { Scale = 1 }, Tooltip)
+        fadeTooltip = Fader({
+            { Tooltip, "BackgroundTransparency", "PopupClear" }, { pane.Border, "Transparency", "BorderTransparency" }, { pane.Specular, "BackgroundTransparency" },
+            { pane.Edge, "ImageTransparency", "EdgeTransparency" }, { TooltipText, "TextTransparency" },
+        })
     end
 
     local tooltipTarget, tooltipToken = nil, 0
@@ -253,6 +258,7 @@ function Library:CreateWindow(info)
             if token ~= tooltipToken or tooltipTarget ~= target or not target.Parent then return end
             if not Tooltip then buildTooltip() end
             TooltipText.Text = text
+            TooltipText.Size = UDim2.fromOffset(math.min(240, textWidth(text, 12, Enum.Font.GothamMedium) * 1.05 + 2), 0)
             local topLeft = W:ToLocal(target.AbsolutePosition)
             local targetSize = target.AbsoluteSize / Scale.Scale
             local left, _, right, bottom = inView()
@@ -260,8 +266,12 @@ function Library:CreateWindow(info)
             local above = under + 44 > bottom + 60 -- it may stick out of the window, not of the screen
             Tooltip.AnchorPoint = Vector2.new(0, above and 1 or 0)
             Tooltip.Position = UDim2.fromOffset(math.clamp(topLeft.X, left + 8, math.max(left + 8, right - 260)), above and topLeft.Y - 6 or under)
-            TooltipScale.Scale = 0.94
+            if not Tooltip.Visible then
+                TooltipScale.Scale = 0.92
+                fadeTooltip(0)
+            end
             Tooltip.Visible = true
+            fadeTooltip(1, Motion.Hover)
             Tween(TooltipScale, Motion.Pop, { Scale = 1 })
         end)
     end
@@ -270,7 +280,13 @@ function Library:CreateWindow(info)
         if target and target ~= tooltipTarget then return end
         tooltipTarget = nil
         tooltipToken += 1
-        if Tooltip then Tooltip.Visible = false end
+        if not Tooltip or not Tooltip.Visible then return end
+        local token = tooltipToken
+        fadeTooltip(0, Motion.FadeOut)
+        Tween(TooltipScale, Motion.FadeOut, { Scale = 0.95 })
+        task.delay(Motion.FadeOut.Time, function()
+            if token == tooltipToken or tooltipTarget == nil then Tooltip.Visible = false end
+        end)
     end
 
     ---------------------------------------------------------------------------------------------------
@@ -635,7 +651,7 @@ function Library:CreateWindow(info)
     }, MinimizeButton), { BackgroundColor3 = "TextPrimary" })
     Corner(MinimizeBar, 1)
     MinimizeButton.MouseEnter:Connect(function() Tween(MinimizeBar, Motion.Hover, { Size = UDim2.fromOffset(13, 2) }) end)
-    MinimizeButton.MouseLeave:Connect(function() Tween(MinimizeBar, Motion.Hover, { Size = UDim2.fromOffset(11, 2) }) end)
+    MinimizeButton.MouseLeave:Connect(function() Tween(MinimizeBar, Motion.Leave, { Size = UDim2.fromOffset(11, 2) }) end)
     MinimizeButton.MouseButton1Click:Connect(function() Library:Toggle(false) end)
 
     -- Customize: the look editor, which opens beside the window.

@@ -942,7 +942,7 @@ function Container:AddButton(first, second)
                     grain.AnchorPoint, grain.Position, grain.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.new(1, -8, 0, 25)
                     grain.ImageTransparency = 1
                 end
-                if grain then Tween(grain, Motion.Hover, { ImageTransparency = on and Looks.Faint(0.1) or 1 }) end
+                if grain then Tween(grain, on and Motion.Hover or Motion.Leave, { ImageTransparency = on and Looks.Faint(0.1) or 1 }) end
             end
             local pointedAt, held = false, false
             local function hold(on)
@@ -988,10 +988,10 @@ function Container:AddButton(first, second)
             holder.MouseLeave:Connect(function()
                 pointedAt = false
                 hold(false)
-                Tween(holder, Motion.Hover, { BackgroundTransparency = ButtonLook.Clear(Button) })
-                Tween(rim, Motion.Hover, { Transparency = ButtonLook.Rim(Button), Color = Button.Risky and Glass.Danger or Glass.Rim })
+                Tween(holder, Motion.Leave, { BackgroundTransparency = ButtonLook.Clear(Button) })
+                Tween(rim, Motion.Leave, { Transparency = ButtonLook.Rim(Button), Color = Button.Risky and Glass.Danger or Glass.Rim })
                 light(false)
-                press(Motion.Pop, 1)
+                press(Motion.Leave, 1)
                 W:HideTooltip(holder)
             end)
             holder.MouseButton1Down:Connect(function()
