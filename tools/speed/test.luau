@@ -871,6 +871,15 @@ check("a dependency box follows a pick that new values drop", function(t)
 	drop:SetValues({ "One" })
 	same(part.Frame.Visible, false, "without it")
 end)
+check("a length limit holds for Default and SetValue too", function(t)
+	local input = t.window():AddInput("I", { Text = "Name", MaxLength = 4, Default = "abcdef" })
+	same(input.Value, "abcd", "default")
+	t.settle(1)
+	input:SetValue("\u{43f}\u{440}\u{438}\u{432}\u{435}\u{442}") t.settle(0.2)
+	same(utf8.len(input.Value), 4, "letters") same(t.find("4/4") ~= nil, true, "the count")
+	input:SetValue(nil)
+	same(input.Value, "", "nothing")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

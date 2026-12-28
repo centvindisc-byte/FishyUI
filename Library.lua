@@ -3585,99 +3585,101 @@ local k=self.W
 local l=self:Control{Type="Input",Value=tostring(j.Default or""),Numeric=j.Numeric==true,Finished=j.Finished==true,MaxLength=j.MaxLength,Text=j.Text,Disabled=j.Disabled==true,Tooltip=j.Tooltip,Callback=j.Callback,Changed=nil}
 local m,n,o=self:NextOrder(),j.Visible~=false,j.Text~=nil
 l.Visible=n
-local p=l.Value
-local q,r,s,t,u,v
-local w=false
-local x
-local function y()
-if s then
-s.Text=string.format("%d/%d",utf8.len(u.Text)or#u.Text,l.MaxLength)end end
-local function z(A)
-l.Value=A
-h:SafeCallback(l.Callback,A)
-h:SafeCallback(l.Changed,A)
+local function p(q)
+local r=l.MaxLength and utf8.offset(q,l.MaxLength+1)
+return r and q:sub(1,r-1)or q end
+l.Value=p(l.Value)
+local q=l.Value
+local r,s,t,u,v,w
+local x=false
+local y
+local function z()
+if t then
+t.Text=string.format("%d/%d",utf8.len(v.Text)or#v.Text,l.MaxLength)end end
+local function A(B)
+l.Value=B
+h:SafeCallback(l.Callback,B)
+h:SafeCallback(l.Changed,B)
 h:UpdateDependencyBoxes()end
 self:Mount(function()
-q=a("Frame",{Name="Input",BackgroundTransparency=1,Size=d(1,0,0,o and 56 or 34),LayoutOrder=m,Visible=n})
+r=a("Frame",{Name="Input",BackgroundTransparency=1,Size=d(1,0,0,o and 56 or 34),LayoutOrder=m,Visible=n})
 if o then
-r=f(ao(q,{Text=l.Text,FontFace=av,TextSize=13,Size=d(1,-50,0,18)}),{TextColor3="TextSecondary"})end
+s=f(ao(r,{Text=l.Text,FontFace=av,TextSize=13,Size=d(1,-50,0,18)}),{TextColor3="TextSecondary"})end
 if l.MaxLength then
-s=f(ao(q,{TextSize=11,FontFace=av,TextXAlignment=an.Right,AnchorPoint=ab(1,0),Position=d(1,0,0,0),Size=b(50,18)}),{TextColor3="TextMuted"})end
-t=a("Frame",{Name="Field",AnchorPoint=ab(0,1),Position=d(0,0,1,0),Size=d(1,0,0,34),ClipsDescendants=true,ZIndex=2},q)
-local A=ba(t,9)
-u=f(a("TextBox",{BackgroundTransparency=1,Position=b(12,0),Size=d(1,-24,1,0),Text=p,PlaceholderText=j.Placeholder or"",TextSize=13,FontFace=av,TextXAlignment=an.Left,TextTruncate=Enum.TextTruncate.AtEnd,ClearTextOnFocus=j.ClearTextOnFocus==true,ZIndex=3},t),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=a1.Medium.FontFace})
-aU(u)
-local B=cE(t,A,l,u)
-function x()
-u.TextEditable=not l.Disabled
-B()end
-local C
-local function D()
-C=C or bt(at.Quick,.35,0,function(E)
-t.Position=d(t.AnchorPoint.X,ae(E+.5),1,0)end,.4)
-C.velocity=-200
-ak.Wake(C)end
-u:GetPropertyChangedSignal"Text":Connect(function()
-if w then
+t=f(ao(r,{TextSize=11,FontFace=av,TextXAlignment=an.Right,AnchorPoint=ab(1,0),Position=d(1,0,0,0),Size=b(50,18)}),{TextColor3="TextMuted"})end
+u=a("Frame",{Name="Field",AnchorPoint=ab(0,1),Position=d(0,0,1,0),Size=d(1,0,0,34),ClipsDescendants=true,ZIndex=2},r)
+local B=ba(u,9)
+v=f(a("TextBox",{BackgroundTransparency=1,Position=b(12,0),Size=d(1,-24,1,0),Text=q,PlaceholderText=j.Placeholder or"",TextSize=13,FontFace=av,TextXAlignment=an.Left,TextTruncate=Enum.TextTruncate.AtEnd,ClearTextOnFocus=j.ClearTextOnFocus==true,ZIndex=3},u),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=a1.Medium.FontFace})
+aU(v)
+local C=cE(u,B,l,v)
+function y()
+v.TextEditable=not l.Disabled
+C()end
+local D
+local function E()
+D=D or bt(at.Quick,.35,0,function(F)
+u.Position=d(u.AnchorPoint.X,ae(F+.5),1,0)end,.4)
+D.velocity=-200
+ak.Wake(D)end
+v:GetPropertyChangedSignal"Text":Connect(function()
+if x then
 return end
-local E=u.Text
-local F=E
+local F=v.Text
+local G=F
 if l.Numeric then
-F=F:gsub("[^%d%.%-]","")end
-local G=l.MaxLength and utf8.offset(F,l.MaxLength+1)
-if G then
-F=F:sub(1,G-1)end
-if F~=E then
-w=true
-u.Text=F
-w=false
+G=G:gsub("[^%d%.%-]","")end
+G=p(G)
+if G~=F then
+x=true
+v.Text=G
+x=false
 if l.Numeric then
-D()end end
-y()
-if not l.Finished and F~=l.Value then
-z(F)end end)
-u.Focused:Connect(function()
-ac(A,g.Hover,{Transparency=.1,Color=e.Accent})end)
-u.FocusLost:Connect(function(E)
-ac(A,g.Leave,{Transparency=.78,Color=bv()})
-if l.Finished and E and u.Text~=l.Value then
-z(u.Text)end end)
-ci(k,t,function()
+E()end end
+z()
+if not l.Finished and G~=l.Value then
+A(G)end end)
+v.Focused:Connect(function()
+ac(B,g.Hover,{Transparency=.1,Color=e.Accent})end)
+v.FocusLost:Connect(function(F)
+ac(B,g.Leave,{Transparency=.78,Color=bv()})
+if l.Finished and F and v.Text~=l.Value then
+A(v.Text)end end)
+ci(k,u,function()
 if l.Disabled and j.DisabledTooltip then
 return j.DisabledTooltip end
 return l.Tooltip end)
-y()
+z()
 if l.Disabled then
-x()end
-if o and not l.MaxLength then
-v=ch(self,q,r,t,32,function()
-return ad(110,aE(j.Placeholder or"",13,Enum.Font.GothamMedium)+28)end)end
-q.Parent,l.Holder=self.Frame,q end)
-function l:SetValue(A)
-A=tostring(A or"")
-p=A
-if u then
-w=true
-u.Text=A
-w=false
 y()end
-z(A)end
-function l:OnChanged(A)
-l.Changed=A end
-function l:SetText(A)
-l.Text=A
-if r then
-r.Text=A end
+if o and not l.MaxLength then
+w=ch(self,r,s,u,32,function()
+return ad(110,aE(j.Placeholder or"",13,Enum.Font.GothamMedium)+28)end)end
+r.Parent,l.Holder=self.Frame,r end)
+function l:SetValue(B)
+B=p(tostring(B or""))
+q=B
 if v then
-v()end end
-function l:SetDisabled(A)
-l.Disabled=A
-if u then
-x()end end
-function l:SetVisible(A)
-n,l.Visible=A,A
-if q then
-q.Visible=A end end
+x=true
+v.Text=B
+x=false
+z()end
+A(B)end
+function l:OnChanged(B)
+l.Changed=B end
+function l:SetText(B)
+l.Text=B
+if s then
+s.Text=B end
+if w then
+w()end end
+function l:SetDisabled(B)
+l.Disabled=B
+if v then
+y()end end
+function l:SetVisible(B)
+n,l.Visible=B,B
+if r then
+r.Visible=B end end
 if i then
 h.Options[i]=l end
 return l end end
