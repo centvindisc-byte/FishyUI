@@ -7962,12 +7962,12 @@ local l=k.Window
 function k:Ask(m,n)
 local o=tostring(m.Description or m.Text or"")
 local p=bX:GetTextSize(o,13*aQ(),Enum.Font.GothamMedium,ab((i-j*2)/aw.Room/1.05,2000))
-local q=o~=""and math.ceil(p.Y*1.04)+4 or 0
+local q=o~=""and ai(math.ceil(p.Y*1.04)+4,k.Holder.Size.Y.Offset-130)or 0
 local r=j+20+(q>0 and q+6 or 0)+16+32+j
 local s=a("Frame",{Name="Dialog",Size=b(i,0),ClipsDescendants=true})
 bj(s,14,40)
 f(ao(s,{Name="Title",Text=tostring(m.Title or"Are you sure?"),TextSize=15,Position=b(j,j),Size=b(i-j*2,20),ZIndex=3}),{TextColor3="TextPrimary"})
-f(ao(s,{Name="Description",Text=o,FontFace=av,TextSize=13,RichText=true,TextWrapped=true,TextTruncate=Enum.TextTruncate.None,TextYAlignment=Enum.TextYAlignment.Top,Position=b(j,j+26),Size=b(i-j*2,q),ZIndex=3}),{TextColor3="TextSecondary"})
+f(ao(s,{Name="Description",Text=o,FontFace=av,TextSize=13,RichText=true,TextWrapped=true,TextYAlignment=Enum.TextYAlignment.Top,Position=b(j,j+26),Size=b(i-j*2,q),ZIndex=3}),{TextColor3="TextSecondary"})
 local t=n
 if t then
 k:PlacePopup(s,t,8,r)else

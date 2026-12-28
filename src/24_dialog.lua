@@ -9,14 +9,14 @@ BuildDialog = function(W)
     function W:Ask(info, anchor)
         local text = tostring(info.Description or info.Text or "")
         local bounds = TextService:GetTextSize(text, 13 * textScale(), Enum.Font.GothamMedium, Vector2.new((WIDTH - PAD * 2) / Fonts.Room / 1.05, 2000))
-        local textHeight = text ~= "" and math.ceil(bounds.Y * 1.04) + 4 or 0
+        local textHeight = text ~= "" and math.min(math.ceil(bounds.Y * 1.04) + 4, W.Holder.Size.Y.Offset - 130) or 0 -- the answers stay in the window
         local height = PAD + 20 + (textHeight > 0 and textHeight + 6 or 0) + 16 + 32 + PAD
 
         local panel = New("Frame", { Name = "Dialog", Size = UDim2.fromOffset(WIDTH, 0), ClipsDescendants = true })
         PopupMaterial(panel, 14, 40)
         Themed(Text(panel, { Name = "Title", Text = tostring(info.Title or "Are you sure?"), TextSize = 15, Position = UDim2.fromOffset(PAD, PAD), Size = UDim2.fromOffset(WIDTH - PAD * 2, 20), ZIndex = 3 }), { TextColor3 = "TextPrimary" })
         Themed(Text(panel, {
-            Name = "Description", Text = text, FontFace = FONT_MEDIUM, TextSize = 13, RichText = true, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, TextYAlignment = Enum.TextYAlignment.Top,
+            Name = "Description", Text = text, FontFace = FONT_MEDIUM, TextSize = 13, RichText = true, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top,
             Position = UDim2.fromOffset(PAD, PAD + 26), Size = UDim2.fromOffset(WIDTH - PAD * 2, textHeight), ZIndex = 3,
         }), { TextColor3 = "TextSecondary" })
 

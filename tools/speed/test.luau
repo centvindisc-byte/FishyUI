@@ -903,6 +903,17 @@ check("a saved theme with a wrong value in it still loads", function(t)
 	same(#t.C.errors, 0, "errors")
 end)
 
+for _, shape in { "desk", "side" } do
+	check("a dialog with a long text keeps its answers on the screen, " .. shape, function(t)
+		t.window() t.settle(1)
+		t.Window:AddDialog({ Title = "News", Description = string.rep("a long story ", 200), Dismissable = false }) t.settle(1)
+		local panel, view = named(t.Library.ScreenGui, "Dialog"), t.Window.Main
+		same(panel.AbsolutePosition.Y >= view.AbsolutePosition.Y and panel.AbsolutePosition.Y + panel.AbsoluteSize.Y <= view.AbsolutePosition.Y + view.AbsoluteSize.Y, true, "inside the window")
+		t.click(t.find("OK")) t.settle(1)
+		same(t.find("News"), nil, "answered")
+	end, Screens[shape])
+end
+
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
