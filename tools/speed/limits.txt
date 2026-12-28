@@ -37,4 +37,4 @@ turned_20.connections_left	0	phones: connections left behind after 20 turns
 scroll.writes_per_frame	2	phones: properties set per frame while a page scrolls
 unload.objects_left	0	instances left behind by Unload
 unload.connections_left	0	connections left behind by Unload
-file.bytes	358000	the size of Library.lua
+file.bytes	350000	the size of Library.lua

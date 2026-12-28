@@ -551,7 +551,7 @@ function Looks.Save()
     end)
 end
 
--- The look from last time, or the theme an earlier version of the library saved. nil on a first run.
+-- The look from last time, or the theme an earlier version of the library saved. nil for a new player.
 function Looks.Load()
     if typeof(readfile) ~= "function" or typeof(isfile) ~= "function" then return nil end
     local look

@@ -934,9 +934,6 @@ BuildPill = function(W)
         return pill
     end
 
-    function W.HidePill()
-        if pill then pill:Hide() end
-    end
     -- Whether it lies on that side of the screen, in the lowest `height` pixels.
     function W.PillBeside(side, height)
         if not pill or not pill.docked or pill.mode == "Hidden" or pill.mode == "Window" then return false end

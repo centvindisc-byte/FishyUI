@@ -574,7 +574,6 @@ Press = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 Pop = TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 Drop = TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 Collapse = TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
-Expand = TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 Reveal = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 FadeIn = TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 FadeOut = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
@@ -1760,8 +1759,6 @@ end
 local PREFS_FILE = THEME_FILE_FOLDER .. "/setup.json"
 local Prefs = {
 FontFamily = "Gotham",
-SkipTheme = false,
-SkipFont = false,
 Pill = "", -- where the minimised pill was left: "Right:0.46", or "Float:0.5:0.1"
 }
 local function savePrefs()
@@ -1785,8 +1782,7 @@ end
 end)
 end
 local function clearPrefs()
-Prefs.FontFamily, Prefs.SkipTheme, Prefs.SkipFont = "Gotham", false, false
-Prefs.Pill = ""
+Prefs.FontFamily, Prefs.Pill = "Gotham", ""
 if typeof(delfile) == "function" and typeof(isfile) == "function" then
 pcall(function()
 if isfile(PREFS_FILE) then delfile(PREFS_FILE) end
@@ -1796,14 +1792,8 @@ else
 savePrefs()
 end
 end
-local WORDS = {
-title_theme = "Pick your color", title_font = "Choose your font",
-subtitle = "You can change this anytime in Customize.", continue_ = "Continue",
-dont_show_again = "Don't show this again", factory_reset = "Factory Reset",
-}
-local function T(key) return WORDS[key] or key end
 function Library:SetLanguage() return true end
-function Library:T(key) return T(key) end
+function Library:T(key) return key == "factory_reset" and "Factory Reset" or key end
 local FontFamilies = {
 { Name = "Gotham", Font = Enum.Font.Gotham, Weights = { 400, 500, 700, 900 } },
 { Name = "Builder", Font = Enum.Font.BuilderSans },
@@ -6532,7 +6522,7 @@ return Palette
 end
 
 -- ===== 20_window.lua =====
-local BuildTabs, BuildPill, BuildSetupFlow
+local BuildTabs, BuildPill
 local WindowDefaults = {
 Title = "",
 Footer = "",
@@ -7129,15 +7119,9 @@ Window._W = W
 Window.Holder = Holder
 Window.Main = Main
 function Window:ShowSetup(callback)
-BuildSetupFlow(W, callback or function() Library:Toggle(true) end)
+if callback then callback() else Library:Toggle(true) end
 end
-if info.AutoShow then
-if info.ThemeSelect == false then
-Library:Toggle(true)
-else
-BuildSetupFlow(W, function() Library:Toggle(true) end)
-end
-end
+if info.AutoShow then Library:Toggle(true) end
 return Window
 end
 
@@ -8908,9 +8892,6 @@ local function thePill()
 if not pill and not Library.Unloaded then pill = build() end
 return pill
 end
-function W.HidePill()
-if pill then pill:Hide() end
-end
 function W.PillBeside(side, height)
 if not pill or not pill.docked or pill.mode == "Hidden" or pill.mode == "Window" then return false end
 return pill:Beside(side, height)
@@ -8991,306 +8972,6 @@ if key ~= "Bubble" or not info.Bubble then return nil end
 local p = thePill()
 return p and p.Shape
 end })
-end
-end
-
--- ===== 24_themeselect.lua =====
-do
-local SETUP_CARD_W, SETUP_CARD_H, SETUP_GAP = 148, 92, 14
-local SETUP_COLUMNS, SETUP_ROWS = 5, 2
-BuildSetupFlow = function(W, onDone)
-local ScreenGui = W.ScreenGui
-local steps = {}
-if not Prefs.SkipTheme then table.insert(steps, "theme") end
-if not Prefs.SkipFont then table.insert(steps, "font") end
-if #steps == 0 then
-if onDone then onDone() end
-return
-end
-W.HidePill()
-local gridW = SETUP_COLUMNS * SETUP_CARD_W + (SETUP_COLUMNS - 1) * SETUP_GAP
-local designW = gridW + 72
-local designH = 104 + SETUP_ROWS * (SETUP_CARD_H + 22 + SETUP_GAP) + 16 + 52 + 34
-local overlay = New("Frame", {
-Name = "Setup",
-BackgroundColor3 = Color3.new(0, 0, 0),
-BackgroundTransparency = 1,
-Size = UDim2.fromScale(1, 1),
-ZIndex = 500,
-}, ScreenGui)
-Tween(overlay, Motion.FadeIn, { BackgroundTransparency = 0.35 })
-local panel = New("Frame", {
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.fromScale(0.5, 0.5),
-Size = UDim2.fromOffset(designW, designH),
-ZIndex = 501,
-}, overlay)
-local panelScale = New("UIScale", { Scale = 1 }, panel)
-GlassShadow(panel, 40, "ShadowTransparency", 500)
-PopupMaterial(panel, 20, 560)
-local function fitScale()
-local vp = screenArea()
-return math.min(1, vp.X * 0.92 / designW, vp.Y * 0.92 / designH)
-end
-panelScale.Scale = fitScale() * 0.96
-Tween(panelScale, Motion.Expand, { Scale = fitScale() })
-W.OnSetupViewport = function() panelScale.Scale = fitScale() end
-local title = Themed(Text(panel, {
-Text = "",
-TextSize = 22,
-TextXAlignment = Enum.TextXAlignment.Center,
-Position = UDim2.fromOffset(0, 30),
-Size = UDim2.new(1, 0, 0, 28),
-ZIndex = 502,
-}), { TextColor3 = "TextPrimary" })
-local subtitle = Themed(Text(panel, {
-Text = "",
-FontFace = FONT_MEDIUM,
-TextSize = 13,
-TextXAlignment = Enum.TextXAlignment.Center,
-Position = UDim2.fromOffset(0, 60),
-Size = UDim2.new(1, 0, 0, 18),
-ZIndex = 502,
-}), { TextColor3 = "TextMuted" })
-local dots = {}
-local dotRow = New("Frame", {
-AnchorPoint = Vector2.new(0.5, 0),
-BackgroundTransparency = 1,
-Position = UDim2.fromOffset(designW / 2, 84),
-Size = UDim2.fromOffset(#steps * 18, 8),
-ZIndex = 502,
-}, panel)
-for i = 1, #steps do
-local dot = Themed(New("Frame", {
-Position = UDim2.fromOffset((i - 1) * 18, 0),
-Size = UDim2.fromOffset(8, 8),
-BorderSizePixel = 0,
-ZIndex = 502,
-}, dotRow), { BackgroundColor3 = "Accent" })
-Corner(dot, 4)
-dots[i] = dot
-end
-local content = New("Frame", {
-BackgroundTransparency = 1,
-AnchorPoint = Vector2.new(0.5, 0),
-Position = UDim2.fromOffset(designW / 2, 104),
-Size = UDim2.fromOffset(gridW, designH - 104 - 86),
-ZIndex = 502,
-}, panel)
-local skipBox = New("TextButton", {
-Text = "",
-AutoButtonColor = false,
-BackgroundTransparency = 1,
-Position = UDim2.fromOffset(36, designH - 62),
-Size = UDim2.fromOffset(260, 26),
-ZIndex = 502,
-}, panel)
-local skipMark = New("Frame", {
-AnchorPoint = Vector2.new(0, 0.5),
-Position = UDim2.new(0, 0, 0.5, 0),
-Size = UDim2.fromOffset(18, 18),
-ZIndex = 503,
-}, skipBox)
-FieldMaterial(skipMark, 5, true)
-local skipFill = Themed(New("Frame", {
-Size = UDim2.fromScale(1, 1),
-BackgroundTransparency = 1,
-BorderSizePixel = 0,
-ZIndex = 504,
-}, skipMark), { BackgroundColor3 = "Accent" })
-Corner(skipFill, 5)
-local _, skipCheck = CheckGlyph(skipMark, 505)
-local skipLabel = Themed(Text(skipBox, {
-Text = "",
-FontFace = FONT_MEDIUM,
-TextSize = 12,
-Position = UDim2.fromOffset(26, 0),
-Size = UDim2.new(1, -26, 1, 0),
-ZIndex = 503,
-}), { TextColor3 = "TextMuted" })
-local skipChecked = false
-skipBox.MouseButton1Click:Connect(function()
-skipChecked = not skipChecked
-Tween(skipFill, Motion.Hover, { BackgroundTransparency = skipChecked and 0 or 1 })
-skipCheck(skipChecked)
-end)
-local continueButton = New("TextButton", {
-Text = "",
-AutoButtonColor = false,
-AnchorPoint = Vector2.new(1, 0),
-Position = UDim2.fromOffset(designW - 36, designH - 68),
-Size = UDim2.fromOffset(190, 42),
-BackgroundColor3 = Color3.new(1, 1, 1),
-BorderSizePixel = 0,
-ZIndex = 502,
-}, panel)
-Corner(continueButton, 12)
-Themed(New("UIGradient", { Rotation = 25 }, continueButton), { Color = accentSequence })
-Themed(New("UIStroke", { Thickness = 1, Transparency = 0.5 }, continueButton), { Color = "Rim" })
-local continueScale = New("UIScale", { Scale = 1 }, continueButton)
-local continueLabel = Themed(Text(continueButton, {
-Text = "",
-TextSize = 14,
-TextXAlignment = Enum.TextXAlignment.Center,
-Size = UDim2.fromScale(1, 1),
-ZIndex = 503,
-}), { TextColor3 = onAccent })
-continueButton.MouseEnter:Connect(function() Tween(continueScale, Motion.Pop, { Scale = 1.03 }) end)
-continueButton.MouseLeave:Connect(function() Tween(continueScale, Motion.Pop, { Scale = 1 }) end)
-local index = 1
-local refreshLabels
-local function clearContent()
-for _, child in ipairs(content:GetChildren()) do
-if child:IsA("GuiObject") then child:Destroy() end
-end
-end
-local function selectable(x, y, width, height, onClick)
-local card = New("TextButton", {
-Text = "",
-AutoButtonColor = false,
-BackgroundTransparency = 1,
-Position = UDim2.fromOffset(x, y),
-Size = UDim2.fromOffset(width, height),
-ZIndex = 502,
-}, content)
-local scale = New("UIScale", { Scale = 1 }, card)
-card.MouseEnter:Connect(function() Tween(scale, Motion.Pop, { Scale = 1.04 }) end)
-card.MouseLeave:Connect(function() Tween(scale, Motion.Pop, { Scale = 1 }) end)
-card.MouseButton1Click:Connect(onClick)
-return card
-end
-local function buildTheme()
-local knob
-local frame
-local function paint(color, x, y)
-Looks.Current.paint.Window = { stops = { { color = color, position = 0 } }, angle = 90 }
-knob.Position, knob.BackgroundColor3, knob.Visible = UDim2.fromScale(x, y), color, true
-if frame then return end
-frame = RunService.Heartbeat:Connect(function()
-frame:Disconnect()
-frame = nil
-local tokens, painted = Looks.Resolve(Looks.Current)
-Looks.Painted = painted
-for key, value in pairs(tokens) do Glass[key] = value end
-applyTheme(true, not W.Holder.Visible)
-end)
-end
-local field = ColorField(content, 0, 14, gridW, 7, 503, paint, paint, function()
-Looks.Current.mine, Looks.Current.name = true, nil
-Library:_showLook(Looks.Current)
-Looks.Save()
-end)
-knob = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(32, 32), BorderSizePixel = 0, Visible = false, ZIndex = 508 }, field)
-Corner(knob, 10)
-New("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, knob)
-end
-local function buildFont()
-local rings = {}
-local cardW, cardH = 180, 74
-local columns = 4
-local function paint()
-for name, ring in pairs(rings) do
-local on = Library.FontFamily == name
-Tween(ring, Motion.Hover, { Thickness = on and 2 or 1, Transparency = on and 0 or 0.6 })
-end
-end
-for i, entry in ipairs(FontFamilies) do
-local column, row = (i - 1) % columns, math.floor((i - 1) / columns)
-local offsetX = (gridW - (columns * cardW + (columns - 1) * SETUP_GAP)) / 2
-local card = selectable(offsetX + column * (cardW + SETUP_GAP), row * (cardH + SETUP_GAP), cardW, cardH, function()
-Library:SetFontFamily(entry.Name)
-paint()
-refreshLabels()
-end)
-local plate = Themed(New("Frame", {
-Size = UDim2.fromScale(1, 1),
-BackgroundTransparency = 0.88,
-BorderSizePixel = 0,
-ZIndex = 503,
-}, card), { BackgroundColor3 = "LensTint" })
-Corner(plate, 12)
-rings[entry.Name] = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.6 }, plate), { Color = "Accent" })
-New("TextLabel", {
-BackgroundTransparency = 1,
-Text = "Aa",
-FontFace = familyFont(entry, 700),
-TextSize = 24,
-TextColor3 = Glass.TextPrimary,
-Position = UDim2.fromOffset(0, 9),
-Size = UDim2.new(1, 0, 0, 30),
-ZIndex = 504,
-}, plate)
-New("TextLabel", {
-BackgroundTransparency = 1,
-Text = entry.Name,
-FontFace = familyFont(entry, 500),
-TextSize = 12,
-TextColor3 = Glass.TextMuted,
-Position = UDim2.fromOffset(0, 44),
-Size = UDim2.new(1, 0, 0, 18),
-ZIndex = 504,
-}, plate)
-end
-paint()
-end
-function refreshLabels()
-local step = steps[index]
-title.Text = T("title_" .. step)
-subtitle.Text = T("subtitle")
-continueLabel.Text = T("continue_")
-skipLabel.Text = T("dont_show_again")
-for i, dot in ipairs(dots) do
-dot.BackgroundTransparency = i == index and 0 or 0.65
-end
-end
-local function showStep(newIndex)
-index = newIndex
-clearContent()
-skipChecked = false
-skipFill.BackgroundTransparency = 1
-skipCheck(false, true)
-local step = steps[index]
-if step == "theme" then
-buildTheme()
-else
-buildFont()
-end
-refreshLabels()
-content.Position = UDim2.fromOffset(designW / 2, 116)
-Tween(content, Motion.Settle, { Position = UDim2.fromOffset(designW / 2, 104) })
-end
-local closed = false
-local function finish()
-if closed then return end
-closed = true
-W.OnSetupViewport = nil
-savePrefs()
-Tween(panelScale, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Scale = fitScale() * 0.9 })
-Tween(overlay, Motion.FadeOut, { BackgroundTransparency = 1 })
-task.delay(0.28, function()
-overlay:Destroy()
-if onDone then onDone() end
-end)
-end
-continueButton.MouseButton1Click:Connect(function()
-if closed then return end
-local step = steps[index]
-if skipChecked then
-if step == "theme" then Prefs.SkipTheme = true
-else Prefs.SkipFont = true end
-end
-if index < #steps then
-showStep(index + 1)
-else
-finish()
-end
-end)
-showStep(1)
-local previousViewport = W.OnViewportChanged
-W.OnViewportChanged = function()
-if previousViewport then previousViewport() end
-if W.OnSetupViewport then W.OnSetupViewport() end
-end
 end
 end
 
@@ -9416,11 +9097,6 @@ clearPrefs()
 self.AccentGradient = nil
 self:_showLook({ base = "Amethyst", paint = {}, set = {} }, THEME_MORPH_TIME)
 Looks.Save()
-local window = self.Window
-if window and window.ShowSetup then
-self:Toggle(false)
-task.delay(0.35, function() window:ShowSetup() end)
-end
 return true
 end
 local SCHEME_TO_TOKEN = {

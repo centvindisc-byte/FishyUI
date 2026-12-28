@@ -133,18 +133,13 @@ function Library:SetAccentGradient(sequence)
     if W and W.Customizing then W.Customizing.Refresh() end
 end
 
--- Wipes the font, the look in use and "don't show again" choices, then walks the setup flow again.
+-- Back to the font and the look a new player starts with.
 -- Looks the player saved by name are theirs, and stay.
 function Library:FactoryReset()
     clearPrefs()
     self.AccentGradient = nil
     self:_showLook({ base = "Amethyst", paint = {}, set = {} }, THEME_MORPH_TIME)
     Looks.Save()
-    local window = self.Window
-    if window and window.ShowSetup then
-        self:Toggle(false)
-        task.delay(0.35, function() window:ShowSetup() end)
-    end
     return true
 end
 

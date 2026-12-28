@@ -66,7 +66,6 @@ Beyond API parity, FishyUI adds a set of things most Roblox UI libraries don't h
 - **Pixel sliders and switches** — small pixels move in the filled part of a slider while it is used,
   then rest. A menu nobody touches redraws nothing.
 - **Tab icons** — picked from the tab's name when a script gives none. A script's own icon always wins.
-- A first-run colour → font flow.
 
 ## API
 

@@ -10,7 +10,7 @@ local function Instance_(C, class) return C.env.Instance.new(class) end
 
 local function play(sources, part, screen)
 	math.randomseed(7)
-	-- the demo asks nothing on its first run when the setup was already done
+	-- older versions put a setup in front of the demo; this file says that it was already done
 	local options = screen and table.clone(Screens[screen]) or {}
 	options.images, options.files = "ok", part == "demo" and { ["FishyUI/setup.json"] = '{"SkipLanguage":true,"SkipTheme":true,"SkipFont":true}' } or {}
 	local C = Roblox.new(options)

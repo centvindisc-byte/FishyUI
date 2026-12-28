@@ -291,7 +291,7 @@ ResetBox:AddButton({
     Text = "Factory reset",
     Risky = true,
     DoubleClick = true,
-    Tooltip = "Clears the font and the look, then reopens first-run setup",
+    Tooltip = "Goes back to the look and font the menu started with",
     Func = function() Library:FactoryReset() end,
 })
 ResetBox:AddButton({

@@ -1,13 +1,11 @@
 -------------------------------------------------------------------------------------------------------
--- Preferences: the font family, and which setup steps to skip. Saved alongside the theme choice so
--- a returning user drops straight into the interface. A factory reset clears all of it.
+-- Preferences: the font family and where the pill was left, saved alongside the look. A factory reset
+-- clears all of it. The file is still called setup.json, so what players saved before is kept.
 -------------------------------------------------------------------------------------------------------
 local PREFS_FILE = THEME_FILE_FOLDER .. "/setup.json"
 
 local Prefs = {
     FontFamily = "Gotham",
-    SkipTheme = false,
-    SkipFont = false,
     Pill = "", -- where the minimised pill was left: "Right:0.46", or "Float:0.5:0.1"
 }
 
@@ -34,8 +32,7 @@ local function loadPrefs()
 end
 
 local function clearPrefs()
-    Prefs.FontFamily, Prefs.SkipTheme, Prefs.SkipFont = "Gotham", false, false
-    Prefs.Pill = ""
+    Prefs.FontFamily, Prefs.Pill = "Gotham", ""
     if typeof(delfile) == "function" and typeof(isfile) == "function" then
         pcall(function()
             if isfile(PREFS_FILE) then delfile(PREFS_FILE) end
@@ -46,17 +43,10 @@ local function clearPrefs()
     end
 end
 
--- The words of the first-run setup. The interface used to come in ten languages; SetLanguage and T are still
--- here for scripts that call them, and a language saved back then is ignored.
-local WORDS = {
-    title_theme = "Pick your color", title_font = "Choose your font",
-    subtitle = "You can change this anytime in Customize.", continue_ = "Continue",
-    dont_show_again = "Don't show this again", factory_reset = "Factory Reset",
-}
-local function T(key) return WORDS[key] or key end
-
+-- The interface used to come in ten languages. SetLanguage and T are still here for scripts that call them,
+-- and a language saved back then is ignored.
 function Library:SetLanguage() return true end
-function Library:T(key) return T(key) end
+function Library:T(key) return key == "factory_reset" and "Factory Reset" or key end
 
 -------------------------------------------------------------------------------------------------------
 -- Fonts

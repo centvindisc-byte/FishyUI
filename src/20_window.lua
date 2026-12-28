@@ -4,8 +4,8 @@
 -- CreateWindow builds the glass shell and the shared context `W`, then hands W to BuildTabs (sidebar,
 -- pages, magnetic tabs) and BuildPill (what it minimises into), which are defined in the next files.
 -------------------------------------------------------------------------------------------------------
--- assigned in 21_tabs.lua, 22_pill.lua, 24_themeselect.lua
-local BuildTabs, BuildPill, BuildSetupFlow
+-- assigned in 21_tabs.lua, 22_pill.lua
+local BuildTabs, BuildPill
 
 local WindowDefaults = {
     Title = "",
@@ -24,7 +24,7 @@ local WindowDefaults = {
     -- FishyUI extras
     Brand = "Fishy Studios", -- subtitle under the window title in the sidebar header; "" hides it
     Theme = nil, -- the theme to start with; a look the player made themselves wins over it
-    ThemeSelect = nil, -- false = never show the first-run setup
+    ThemeSelect = nil, -- the first-run setup is gone; the option is accepted and does nothing
     Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
     Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
     Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
@@ -713,18 +713,11 @@ function Library:CreateWindow(info)
     Window.Holder = Holder
     Window.Main = Main
 
+    -- The first-run setup is gone. A script that asks for it goes straight on to what comes after.
     function Window:ShowSetup(callback)
-        BuildSetupFlow(W, callback or function() Library:Toggle(true) end)
+        if callback then callback() else Library:Toggle(true) end
     end
 
-    if info.AutoShow then
-        if info.ThemeSelect == false then
-            Library:Toggle(true)
-        else
-            -- The flow skips any step already dismissed with "Don't show this again", and opens the
-            -- window immediately once every step has been.
-            BuildSetupFlow(W, function() Library:Toggle(true) end)
-        end
-    end
+    if info.AutoShow then Library:Toggle(true) end
     return Window
 end
