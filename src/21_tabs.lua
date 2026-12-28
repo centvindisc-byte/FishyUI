@@ -764,9 +764,13 @@ function Build.Tabs(W)
         -----------------------------------------------------------------------------------------------
         local Page, Scroller
         local programmaticScroll, about = 0, nil
-        -- What the page's header says. A script can have it say something else for as long as it wants.
+        -- What the page's header says. A script can have it say something else for as long as it wants: no title is its own.
         function Tab:_info(title, text)
             host:Build()
+            if not title then
+                local sub = Tab.ActiveSubTab
+                title, text = Tab.Name, sub and sub.Description or Tab.Description
+            end
             local label = Tab.PageTitle
             local more = text and text ~= ""
             label.Text = title
@@ -806,7 +810,7 @@ function Build.Tabs(W)
                 TextSize = 20,
                 ZIndex = 6,
             }), { TextColor3 = "TextPrimary" })
-            Tab:_info(name, description)
+            Tab:_info()
             Tab.Page = Page
             if kind == "Custom" then
                 Tab.Container = New("Frame", {
@@ -1148,16 +1152,13 @@ function Build.Tabs(W)
             end)
             Tab:Hold(bar)
             Tab.SubTabs = bar.Tabs
-            local function told()
-                local sub = Tab.ActiveSubTab
-                Scroller.CanvasPosition = Vector2.zero
-                Tab:_info(name, sub and sub.Description or description)
-            end
             function bar.Opened(sub, previous)
                 if previous then previous.Own.Scope.hidden = true end
                 Tab.ActiveSubTab = sub
                 if sub and not host.Scope.hidden then sub.Own:Open() end
-                Tab:Mount(told)
+                if not host.Built then return end
+                Scroller.CanvasPosition = Vector2.zero
+                Tab:_info()
             end
             function Tab:AddSubTab(...)
                 local given, own = asInfo(...), newHost(W)
@@ -1194,7 +1195,7 @@ function Build.Tabs(W)
                 if bar.ActiveTab == sub then
                     Tab.ActiveSubTab, own.Scope.hidden = sub, host.Scope.hidden
                     if not own.Scope.hidden then own:Schedule() end
-                    if given.Description then Tab:Mount(told) end
+                    if given.Description and host.Built then Tab:_info() end
                 end
                 return sub
             end
@@ -1233,8 +1234,7 @@ function Build.Tabs(W)
         if Window.ActiveTab then Window.ActiveTab:_info(tostring(name), description) end
     end
     function Window:HideTabInfo()
-        local tab = Window.ActiveTab
-        if tab then tab:_info(tab.Name, tab.Description) end
+        if Window.ActiveTab then Window.ActiveTab:_info() end
     end
 
     -- A slim sidebar shows the icons alone: no names, and no cards under them.

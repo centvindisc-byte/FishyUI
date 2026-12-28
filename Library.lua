@@ -6962,7 +6962,7 @@ W,k.AfterPour=nil,nil
 local _=a2()
 local dc=_.Y>_.X
 local dd=dc and"up"or"side"
-if k.Shape~=dd and not k.MustAnswer then
+if k.Shape~=dd then
 k:ClosePopup()end
 k.Shape=dd
 if dc then
@@ -7004,7 +7004,9 @@ for df,dg in ab{k.MinimizeButton,k.CustomizeButton,k.SearchButton or nil}do
 dg.Position=d(1,dg.Position.X.Offset,0,dc and 14 or 6)end
 k.HeaderKey.Position=d(1,-10,0,dc and 17 or 9)
 if k.ArrangeTabs then
-k.ArrangeTabs()end end
+k.ArrangeTabs()end
+if e.Toggled then
+k.AskAgain()end end
 local _=g(a("Frame",{Name="HeaderKey",AnchorPoint=ad(1,0),Position=d(1,-f.PagePadding,0,15),Size=c(f.HeaderButtons*f.HeaderButton,30),BackgroundTransparency=.88,ZIndex=19},s),{BackgroundColor3="LensTint"})
 an(_,10)
 g(a("UIStroke",{Transparency=.7},_),{Color="Rim"})
@@ -7105,59 +7107,60 @@ k.Customizing.Corner(dl)end end
 function j:SetFooter(dl)
 I.Text=dl
 J()end
-function j:SetTitle(dl)
-x=dl
-if not k.Slim then
-A.Text=dl end
-k.RetitlePill(dl)end
+local function dl()
+A.Text=k.Slim and(y and""or b.Initial(x))or x end
+function j:SetTitle(dm)
+x=dm
+dl()
+k.RetitlePill(dm)end
 j.ChangeTitle=j.SetTitle
-function j:Toggle(dl)
-e:Toggle(dl)end
-local dl=f.SidebarWidth
+function j:Toggle(dm)
+e:Toggle(dm)end
+local dm=f.SidebarWidth
 function j:GetSidebarWidth()
 return f.SidebarWidth end
 function j:IsSidebarCompacted()
 return k.Slim==true end
-function j:SetCompact(dm)
-j:SetSidebarWidth(dm and 0 or dl)end
-function j:SetSidebarWidth(dm)
+function j:SetCompact(dn)
+j:SetSidebarWidth(dn and 0 or dm)end
+function j:SetSidebarWidth(dn)
 if m then
 return end
-local dn=dm<104
-if dn then
-dm=56 else
-dm=ag(af(dm,148,ae(148,q.Size.X.Offset-392)))
-dl=dm end
-f.SidebarWidth=dm
-v.Size=c(dm-f.SidebarInset*2,f.BrandHeight-14)
-F.Size,G.Position=d(0,dm-8,1,-16),c(dm,0)
+local dp=dn<104
+if dp then
+dn=56 else
+dn=ag(af(dn,148,ae(148,q.Size.X.Offset-392)))
+dm=dn end
+f.SidebarWidth=dn
+v.Size=c(dn-f.SidebarInset*2,f.BrandHeight-14)
+F.Size,G.Position=d(0,dn-8,1,-16),c(dn,0)
 J()
-k.Slim,k.Flat=dn,dn
-A.Text=dn and(y and""or b.Initial(x))or x
-A.Position=d(0,dn and 8 or z,.5,w and not dn and-9 or 0)
+k.Slim,k.Flat=dp,dp
+dl()
+A.Position=d(0,dp and 8 or z,.5,w and not dp and-9 or 0)
 if y then
-y.Position=d(0,dn and 14 or 12,.5,0)end
+y.Position=d(0,dp and 14 or 12,.5,0)end
 if B then
-B.Visible=not dn end
+B.Visible=not dp end
 k.SlimTabs()end
-function j:SetBackgroundImage(dm)
+function j:SetBackgroundImage(dn)
 if not dk then
 dk=a("ImageLabel",{Name="Picture",BackgroundTransparency=1,Size=ah(1,1),ScaleType=Enum.ScaleType.Crop,ImageTransparency=.7,ZIndex=1},s)
 an(dk,e.CornerRadius)end
-dk.Image=cb(dm)or""end
+dk.Image=cb(dn)or""end
 if(i.BackgroundImage or"")~=""then
 j:SetBackgroundImage(i.BackgroundImage)end
 function j:SetAnimations()end
 function j:SetSnapping()end
-function j:SetAlwaysOnTop(dm)
-j.AlwaysOnTop=dm
-p.DisplayOrder=dm and 1000 or 100 end
+function j:SetAlwaysOnTop(dn)
+j.AlwaysOnTop=dn
+p.DisplayOrder=dn and 1000 or 100 end
 j._W=k
 j.Holder=q
 j.Main,j.MainFrame=s,q
-function j:ShowSetup(dm)
-if dm then
-dm()else
+function j:ShowSetup(dn)
+if dn then
+dn()else
 e:Toggle(true)end end
 if i.Compact or i.SidebarCompacted then
 j:SetCompact(true)end
@@ -7736,6 +7739,9 @@ local du,dv
 local dw,dx=0,nil
 function dm:_info(dy,dz)
 dl:Build()
+if not dy then
+local dA=dm.ActiveSubTab
+dy,dz=dm.Name,dA and dA.Description or dm.Description end
 local dA=dm.PageTitle
 local dB=dz and dz~=""
 dA.Text=dy
@@ -7752,7 +7758,7 @@ du=a("Frame",{Name="Page_"..di,BackgroundTransparency=1,Size=ah(1,1),Visible=j.A
 local dy=a("Frame",{Name="Header",BackgroundTransparency=1,Active=true,Size=d(1,0,0,f.PageHeaderHeight),ZIndex=5},du)
 i:BindDrag(dy)
 dm.PageTitle=g(ar(dy,{Name="Title",TextSize=20,ZIndex=6}),{TextColor3="TextPrimary"})
-dm:_info(di,dk)
+dm:_info()
 dm.Page=du
 if dg=="Custom"then
 dm.Container=a("Frame",{BackgroundTransparency=1,Position=c(0,f.PageHeaderHeight),Size=d(1,0,1,-f.PageHeaderHeight),ZIndex=5},du)
@@ -8022,54 +8028,53 @@ dF.Track.Parent=du
 dv.Position,dv.Size=c(0,f.PageHeaderHeight+40),d(1,-4,1,-f.PageHeaderHeight-40)end)
 dm:Hold(dF)
 dm.SubTabs=dF.Tabs
-local function dG()
-local dH=dm.ActiveSubTab
+function dF.Opened(dG,dH)
+if dH then
+dH.Own.Scope.hidden=true end
+dm.ActiveSubTab=dG
+if dG and not dl.Scope.hidden then
+dG.Own:Open()end
+if not dl.Built then
+return end
 dv.CanvasPosition=Vector2.zero
-dm:_info(di,dH and dH.Description or dk)end
-function dF.Opened(dH,dI)
-if dI then
-dI.Own.Scope.hidden=true end
-dm.ActiveSubTab=dH
-if dH and not dl.Scope.hidden then
-dH.Own:Open()end
-dm:Mount(dG)end
+dm:_info()end
 function dm:AddSubTab(...)
-local dH,dI=Z(...),bJ(i)
-local dJ=dF:AddTab(dH.Name or"Tab",dH.Icon)
-dI.Name,dI.Owner=di.."/"..dJ.Name,dm
-dJ.Own,dJ.ParentTab,dJ.Sections,dJ.Description=dI,dm,{},dH.Description
-function dI.Attach()
-dJ.Columns.Parent,dJ.Scroller=dJ.Frame,dv
-dJ.Frame.UIListLayout.Padding=ao(0,f.ColumnGap)end
-de(dJ,function(dK,dL)
-local dM={Name=dK,Title=dK,Box=dL}
-dL.Within=dJ
-dJ:Hold(dL)
-ak(dJ.Sections,dM)
-function dL.Relist()
-if dL.Destroyed then
-aJ(dJ.Sections,dM)end end
-return dM end)
-function dJ:_select(dK)
-dJ:Show()
-dz(dK)end
-local dK=dJ.Show
-function dJ:Show()
-dK()
+local dG,dH=Z(...),bJ(i)
+local dI=dF:AddTab(dG.Name or"Tab",dG.Icon)
+dH.Name,dH.Owner=di.."/"..dI.Name,dm
+dI.Own,dI.ParentTab,dI.Sections,dI.Description=dH,dm,{},dG.Description
+function dH.Attach()
+dI.Columns.Parent,dI.Scroller=dI.Frame,dv
+dI.Frame.UIListLayout.Padding=ao(0,f.ColumnGap)end
+de(dI,function(dJ,dK)
+local dL={Name=dJ,Title=dJ,Box=dK}
+dK.Within=dI
+dI:Hold(dK)
+ak(dI.Sections,dL)
+function dK.Relist()
+if dK.Destroyed then
+aJ(dI.Sections,dL)end end
+return dL end)
+function dI:_select(dJ)
+dI:Show()
+dz(dJ)end
+local dJ=dI.Show
+function dI:Show()
+dJ()
 if not dp()then
 dm:Show()end end
-function dJ:SetOrder(dL)
-s(dF.Tabs,dJ,dL)
+function dI:SetOrder(dK)
+s(dF.Tabs,dI,dK)
 dF.Arrange()end
-dJ:SetOrder(tonumber(dH.Order)or#dF.Tabs)
-dJ:SetTooltip(dH.Tooltip)
-if dF.ActiveTab==dJ then
-dm.ActiveSubTab,dI.Scope.hidden=dJ,dl.Scope.hidden
-if not dI.Scope.hidden then
-dI:Schedule()end
-if dH.Description then
-dm:Mount(dG)end end
-return dJ end elseif not dg then
+dI:SetOrder(tonumber(dG.Order)or#dF.Tabs)
+dI:SetTooltip(dG.Tooltip)
+if dF.ActiveTab==dI then
+dm.ActiveSubTab,dH.Scope.hidden=dI,dl.Scope.hidden
+if not dH.Scope.hidden then
+dH:Schedule()end
+if dG.Description and dl.Built then
+dm:_info()end end
+return dI end elseif not dg then
 de(dm,dE)end
 dm.Mover=E(dm)
 W(true)
@@ -8100,9 +8105,8 @@ function j:ShowTabInfo(dg,dh)
 if j.ActiveTab then
 j.ActiveTab:_info(tostring(dg),dh)end end
 function j:HideTabInfo()
-local dg=j.ActiveTab
-if dg then
-dg:_info(dg.Name,dg.Description)end end
+if j.ActiveTab then
+j.ActiveTab:_info()end end
 function i.SlimTabs()
 i.EndTabDrag()
 if w then
@@ -9422,6 +9426,12 @@ e.ActiveDialog=r
 if q then
 e.Dialogues[q]=r end
 return r end
+function m.AskAgain()
+local o=m.Unanswered
+if not o then
+return end
+m.Unanswered=nil
+o._again()end
 function n:AddDialog(o,p)
 if not e.Toggled then
 e:Toggle(true)end
