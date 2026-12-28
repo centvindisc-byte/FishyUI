@@ -150,6 +150,7 @@ function Library:CreateWindow(info)
     local activePopup
     function W:OpenPopup(frame, onClose, stays) -- `stays`: a click beside it doesn't close it
         if activePopup then W:ClosePopup() end
+        W:HideTooltip() -- what was pointed at lies behind it now
         frame.ZIndex = 10
         frame.Parent = Overlay
         -- Only GuiButtons sink input. A popup's own body and its Frame-based controls (a colour field, a
@@ -195,7 +196,8 @@ function Library:CreateWindow(info)
 
     -- Puts a popup under `anchor` (or above it when there isn't room), aligned to the anchor's left edge
     -- when the popup is at least as wide, otherwise to its right edge. Popups above grow upward. `clear` keeps
-    -- it off the buttons at the top, where the window is tall enough for that.
+    -- it off the buttons at the top, where the window is tall enough for that. At the sides it ends where the cards
+    -- do. Returns how high it could be under there.
     function W:PlacePopup(frame, anchor, gap, height, clear)
         local topLeft = W:ToLocal(anchor.AbsolutePosition)
         local anchorSize = anchor.AbsoluteSize / Scale.Scale
@@ -203,7 +205,8 @@ function Library:CreateWindow(info)
         local left, top, right, bottom = inView()
         if clear and bottom - math.max(top, L.PageHeaderHeight) >= height + 16 then top = math.max(top, L.PageHeaderHeight) end
         local x = width >= anchorSize.X - 1 and topLeft.X or (topLeft.X + anchorSize.X - width)
-        x = math.min(math.clamp(x, left + 8, math.max(left + 8, right - width - 8)), math.max(right, width + 16) - width - 8)
+        local pad = L.PagePadding
+        x = math.min(math.clamp(x, left + pad, math.max(left + pad, right - width - pad)), math.max(right - width - pad, pad))
         local below = topLeft.Y + anchorSize.Y + gap
         if below + height > bottom - 8 and topLeft.Y - gap - height > top + 8 then
             frame.AnchorPoint = Vector2.new(0, 1)
@@ -215,6 +218,7 @@ function Library:CreateWindow(info)
             -- hang off the bottom of the window, so pull it up until it fits.
             frame.Position = UDim2.fromOffset(x, math.min(math.clamp(below, top + 8, math.max(top + 8, bottom - height - 8)), math.max(bottom, height + 16) - height - 8))
         end
+        return bottom - 8 - below
     end
 
     local Tooltip, TooltipText, TooltipScale, fadeTooltip -- built for the first tooltip shown
@@ -262,14 +266,16 @@ function Library:CreateWindow(info)
             if activePopup and not target:IsDescendantOf(activePopup.Frame) then return end
             if not Tooltip then buildTooltip() end
             TooltipText.Text = text
-            TooltipText.Size = UDim2.fromOffset(math.min(240, textWidth(text, 12, Enum.Font.GothamMedium) * 1.05 + 2), 0)
+            local width = math.min(240, textWidth(text, 12, Enum.Font.GothamMedium) * 1.05 + 2)
+            TooltipText.Size = UDim2.fromOffset(width, 0)
             local topLeft = W:ToLocal(target.AbsolutePosition)
             local targetSize = target.AbsoluteSize / Scale.Scale
-            local left, _, right, bottom = inView()
+            local left, _, right = inView()
             local under = topLeft.Y + targetSize.Y + 6
-            local above = under + 44 > bottom + 60 -- it may stick out of the window, not of the screen
+            -- It may stick out of the window, not of the screen.
+            local above = under + 12 + textHeight(text, 12, width) + 8 > W:ToLocal(ScreenGui.AbsolutePosition + screenArea()).Y
             Tooltip.AnchorPoint = Vector2.new(0, above and 1 or 0)
-            Tooltip.Position = UDim2.fromOffset(math.clamp(topLeft.X, left + 8, math.max(left + 8, right - 260)), above and topLeft.Y - 6 or under)
+            Tooltip.Position = UDim2.fromOffset(math.clamp(topLeft.X, left + 8, math.max(left + 8, right - width - 26)), above and topLeft.Y - 6 or under)
             if not Tooltip.Visible then
                 TooltipScale.Scale = 0.92
                 fadeTooltip(0)

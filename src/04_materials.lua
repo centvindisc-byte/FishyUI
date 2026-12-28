@@ -406,7 +406,7 @@ local function PopupClose(panel, W)
         AutoButtonColor = false,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, -10, 0, 10),
+        Position = UDim2.new(1, -12, 0, 10),
         Size = UDim2.fromOffset(18, 18),
         ZIndex = 30,
     }, panel)
