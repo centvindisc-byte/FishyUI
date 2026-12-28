@@ -126,7 +126,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
             Corner(bubble, 6)
             bubbleScale = New("UIScale", { Scale = 0 }, bubble)
         end
-        Tween(bubbleScale, visible and Motion.Pop or Motion.FadeOut, { Scale = visible and 1 or 0 })
+        Tween(bubbleScale, visible and Motion.Pop or Motion.PopOut, { Scale = visible and 1 or 0 })
     end
 
     local hit = New("TextButton", {
@@ -143,20 +143,23 @@ local function buildSlider(container, Slider, info, idx, order, format)
     local paintTick = PropertyCache()
 
     local hovered, dragging = false, false
+    local grip, gripSpring = 0, nil -- how much the knob has swollen under the pointer, in pixels
     local level, levelVelocity = 0, 0
     -- The track's width, kept up to date by its own signal: reading it back after a write
     -- makes the engine lay the whole window out again on the spot, once per step of a drag.
     local tubeWidth = 0
+    local function sizeKnob()
+        local stretch, size = math.min(7, math.abs(levelVelocity) * 3), thick - 4 + grip
+        put(knob, "Size", UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35)))
+    end
     local function draw()
-        local stretch = math.min(7, math.abs(levelVelocity) * 3)
-        local size = thick - 4 + (dragging and 3 or (hovered and 1 or 0))
         -- The knob keeps 2 px inside the track at both ends, and the fill ends 2 px past the knob.
         -- Whole pixels, because UDim2 cuts offsets down and the pixels would come out up to 1 px off.
         local inset = math.floor(thick * (1 - level) + 0.5)
         fill.Size = UDim2.new(level, inset, 1, 0)
         pixels:Fit(level * tubeWidth + inset, thick)
         knob.Position = UDim2.new(level, inset - thick / 2, 0.5, 0)
-        put(knob, "Size", UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35)))
+        sizeKnob()
         if bubble then bubble.Position = UDim2.new(level, inset - thick / 2, 0, -5) end
         for _, tick in ipairs(ticks) do
             local lit = tick.Pct <= level + 0.001
@@ -223,25 +226,33 @@ local function buildSlider(container, Slider, info, idx, order, format)
         Slider:SetValue(Slider.Min + (Slider.Max - Slider.Min) * pct)
     end
 
+    local function swell()
+        gripSpring = gripSpring or Spring(320, 0.7, 0, function(value)
+            grip = value
+            sizeKnob()
+        end, 0.02)
+        gripSpring:Set(dragging and 3 or hovered and 1.5 or 0)
+    end
     local function setDragging(active)
         dragging = active
         playSound(active and "Press" or "ToggleOff")
         pixels:Hold(active)
         showBubble(active)
-        draw()
+        swell()
     end
 
     hit.MouseEnter:Connect(function()
         hovered = true
-        if not Slider.Disabled then pixels:Wake(0.9) end
+        if not Slider.Disabled then pixels:Hover(true) end
         playSound("Hover")
-        draw()
+        swell()
         local tip = Slider.Disabled and info.DisabledTooltip or Slider.Tooltip
         if tip and tip ~= "" then W:ShowTooltip(hit, tip) end
     end)
     hit.MouseLeave:Connect(function()
         hovered = false
-        draw()
+        pixels:Hover(false)
+        swell()
         W:HideTooltip(hit)
     end)
     hit.InputBegan:Connect(function(input)
@@ -271,7 +282,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
         end
     end
     function view.changed(seen)
-        if seen then pixels:Wake(1.5) end
+        if seen then pixels:Wake(1.2) end
         if dragging and Slider.Value == Slider.Max then PixelBurst(knob, 9) end
         if dragging then playSound("Tick") end -- a fine grain of glass per step while sliding
     end

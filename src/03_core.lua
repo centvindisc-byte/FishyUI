@@ -11,14 +11,16 @@ local Motion = {
     Reflow = TweenInfo.new(0.46, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     DragReflow = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     Settle = TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Hover = TweenInfo.new(0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+    Hover = TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+    Leave = TweenInfo.new(0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), -- let go of, things slow down before they stop
     Press = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     Pop = TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
     Drop = TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
     Collapse = TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
     Reveal = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     FadeIn = TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    FadeOut = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    PopOut = TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.In), -- the way back of Pop
+    FadeOut = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
     Scroll = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     -- Entrances and exits: things arrive on a long, soft curve and leave quickly.
     Intro = TweenInfo.new(0.52, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -219,6 +221,22 @@ local playSound
 local function resolveToken(source)
     if typeof(source) == "function" then return source() end
     return Glass[source]
+end
+
+-- For something made of several pieces that has to fade as one: `items` holds { instance, transparency property,
+-- the token or number it has at full strength, else what it is now }. Returns fade(strength, tweenInfo).
+local function Fader(items)
+    for _, item in ipairs(items) do item[3] = item[3] or item[1][item[2]] end
+    return function(strength, info)
+        for _, item in ipairs(items) do
+            local full = item[3]
+            if typeof(full) ~= "number" then full = resolveToken(full) end
+            local value = 1 - (1 - full) * strength
+            if item[4] then item[4]:Cancel() end
+            item[4] = info and Tween(item[1], info, { [item[2]] = value })
+            if not info then item[1][item[2]] = value end
+        end
+    end
 end
 
 -- The value the registry last wrote to each bound property. Every property write crosses into the engine

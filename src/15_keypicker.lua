@@ -41,6 +41,14 @@ local function keybindRow(rows, picker)
         AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 50, 1, 0), ZIndex = 3,
     })
     local entry = { Row = row, Cap = cap, Rim = rim, Key = key, Label = label, Mode = mode, Paint = PropertyCache() }
+    -- What tells whether the bind is on changes softly, but is there at once in a new row.
+    local shown = {}
+    function entry.Glide(inst, property, value)
+        local seen = shown[inst] or {}
+        if seen[property] == value then return end
+        if seen[property] == nil then inst[property] = value else Tween(inst, Motion.Hover, { [property] = value }) end
+        seen[property], shown[inst] = value, seen
+    end
     keybindRows[picker] = entry
     return entry
 end
@@ -71,21 +79,21 @@ local function refreshKeybindFrame()
             local active = picker:GetState()
             if active then lit += 1 end
             local entry = keybindRow(rows, picker)
-            local paint = entry.Paint
+            local paint, glide = entry.Paint, entry.Glide
             paint(entry.Row, "Position", UDim2.fromOffset(0, (order - 1) * KEYS.Row))
             paint(entry.Cap, "Size", UDim2.fromOffset(capWidth, 24))
-            paint(entry.Cap, "BackgroundColor3", active and Glass.Accent or Glass.LensTint)
-            paint(entry.Cap, "BackgroundTransparency", active and 0 or 0.88)
+            glide(entry.Cap, "BackgroundColor3", active and Glass.Accent or Glass.LensTint)
+            glide(entry.Cap, "BackgroundTransparency", active and 0 or 0.88)
             paint(entry.Rim, "Color", Glass.Rim)
-            paint(entry.Rim, "Transparency", active and 0.4 or 0.7)
+            glide(entry.Rim, "Transparency", active and 0.4 or 0.7)
             paint(entry.Key, "Text", listed[picker])
-            paint(entry.Key, "TextColor3", active and onAccent() or Glass.TextSecondary)
+            glide(entry.Key, "TextColor3", active and onAccent() or Glass.TextSecondary)
             paint(entry.Label, "Position", UDim2.fromOffset(capWidth + 10, 0))
             paint(entry.Label, "Size", UDim2.new(1, -capWidth - 62, 1, 0))
             paint(entry.Label, "Text", picker.Text)
-            paint(entry.Label, "TextColor3", active and Glass.TextPrimary or Glass.TextSecondary)
+            glide(entry.Label, "TextColor3", active and Glass.TextPrimary or Glass.TextSecondary)
             paint(entry.Mode, "Text", if active then "On" elseif picker.Mode == "Toggle" then "Off" else picker.Mode)
-            paint(entry.Mode, "TextColor3", active and solidAccent() or Glass.TextMuted)
+            glide(entry.Mode, "TextColor3", active and solidAccent() or Glass.TextMuted)
         end
     end
     for picker, entry in pairs(keybindRows) do
@@ -418,11 +426,8 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
                 W:ClosePopup()
             end)
         end
-        W:OpenPopup(panel, function()
-            Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(width, 0) })
-            task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
-        end)
-        Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(width, height) })
+        local pour = Motion.Pour(W, panel, cap, width, height)
+        W:OpenPopup(pour.Shell, pour.Close)
     end)
 
     showKey(keyDisplayName(KeyPicker.Value))

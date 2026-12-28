@@ -569,14 +569,16 @@ local Motion={
 Reflow=TweenInfo.new(0.46,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
 DragReflow=TweenInfo.new(0.3,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
 Settle=TweenInfo.new(0.5,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
-Hover=TweenInfo.new(0.16,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),
+Hover=TweenInfo.new(0.2,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),
+Leave=TweenInfo.new(0.55,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),
 Press=TweenInfo.new(0.1,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
 Pop=TweenInfo.new(0.34,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
 Drop=TweenInfo.new(0.42,Enum.EasingStyle.Back,Enum.EasingDirection.Out),
 Collapse=TweenInfo.new(0.5,Enum.EasingStyle.Quart,Enum.EasingDirection.InOut),
 Reveal=TweenInfo.new(0.32,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
 FadeIn=TweenInfo.new(0.34,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
-FadeOut=TweenInfo.new(0.14,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),
+PopOut=TweenInfo.new(0.24,Enum.EasingStyle.Back,Enum.EasingDirection.In),
+FadeOut=TweenInfo.new(0.24,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),
 Scroll=TweenInfo.new(0.55,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
 Intro=TweenInfo.new(0.52,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
 IntroSoft=TweenInfo.new(0.38,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),
@@ -734,6 +736,19 @@ local playSound
 local function resolveToken(source)
 if typeof(source)=="function" then return source()end
 return Glass[source]
+end
+local function Fader(items)
+for _,item in ipairs(items)do item[3]=item[3]or item[1][item[2]]end
+return function(strength,info)
+for _,item in ipairs(items)do
+local full=item[3]
+if typeof(full)~="number" then full=resolveToken(full)end
+local value=1 -(1 - full)*strength
+if item[4]then item[4]:Cancel()end
+item[4]=info and Tween(item[1],info,{[item[2]]=value})
+if not info then item[1][item[2]]=value end
+end
+end
 end
 local ThemeWritten={}
 local themeScope=nil
@@ -1447,9 +1462,9 @@ Tween(scale,Motion.Pop,{Scale=1.08})
 playSound("Hover")
 end)
 button.MouseLeave:Connect(function()
-Tween(plate,Motion.Hover,{BackgroundTransparency=plateRest})
-Tween(rim,Motion.Hover,{Transparency=rimRest})
-Tween(scale,Motion.Pop,{Scale=1})
+Tween(plate,Motion.Leave,{BackgroundTransparency=plateRest})
+Tween(rim,Motion.Leave,{Transparency=rimRest})
+Tween(scale,Motion.Leave,{Scale=1})
 end)
 button.MouseButton1Down:Connect(function()Tween(scale,Motion.Press,{Scale=0.9})end)
 button.MouseButton1Up:Connect(function()Tween(scale,Motion.Pop,{Scale=1.08})end)
@@ -1488,8 +1503,8 @@ Tween(bar,Motion.Hover,{Size=UDim2.fromOffset(11,2),BackgroundColor3=Glass.TextP
 playSound("Hover")
 end)
 button.MouseLeave:Connect(function()
-Tween(plate,Motion.Hover,{BackgroundTransparency=0.9})
-Tween(bar,Motion.Hover,{Size=UDim2.fromOffset(9,2),BackgroundColor3=Glass.TextSecondary})
+Tween(plate,Motion.Leave,{BackgroundTransparency=0.9})
+Tween(bar,Motion.Leave,{Size=UDim2.fromOffset(9,2),BackgroundColor3=Glass.TextSecondary})
 end)
 button.MouseButton1Click:Connect(function()W:ClosePopup()end)
 return button
@@ -1967,6 +1982,119 @@ Library.SoundVolume=tonumber(Prefs.SoundVolume)or 0.6
 end
 end
 
+-- ===== 08_pour.lua =====
+do
+local NECK_MIN,NECK_MAX,JOIN=12,124,15
+function Motion.Pour(W,panel,anchor,width,height,stiff)
+local corner=panel:FindFirstChildOfClass("UICorner")
+local radius=corner.CornerRadius.Offset
+local up=panel.AnchorPoint.Y==1
+local x,y=panel.Position.X.Offset,panel.Position.Y.Offset -(up and height or 0)
+local rest={x,y,x+width,y+height}
+local a0=W:ToLocal(anchor.AbsolutePosition)
+local a1=a0+anchor.AbsoluteSize/W.Scale.Scale
+local hangs=if up then rest[4]<=a0.Y+1 else rest[2]>=a1.Y - 1
+local from=if not hangs then(a0.Y+a1.Y)/2 elseif up then a0.Y else a1.Y
+local way=up and -1 or 1
+local wide=a1.X - a0.X
+local small=wide<60
+local neck=math.clamp(wide/2,math.min(wide,NECK_MIN),NECK_MAX)
+local middle=W:ToLocal(UserInputService:GetMouseLocation()).X
+if middle<a0.X or middle>a1.X then middle=(a0.X+a1.X)/2 end
+local margin=neck/2+math.min(JOIN*0.8,(wide - neck)/2)
+middle=math.clamp(middle,a0.X+margin,math.max(a0.X+margin,a1.X - margin))
+local shell=New("Frame",{Name="Pour",BackgroundTransparency=1,Size=UDim2.fromScale(1,1)})
+local cut=New("Frame",{
+Name="Cut",BackgroundTransparency=1,ClipsDescendants=hangs,ZIndex=2,
+Position=hangs and UDim2.fromOffset(-4000,up and from - 4000 or from)or nil,Size=UDim2.fromOffset(9000,4000),
+},shell)
+local ox,oy=hangs and 4000 or 0,if not hangs then 0 elseif up then 4000 - from else -from
+local inner=New("Frame",{Name="Inner",BackgroundTransparency=1,Size=UDim2.fromOffset(width,height),ZIndex=2})
+for _,child in ipairs(panel:GetChildren())do
+if child:IsA("GuiObject")and child.Name~="Specular" and child.Name~="GlassEdge" then child.Parent=inner end
+end
+inner.Parent=panel
+New("TextButton",{Name="Catcher",Text="",AutoButtonColor=false,BackgroundTransparency=1,Size=UDim2.fromScale(1,1),ZIndex=0},panel)
+New("Folder",{Name="PopupCatcher"},shell)
+panel.AnchorPoint,panel.ZIndex,panel.ClipsDescendants=Vector2.zero,2,true
+panel.Parent=cut
+local shadow=GlassShadow(cut,20,"ShadowTransparency",0)
+shadow.AnchorPoint=Vector2.zero
+local joins=hangs and{EdgeJoin(cut,3),EdgeJoin(cut,3)}or{}
+local put=PropertyCache()
+local lead,tail=up and 2 or 4,up and 4 or 2
+local at={middle - neck/2,from,middle+neck/2,from}
+local speed,goal={0,0,0,0},{at[1],from,at[3],from}
+local open=true
+local pour={Shell=shell}
+function pour:Step(dt)
+local run=(at[lead]- from)/(rest[lead]- from)
+goal[lead],goal[tail]=open and rest[lead]or from,open and run>0.86 and rest[tail]or from
+local fill=math.clamp(if not open then run*1.1 - 0.25 elseif small then run*1.1 else run*1.25 - 0.12,0,1)
+if open then fill=small and fill^0.6 or fill*fill*(3 - 2*fill)end
+goal[1]=middle - neck/2+(rest[1]- middle+neck/2)*fill
+goal[3]=middle+neck/2+(rest[3]- middle - neck/2)*fill
+local moving=false
+for i=1,4 do
+local side=i%2==1
+local pull=if side then(open and 520 or 1300)elseif i==lead then(open and 270 or 430)else(open and 300 or 1200)
+local give=if not open then 1 elseif side then 0.74 elseif i==lead then 0.76 else 0.66
+local off=goal[i]- at[i]
+if math.abs(off)>0.12 or math.abs(speed[i])>3 then
+speed[i]+=(pull*off - 2*math.sqrt(pull)*give*speed[i])*dt
+at[i]+=speed[i]*dt
+moving=true
+else
+at[i],speed[i]=goal[i],0
+end
+end
+return moving and(open or math.abs(at[lead]- from)>3)
+end
+function pour:Render()
+local x0,y0=math.floor(at[1]+0.5),math.floor(at[2]+0.5)
+local x1,y1=math.max(x0+2,math.floor(at[3]+0.5)),math.max(y0+1,math.floor(at[4]+0.5))
+local w,h=x1 - x0,y1 - y0
+local gap=math.abs((up and y1 or y0)- from)
+local bulb=open and math.min(28,w*0.34)*math.clamp(1.3 - 2*h/height,0,1)or 0
+local r=math.floor(math.min(math.max(radius,bulb),w/2,math.max(h,4))+0.5)
+local over=hangs and math.floor(r*math.clamp(1 - gap/6,0,1)+0.5)or 0
+local top=up and y0 or y0 - over
+put(panel,"Position",UDim2.fromOffset(x0+ox,top+oy))
+put(panel,"Size",UDim2.fromOffset(w,h+over))
+put(corner,"CornerRadius",UDim.new(0,r))
+local late=math.floor(math.clamp(1 - math.abs(at[lead]- from)/height,0,1)*18+0.5)
+put(inner,"Position",UDim2.fromOffset(0,rest[2]- top - way*late))
+put(inner,"Size",UDim2.fromOffset(stiff and width or w,height))
+put(inner,"Visible",h>26)
+put(shadow,"Position",UDim2.fromOffset(x0 - 20+ox,top - 20+oy))
+put(shadow,"Size",UDim2.fromOffset(w+40,h+over+40))
+for i,join in ipairs(joins)do
+local room=if i==2 then a1.X - x1 else x0 - a0.X
+local n=math.floor(math.clamp(math.min(room,h*0.5,JOIN*(1 - gap/4)),0,JOIN)+0.5)
+join.Place(put,up and SIDE_BOTTOM or SIDE_TOP,(i==2)~=up,n,x0+ox,y0+oy,x1+ox,y1+oy,up and 4000 or h+over)
+end
+if not open and not pour.gone and math.abs(at[lead]- from)<=3 then
+pour.gone=true
+task.defer(function()
+shell:Destroy()
+if Library.Unloaded or not anchor.Parent or anchor:FindFirstChildOfClass("UIScale")then return end
+local bump=New("UIScale",{Scale=1.025},anchor)
+Tween(bump,Motion.Settle,{Scale=1})
+task.delay(Motion.Settle.Time,function()bump:Destroy()end)
+end)
+end
+end
+function pour.Close()
+open,panel.Interactable=false,false
+for i=1,4 do speed[i]*=0.3 end
+Animator.Wake(pour)
+end
+pour:Render()
+Animator.Wake(pour)
+return pour
+end
+end
+
 -- ===== 09_pixels.lua =====
 local ICON_CELL,carriedPicture,sheet,sheetIcon,togglePixels,sliderPixels,FieldDriver,PixelField,PixelBurst
 do
@@ -1974,7 +2102,6 @@ local SHEET_PNG="iVBORw0KGgoAAAANSUhEUgAABAAAAAEYBAMAAAAwjpnhAAAAG1BMVEX////////
 local SHEET_FILE=THEME_FILE_FOLDER .. "/sheet1.png"
 local FIELD_WIDTH,FIELD_FRAMES,FIELD_ROW
 FIELD_WIDTH,FIELD_FRAMES,FIELD_ROW,ICON_CELL=1024,6,40,40
-local FIELD_RATE=1/12
 local ICON_NAMES={
 "house","sprout","scroll","hexagon","globe","user","settings","swords","eye","crosshair","zap","coins",
 "shopping","gift","map","gauge","timer","bug","sparkles","activity","shield","wrench","palette","gamepad",
@@ -2061,11 +2188,16 @@ return Color3.new(1,1,1)
 end
 function togglePixels()return pixelColor("Toggles")end
 function sliderPixels()return pixelColor("Sliders")end
-FieldDriver={live={},frame=0,connection=nil}
+FieldDriver={live={},connection=nil}
+local FIELD_SPEED=12
+local FIELD_COAST=0.42
 function FieldDriver.Stop()
 if FieldDriver.connection then FieldDriver.connection:Disconnect()end
 FieldDriver.connection=nil
 table.clear(FieldDriver.live)
+end
+function FieldDriver.Release()
+for field in pairs(FieldDriver.live)do field.hovered,field.held=false,false end
 end
 function PixelField(parent,zIndex,color,rest)
 local image=sheet()
@@ -2078,7 +2210,7 @@ BackgroundTransparency=image and 1 or 0,
 BorderSizePixel=0,
 ZIndex=zIndex,
 },parent),{[image and "ImageColor3" or "BackgroundColor3"]=color})
-local gradient
+local gradient, following -- `following`: the next picture, there only while the two melt together
 if image then
 label.Image=image
 label.ImageTransparency=rest
@@ -2087,13 +2219,35 @@ local points={}
 for i=0,8 do points[i+1]=NumberSequenceKeypoint.new(i/8,i%2==0 and 1 or 0.55+rest*0.45)end
 gradient=New("UIGradient",{Transparency=NumberSequence.new(points)},label)
 end
-local field={Label=label,width=0,height=FIELD_ROW/2,restAt=0,held=false,rest=rest}
+local field={
+Label=label,width=0,height=FIELD_ROW/2,restAt=0,held=false,hovered=false,soft=false,
+phase=0,pace=0,glow=0,shown=1,showing=true,
+}
+local put=PropertyCache()
 function field:Draw()
-if image then
-label.ImageRectOffset=Vector2.new(0,FieldDriver.frame*FIELD_ROW)
-else
-gradient.Offset=Vector2.new(FieldDriver.frame/FIELD_FRAMES*0.25,0)
+if not image then
+put(gradient,"Offset",Vector2.new(self.phase%FIELD_FRAMES/FIELD_FRAMES*0.25,0))
+return
 end
+local picture=math.floor(self.phase)
+local light=(1 - rest+0.2*self.glow)*self.shown
+local function show(target,index,share)
+put(target,"ImageRectOffset",Vector2.new(0,index%FIELD_FRAMES*FIELD_ROW))
+put(target,"ImageTransparency",1 - math.floor(math.min(1,light)*share*40+0.5)/40)
+end
+local blend=0
+if self.soft and self.stop and self.pace<FIELD_SPEED*0.7 then
+blend=math.clamp((self.phase - picture - 0.5)*(1+self.pace/3)+0.5,0,1)
+if not following then
+following=label:Clone()
+following.Parent=parent
+end
+show(following,picture+1,math.sin(blend*math.pi/2))
+elseif following then
+following:Destroy()
+following=nil
+end
+show(label,picture,math.cos(blend*math.pi/2))
 end
 function field:Fit(width,height)
 width=math.max(0,math.floor(width - 5.5))
@@ -2102,34 +2256,81 @@ if width==self.width and height==self.height then return end
 if height~=self.height then label.Size=UDim2.new(1,-6,0,height)end
 self.width,self.height=width,height
 if image then label.ImageRectSize=Vector2.new(math.min(width*FIELD_ROW/height,FIELD_WIDTH),FIELD_ROW)end
+if following then following.Size,following.ImageRectSize=label.Size,label.ImageRectSize end
 end
-function field:Wake(seconds)
-if Library.Unloaded or Looks.Current.still then return end
-self.restAt=math.max(self.restAt,os.clock()+seconds)
-if FieldDriver.live[self]then return end
-FieldDriver.live[self]=true
-if image then Tween(label,Motion.Hover,{ImageTransparency=math.max(0,rest - 0.2)})end
+function field:Step(dt,now)
+if self.held or self.hovered or now<self.restAt then
+self.stop=nil
+self.pace+=(FIELD_SPEED - self.pace)*(1 - math.exp(-dt/0.16))
+self.phase+=self.pace*dt
+else
+if not self.stop then
+self.stop=math.ceil(self.phase+self.pace*FIELD_COAST)
+self.brake=(self.stop - self.phase)/math.max(self.pace,1.5)
+end
+local left=(self.stop - self.phase)*math.exp(-dt/self.brake)
+self.phase,self.pace=self.stop - left,left/self.brake
+if left<0.03 then self.phase,self.pace=self.stop,0 end
+end
+self.glow+=(self.pace/FIELD_SPEED - self.glow)*(1 - math.exp(-dt/0.14))
+local want=self.showing and 1 or 0
+self.shown+=(want - self.shown)*(1 - math.exp(-dt/0.09))
+if math.abs(want - self.shown)<0.02 then self.shown=want end
+if not self.showing and self.shown==0 or self.pace==0 and self.stop and self.glow<0.02 and self.shown==want then
+self.glow,self.pace,self.soft=0,0,false
+self.phase=(self.stop or math.ceil(self.phase))%FIELD_FRAMES
+self.stop=nil
+label.Visible=self.showing
+return false
+end
+return true
+end
+local function start()
+if FieldDriver.live[field]then return end
+FieldDriver.live[field]=true
 if FieldDriver.connection then return end
-local since=0
 FieldDriver.connection=RunService.Heartbeat:Connect(function(dt)
-since+=dt
-if since<FIELD_RATE then return end
-since=0
-FieldDriver.frame=(FieldDriver.frame+1)%FIELD_FRAMES
+dt=math.min(dt,0.1)
 local now=os.clock()
 for live in pairs(FieldDriver.live)do
+if not live:Step(dt,now)then FieldDriver.live[live]=nil end
 live:Draw()
-if not live.held and now>=live.restAt then
-FieldDriver.live[live]=nil
-if image then Tween(live.Label,Motion.Settle,{ImageTransparency=live.rest})end
-end
 end
 if next(FieldDriver.live)==nil then FieldDriver.Stop()end
 end)
 end
+function field:Wake(seconds)
+if Library.Unloaded or Looks.Current.still or not self.showing then return end
+self.restAt=math.max(self.restAt,os.clock()+seconds)
+start()
+end
 function field:Hold(held)
-self.held=held
-self:Wake(held and 0 or 0.9)
+self.held=held and not Looks.Current.still
+self.soft=true
+if held then self:Wake(0)end
+end
+function field:Hover(hovered)
+if hovered and UserInputService:GetLastInputType()==Enum.UserInputType.Touch then
+self.soft=true
+return self:Wake(0.9)
+end
+self.hovered=hovered and not Looks.Current.still
+if hovered then
+self.soft=true
+self:Wake(0)
+end
+end
+function field:Show(on,instant)
+if on==self.showing and not instant then return end
+self.showing=on
+if on then label.Visible=true end
+if instant then
+self.shown=on and 1 or 0
+label.Visible=on
+self:Draw()
+else
+start()
+end
 end
 field:Draw()
 return field
@@ -2192,8 +2393,18 @@ return function(open)Tween(holder,Motion.Settle,{Rotation=open and -90 or 90})en
 end
 mark.Position=UDim2.new(1,-16,0.5,0)
 Themed(mark,{ImageColor3=color or "TextSecondary"})
+mark.ScaleType=Enum.ScaleType.Stretch
+local FLAT,turned=TweenInfo.new(0.09,Enum.EasingStyle.Quad,Enum.EasingDirection.In),false
 return function(open)
-mark.ImageRectOffset=Vector2.new((table.find(SYMBOLS,open and "chevron-up" or "chevron-down")- 1)*ICON_CELL,0)
+if open==turned then return end
+turned=open
+local function face()mark.ImageRectOffset=Vector2.new((table.find(SYMBOLS,turned and "chevron-up" or "chevron-down")- 1)*ICON_CELL,0)end
+if not Library.Toggled then return face()end
+Tween(mark,FLAT,{Size=UDim2.fromOffset(15,1)})
+task.delay(FLAT.Time,function()
+face()
+Tween(mark,Motion.Reveal,{Size=UDim2.fromOffset(15,15)})
+end)
 end,mark,{mark},"ImageColor3"
 end
 function CheckMark(parent,zIndex)
@@ -2892,9 +3103,9 @@ end
 if tip and tip~="" then W:ShowTooltip(holder,tip)end
 end)
 holder.MouseLeave:Connect(function()
-Tween(holder,Motion.Hover,{BackgroundTransparency=buttonRest()})
-Tween(rim,Motion.Hover,{Transparency=Button.Disabled and 0.85 or 0.68})
-press(Motion.Pop,1)
+Tween(holder,Motion.Leave,{BackgroundTransparency=buttonRest()})
+Tween(rim,Motion.Leave,{Transparency=Button.Disabled and 0.85 or 0.68})
+press(Motion.Leave,1)
 W:HideTooltip(holder)
 end)
 holder.MouseButton1Down:Connect(function()
@@ -3002,10 +3213,14 @@ drawKnob()
 end,0.002)
 local pressSpring
 local view={}
+local hovered=false
 function view.render(instant)
 local on=Toggle.Value
 if on and not fill then light()end
-if fill then pixels.Label.Visible=on end
+if fill then
+pixels:Show(on,instant)
+pixels:Hover(on and hovered)
+end
 if instant then
 travelSpring:Snap(on and 1 or 0)
 if fill then fill.BackgroundTransparency=on and 0 or 1 end
@@ -3014,7 +3229,7 @@ else
 travelSpring:Set(on and 1 or 0)
 if fill then Tween(fill,Motion.Hover,{BackgroundTransparency=on and 0 or 1})end
 Tween(rim,Motion.Hover,{Transparency=on and 0.55 or 0.78})
-if on then pixels:Wake(1.5)end
+if on then pixels:Wake(1.2)end
 end
 end
 function view.dim(dimmed)
@@ -3032,8 +3247,9 @@ end,0.002)
 end
 pressSpring:Set(amount)
 end
-function view.wake()
-if Toggle.Value then pixels:Wake(0.9)end
+function view.hover(on)
+hovered=on
+if fill then pixels:Hover(on and Toggle.Value)end
 end
 row.SetControl(track,SWITCH_WIDTH)
 return view
@@ -3065,7 +3281,7 @@ fill.BackgroundTransparency=on and 0 or 1
 fillScale.Scale=on and 1 or 0.6
 else
 Tween(fill,Motion.Hover,{BackgroundTransparency=on and 0 or 1})
-Tween(fillScale,on and Motion.Pop or Motion.FadeOut,{Scale=on and 1 or 0.6})
+Tween(fillScale,on and Motion.Pop or Motion.PopOut,{Scale=on and 1 or 0.6})
 end
 reveal(on,instant)
 end
@@ -3116,15 +3332,18 @@ Corner(hit,11)
 hit.MouseEnter:Connect(function()
 if not Toggle.Disabled then
 Tween(hit,Motion.Hover,{BackgroundTransparency=0.94})
-if view.wake then view.wake()end
+if view.hover then view.hover(true)end
 playSound("Hover")
 end
 local tip=Toggle.Disabled and info.DisabledTooltip or Toggle.Tooltip
 if tip and tip~="" then W:ShowTooltip(hit,tip)end
 end)
 hit.MouseLeave:Connect(function()
-Tween(hit,Motion.Hover,{BackgroundTransparency=1})
-if view.press then view.press(0)end
+Tween(hit,Motion.Leave,{BackgroundTransparency=1})
+if view.press then
+view.press(0)
+view.hover(false)
+end
 W:HideTooltip(hit)
 end)
 if view.press then
@@ -3292,7 +3511,7 @@ ZIndex=8,
 Corner(bubble,6)
 bubbleScale=New("UIScale",{Scale=0},bubble)
 end
-Tween(bubbleScale,visible and Motion.Pop or Motion.FadeOut,{Scale=visible and 1 or 0})
+Tween(bubbleScale,visible and Motion.Pop or Motion.PopOut,{Scale=visible and 1 or 0})
 end
 local hit=New("TextButton",{
 Name="Hitbox",
@@ -3305,16 +3524,19 @@ ZIndex=10,
 },tube)
 local paintTick=PropertyCache()
 local hovered,dragging=false,false
+local grip,gripSpring=0,nil
 local level,levelVelocity=0,0
 local tubeWidth=0
+local function sizeKnob()
+local stretch,size=math.min(7,math.abs(levelVelocity)*3),thick - 4+grip
+put(knob,"Size",UDim2.fromOffset(size+stretch,size - math.min(3,stretch*0.35)))
+end
 local function draw()
-local stretch=math.min(7,math.abs(levelVelocity)*3)
-local size=thick - 4+(dragging and 3 or(hovered and 1 or 0))
 local inset=math.floor(thick*(1 - level)+0.5)
 fill.Size=UDim2.new(level,inset,1,0)
 pixels:Fit(level*tubeWidth+inset,thick)
 knob.Position=UDim2.new(level,inset - thick/2,0.5,0)
-put(knob,"Size",UDim2.fromOffset(size+stretch,size - math.min(3,stretch*0.35)))
+sizeKnob()
 if bubble then bubble.Position=UDim2.new(level,inset - thick/2,0,-5)end
 for _,tick in ipairs(ticks)do
 local lit=tick.Pct<=level+0.001
@@ -3376,24 +3598,32 @@ local edge=thick/2*W.Scale.Scale
 local pct=math.clamp((x - left - edge)/math.max(1,width - edge*2),0,1)
 Slider:SetValue(Slider.Min+(Slider.Max - Slider.Min)*pct)
 end
+local function swell()
+gripSpring=gripSpring or Spring(320,0.7,0,function(value)
+grip=value
+sizeKnob()
+end,0.02)
+gripSpring:Set(dragging and 3 or hovered and 1.5 or 0)
+end
 local function setDragging(active)
 dragging=active
 playSound(active and "Press" or "ToggleOff")
 pixels:Hold(active)
 showBubble(active)
-draw()
+swell()
 end
 hit.MouseEnter:Connect(function()
 hovered=true
-if not Slider.Disabled then pixels:Wake(0.9)end
+if not Slider.Disabled then pixels:Hover(true)end
 playSound("Hover")
-draw()
+swell()
 local tip=Slider.Disabled and info.DisabledTooltip or Slider.Tooltip
 if tip and tip~="" then W:ShowTooltip(hit,tip)end
 end)
 hit.MouseLeave:Connect(function()
 hovered=false
-draw()
+pixels:Hover(false)
+swell()
 W:HideTooltip(hit)
 end)
 hit.InputBegan:Connect(function(input)
@@ -3421,7 +3651,7 @@ levelSpring:Snap(percentOf(Slider.Value))
 end
 end
 function view.changed(seen)
-if seen then pixels:Wake(1.5)end
+if seen then pixels:Wake(1.2)end
 if dragging and Slider.Value==Slider.Max then PixelBurst(knob,9)end
 if dragging then playSound("Tick")end
 end
@@ -3666,8 +3896,14 @@ Size=UDim2.new(1,-12,0,DROPDOWN_ITEM_HEIGHT),
 Visible=false,
 ZIndex=2,
 },scroller)
-local lensBody=GlassLens(lensTrack,7,2)
+local lensBody,lensEdge=GlassLens(lensTrack,7,2)
 local lens=LiquidMover(lensTrack,lensBody,Springs.ListLens)
+local lightLens=Fader({
+{lensBody,"BackgroundTransparency"},{lensBody:FindFirstChildOfClass("UIStroke"),"Transparency"},
+{lensEdge,"ImageTransparency"},{lensBody.Specular,"BackgroundTransparency"},
+})
+lightLens(0)
+local pointed
 local VIEW_HEIGHT=height -(12+searchHeight+footHeight)
 local rows,shown,built,reveals={},{},{},{}
 remark=function()
@@ -3691,7 +3927,7 @@ Text=entry.Label,
 FontFace=FONT_MEDIUM,
 TextSize=13,
 Position=UDim2.fromOffset(10,0),
-Size=UDim2.new(1,-40,1,0),
+Size=UDim2.new(0,width - 52,1,0),
 TextColor3=isSelected(entry.Key)and Glass.TextPrimary or Glass.TextSecondary,
 ZIndex=4,
 })
@@ -3704,7 +3940,7 @@ BackgroundTransparency=1,BorderSizePixel=0,ZIndex=2,
 Corner(plate,8)
 rim=New("UIStroke",{Color=Glass.Rim,Thickness=1,Transparency=1},plate)
 check=Symbol(item,"check",nil,16,4)or New("Frame",{Size=UDim2.fromOffset(6,6),AnchorPoint=Vector2.new(0.5,0.5),BorderSizePixel=0},item)
-check.Position=UDim2.new(1,-16,0.5,0)
+check.Position=UDim2.new(0,width - 28,0.5,0)
 check[check:IsA("ImageLabel")and "ImageColor3" or "BackgroundColor3"]=solidAccent()
 end
 local chosen
@@ -3731,13 +3967,20 @@ item.MouseEnter:Connect(function()
 lens:SetTarget(rowY)
 if not lensTrack.Visible then lens:Snap()end
 lensTrack.Visible=true
+if not pointed then lightLens(1,Motion.Hover)end
+pointed=index
 if not isSelected(entry.Key)then
 Tween(itemLabel,Motion.Hover,{TextColor3=Glass.TextPrimary})
 end
 end)
 item.MouseLeave:Connect(function()
+task.defer(function()
+if pointed~=index or not item.Parent then return end
+pointed=nil
+lightLens(0,Motion.Leave)
+end)
 if not isSelected(entry.Key)then
-Tween(itemLabel,Motion.Hover,{TextColor3=Glass.TextSecondary})
+Tween(itemLabel,Motion.Leave,{TextColor3=Glass.TextSecondary})
 end
 end)
 item.MouseButton1Click:Connect(function()
@@ -3786,7 +4029,8 @@ scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(fillView)
 build(nil)
 if search then
 search:GetPropertyChangedSignal("Text"):Connect(function()
-lensTrack.Visible=false
+lensTrack.Visible,pointed=false,nil
+lightLens(0)
 build(search.Text)
 end)
 end
@@ -3812,14 +4056,13 @@ link("Clear",1,function()set(false)end)
 end
 Tween(fieldStroke,Motion.Hover,{Transparency=0.35})
 fold(true)
-W:OpenPopup(panel,function()
+local pour=Motion.Pour(W,panel,field,width,height)
+W:OpenPopup(pour.Shell,function()
 open,remark=false,nil
-Tween(fieldStroke,Motion.Hover,{Transparency=0.78})
+Tween(fieldStroke,Motion.Leave,{Transparency=0.78})
 fold(false)
-Tween(panel,Motion.FadeOut,{Size=UDim2.fromOffset(width,0)})
-task.delay(Motion.FadeOut.Time,function()panel:Destroy()end)
+pour.Close()
 end)
-Tween(panel,Motion.Reveal,{Size=UDim2.fromOffset(width,height)})
 end
 function Dropdown:SetValue(value)
 if Dropdown.Multi then
@@ -3936,7 +4179,7 @@ local tip=Dropdown.Disabled and info.DisabledTooltip or Dropdown.Tooltip
 if tip and tip~="" then W:ShowTooltip(field,tip)end
 end)
 field.MouseLeave:Connect(function()
-if not open then Tween(fieldStroke,Motion.Hover,{Transparency=0.78})end
+if not open then Tween(fieldStroke,Motion.Leave,{Transparency=0.78})end
 W:HideTooltip(field)
 end)
 local function need()
@@ -3956,6 +4199,7 @@ end
 end
 if Dropdown.Multi then
 parent.Host:Track(field,function(width)
+if field:FindFirstChildOfClass("UIScale")then return function()end end
 fieldWidth=width
 return refreshDisplay
 end)
@@ -3974,6 +4218,8 @@ end
 end
 
 -- ===== 14_input.lua =====
+do
+local SHAKE=TweenInfo.new(0.05,Enum.EasingStyle.Sine)
 function Container:AddInput(idx,info)
 info=info or{}
 local W=self.W
@@ -4086,7 +4332,7 @@ local token=shakeToken
 for i,offset in ipairs({-4,4,-3,2,0})do
 task.delay((i - 1)*0.04,function()
 if token~=shakeToken then return end
-field.Position=UDim2.new(field.AnchorPoint.X,offset,1,0)
+Tween(field,SHAKE,{Position=UDim2.new(field.AnchorPoint.X,offset,1,0)})
 end)
 end
 end
@@ -4117,10 +4363,10 @@ Tween(fieldStroke,Motion.Hover,{Transparency=0.4})
 end)
 box.FocusLost:Connect(function(enterPressed)
 if focusLine then
-Tween(focusLine,Motion.FadeOut,{Size=UDim2.new(0,0,0,2)})
-Tween(focusGlow,Motion.FadeOut,{ImageTransparency=1})
+Tween(focusLine,Motion.Leave,{Size=UDim2.new(0,0,0,2)})
+Tween(focusGlow,Motion.Leave,{ImageTransparency=1})
 end
-Tween(fieldStroke,Motion.Hover,{Transparency=0.78})
+Tween(fieldStroke,Motion.Leave,{Transparency=0.78})
 if Input.Finished and enterPressed and box.Text~=Input.Value then commit(box.Text)end
 end)
 bindTooltip(W,field,function()
@@ -4172,6 +4418,7 @@ end
 if idx then Library.Options[idx]=Input end
 return Input
 end
+end
 
 -- ===== 15_keypicker.lua =====
 local BuildKeybindFrame
@@ -4205,6 +4452,13 @@ FontFace=FONT_MEDIUM,TextSize=12,TextXAlignment=Enum.TextXAlignment.Right,TextTr
 AnchorPoint=Vector2.new(1,0),Position=UDim2.fromScale(1,0),Size=UDim2.new(0,50,1,0),ZIndex=3,
 })
 local entry={Row=row,Cap=cap,Rim=rim,Key=key,Label=label,Mode=mode,Paint=PropertyCache()}
+local shown={}
+function entry.Glide(inst,property,value)
+local seen=shown[inst]or{}
+if seen[property]==value then return end
+if seen[property]==nil then inst[property]=value else Tween(inst,Motion.Hover,{[property]=value})end
+seen[property],shown[inst]=value,seen
+end
 keybindRows[picker]=entry
 return entry
 end
@@ -4233,21 +4487,21 @@ order+=1
 local active=picker:GetState()
 if active then lit+=1 end
 local entry=keybindRow(rows,picker)
-local paint=entry.Paint
+local paint,glide=entry.Paint,entry.Glide
 paint(entry.Row,"Position",UDim2.fromOffset(0,(order - 1)*KEYS.Row))
 paint(entry.Cap,"Size",UDim2.fromOffset(capWidth,24))
-paint(entry.Cap,"BackgroundColor3",active and Glass.Accent or Glass.LensTint)
-paint(entry.Cap,"BackgroundTransparency",active and 0 or 0.88)
+glide(entry.Cap,"BackgroundColor3",active and Glass.Accent or Glass.LensTint)
+glide(entry.Cap,"BackgroundTransparency",active and 0 or 0.88)
 paint(entry.Rim,"Color",Glass.Rim)
-paint(entry.Rim,"Transparency",active and 0.4 or 0.7)
+glide(entry.Rim,"Transparency",active and 0.4 or 0.7)
 paint(entry.Key,"Text",listed[picker])
-paint(entry.Key,"TextColor3",active and onAccent()or Glass.TextSecondary)
+glide(entry.Key,"TextColor3",active and onAccent()or Glass.TextSecondary)
 paint(entry.Label,"Position",UDim2.fromOffset(capWidth+10,0))
 paint(entry.Label,"Size",UDim2.new(1,-capWidth - 62,1,0))
 paint(entry.Label,"Text",picker.Text)
-paint(entry.Label,"TextColor3",active and Glass.TextPrimary or Glass.TextSecondary)
+glide(entry.Label,"TextColor3",active and Glass.TextPrimary or Glass.TextSecondary)
 paint(entry.Mode,"Text",if active then "On" elseif picker.Mode=="Toggle" then "Off" else picker.Mode)
-paint(entry.Mode,"TextColor3",active and solidAccent()or Glass.TextMuted)
+glide(entry.Mode,"TextColor3",active and solidAccent()or Glass.TextMuted)
 end
 end
 for picker,entry in pairs(keybindRows)do
@@ -4553,11 +4807,8 @@ Library:UpdateKeybindFrame()
 W:ClosePopup()
 end)
 end
-W:OpenPopup(panel,function()
-Tween(panel,Motion.FadeOut,{Size=UDim2.fromOffset(width,0)})
-task.delay(Motion.FadeOut.Time,function()panel:Destroy()end)
-end)
-Tween(panel,Motion.Reveal,{Size=UDim2.fromOffset(width,height)})
+local pour=Motion.Pour(W,panel,cap,width,height)
+W:OpenPopup(pour.Shell,pour.Close)
 end)
 showKey(keyDisplayName(KeyPicker.Value))
 end
@@ -4726,7 +4977,7 @@ Themed(New("UIStroke",{Thickness=1.5,Transparency=0.35},orb),{Color="Rim"})
 New("UIGradient",{Rotation=90,Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(214,214,222))},orb)
 local orbScale=New("UIScale",{Scale=1},orb)
 orbButton.MouseEnter:Connect(function()Tween(orbScale,Motion.Pop,{Scale=1.12})end)
-orbButton.MouseLeave:Connect(function()Tween(orbScale,Motion.Pop,{Scale=1})end)
+orbButton.MouseLeave:Connect(function()Tween(orbScale,Motion.Leave,{Scale=1})end)
 orb.BackgroundTransparency=ColorPicker.Transparency or 0
 orbButton.MouseButton1Click:Connect(function()openPanel()end)
 end)
@@ -4878,12 +5129,11 @@ hue=x
 commit()
 end)
 render()
-W:OpenPopup(panel,function()
+local pour=Motion.Pour(W,panel,orbButton,PICKER_WIDTH,height,true)
+W:OpenPopup(pour.Shell,function()
 panelRefs=nil
-Tween(panel,Motion.FadeOut,{Size=UDim2.fromOffset(PICKER_WIDTH,0)})
-task.delay(Motion.FadeOut.Time,function()panel:Destroy()end)
+pour.Close()
 end)
-Tween(panel,Motion.Reveal,{Size=UDim2.fromOffset(PICKER_WIDTH,height)})
 end
 ColorPicker.Open=openPanel
 function ColorPicker:SetValueRGB(color,transparency)
@@ -5418,7 +5668,7 @@ TextXAlignment=options.Align or Enum.TextXAlignment.Left,TextTransparency=0.08,
 Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(width,options.Height or 28),ZIndex=9,
 },parent),{TextColor3=tone,FontFace=function()return Fonts[role]end})
 button.MouseEnter:Connect(function()Tween(button,Motion.Hover,{TextTransparency=0})end)
-button.MouseLeave:Connect(function()Tween(button,Motion.Hover,{TextTransparency=0.08})end)
+button.MouseLeave:Connect(function()Tween(button,Motion.Leave,{TextTransparency=0.08})end)
 button.MouseButton1Click:Connect(function()
 playSound("Press")
 onClick()
@@ -5449,21 +5699,23 @@ Size=UDim2.fromScale(1,1),Visible=false,ZIndex=4,
 },W.Overlay)
 local Ring=New("Frame",{Name="PaintRing",BackgroundTransparency=1,Visible=false,ZIndex=6},W.Overlay)
 local ringCorner=Corner(Ring,12)
-Themed(New("UIStroke",{Thickness=2},Ring),{Color="TextPrimary"})
+local ringLine=Themed(New("UIStroke",{Thickness=2,Transparency=1},Ring),{Color="TextPrimary"})
+local ringOn,ringToken=false,0
+local function hideRing()
+ringOn=false
+ringToken+=1
+local token=ringToken
+Tween(ringLine,Motion.FadeOut,{Transparency=1})
+task.delay(Motion.FadeOut.Time,function()if token==ringToken then Ring.Visible=false end end)
+end
 local function moveRing(target)
 ringTarget=target
-if not target or current~=1 then
-Ring.Visible=false
-return
-end
+if not target or current~=1 then return hideRing()end
 local whole=target==Holder
 local room,topLeft,size=4,Vector2.zero,Holder.AbsoluteSize/Scale.Scale
 if not whole then
 local left,top,right,bottom=shownArea(target,W.Main)
-if right<=left or bottom<=top then
-Ring.Visible=false
-return
-end
+if right<=left or bottom<=top then return hideRing()end
 room=math.min(right - left,bottom - top)>60*Scale.Scale and 2 or 5
 topLeft,size=W:ToLocal(Vector2.new(left,top)),Vector2.new(right - left,bottom - top)/Scale.Scale
 end
@@ -5473,11 +5725,11 @@ Size=UDim2.fromOffset(size.X+room*2,size.Y+room*2),
 }
 local own=target:FindFirstChildOfClass("UICorner")
 ringCorner.CornerRadius=UDim.new(0,(whole and Library.CornerRadius or own and own.CornerRadius.Offset or 6)+room)
-if Ring.Visible then
-Tween(Ring,Motion.Reflow,goal)
-else
+if ringOn then return Tween(Ring,Motion.Reflow,goal)end
+ringOn=true
+ringToken+=1
 Ring.Position,Ring.Size,Ring.Visible=goal.Position,goal.Size,true
-end
+Tween(ringLine,Motion.Hover,{Transparency=0})
 end
 local function findTarget(part)
 if part=="Window" or part=="Edge" or part=="Shadow" or part=="Borders" then return Holder end
@@ -5754,8 +6006,8 @@ if fill and modeShown~=many then
 modeShown=many
 Themed(gradientLink,{TextColor3=many and "TextPrimary" or "TextMuted"})
 Themed(solidLink,{TextColor3=many and "TextMuted" or "TextPrimary"})
-modeLine.Position=many and UDim2.fromOffset(14+inner - 56,33)or UDim2.fromOffset(14+inner - 104,33)
-modeLine.Size=UDim2.fromOffset(many and 56 or 36,2)
+local place={Position=many and UDim2.fromOffset(14+inner - 56,33)or UDim2.fromOffset(14+inner - 104,33),Size=UDim2.fromOffset(many and 56 or 36,2)}
+if modeLine.Size.X.Offset>0 then Tween(modeLine,Motion.Reflow,place)else modeLine.Position,modeLine.Size=place.Position,place.Size end
 end
 local sequence=Looks.Sequence(stops)
 rampGradient.Color,tileGradient.Color=sequence,sequence
@@ -5978,7 +6230,7 @@ Themed(samples[i],{FontFace=function()return familyFont(entry,math.min(900,Looks
 local name=words(tile,entry.Name,entry.Label or 10,0,25,tileWidth,"TextMuted",{Align=Enum.TextXAlignment.Center,Height=13})
 Themed(name,{FontFace=function()return familyFont(entry,500)end})
 tile.MouseEnter:Connect(function()Tween(tile,Motion.Hover,{BackgroundTransparency=0.84})end)
-tile.MouseLeave:Connect(function()Tween(tile,Motion.Hover,{BackgroundTransparency=0.92})end)
+tile.MouseLeave:Connect(function()Tween(tile,Motion.Leave,{BackgroundTransparency=0.92})end)
 tile.MouseButton1Click:Connect(function()
 playSound("Press")
 remember()
@@ -6126,7 +6378,7 @@ end
 reset.Visible=painted
 local on=not Looks.Current.raw
 if checked~=on then
-markFill.BackgroundTransparency=on and 0 or 1
+if checked==nil then markFill.BackgroundTransparency=on and 0 or 1 else Tween(markFill,Motion.Hover,{BackgroundTransparency=on and 0 or 1})end
 local place=UDim2.new(0,on and 23 or 9,0.5,0)
 if checked==nil then markKnob.Position=place else Tween(markKnob,Motion.Settle,{Position=place})end
 checked=on
@@ -6271,6 +6523,21 @@ end
 pageRender(true)
 end
 local tabLens,tabLabels,leavePage=nil,{},nil
+local SHUT=TweenInfo.new(0.06)
+local function fadeArrow(page,clear,info)
+local arrow=page:FindFirstChild("Arrow",true)
+for _,line in ipairs(arrow and arrow:GetChildren()or{})do
+if info then Tween(line,info,{BackgroundTransparency=clear})else line.BackgroundTransparency=clear end
+end
+end
+local function ease(inst,property,token)
+local from=inst[property]
+Themed(inst,{[property]=token})
+local to=inst[property]
+if from==to then return end
+inst[property]=from
+Tween(inst,Motion.Hover,{[property]=to})
+end
 function show(index,part,instant)
 if typeof(index)=="string" then
 for i,page in ipairs(PAGES)do
@@ -6282,7 +6549,18 @@ if part and Looks.PartNamed[part]then lastPart=part end
 if index==1 then W:ClosePopup()end
 if leavePage then leavePage()end
 leavePage,pageRender=nil,nil
-if pageFrame then pageFrame:Destroy()end
+local way=current and index<current and -1 or 1
+if pageFrame then
+local old=pageFrame
+if instant then
+old:Destroy()
+else
+old.Interactable,old.ScrollingEnabled=false,false
+fadeArrow(old,1,SHUT)
+Tween(old,Motion.Slide,{Position=UDim2.new(-way,0,0,old.Position.Y.Offset)})
+task.delay(Motion.Slide.Time,function()old:Destroy()end)
+end
+end
 current,lastPage=index,index
 moveRing(nil)
 local top=box.header+box.tabs+8
@@ -6294,10 +6572,17 @@ ScrollingEnabled=index~=1,ScrollBarThickness=index~=1 and 3 or 0,ScrollBarImageT
 },Body)
 Themed(pageFrame,{ScrollBarImageColor3="Accent"})
 leavePage=build[index](pageFrame,height)
+if not instant then
+pageFrame.Position=UDim2.new(way,0,0,top)
+local arrived=pageFrame
+fadeArrow(arrived,1)
+task.delay(Motion.Slide.Time*0.7,function()if arrived.Parent then fadeArrow(arrived,0,Motion.Hover)end end)
+Tween(pageFrame,Motion.Slide,{Position=UDim2.fromOffset(0,top)})
+end
 for i,tab in ipairs(tabLabels)do
 local on=i==index
-if tab.Icon then Themed(tab.Icon,{[tab.Icon:IsA("TextLabel")and "TextColor3" or "ImageColor3"]=on and "Accent" or "Glyph"})end
-if tab.Label then Themed(tab.Label,{TextColor3=on and "TextPrimary" or "TextMuted"})end
+if tab.Icon then ease(tab.Icon,tab.Icon:IsA("TextLabel")and "TextColor3" or "ImageColor3",on and "Accent" or "Glyph")end
+if tab.Label then ease(tab.Label,"TextColor3",on and "TextPrimary" or "TextMuted")end
 end
 tabLens:SetTarget(CUSTOMIZE_PAD+(index - 1)*tabLens.length)
 if instant then tabLens:Snap()end
@@ -6570,7 +6855,7 @@ ramp.MouseEnter:Connect(function()
 Tween(rim,Motion.Hover,{Transparency=0.25})
 playSound("Hover")
 end)
-ramp.MouseLeave:Connect(function()Tween(rim,Motion.Hover,{Transparency=0.6})end)
+ramp.MouseLeave:Connect(function()Tween(rim,Motion.Leave,{Transparency=0.6})end)
 ramp.MouseButton1Click:Connect(function()Palette:Open()end)
 bindTooltip(W,ramp,function()return info.Tooltip or "Change the accent" end)
 holder.Parent=self.Frame
@@ -6755,7 +7040,7 @@ frame.AnchorPoint=Vector2.new(0,0)
 frame.Position=UDim2.fromOffset(x,math.min(math.clamp(below,top+8,math.max(top+8,bottom - height - 8)),math.max(bottom,height+16)- height - 8))
 end
 end
-local Tooltip,TooltipText,TooltipScale
+local Tooltip,TooltipText,TooltipScale,fadeTooltip
 local function buildTooltip()
 Tooltip=New("Frame",{
 Name="Tooltip",
@@ -6764,7 +7049,9 @@ AutomaticSize=Enum.AutomaticSize.XY,
 Visible=false,
 ZIndex=50,
 },Overlay)
-PopupMaterial(Tooltip,8,20)
+local pane=PopupMaterial(Tooltip,8,20)
+pane.Edge.Position,pane.Edge.Size=UDim2.fromOffset(-9,-6),UDim2.new(1,18,1,12)
+pane.Specular.Position=UDim2.new(0.5,0,0,-5)
 New("UIPadding",{
 PaddingTop=UDim.new(0,6),
 PaddingBottom=UDim.new(0,6),
@@ -6776,12 +7063,14 @@ FontFace=FONT_MEDIUM,
 TextSize=12,
 TextWrapped=true,
 TextTruncate=Enum.TextTruncate.None,
-AutomaticSize=Enum.AutomaticSize.XY,
-Size=UDim2.fromOffset(0,0),
+AutomaticSize=Enum.AutomaticSize.Y,
 ZIndex=51,
 }),{TextColor3="TextSecondary"})
-New("UISizeConstraint",{MaxSize=Vector2.new(240,400)},TooltipText)
 TooltipScale=New("UIScale",{Scale=1},Tooltip)
+fadeTooltip=Fader({
+{Tooltip,"BackgroundTransparency","PopupClear"},{pane.Border,"Transparency","BorderTransparency"},{pane.Specular,"BackgroundTransparency"},
+{pane.Edge,"ImageTransparency","EdgeTransparency"},{TooltipText,"TextTransparency"},
+})
 end
 local tooltipTarget,tooltipToken=nil,0
 function W:ShowTooltip(target,text)
@@ -6792,6 +7081,7 @@ task.delay(0.35,function()
 if token~=tooltipToken or tooltipTarget~=target or not target.Parent then return end
 if not Tooltip then buildTooltip()end
 TooltipText.Text=text
+TooltipText.Size=UDim2.fromOffset(math.min(240,textWidth(text,12,Enum.Font.GothamMedium)*1.05+2),0)
 local topLeft=W:ToLocal(target.AbsolutePosition)
 local targetSize=target.AbsoluteSize/Scale.Scale
 local left,_,right,bottom=inView()
@@ -6799,8 +7089,12 @@ local under=topLeft.Y+targetSize.Y+6
 local above=under+44>bottom+60
 Tooltip.AnchorPoint=Vector2.new(0,above and 1 or 0)
 Tooltip.Position=UDim2.fromOffset(math.clamp(topLeft.X,left+8,math.max(left+8,right - 260)),above and topLeft.Y - 6 or under)
-TooltipScale.Scale=0.94
+if not Tooltip.Visible then
+TooltipScale.Scale=0.92
+fadeTooltip(0)
+end
 Tooltip.Visible=true
+fadeTooltip(1,Motion.Hover)
 Tween(TooltipScale,Motion.Pop,{Scale=1})
 end)
 end
@@ -6808,7 +7102,13 @@ function W:HideTooltip(target)
 if target and target~=tooltipTarget then return end
 tooltipTarget=nil
 tooltipToken+=1
-if Tooltip then Tooltip.Visible=false end
+if not Tooltip or not Tooltip.Visible then return end
+local token=tooltipToken
+fadeTooltip(0,Motion.FadeOut)
+Tween(TooltipScale,Motion.FadeOut,{Scale=0.95})
+task.delay(Motion.FadeOut.Time,function()
+if token==tooltipToken or tooltipTarget==nil then Tooltip.Visible=false end
+end)
 end
 local BrandHeader=New("Frame",{
 Name="BrandHeader",
@@ -7095,7 +7395,7 @@ ZIndex=21,
 },MinimizeButton),{BackgroundColor3="TextPrimary"})
 Corner(MinimizeBar,1)
 MinimizeButton.MouseEnter:Connect(function()Tween(MinimizeBar,Motion.Hover,{Size=UDim2.fromOffset(13,2)})end)
-MinimizeButton.MouseLeave:Connect(function()Tween(MinimizeBar,Motion.Hover,{Size=UDim2.fromOffset(11,2)})end)
+MinimizeButton.MouseLeave:Connect(function()Tween(MinimizeBar,Motion.Leave,{Size=UDim2.fromOffset(11,2)})end)
 MinimizeButton.MouseButton1Click:Connect(function()Library:Toggle(false)end)
 local CustomizeButton=HeaderButton(Main,"Customize",phone and -8 - L.HeaderButton or -14 - L.HeaderButton - 6,phone)
 CustomizeGlyph(CustomizeButton,21)
@@ -7349,23 +7649,45 @@ for _,section in ipairs(tab.Sections)do
 Tween(section.Label,Motion.FadeOut,{TextTransparency=1,Position=UDim2.fromOffset(L.SubLabelX,0)})
 end
 end
-local function playPageIntro(tab)
-tab.IntroToken+=1
-local token=tab.IntroToken
-for i,section in ipairs(tab.Sections)do
-local card=section.Box.Card
-local stroke=card:FindFirstChildOfClass("UIStroke")
-card.BackgroundTransparency=1
-if stroke then stroke.Transparency=1 end
-task.delay(0.03+(i - 1)*0.045,function()
-if tab.IntroToken~=token then
-card.BackgroundTransparency=cardTransparency()
-if stroke then stroke.Transparency=cardRim()end
-return
+local pager={}
+local function slidePages(old,new,way)
+if pager.old then
+pager.old.Page.Position=UDim2.new()
+pager.old.Page.Visible=false
 end
-Tween(card,Motion.Intro,{BackgroundTransparency=cardTransparency()})
-if stroke then Tween(stroke,Motion.Intro,{Transparency=cardRim()})end
-end)
+if pager.new then pager:Rest()end
+pager.old,pager.new,pager.way,pager.flat=old,new,way,W.Shape=="up"
+pager.value,pager.velocity,pager.lag,pager.lagSpeed=1,0,1,0
+local above=way>0 and old or new
+local full=W.Holder.Size.Y.Offset+Content.Size.Y.Offset
+pager.length=if pager.flat then W.Holder.Size.X.Offset else math.min(full,above and above.Tall or full)
+pager:Render()
+Animator.Wake(pager)
+end
+function pager:Step(dt)
+self.velocity+=(-210*self.value - 26.7*self.velocity)*dt
+self.value+=self.velocity*dt
+self.lagSpeed+=(-120*self.lag - 18.6*self.lagSpeed)*dt
+self.lag+=self.lagSpeed*dt
+if math.abs(self.value)+math.abs(self.lag)>0.004 or math.abs(self.velocity)+math.abs(self.lagSpeed)>0.04 then return true end
+self.value,self.lag=0,0
+return false
+end
+function pager:Place(tab,at,left,right)
+tab.Page.Position=self.flat and UDim2.fromOffset(at,0)or UDim2.fromOffset(0,at)
+if self.flat or W.Phone or not tab.Left then return end
+tab.Left.Position,tab.Right.Position=UDim2.fromOffset(0,left),UDim2.new(0.5,L.ColumnGap/2,0,right)
+end
+function pager:Rest()self:Place(self.new,0,0,0)end
+function pager:Render()
+local at,lag=math.floor(self.value*self.length+0.5),self.way*self.lag
+self:Place(self.new,self.way*at,math.floor(lag*26+0.5),math.floor(lag*80+0.5))
+if not self.old then return end
+if self.value>0.003 then
+self.old.Page.Position=self.flat and UDim2.fromOffset(self.way*(at - self.length),0)or UDim2.fromOffset(0,self.way*(at - self.length))
+else
+self.old.Page.Visible,self.old.Page.Position=false,UDim2.new()
+self.old=nil
 end
 end
 local function selectSection(tab,section,instant)
@@ -7564,7 +7886,7 @@ if typeof(name)=="table" then
 icon,description,name=name.Icon,name.Description,name.Name
 end
 local host=newHost(W)
-local Tab=setmetatable({Name=name,Description=description,Sections={},Open=false,EffectToken=0,IntroToken=0,SlotY=0,CardOrder=0},host.Meta)
+local Tab=setmetatable({Name=name,Description=description,Sections={},Open=false,EffectToken=0,SlotY=0,CardOrder=0},host.Meta)
 Tab.Host=host
 local function isActive()return Window.ActiveTab==Tab end
 local Entry=New("Frame",{
@@ -7712,7 +8034,7 @@ New("UIListLayout",{Padding=UDim.new(0,L.ColumnGap),SortOrder=Enum.SortOrder.Lay
 return frame
 end
 LeftColumn,RightColumn=column("Left"),column("Right")
-Tab.Columns=Columns
+Tab.Columns,Tab.Left,Tab.Right=Columns,LeftColumn,RightColumn
 if W.Phone then W.ArrangeColumns(Tab)end
 Tab.Page,Tab.Scroller=Page,Scroller
 Scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
@@ -7749,6 +8071,8 @@ end
 return
 end
 local previous=Window.ActiveTab
+FieldDriver.Release()
+if previous and previous.Host.Built then previous.Tall=L.PageHeaderHeight+previous.Scroller.AbsoluteCanvasSize.Y/Scale.Scale+10 end
 host.Scope.hidden=false
 host:Build()
 freshenScope(host.Scope)
@@ -7762,12 +8086,9 @@ end
 end
 if previous then
 previous.Host.Scope.hidden=true
-if previous.Host.Built then previous.Page.Visible=false end
 end
 Page.Visible=true
-Scroller.Position=UDim2.fromOffset(0,L.PageHeaderHeight+10)
-Tween(Scroller,Motion.Settle,{Position=UDim2.fromOffset(0,L.PageHeaderHeight)})
-playPageIntro(Tab)
+slidePages(previous and previous.Host.Built and previous or nil,Tab,previous and table.find(Window.Tabs,Tab)<table.find(Window.Tabs,previous)and -1 or 1)
 if #Tab.Sections>0 and not W.Phone then
 Tab.Open=true
 openDrawerEffects(Tab)
@@ -7784,9 +8105,9 @@ end
 end)
 Button.MouseLeave:Connect(function()
 if TabDrag and TabDrag.tab==Tab then return end
-Tween(Hover,Motion.Hover,{BackgroundTransparency=1})
+Tween(Hover,Motion.Leave,{BackgroundTransparency=1})
 if Window.ActiveTab~=Tab then
-Tween(Tab.Label,Motion.Hover,{TextColor3=Glass.TextSecondary})
+Tween(Tab.Label,Motion.Leave,{TextColor3=Glass.TextSecondary})
 end
 Indicator:SetPressed(false)
 end)
@@ -7862,7 +8183,7 @@ SubButton.MouseEnter:Connect(function()
 if Tab.ActiveSection~=section then Tween(section.Label,Motion.Hover,{TextColor3=Glass.TextSecondary})end
 end)
 SubButton.MouseLeave:Connect(function()
-if Tab.ActiveSection~=section then Tween(section.Label,Motion.Hover,{TextColor3=Glass.TextMuted})end
+if Tab.ActiveSection~=section then Tween(section.Label,Motion.Leave,{TextColor3=Glass.TextMuted})end
 end)
 SubButton.MouseButton1Click:Connect(function()
 selectSection(Tab,section,false)
@@ -8153,6 +8474,8 @@ Magnet=72,Catch=34,Pull=84,TuckAfter=4,HoverDelay=0.12,LeaveDelay=0.25,
 local TOP,RIGHT,BOTTOM,LEFT=SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM,SIDE_LEFT
 local PILL_SIDES={"Top","Right","Bottom","Left"}
 local LookText=Text
+local SHRINK=TweenInfo.new(0.12,Enum.EasingStyle.Quad,Enum.EasingDirection.In)
+local GROW=TweenInfo.new(0.3,Enum.EasingStyle.Quint,Enum.EasingDirection.Out,0,false,0.07)
 BuildPill=function(W)
 local function Text(parent,props)return LookText(parent,props,true)end
 local Window,Holder,Scale,info=W.Window,W.Holder,W.Scale,W.Info
@@ -8210,32 +8533,40 @@ ZIndex=5,
 end
 end
 local strength
-local function paint()
+local function paint(softly)
 for _,bit in ipairs(bits)do
 local lit=bit.Column<(strength or 0)
-bit.Frame.BackgroundColor3=if lit then Telemetry.StrengthColor(strength)else Glass.Glyph
-bit.Frame.BackgroundTransparency=lit and 0 or 0.65
+local color,clear=if lit then Telemetry.StrengthColor(strength)else Glass.Glyph,lit and 0 or 0.65
+if softly then
+Tween(bit.Frame,Motion.Leave,{BackgroundColor3=color,BackgroundTransparency=clear})
+else
+bit.Frame.BackgroundColor3,bit.Frame.BackgroundTransparency=color,clear
+end
 end
 end
 return holder,function(now,repaint)
 if now==strength and not repaint then return end
+local softly=strength~=nil and not repaint
 strength=now
-paint()
+paint(softly)
 end
 end
+local Face=New("Frame",{
+Name="Face",BackgroundTransparency=1,AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromScale(1,1),ZIndex=5,
+},Inner)
 local Icon=Themed(New("ImageLabel",{
 Name="Icon",BackgroundTransparency=1,AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(20,20),ScaleType=Enum.ScaleType.Fit,ZIndex=5,
-},Inner),{ImageColor3=solidAccent})
-local Letter=Themed(Text(Inner,{
+},Face),{ImageColor3=solidAccent})
+local Letter=Themed(Text(Face,{
 Name="Letter",Text="",TextSize=16,AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(24,20),
 TextXAlignment=Enum.TextXAlignment.Center,ZIndex=5,
 }),{TextColor3=solidAccent})
-local Signal,paintSignal=signal(Inner)
-local Ping=Themed(Text(Inner,{
+local Signal,paintSignal=signal(Face)
+local Ping=Themed(Text(Face,{
 Name="Ping",Text="--",TextSize=13,AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(36,16),
 TextXAlignment=Enum.TextXAlignment.Center,TextTruncate=Enum.TextTruncate.None,ZIndex=5,
 }),{TextColor3="TextPrimary"})
-local Title=Themed(Text(Inner,{
+local Title=Themed(Text(Face,{
 Name="Label",Text=titleText,TextSize=14,AnchorPoint=Vector2.new(0,0.5),Position=UDim2.new(0,41,0.5,0),Size=UDim2.new(1,-112,0,20),Visible=false,ZIndex=5,
 }),{TextColor3="TextPrimary"})
 local titleWidth,floatWidth
@@ -8245,18 +8576,37 @@ floatWidth=41+titleWidth+14+11+8+34+8
 end
 fitTitle()
 local Sliver=New("Frame",{Name="Sliver",BackgroundTransparency=1,Position=UDim2.fromScale(0.5,0.5),Visible=false,ZIndex=5},Inner)
+local faces={}
+for name,frame in pairs({Full=Face,Tuck=Sliver})do
+faces[name]={Frame=frame,Scale=New("UIScale",{Scale=0},frame),On=false,Token=0}
+end
+local function showFace(name,on,instant)
+local face=faces[name]
+if on==face.On and not instant then return end
+face.On=on
+face.Token+=1
+local token=face.Token
+if instant or not Shape.Visible then
+Tween(face.Scale,TweenInfo.new(0),{Scale=on and 1 or 0})
+face.Scale.Scale=on and 1 or 0
+face.Frame.Visible=on
+return
+end
+face.Frame.Visible=true
+Tween(face.Scale,on and GROW or SHRINK,{Scale=on and 1 or 0})
+if not on then task.delay(SHRINK.Time,function()if token==face.Token then face.Frame.Visible=false end end)end
+end
 local slivers={}
 for i=1,3 do
 slivers[i]=New("Frame",{AnchorPoint=Vector2.new(0.5,0.5),BorderSizePixel=0,Size=UDim2.fromOffset(3,3),ZIndex=5},Sliver)
 Corner(slivers[i],1)
 end
 local Hit=New("TextButton",{Name="Hitbox",Text="",AutoButtonColor=false,BackgroundTransparency=1,ZIndex=6},Shape)
-local function showIcon(on)
+local function showIcon()
 local tab=Window.ActiveTab
 local image=tab and tab.IconImage
-put(Icon,"Visible",on and image~=nil)
-put(Letter,"Visible",on and image==nil)
-if not on then return end
+put(Icon,"Visible",image~=nil)
+put(Letter,"Visible",image==nil)
 if image then
 put(Icon,"Image",image.Image)
 put(Icon,"ImageRectOffset",image.ImageRectOffset)
@@ -8526,11 +8876,15 @@ local flat=float or side%2==1
 local small=mode=="Drag" and not float
 local full=not list and not tuck and mode~="Window"
 if List then put(List.Frame,"Visible",list)end
-put(Sliver,"Visible",tuck)
-put(Title,"Visible",float and full)
-put(Signal,"Visible",full and not small)
-put(Ping,"Visible",full and not small)
-showIcon(full)
+local swap=not(list or mode=="Window")
+showFace("Full",full,not swap)
+showFace("Tuck",tuck,not swap)
+if full then
+put(Title,"Visible",float)
+put(Signal,"Visible",not small)
+put(Ping,"Visible",not small)
+showIcon()
+end
 if tuck then
 for i,bit in ipairs(slivers)do
 put(bit,"Position",UDim2.new(0.5,flat and(i - 2)*7 or 0,0.5,flat and 0 or(i - 2)*7))
@@ -8647,7 +9001,7 @@ if Window.ActiveTab~=tab then Tween(row.Plate,Motion.Hover,{BackgroundTransparen
 playSound("Hover")
 end)
 row.Button.MouseLeave:Connect(function()
-if Window.ActiveTab~=tab then Tween(row.Plate,Motion.Hover,{BackgroundTransparency=1})end
+if Window.ActiveTab~=tab then Tween(row.Plate,Motion.Leave,{BackgroundTransparency=1})end
 end)
 row.Button.InputBegan:Connect(function(input)beginPress(input)end)
 row.Button.MouseButton1Click:Connect(function()
@@ -9049,6 +9403,7 @@ if value==nil then value=not self.Toggled end
 local W=self.Window._W
 if W and W.Customizing and not value then W.Customizing.Close(true)end
 self.Toggled=value
+if not value then FieldDriver.Release()end
 self.Window:_setVisible(value)
 end
 function Library:_showLook(look,seconds)

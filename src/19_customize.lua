@@ -331,7 +331,7 @@ do
                     Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, options.Height or 28), ZIndex = 9,
                 }, parent), { TextColor3 = tone, FontFace = function() return Fonts[role] end })
                 button.MouseEnter:Connect(function() Tween(button, Motion.Hover, { TextTransparency = 0 }) end)
-                button.MouseLeave:Connect(function() Tween(button, Motion.Hover, { TextTransparency = 0.08 }) end)
+                button.MouseLeave:Connect(function() Tween(button, Motion.Leave, { TextTransparency = 0.08 }) end)
                 button.MouseButton1Click:Connect(function()
                     playSound("Press")
                     onClick()
@@ -367,22 +367,24 @@ do
             }, W.Overlay)
             local Ring = New("Frame", { Name = "PaintRing", BackgroundTransparency = 1, Visible = false, ZIndex = 6 }, W.Overlay)
             local ringCorner = Corner(Ring, 12)
-            Themed(New("UIStroke", { Thickness = 2 }, Ring), { Color = "TextPrimary" })
+            local ringLine = Themed(New("UIStroke", { Thickness = 2, Transparency = 1 }, Ring), { Color = "TextPrimary" })
 
+            local ringOn, ringToken = false, 0
+            local function hideRing()
+                ringOn = false
+                ringToken += 1
+                local token = ringToken
+                Tween(ringLine, Motion.FadeOut, { Transparency = 1 })
+                task.delay(Motion.FadeOut.Time, function() if token == ringToken then Ring.Visible = false end end)
+            end
             local function moveRing(target)
                 ringTarget = target
-                if not target or current ~= 1 then
-                    Ring.Visible = false
-                    return
-                end
+                if not target or current ~= 1 then return hideRing() end
                 local whole = target == Holder
                 local room, topLeft, size = 4, Vector2.zero, Holder.AbsoluteSize / Scale.Scale
                 if not whole then
                     local left, top, right, bottom = shownArea(target, W.Main)
-                    if right <= left or bottom <= top then
-                        Ring.Visible = false
-                        return
-                    end
+                    if right <= left or bottom <= top then return hideRing() end
                     -- A card nearly fills its column, so its ring sits closer to stay off its neighbours.
                     room = math.min(right - left, bottom - top) > 60 * Scale.Scale and 2 or 5
                     topLeft, size = W:ToLocal(Vector2.new(left, top)), Vector2.new(right - left, bottom - top) / Scale.Scale
@@ -393,11 +395,11 @@ do
                 }
                 local own = target:FindFirstChildOfClass("UICorner")
                 ringCorner.CornerRadius = UDim.new(0, (whole and Library.CornerRadius or own and own.CornerRadius.Offset or 6) + room)
-                if Ring.Visible then
-                    Tween(Ring, Motion.Reflow, goal)
-                else
-                    Ring.Position, Ring.Size, Ring.Visible = goal.Position, goal.Size, true
-                end
+                if ringOn then return Tween(Ring, Motion.Reflow, goal) end
+                ringOn = true
+                ringToken += 1
+                Ring.Position, Ring.Size, Ring.Visible = goal.Position, goal.Size, true
+                Tween(ringLine, Motion.Hover, { Transparency = 0 })
             end
             -- The biggest object of a part that is on show, for a part picked by its swatch.
             local function findTarget(part)
@@ -697,8 +699,8 @@ do
                         modeShown = many
                         Themed(gradientLink, { TextColor3 = many and "TextPrimary" or "TextMuted" })
                         Themed(solidLink, { TextColor3 = many and "TextMuted" or "TextPrimary" })
-                        modeLine.Position = many and UDim2.fromOffset(14 + inner - 56, 33) or UDim2.fromOffset(14 + inner - 104, 33)
-                        modeLine.Size = UDim2.fromOffset(many and 56 or 36, 2)
+                        local place = { Position = many and UDim2.fromOffset(14 + inner - 56, 33) or UDim2.fromOffset(14 + inner - 104, 33), Size = UDim2.fromOffset(many and 56 or 36, 2) }
+                        if modeLine.Size.X.Offset > 0 then Tween(modeLine, Motion.Reflow, place) else modeLine.Position, modeLine.Size = place.Position, place.Size end
                     end
 
                     local sequence = Looks.Sequence(stops)
@@ -938,7 +940,7 @@ do
                     local name = words(tile, entry.Name, entry.Label or 10, 0, 25, tileWidth, "TextMuted", { Align = Enum.TextXAlignment.Center, Height = 13 })
                     Themed(name, { FontFace = function() return familyFont(entry, 500) end })
                     tile.MouseEnter:Connect(function() Tween(tile, Motion.Hover, { BackgroundTransparency = 0.84 }) end)
-                    tile.MouseLeave:Connect(function() Tween(tile, Motion.Hover, { BackgroundTransparency = 0.92 }) end)
+                    tile.MouseLeave:Connect(function() Tween(tile, Motion.Leave, { BackgroundTransparency = 0.92 }) end)
                     tile.MouseButton1Click:Connect(function()
                         playSound("Press")
                         remember()
@@ -1095,7 +1097,7 @@ do
                     reset.Visible = painted
                     local on = not Looks.Current.raw
                     if checked ~= on then
-                        markFill.BackgroundTransparency = on and 0 or 1
+                        if checked == nil then markFill.BackgroundTransparency = on and 0 or 1 else Tween(markFill, Motion.Hover, { BackgroundTransparency = on and 0 or 1 }) end
                         local place = UDim2.new(0, on and 23 or 9, 0.5, 0)
                         if checked == nil then markKnob.Position = place else Tween(markKnob, Motion.Settle, { Position = place }) end
                         checked = on
@@ -1250,6 +1252,24 @@ do
             -------------------------------------------------------------------------------------------
             local tabLens, tabLabels, leavePage = nil, {}, nil
 
+            local SHUT = TweenInfo.new(0.06)
+            -- Roblox clips nothing that is turned, so the arrow on the Paint page must not travel with it.
+            local function fadeArrow(page, clear, info)
+                local arrow = page:FindFirstChild("Arrow", true)
+                for _, line in ipairs(arrow and arrow:GetChildren() or {}) do
+                    if info then Tween(line, info, { BackgroundTransparency = clear }) else line.BackgroundTransparency = clear end
+                end
+            end
+            -- Binds a color and runs over to it, instead of jumping.
+            local function ease(inst, property, token)
+                local from = inst[property]
+                Themed(inst, { [property] = token })
+                local to = inst[property]
+                if from == to then return end
+                inst[property] = from
+                Tween(inst, Motion.Hover, { [property] = to })
+            end
+
             function show(index, part, instant)
                 if typeof(index) == "string" then
                     for i, page in ipairs(PAGES) do
@@ -1261,7 +1281,19 @@ do
                 if index == 1 then W:ClosePopup() end
                 if leavePage then leavePage() end
                 leavePage, pageRender = nil, nil
-                if pageFrame then pageFrame:Destroy() end
+                -- The pages lie side by side like their tabs: the old one leaves the way the new one comes from.
+                local way = current and index < current and -1 or 1
+                if pageFrame then
+                    local old = pageFrame
+                    if instant then
+                        old:Destroy()
+                    else
+                        old.Interactable, old.ScrollingEnabled = false, false
+                        fadeArrow(old, 1, SHUT)
+                        Tween(old, Motion.Slide, { Position = UDim2.new(-way, 0, 0, old.Position.Y.Offset) })
+                        task.delay(Motion.Slide.Time, function() old:Destroy() end)
+                    end
+                end
                 current, lastPage = index, index
                 moveRing(nil)
                 local top = box.header + box.tabs + 8
@@ -1273,10 +1305,17 @@ do
                 }, Body)
                 Themed(pageFrame, { ScrollBarImageColor3 = "Accent" })
                 leavePage = build[index](pageFrame, height)
+                if not instant then
+                    pageFrame.Position = UDim2.new(way, 0, 0, top)
+                    local arrived = pageFrame
+                    fadeArrow(arrived, 1)
+                    task.delay(Motion.Slide.Time * 0.7, function() if arrived.Parent then fadeArrow(arrived, 0, Motion.Hover) end end)
+                    Tween(pageFrame, Motion.Slide, { Position = UDim2.fromOffset(0, top) })
+                end
                 for i, tab in ipairs(tabLabels) do
                     local on = i == index
-                    if tab.Icon then Themed(tab.Icon, { [tab.Icon:IsA("TextLabel") and "TextColor3" or "ImageColor3"] = on and "Accent" or "Glyph" }) end
-                    if tab.Label then Themed(tab.Label, { TextColor3 = on and "TextPrimary" or "TextMuted" }) end
+                    if tab.Icon then ease(tab.Icon, tab.Icon:IsA("TextLabel") and "TextColor3" or "ImageColor3", on and "Accent" or "Glyph") end
+                    if tab.Label then ease(tab.Label, "TextColor3", on and "TextPrimary" or "TextMuted") end
                 end
                 tabLens:SetTarget(CUSTOMIZE_PAD + (index - 1) * tabLens.length)
                 if instant then tabLens:Snap() end
@@ -1569,7 +1608,7 @@ function Container:AddPalette(idx, info)
             Tween(rim, Motion.Hover, { Transparency = 0.25 })
             playSound("Hover")
         end)
-        ramp.MouseLeave:Connect(function() Tween(rim, Motion.Hover, { Transparency = 0.6 }) end)
+        ramp.MouseLeave:Connect(function() Tween(rim, Motion.Leave, { Transparency = 0.6 }) end)
         ramp.MouseButton1Click:Connect(function() Palette:Open() end)
         bindTooltip(W, ramp, function() return info.Tooltip or "Change the accent" end)
         holder.Parent = self.Frame

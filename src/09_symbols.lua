@@ -47,8 +47,19 @@ function FoldMark(parent, zIndex, color)
     end
     mark.Position = UDim2.new(1, -16, 0.5, 0)
     Themed(mark, { ImageColor3 = color or "TextSecondary" })
+    mark.ScaleType = Enum.ScaleType.Stretch
+    local FLAT, turned = TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.In), false
     return function(open)
-        mark.ImageRectOffset = Vector2.new((table.find(SYMBOLS, open and "chevron-up" or "chevron-down") - 1) * ICON_CELL, 0)
+        if open == turned then return end
+        turned = open
+        local function face() mark.ImageRectOffset = Vector2.new((table.find(SYMBOLS, turned and "chevron-up" or "chevron-down") - 1) * ICON_CELL, 0) end
+        if not Library.Toggled then return face() end
+        -- It turns over: flat, then up again as its other side.
+        Tween(mark, FLAT, { Size = UDim2.fromOffset(15, 1) })
+        task.delay(FLAT.Time, function()
+            face()
+            Tween(mark, Motion.Reveal, { Size = UDim2.fromOffset(15, 15) })
+        end)
     end, mark, { mark }, "ImageColor3"
 end
 

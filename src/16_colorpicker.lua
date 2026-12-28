@@ -91,7 +91,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         New("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 214, 222)) }, orb)
         local orbScale = New("UIScale", { Scale = 1 }, orb)
         orbButton.MouseEnter:Connect(function() Tween(orbScale, Motion.Pop, { Scale = 1.12 }) end)
-        orbButton.MouseLeave:Connect(function() Tween(orbScale, Motion.Pop, { Scale = 1 }) end)
+        orbButton.MouseLeave:Connect(function() Tween(orbScale, Motion.Leave, { Scale = 1 }) end)
         orb.BackgroundTransparency = ColorPicker.Transparency or 0
         orbButton.MouseButton1Click:Connect(function() openPanel() end)
     end)
@@ -254,12 +254,11 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         end)
         render()
 
-        W:OpenPopup(panel, function()
+        local pour = Motion.Pour(W, panel, orbButton, PICKER_WIDTH, height, true)
+        W:OpenPopup(pour.Shell, function()
             panelRefs = nil
-            Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(PICKER_WIDTH, 0) })
-            task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
+            pour.Close()
         end)
-        Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(PICKER_WIDTH, height) })
     end
     ColorPicker.Open = openPanel
 
