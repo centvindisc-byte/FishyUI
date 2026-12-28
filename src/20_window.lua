@@ -272,7 +272,7 @@ function Library:CreateWindow(info)
             end
             Tooltip.Visible = true
             fadeTooltip(1, Motion.Hover)
-            Tween(TooltipScale, Motion.Pop, { Scale = 1 })
+            Tween(TooltipScale, Motion.Enter, { Scale = 1 })
         end)
     end
 
@@ -282,9 +282,9 @@ function Library:CreateWindow(info)
         tooltipToken += 1
         if not Tooltip or not Tooltip.Visible then return end
         local token = tooltipToken
-        fadeTooltip(0, Motion.FadeOut)
-        Tween(TooltipScale, Motion.FadeOut, { Scale = 0.95 })
-        task.delay(Motion.FadeOut.Time, function()
+        fadeTooltip(0, Motion.Exit)
+        Tween(TooltipScale, Motion.Exit, { Scale = 0.95 })
+        task.delay(Motion.Exit.Time, function()
             if token == tooltipToken or tooltipTarget == nil then Tooltip.Visible = false end
         end)
     end

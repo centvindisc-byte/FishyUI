@@ -375,8 +375,8 @@ do
                 ringOn = false
                 ringToken += 1
                 local token = ringToken
-                Tween(ringLine, Motion.FadeOut, { Transparency = 1 })
-                task.delay(Motion.FadeOut.Time, function() if token == ringToken then Ring.Visible = false end end)
+                Tween(ringLine, Motion.Exit, { Transparency = 1 })
+                task.delay(Motion.Exit.Time, function() if token == ringToken then Ring.Visible = false end end)
             end
             local function moveRing(target)
                 ringTarget = target
@@ -396,7 +396,7 @@ do
                 }
                 local own = target:FindFirstChildOfClass("UICorner")
                 ringCorner.CornerRadius = UDim.new(0, (whole and Library.CornerRadius or own and own.CornerRadius.Offset or 6) + room)
-                if ringOn then return Tween(Ring, Motion.Reflow, goal) end
+                if ringOn then return Tween(Ring, Motion.Move, goal) end
                 ringOn = true
                 ringToken += 1
                 Ring.Position, Ring.Size, Ring.Visible = goal.Position, goal.Size, true
@@ -459,7 +459,7 @@ do
                     for i, label in ipairs(labels) do label.TextColor3 = on == i and Glass.TextPrimary or Glass.TextMuted end
                     if not index then return end
                     local goal = { Position = UDim2.fromOffset(3 + (index - 1) * each, 3) }
-                    if instant then lens.Position = goal.Position else Tween(lens, Motion.Reflow, goal) end
+                    if instant then lens.Position = goal.Position else Tween(lens, Motion.Move, goal) end
                 end
             end
 
@@ -677,7 +677,7 @@ do
                     pageRender()
                     local x = (part.Index - 1) * 62
                     local from, room = list.CanvasPosition.X, width - 80
-                    if x < from or x > from + room then Tween(list, Motion.Reflow, { CanvasPosition = Vector2.new(math.max(0, x - room / 2), 0) }) end
+                    if x < from or x > from + room then Tween(list, Motion.Move, { CanvasPosition = Vector2.new(math.max(0, x - room / 2), 0) }) end
                 end
                 for i, entry in ipairs(Looks.Parts) do
                     local x = 10 + (i - 1) * 62
@@ -793,7 +793,7 @@ do
                         if tab ~= Window.ActiveTab and holds(tab.Button, point) and holds(W.Sidebar, point) then
                             tab:Show()
                             -- The ring goes along to the tab that opened.
-                            task.delay(Motion.Intro.Time, function()
+                            task.delay(Motion.Move.Time, function()
                                 if not closed and current == 1 then moveRing(findTarget(part.Key)) end
                             end)
                             return
@@ -1215,7 +1215,6 @@ do
             -------------------------------------------------------------------------------------------
             local tabLens, tabLabels, leavePage = nil, {}, nil
 
-            local SHUT = TweenInfo.new(0.06)
             -- Roblox clips nothing that is turned, so the arrow on the Paint page must not travel with it.
             local function fadeArrow(page, clear, info)
                 local arrow = page:FindFirstChild("Arrow", true)
@@ -1246,15 +1245,17 @@ do
                 leavePage, pageRender = nil, nil
                 -- The pages lie side by side like their tabs: the old one leaves the way the new one comes from.
                 local way = current and index < current and -1 or 1
+                local beside = 0 -- where the old one is by now
                 if pageFrame then
                     local old = pageFrame
                     if instant then
                         old:Destroy()
                     else
                         old.Interactable, old.ScrollingEnabled = false, false
-                        fadeArrow(old, 1, SHUT)
-                        Tween(old, Motion.Slide, { Position = UDim2.new(-way, 0, 0, old.Position.Y.Offset) })
-                        task.delay(Motion.Slide.Time, function() old:Destroy() end)
+                        beside = old.Position.X.Scale
+                        fadeArrow(old, 1, Motion.Press)
+                        Tween(old, Motion.Move, { Position = UDim2.new(-way, 0, 0, old.Position.Y.Offset) })
+                        task.delay(Motion.Move.Time, function() old:Destroy() end)
                     end
                 end
                 current, lastPage = index, index
@@ -1269,11 +1270,11 @@ do
                 Themed(pageFrame, { ScrollBarImageColor3 = "Glyph" })
                 leavePage = build[index](pageFrame, height)
                 if not instant then
-                    pageFrame.Position = UDim2.new(way, 0, 0, top)
+                    pageFrame.Position = UDim2.new(beside + way, 0, 0, top)
                     local arrived = pageFrame
                     fadeArrow(arrived, 1)
-                    task.delay(Motion.Slide.Time * 0.7, function() if arrived.Parent then fadeArrow(arrived, 0, Motion.Hover) end end)
-                    Tween(pageFrame, Motion.Slide, { Position = UDim2.fromOffset(0, top) })
+                    task.delay(Motion.Move.Time * 0.7, function() if arrived.Parent then fadeArrow(arrived, 0, Motion.Hover) end end)
+                    Tween(pageFrame, Motion.Move, { Position = UDim2.fromOffset(0, top) })
                 end
                 for i, tab in ipairs(tabLabels) do
                     local on = i == index
@@ -1313,7 +1314,7 @@ do
                 }, Head)
                 local lensBody = ChosenPlate(track, L.TabRadius, 5, true, true)
                 tabLens = LiquidMover(track, lensBody, {
-                    Axis = "X", Width = each, Stiffness = 260, Damping = 0.8, MaxStretch = 26, StretchPerSpeed = 0.04, Squash = 3, PressX = 4, PressY = 2,
+                    Axis = "X", Width = each, MaxStretch = 26, StretchPerSpeed = 0.04, Squash = 3, PressX = 4, PressY = 2,
                 })
                 for i, page in ipairs(PAGES) do
                     local button = New("TextButton", {
@@ -1420,12 +1421,12 @@ do
                     Holder.Position, Scale.Scale = goal.Position, scale
                     Pane.Position, PaneScale.Scale = UDim2.fromOffset(spot.at.X, spot.at.Y), spot.scale
                 else
-                    Tween(Holder, Motion.Settle, goal)
-                    Tween(Scale, Motion.Settle, { Scale = scale })
+                    Tween(Holder, Motion.Move, goal)
+                    Tween(Scale, Motion.Move, { Scale = scale })
                     local from = spot.kind == "tall" and Vector2.new(0, 60) or Vector2.new(60, 0)
                     Pane.Position, PaneScale.Scale = UDim2.fromOffset(spot.at.X + from.X, spot.at.Y + from.Y), spot.scale * 0.94
-                    Tween(Pane, Motion.Settle, { Position = UDim2.fromOffset(spot.at.X, spot.at.Y) })
-                    Tween(PaneScale, Motion.Settle, { Scale = spot.scale })
+                    Tween(Pane, Motion.Move, { Position = UDim2.fromOffset(spot.at.X, spot.at.Y) })
+                    Tween(PaneScale, Motion.Move, { Scale = spot.scale })
                 end
                 if reshaped then
                     buildFrame()
@@ -1466,20 +1467,20 @@ do
                     local back = W.Phone and W.RestAt or W.KeepInReach(home, scale) -- the screen may have changed since
                     if instant then
                         W.CustomizeHome = nil
-                        Tween(Holder, TweenInfo.new(0), { Position = back })
-                        Tween(Scale, TweenInfo.new(0), { Scale = scale })
+                        Tween(Holder, Motion.Now, { Position = back })
+                        Tween(Scale, Motion.Now, { Scale = scale })
                         Holder.Position, Scale.Scale = back, scale
                         Pane:Destroy()
                         return
                     end
-                    task.delay(Motion.Settle.Time, function()
+                    task.delay(Motion.Move.Time, function()
                         if not W.Customizing then W.CustomizeHome = nil end
                     end)
-                    W.GoingHome = Tween(Holder, Motion.Settle, { Position = back })
-                    Tween(Scale, Motion.Settle, { Scale = scale })
-                    Tween(PaneScale, Motion.Outro, { Scale = PaneScale.Scale * 0.9 })
-                    Tween(Pane, Motion.Outro, { Position = Pane.Position + (box.kind == "tall" and UDim2.fromOffset(0, box.height + 40) or UDim2.fromOffset(box.width + 60, 0)) })
-                    task.delay(Motion.Outro.Time, function() Pane:Destroy() end)
+                    W.GoingHome = Tween(Holder, Motion.Move, { Position = back })
+                    Tween(Scale, Motion.Move, { Scale = scale })
+                    Tween(PaneScale, Motion.Exit, { Scale = PaneScale.Scale * 0.9 })
+                    Tween(Pane, Motion.Exit, { Position = Pane.Position + (box.kind == "tall" and UDim2.fromOffset(0, box.height + 40) or UDim2.fromOffset(box.width + 60, 0)) })
+                    task.delay(Motion.Exit.Time, function() Pane:Destroy() end)
                 end,
             }
             current = PAGES[page] and page or nil
@@ -1493,7 +1494,7 @@ do
             place(false)
             -- The ring waits until the window has arrived.
             Ring.Visible = false
-            task.delay(Motion.Settle.Time, function()
+            task.delay(Motion.Move.Time, function()
                 if not closed and current == 1 then moveRing(findTarget(lastPart)) end
             end)
         end

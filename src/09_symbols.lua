@@ -43,22 +43,25 @@ function FoldMark(parent, zIndex, color)
         local holder, lines = Chevron(parent, zIndex)
         holder.Position, holder.Rotation = UDim2.new(1, -16, 0.5, 0), 90
         for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = color or "TextSecondary" }) end
-        return function(open) Tween(holder, Motion.Settle, { Rotation = open and -90 or 90 }) end, holder, lines, "BackgroundColor3"
+        return function(open) Tween(holder, Motion.Move, { Rotation = open and -90 or 90 }) end, holder, lines, "BackgroundColor3"
     end
     mark.Position = UDim2.new(1, -16, 0.5, 0)
     Themed(mark, { ImageColor3 = color or "TextSecondary" })
     mark.ScaleType = Enum.ScaleType.Stretch
-    local FLAT, turned = TweenInfo.new(0.09, Enum.EasingStyle.Quad, Enum.EasingDirection.In), false
+    local turned, turns = false, 0
     return function(open)
         if open == turned then return end
         turned = open
+        turns += 1
+        local turn = turns
         local function face() mark.ImageRectOffset = Vector2.new((table.find(SYMBOLS, turned and "chevron-up" or "chevron-down") - 1) * ICON_CELL, 0) end
         if not Library.Toggled then return face() end
         -- It turns over: flat, then up again as its other side.
-        Tween(mark, FLAT, { Size = UDim2.fromOffset(15, 1) })
-        task.delay(FLAT.Time, function()
+        Tween(mark, Motion.Press, { Size = UDim2.fromOffset(15, 1) })
+        task.delay(Motion.Press.Time, function()
             face()
-            Tween(mark, Motion.Reveal, { Size = UDim2.fromOffset(15, 15) })
+            if turn ~= turns then return end
+            Tween(mark, Motion.Move, { Size = UDim2.fromOffset(15, 15) })
         end)
     end, mark, { mark }, "ImageColor3"
 end

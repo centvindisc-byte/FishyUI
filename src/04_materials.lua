@@ -344,11 +344,11 @@ local function Pulse(parent, zIndex)
         ZIndex = zIndex or 5,
     }, parent), { BackgroundColor3 = "Accent" })
     Corner(ring, 999)
-    Tween(ring, TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+    Tween(ring, Motion.Move, {
         Size = UDim2.fromOffset(size * 1.3, size * 1.3),
         BackgroundTransparency = 1,
     })
-    task.delay(0.6, function() ring:Destroy() end)
+    task.delay(Motion.Move.Time, function() ring:Destroy() end)
 end
 
 -- One of the buttons in the window's top-right corner. They lie on one key, so each lights up its own part of it
@@ -383,7 +383,7 @@ local function HeaderButton(parent, name, rightOffset)
     local scale = New("UIScale", { Scale = 1 }, button)
     button.MouseEnter:Connect(function()
         light(true)
-        Tween(scale, Motion.Pop, { Scale = 1.08 })
+        Tween(scale, Motion.Enter, { Scale = 1.08 })
         playSound("Hover")
     end)
     button.MouseLeave:Connect(function()
@@ -391,7 +391,7 @@ local function HeaderButton(parent, name, rightOffset)
         Tween(scale, Motion.Leave, { Scale = 1 })
     end)
     button.MouseButton1Down:Connect(function() Tween(scale, Motion.Press, { Scale = 0.9 }) end)
-    button.MouseButton1Up:Connect(function() Tween(scale, Motion.Pop, { Scale = 1.08 }) end)
+    button.MouseButton1Up:Connect(function() Tween(scale, Motion.Enter, { Scale = 1.08 }) end)
     button.MouseButton1Click:Connect(function() playSound("Press") end)
     return button
 end
@@ -495,7 +495,7 @@ local function LiquidMover(track, body, config, flare)
             targetFrame, frameTarget = Animator.frame, currentTarget()
         end
         local target = frameTarget
-        self.value, self.velocity = Animator.Solve(self.value, self.velocity, target, config.Stiffness, config.Damping, dt)
+        self.value, self.velocity = Animator.Solve(self.value, self.velocity, target, Feel.Move, Feel.Give, dt)
         self.press, self.pressVelocity = Animator.Solve(self.press, self.pressVelocity, self.pressTarget, Feel.Quick, Feel.Give, dt)
 
         -- holdUntil keeps the lens awake while its target is still being tweened, so it can't fall
@@ -671,13 +671,13 @@ local function CheckGlyph(parent, zIndex)
             return
         end
         if visible then
-            Tween(short, TweenInfo.new(0.1, Enum.EasingStyle.Quad), { Size = UDim2.fromOffset(4.5, 2) })
+            Tween(short, Motion.Press, { Size = UDim2.fromOffset(4.5, 2) })
             task.delay(0.08, function()
-                if my == token then Tween(long, TweenInfo.new(0.16, Enum.EasingStyle.Quad), { Size = UDim2.fromOffset(9, 2) }) end
+                if my == token then Tween(long, Motion.Exit, { Size = UDim2.fromOffset(9, 2) }) end
             end)
         else
-            Tween(long, Motion.FadeOut, { Size = UDim2.fromOffset(0, 2) })
-            Tween(short, Motion.FadeOut, { Size = UDim2.fromOffset(0, 2) })
+            Tween(long, Motion.Exit, { Size = UDim2.fromOffset(0, 2) })
+            Tween(short, Motion.Exit, { Size = UDim2.fromOffset(0, 2) })
         end
     end
     return holder, reveal

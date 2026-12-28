@@ -130,7 +130,7 @@ local function buildSlider(container, Slider, info, order, format)
             Corner(bubble, 6)
             bubbleScale = New("UIScale", { Scale = 0 }, bubble)
         end
-        Tween(bubbleScale, visible and Motion.Pop or Motion.PopOut, { Scale = visible and 1 or 0 })
+        Tween(bubbleScale, visible and Motion.Enter or Motion.Exit, { Scale = visible and 1 or 0 })
     end
 
     local hit = New("TextButton", {

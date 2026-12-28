@@ -321,7 +321,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
     local function tap()
         if not cap or not host:Seen() then return end
         Tween(cap, Motion.Press, { BackgroundTransparency = 0.5 })
-        task.delay(0.1, function() Tween(cap, Motion.Pop, { BackgroundTransparency = 0.84 }) end)
+        task.delay(0.1, function() Tween(cap, Motion.Enter, { BackgroundTransparency = 0.84 }) end)
     end
 
     -- While a card waits, the key that opens and closes the menu is a key like any other. Not until the press that

@@ -3,7 +3,6 @@
 -- letter shakes it off. A locked one sinks back into its card.
 -------------------------------------------------------------------------------------------------------
 do
-local SHAKE = TweenInfo.new(0.05, Enum.EasingStyle.Sine)
 function Container:AddInput(idx, info)
     info = info or {}
     local W = self.W
@@ -93,18 +92,13 @@ function Container:AddInput(idx, info)
             sink()
         end
 
-        local shakeToken = 0
+        local wobble -- what a letter in a numeric field runs into; more of them only push it on
         local function shake()
-            shakeToken += 1
-            local token = shakeToken
-            for i, offset in ipairs({ -4, 4, -3, 2, 0 }) do
-                task.delay((i - 1) * 0.04, function()
-                    -- Typing several rejected characters quickly starts overlapping shakes; without the
-                    -- token whichever step lands last wins and the field can be left parked off-centre.
-                    if token ~= shakeToken then return end
-                    Tween(field, SHAKE, { Position = UDim2.new(field.AnchorPoint.X, offset, 1, 0) })
-                end)
-            end
+            wobble = wobble or Spring(Feel.Quick, 0.2, 0, function(value)
+                field.Position = UDim2.new(field.AnchorPoint.X, math.floor(value + 0.5), 1, 0)
+            end, 0.4)
+            wobble.velocity = -200
+            Animator.Wake(wobble)
         end
 
         box:GetPropertyChangedSignal("Text"):Connect(function()

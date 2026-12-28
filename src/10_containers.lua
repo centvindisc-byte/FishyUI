@@ -458,8 +458,8 @@ function newTabbox(W, host, getColumn, order)
             Size = UDim2.new(0, 0, 1, -6),
             ZIndex = 3,
         }, track)
-        lens = LiquidMover(lensTrack, GlassLens(lensTrack, 7, 3), {
-            Axis = "X", Width = 0, Stiffness = 320, Damping = 0.9, MaxStretch = 16, StretchPerSpeed = 0.04,
+        lens = LiquidMover(lensTrack, ChosenPlate(lensTrack, 7, 3, false, true), {
+            Axis = "X", Width = 0, MaxStretch = 16, StretchPerSpeed = 0.04,
             Squash = 2, PressX = 0, PressY = 0,
         })
         tabbox.Card = card
@@ -970,7 +970,7 @@ function Container:AddButton(first, second)
                 armedToken = nil
                 label.Text = Button.Text
                 Tween(label, Motion.Hover, { TextColor3 = ButtonLook.Text(Button) })
-                Tween(fuse, Motion.FadeOut, { Size = UDim2.new(0, 0, 0, 2) })
+                Tween(fuse, Motion.Exit, { Size = UDim2.new(0, 0, 0, 2) })
             end
 
             holder.MouseEnter:Connect(function()

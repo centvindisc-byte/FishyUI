@@ -175,7 +175,7 @@ BuildPill = function(W)
             end
             face.Frame.Visible = true
             if on and swapping then face.Scale.Scale = 0 elseif on then face.Scale.Scale = 0.55 end
-            Tween(face.Scale, if not on then SHRINK elseif swapping then GROW else Motion.Reveal, { Scale = on and 1 or 0 })
+            Tween(face.Scale, if not on then SHRINK elseif swapping then GROW else Motion.Move, { Scale = on and 1 or 0 })
             if not on then task.delay(SHRINK.Time, function() if token == face.Token then face.Frame.Visible = false end end) end
         end
         local slivers = {}

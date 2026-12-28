@@ -130,11 +130,11 @@ BuildTabs = function(W)
         if not barTile then barTile = LitTile(Sidebar, 5, 44, 27) end
         barTile.Visible = true
         local spot = { Position = UDim2.fromOffset(math.floor((at - 0.5) * barStep), 18) }
-        if animate then Tween(barTile, Motion.Settle, spot) else barTile.Position = spot.Position end
+        if animate then Tween(barTile, Motion.Move, spot) else barTile.Position = spot.Position end
         if TabDrag then return end
         -- The open tab is kept in sight.
         local scroll = { CanvasPosition = Vector2.new(math.clamp((at - 0.5) * barStep - wide / 2, 0, math.max(0, count * barStep - wide)) * Scale.Scale, 0) }
-        if animate then Tween(Sidebar, Motion.Settle, scroll) else Sidebar.CanvasPosition = scroll.CanvasPosition end
+        if animate then Tween(Sidebar, Motion.Move, scroll) else Sidebar.CanvasPosition = scroll.CanvasPosition end
     end
 
     local function layout(animate, order)
@@ -191,13 +191,13 @@ BuildTabs = function(W)
             label.Position = UDim2.fromOffset(L.SubLabelX + 8, 0)
             task.delay(0.06 + i * 0.035, function()
                 if tab.EffectToken ~= token then return end
-                Tween(label, Motion.FadeIn, { TextTransparency = 0, Position = UDim2.fromOffset(L.SubLabelX, 0) })
+                Tween(label, Motion.Enter, { TextTransparency = 0, Position = UDim2.fromOffset(L.SubLabelX, 0) })
             end)
         end
         tab.BeadBody.BackgroundTransparency = 1
         task.delay(0.14, function()
             if tab.EffectToken ~= token then return end
-            Tween(tab.BeadBody, Motion.FadeIn, { BackgroundTransparency = beadClear() })
+            Tween(tab.BeadBody, Motion.Enter, { BackgroundTransparency = beadClear() })
         end)
     end
 
@@ -205,56 +205,70 @@ BuildTabs = function(W)
         tab.EffectToken += 1
         tab.Fold(false)
         if not tab.Bead then return end
-        Tween(tab.BeadBody, Motion.FadeOut, { BackgroundTransparency = 1 })
+        Tween(tab.BeadBody, Motion.Exit, { BackgroundTransparency = 1 })
         for _, section in ipairs(tab.Sections) do
-            Tween(section.Label, Motion.FadeOut, { TextTransparency = 1, Position = UDim2.fromOffset(L.SubLabelX, 0) })
+            Tween(section.Label, Motion.Exit, { TextTransparency = 1, Position = UDim2.fromOffset(L.SubLabelX, 0) })
         end
     end
 
     -- The pages lie one above the other in the order of their tabs, as one strip: the open page leaves the way the
-    -- new one comes from. In the bar of an upright phone they lie side by side. The new page's columns follow a
-    -- little behind it, the right one last.
-    local pager = {}
+    -- new one comes from. In the bar of an upright phone they lie side by side. The new page's columns follow a little
+    -- behind it, the right one last. Another tab opened on the way takes the strip as it lies and the speed it has.
+    local pager = { Whole = true, at = 0, speed = 0, lag = 0, lagSpeed = 0, strip = {} } -- `at`: how far the open page is from its place
     local function slidePages(old, new, way)
-        if pager.old then
-            pager.old.Page.Position = UDim2.new()
-            pager.old.Page.Visible = false
+        local flat, full = W.Shape == "up", W.Holder.Size.Y.Offset + Content.Size.Y.Offset
+        if flat ~= pager.flat then pager:Finish() end
+        pager.flat, pager.full = flat, flat and W.Holder.Size.X.Offset or full
+        local strip, shift, seen = pager.strip, nil, false
+        for i, page in ipairs(strip) do -- it is still on its way out: turned around
+            if page.Tab == new then
+                shift, seen = page.At, true
+                table.remove(strip, i)
+                break
+            end
         end
-        if pager.new then pager:Rest() end
-        pager.old, pager.new, pager.way, pager.flat = old, new, way, W.Shape == "up"
-        pager.value, pager.velocity, pager.lag, pager.lagSpeed = 1, 0, 1, 0
-        -- The page further down starts where the cards of the one above it end.
-        local above = way > 0 and old or new
-        local full = W.Holder.Size.Y.Offset + Content.Size.Y.Offset
-        pager.length = if pager.flat then W.Holder.Size.X.Offset else math.min(full, above and above.Tall or full)
+        if not shift then
+            -- The page further down starts where the cards of the one above it end.
+            local above = way > 0 and old or new
+            shift = way * (flat and pager.full or math.min(full, above and above.Tall or full))
+        end
+        for _, page in ipairs(strip) do page.At -= shift end
+        if old then table.insert(strip, { Tab = old, At = -shift }) end
+        pager.new, pager.way, pager.at = new, way, pager.at + shift
+        pager.lag, pager.lagSpeed = seen and 0 or 1, 0
         pager:Render()
         Animator.Wake(pager)
     end
     function pager:Step(dt)
-        self.velocity += (-210 * self.value - 26.7 * self.velocity) * dt
-        self.value += self.velocity * dt
-        self.lagSpeed += (-120 * self.lag - 18.6 * self.lagSpeed) * dt
-        self.lag += self.lagSpeed * dt
-        if math.abs(self.value) + math.abs(self.lag) > 0.004 or math.abs(self.velocity) + math.abs(self.lagSpeed) > 0.04 then return true end
-        self.value, self.lag = 0, 0
+        self.at, self.speed = Animator.Solve(self.at, self.speed, 0, Feel.Move, 1, dt)
+        self.lag, self.lagSpeed = Animator.Solve(self.lag, self.lagSpeed, 0, Feel.Glide, 1, dt)
+        if math.abs(self.at) > 0.4 or self.lag > 0.01 or math.abs(self.speed) > 8 then return true end
+        self.at, self.speed, self.lag, self.lagSpeed = 0, 0, 0, 0
         return false
     end
     function pager:Place(tab, at, left, right)
         tab.Page.Position = self.flat and UDim2.fromOffset(at, 0) or UDim2.fromOffset(0, at)
-        if self.flat or W.Phone or not tab.Left then return end
+        if self.flat or W.Phone or not tab.Left or not left then return end
         tab.Left.Position, tab.Right.Position = UDim2.fromOffset(0, left), UDim2.new(0.5, L.ColumnGap / 2, 0, right)
     end
-    function pager:Rest() self:Place(self.new, 0, 0, 0) end
     function pager:Render()
-        local at, lag = math.floor(self.value * self.length + 0.5), self.way * self.lag
-        self:Place(self.new, self.way * at, math.floor(lag * 26 + 0.5), math.floor(lag * 80 + 0.5))
-        if not self.old then return end
-        if self.value > 0.003 then
-            self.old.Page.Position = self.flat and UDim2.fromOffset(self.way * (at - self.length), 0) or UDim2.fromOffset(0, self.way * (at - self.length))
-        else
-            self.old.Page.Visible, self.old.Page.Position = false, UDim2.new()
-            self.old = nil
+        if not self.new then return end
+        local at, lag = math.floor(self.at + 0.5), self.way * self.lag
+        self:Place(self.new, at, math.floor(lag * 14 + 0.5), math.floor(lag * 40 + 0.5))
+        for i = #self.strip, 1, -1 do
+            local page = self.strip[i]
+            if math.abs(at + page.At) >= self.full - 1 or self.at == 0 then
+                page.Tab.Page.Visible = false
+                self:Place(page.Tab, 0, 0, 0)
+                table.remove(self.strip, i)
+            else
+                self:Place(page.Tab, at + page.At)
+            end
         end
+    end
+    function pager:Finish() -- there at once
+        self.at, self.speed, self.lag, self.lagSpeed = 0, 0, 0, 0
+        self:Render()
     end
 
     local function selectSection(tab, section, instant)
@@ -289,8 +303,8 @@ BuildTabs = function(W)
     local function showDropSlot(visible)
         if not DropSlot then return end
         if visible then DropSlot:Snap() end
-        Tween(SlotBody, visible and Motion.FadeIn or Motion.FadeOut, { BackgroundTransparency = visible and 0.94 or 1 })
-        Tween(SlotRim, visible and Motion.FadeIn or Motion.FadeOut, { Transparency = visible and 0.55 or 1 })
+        Tween(SlotBody, visible and Motion.Enter or Motion.Exit, { BackgroundTransparency = visible and 0.94 or 1 })
+        Tween(SlotRim, visible and Motion.Enter or Motion.Exit, { Transparency = visible and 0.55 or 1 })
     end
 
     -- Which place the carried tab is nearest to, measured among the others laid out without it, so the answer doesn't
@@ -382,12 +396,12 @@ BuildTabs = function(W)
 
         tab.EntryScale = tab.EntryScale or New("UIScale", { Scale = 1 }, tab.Entry)
         tab.LiftShadow = tab.LiftShadow or GlassShadow(tab.Entry, 14, 1, 8)
-        Tween(tab.EntryScale, Motion.Pop, { Scale = L.LiftScale })
-        Tween(tab.LiftShadow, Motion.Pop, { ImageTransparency = 0.35 })
+        Tween(tab.EntryScale, Motion.Enter, { Scale = L.LiftScale })
+        Tween(tab.LiftShadow, Motion.Enter, { ImageTransparency = 0.35 })
         tab.LiftRim = tab.LiftRim or Themed(New("UIStroke", {
             ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 1,
         }, tab.Button), { Color = "Rim" })
-        Tween(tab.LiftRim, Motion.Pop, { Transparency = 0.35 })
+        Tween(tab.LiftRim, Motion.Enter, { Transparency = 0.35 })
         Tween(tab.Label, Motion.Hover, { TextColor3 = Glass.TextPrimary })
         Tween(tab.Mark, Motion.Hover, { [tab.MarkColor] = Glass.Accent }) -- its tile stays behind
         -- Solid while it is carried, or the names it passes over show through its own.
@@ -428,12 +442,12 @@ BuildTabs = function(W)
             tab.Mover:Fresh()
             tab.Mover:Go(tab.SlotY, 0)
             tab.Mover:Render()
-            Tween(tab.EntryScale, Motion.Drop, { Scale = 1 })
-            Tween(tab.LiftShadow, Motion.Settle, { ImageTransparency = 1 })
-            Tween(tab.Button, Motion.Settle, { BackgroundTransparency = 1 }).Completed:Connect(function()
+            Tween(tab.EntryScale, Motion.Move, { Scale = 1 })
+            Tween(tab.LiftShadow, Motion.Move, { ImageTransparency = 1 })
+            Tween(tab.Button, Motion.Move, { BackgroundTransparency = 1 }).Completed:Connect(function()
                 if not (TabDrag and TabDrag.tab == tab) then tab.Button.BackgroundColor3 = Glass.LensTint end
             end)
-            Tween(tab.LiftRim, Motion.Settle, { Transparency = 1 })
+            Tween(tab.LiftRim, Motion.Move, { Transparency = 1 })
             showDropSlot(false)
             Sidebar.ScrollingEnabled = true
 
@@ -683,8 +697,8 @@ BuildTabs = function(W)
         local function scrollToSection(section)
             local offset = (section.Box.Card.AbsolutePosition.Y - Scroller.AbsolutePosition.Y) / Scale.Scale + Scroller.CanvasPosition.Y - 2
             local maxScroll = math.max(0, Scroller.AbsoluteCanvasSize.Y / Scale.Scale - Scroller.AbsoluteSize.Y / Scale.Scale)
-            programmaticScroll = os.clock() + Motion.Scroll.Time + 0.05
-            Tween(Scroller, Motion.Scroll, { CanvasPosition = Vector2.new(0, math.clamp(offset, 0, maxScroll)) })
+            programmaticScroll = os.clock() + Motion.Move.Time + 0.05
+            Tween(Scroller, Motion.Move, { CanvasPosition = Vector2.new(0, math.clamp(offset, 0, maxScroll)) })
         end
 
         -----------------------------------------------------------------------------------------------

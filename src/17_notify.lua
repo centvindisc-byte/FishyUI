@@ -185,21 +185,21 @@ local function showToast(self, info, lifetime, notification)
         local place = table.find(toastsShown, notification)
         if place then table.remove(toastsShown, place) end
         if tick then pcall(task.cancel, tick) end
-        Tween(toast, TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In), { Position = away })
+        Tween(toast, Motion.Leave, { Position = away })
         task.delay(0.22, function()
-            Tween(slot, Motion.Reveal, { Size = UDim2.new(1, 0, 0, 0) })
+            Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, 0) })
             local following = table.remove(toastsWaiting, 1)
             if following then following() end
             if #toastsWaiting > 0 then makeRoom() end
-            task.delay(Motion.Reveal.Time, function() slot:Destroy() end)
+            task.delay(Motion.Move.Time, function() slot:Destroy() end)
         end)
     end
 
     task.defer(function()
         if closed then return end
         local height = toast.AbsoluteSize.Y
-        Tween(slot, Motion.Reveal, { Size = UDim2.new(1, 0, 0, height) })
-        Tween(toast, Motion.Drop, { Position = UDim2.fromOffset(0, 0) })
+        Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, height) })
+        Tween(toast, Motion.Move, { Position = UDim2.fromOffset(0, 0) })
         -- The pixels are the clock: one goes out at a time, and none while the pointer rests on the toast.
         local function burn()
             tick = task.delay(pace, function()

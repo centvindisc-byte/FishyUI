@@ -76,7 +76,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         Themed(New("UIStroke", { Thickness = 1.5, Transparency = 0.35 }, orb), { Color = "Rim" })
         New("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(214, 214, 222)) }, orb)
         local orbScale = New("UIScale", { Scale = 1 }, orb)
-        orbButton.MouseEnter:Connect(function() Tween(orbScale, Motion.Pop, { Scale = 1.12 }) end)
+        orbButton.MouseEnter:Connect(function() Tween(orbScale, Motion.Enter, { Scale = 1.12 }) end)
         orbButton.MouseLeave:Connect(function() Tween(orbScale, Motion.Leave, { Scale = 1 }) end)
         orb.BackgroundTransparency = ColorPicker.Transparency or 0
         orbButton.MouseButton1Click:Connect(function() openPanel() end)

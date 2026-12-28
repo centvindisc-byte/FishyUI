@@ -171,7 +171,7 @@ local function buildCheckbox(row, Toggle)
             fill.BackgroundTransparency, fill.Size = clear(), size()
         else
             Tween(fill, Motion.Hover, { BackgroundTransparency = clear() })
-            Tween(fill, on and Motion.Pop or Motion.PopOut, { Size = size() })
+            Tween(fill, on and Motion.Enter or Motion.Exit, { Size = size() })
         end
         reveal(on, instant)
     end

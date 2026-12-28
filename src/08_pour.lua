@@ -118,8 +118,8 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
                 -- What took it back gives a little.
                 if Library.Unloaded or not anchor.Parent or anchor:FindFirstChildOfClass("UIScale") then return end
                 local bump = New("UIScale", { Scale = 1.025 }, anchor)
-                Tween(bump, Motion.Settle, { Scale = 1 })
-                task.delay(Motion.Settle.Time, function() bump:Destroy() end)
+                Tween(bump, Motion.Move, { Scale = 1 })
+                task.delay(Motion.Move.Time, function() bump:Destroy() end)
             end)
         end
     end

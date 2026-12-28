@@ -7,25 +7,17 @@ local Assets = {
     Spark = "rbxassetid://86707188750389",
 }
 
+-- Everything that fades, appears or goes somewhere by itself does it at one of these six paces. What a hand moves runs
+-- on springs instead, see Feel. All of them start at full speed, so one that is cut short by another never stalls.
+local function pace(seconds, style) return TweenInfo.new(seconds, Enum.EasingStyle[style], Enum.EasingDirection.Out) end
 local Motion = {
-    Reflow = TweenInfo.new(0.46, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Settle = TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Hover = TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-    Leave = TweenInfo.new(0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), -- let go of, things slow down before they stop
-    Press = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    Pop = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Drop = TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    Collapse = TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
-    Reveal = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    FadeIn = TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    PopOut = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), -- the way back of Pop
-    FadeOut = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-    Scroll = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    -- Entrances and exits: things arrive on a long, soft curve and leave quickly.
-    Intro = TweenInfo.new(0.52, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    IntroSoft = TweenInfo.new(0.38, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-    Outro = TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-    Slide = TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    Now = pace(0, "Quad"), -- at once, and whatever was on its way there stops
+    Press = pace(0.1, "Quad"), -- answers a finger
+    Hover = pace(0.18, "Quart"), -- lights up, changes color
+    Leave = pace(0.32, "Quart"), -- and goes out again
+    Enter = pace(0.26, "Quint"), -- something small appears
+    Exit = pace(0.16, "Quad"), -- and goes
+    Move = pace(0.4, "Quint"), -- something goes to another place or size
 }
 
 local L = {
@@ -82,10 +74,10 @@ local Feel = {
 }
 
 local Springs = {
-    TabLens = { Height = L.TabHeight, Stiffness = 230, Damping = 0.9, MaxStretch = 22, StretchPerSpeed = 0.045, Squash = 5, PressX = 4, PressY = 2, FlareRest = 0.62, FlarePeak = 0.24 },
-    Bead = { Height = L.BeadHeight, Stiffness = 260, Damping = 0.9, MaxStretch = 9, StretchPerSpeed = 0.035, Squash = 1, PressX = 0, PressY = 0 },
-    Slot = { Height = L.TabHeight, Stiffness = 420, Damping = 0.9, MaxStretch = 12, StretchPerSpeed = 0.04, Squash = 3, PressX = 0, PressY = 0 },
-    ListLens = { Height = 28, Stiffness = 420, Damping = 0.9, MaxStretch = 10, StretchPerSpeed = 0.03, Squash = 3, PressX = 0, PressY = 0 },
+    TabLens = { Height = L.TabHeight, MaxStretch = 22, StretchPerSpeed = 0.045, Squash = 5, PressX = 4, PressY = 2, FlareRest = 0.62, FlarePeak = 0.24 },
+    Bead = { Height = L.BeadHeight, MaxStretch = 9, StretchPerSpeed = 0.035, Squash = 1, PressX = 0, PressY = 0 },
+    Slot = { Height = L.TabHeight, MaxStretch = 12, StretchPerSpeed = 0.04, Squash = 3, PressX = 0, PressY = 0 },
+    ListLens = { Height = 28, MaxStretch = 10, StretchPerSpeed = 0.03, Squash = 3, PressX = 0, PressY = 0 },
 }
 
 -------------------------------------------------------------------------------------------------------
