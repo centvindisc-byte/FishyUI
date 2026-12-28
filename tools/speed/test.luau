@@ -772,7 +772,7 @@ check("a dropdown's disabled value can't be picked, and values can be added", fu
 end)
 
 -- The calls taken over from Obsidian, by part.
-for _, more in { require("./test_media"), require("./test_elements"), require("./test_window"), require("./test_library") } do more(check, same, keys) end
+for _, more in { require("./test_media"), require("./test_elements"), require("./test_window"), require("./test_library"), require("./test_seams") } do more(check, same, keys) end
 check("every sound is written once, is a whole WAV file and never too loud", function(t)
 	t.window() t.settle(1)
 	local names = ("Hover Tick End Press ToggleOn ToggleOff Tab Open Close Lift Drop Deploy Ask Notify Success Warning Error"):split(" ")

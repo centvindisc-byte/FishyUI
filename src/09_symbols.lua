@@ -33,7 +33,9 @@ end
 -- `icons`: { GetAsset = function(name) }, such as Lucide's whole set. Every icon name goes to it first.
 function Library:SetIconModule(icons) module = icons end
 
+-- `icon`: what GetIcon gives, or a name.
 function Library:ApplyIcon(image, icon)
+    if typeof(icon) == "string" then icon = findIcon(icon) end
     icon = icon or { Url = "", ImageRectOffset = Vector2.zero, ImageRectSize = Vector2.zero }
     image.Image, image.ImageRectOffset, image.ImageRectSize = icon.Url, icon.ImageRectOffset, icon.ImageRectSize
     return image
