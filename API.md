@@ -210,7 +210,7 @@ On `Library`, before CreateWindow too. All of it goes on Unload.
 - Colors that follow the look: `AddToRegistry(instance, { BackgroundColor3 = "MainColor" })` (or a function giving the value) `RemoveFromRegistry(instance)`. `Library.Scheme` has the names:
   BackgroundColor MainColor AccentColor OutlineColor FontColor RedColor DestructiveColor DarkColor WhiteColor Font. Change them there, then call `UpdateColorsUsingRegistry()`.
 - `GetLighterColor(c) GetDarkerColor(c) GetBetterColor(c, add) GetTextBounds(text, font, size, width?)` (waits; width, height) `GetKeyString(KeyCode) MouseIsOverFrame(frame, Vector2) Validate(table, defaults)`
-- Icons as images: `GetIcon(name)` or `GetCustomIcon(name or id)` gives `{ Url, ImageRectOffset, ImageRectSize }` or nil, for `CreateIcon(icon, props?, isButton?)` and `ApplyIcon(image, icon)` or `ApplyLucideIcon`.
+- Icons as images: `GetIcon(name)` or `GetCustomIcon(name or id)` gives `{ Url, ImageRectOffset, ImageRectSize }` or nil, for `CreateIcon(icon, props?, isButton?)` and `ApplyIcon(image, icon)` or `ApplyLucideIcon(image, icon, rotation?)`, which take a name as well.
 
 ## More for the addons
 

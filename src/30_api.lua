@@ -179,6 +179,8 @@ function Library:ApplyScheme(scheme, light)
     end
     -- Files saved by an earlier version have no word for these; they follow from what they do have.
     local given = look.tokens
+    -- Obsidian's accent is one color; here it is the deeper end of the accent, and the lighter one follows it.
+    if scheme.AccentColor and not scheme.Accent then given.Accent = scheme.AccentColor:Lerp(Color3.new(1, 1, 1), 0.22) end
     if given.PaneMid and not scheme.Deep then
         local dark = given.PaneMid.G < 0.5
         given.Deep = dark and given.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1, 1)
