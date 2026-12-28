@@ -20,12 +20,17 @@ local Elements, Host, newHost, FieldRow, Container, newContainer, stackLayout, b
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 Elements = {}
 
+local function strike(list, item)
+    local at = list and table.find(list, item)
+    if at then table.remove(list, at) end
+end
+
 -- One per tab: the queue of views still to be built, and whether anybody can see the tab.
 Host = {}
 Host.__index = Host
 
 -- Fields scripts may read an instance from. Reading one early builds the tab it is on.
-local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Button = true, Label = true }
+local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Sides = true, Button = true, Label = true }
 
 function newHost(W)
     local host = setmetatable({
@@ -183,6 +188,21 @@ function Host:Shown(draw)
     end
 end
 
+-- The tab opens: whatever is still missing is built, and what changed meanwhile is brought up to date.
+function Host:Open()
+    self.Scope.hidden = false
+    self:Build()
+    freshenScope(self.Scope)
+    self:CatchUp()
+end
+
+-- Its tab is gone: nothing follows the look for it any more.
+function Host:Drop()
+    self.Built, self.Scope.hidden = true, true
+    strike(ThemeScopes, self.Scope)
+    for inst in pairs(table.clone(self.Scope.Members)) do forget(inst) end
+end
+
 -- Can anybody see this tab right now? Changes made out of sight need no animation.
 function Host:Seen()
     return self.Built and not self.Scope.hidden and self.W.Holder.Visible
@@ -199,13 +219,86 @@ Container.__index = function(self, key)
 end
 
 function newContainer(W, host)
-    return setmetatable({ W = W, Host = host, Order = 0 }, Container)
+    return setmetatable({ W = W, Host = host, Order = 0, Visible = true, Elements = {} }, Container)
 end
 
-function Container:Mount(build) self.Host:Mount(build) end
+function Container:Mount(build) -- one destroyed before its tab opens is never built
+    self.Host:Mount(function() if not self.Destroyed then build() end end)
+end
+-- `box` is one of what this one holds, and goes when it goes.
+function Container:Hold(box)
+    box.List = self.Elements
+    table.insert(self.Elements, box)
+end
+-- What it looks like is built: the frame that shows and hides, and the one that holds its elements.
+function Container:View(card, content)
+    self.Card, self.Holder, self.Frame, self.Container = card, card, content, content
+    if not self.Visible then card.Visible = false end
+end
+
+-- A box shows while the script hasn't hidden it and, where it depends on something (`Allows`), that allows it.
+function Container:SetVisible(value)
+    self.Off = not value
+    self:Update()
+end
+function Container:Show() self:SetVisible(true) end
+function Container:Hide() self:SetVisible(false) end
+function Container:Update()
+    local on = not self.Off and (not self.Allows or self.Allows())
+    if on == self.Visible and not self.Destroyed then return end
+    self.Visible = on
+    local card = rawget(self, "Card")
+    if card then card.Visible = on end
+    if self.Relist then self.Relist() end
+    for _, box in ipairs(self.Elements) do if box.Allows then box:Update() end end
+end
+
+function Container:Destroy()
+    if self.Destroyed then return end
+    self.Destroyed, self.Off = true, true
+    for _, item in ipairs(table.clone(self.Elements)) do if item.Destroy then item:Destroy() end end
+    local found = self.W.Found
+    for i = #found, 1, -1 do if found[i][2] == self then table.remove(found, i) end end
+    strike(self.List, self)
+    strike(Library.DependencyBoxes, self)
+    self:Update()
+    if self.Own then self.Own:Drop() end
+    for _, key in ipairs({ "Card", "Button", "Page", "Entry" }) do
+        local inst = rawget(self, key)
+        if inst then inst:Destroy() end
+    end
+end
+-- Obsidian's calls for what a layout does here by itself, and for cards pulled out of the window, which there are none of.
+for name in ("Resize RefreshSides Hover UpdateTabInfo UpdateCorners SetPoppedOut TogglePoppedOut SetMaxPopOutHeight SetPopOutWidth"):gmatch("%a+") do
+    Container[name] = function() end
+end
+
+-- Keeps the whole card to `height`, or lets it be as tall as it comes with nil: past that its content scrolls.
+function Container:SetMaxHeight(height)
+    self.MaxHeight = height
+    self:Mount(function()
+        if self.Fit then return self.Fit() end
+        local frame = self.Frame
+        local scroll = Themed(New("ScrollingFrame", {
+            BackgroundTransparency = 1, BorderSizePixel = 0, LayoutOrder = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+            ScrollBarThickness = 3,
+        }, frame.Parent), { ScrollBarImageColor3 = "Glyph" })
+        -- It cuts off what is outside it: the outlines get room, and its bar stands in the card's own padding.
+        New("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5), PaddingTop = UDim.new(0, 1) }, scroll)
+        frame.Parent = scroll
+        function self.Fit()
+            scroll.Visible = frame.Visible
+            -- Less the card's padding and its header.
+            scroll.Size = UDim2.new(1, 10, 0, math.ceil(math.min(frame.AbsoluteSize.Y / self.W.Scale.Scale + 2, math.max(40, (self.MaxHeight or 9999) - (self.Tabbox and 65 or 55)))))
+        end
+        for _, property in ipairs({ "AbsoluteSize", "Visible" }) do frame:GetPropertyChangedSignal(property):Connect(self.Fit) end
+        self.Fit()
+    end)
+end
 
 -- The object a script gets back for a control.
 function Container:Control(state)
+    table.insert(self.Elements, state)
     if self.W.Found and state.Type ~= "Label" and state.Type ~= "Stats" then table.insert(self.W.Found, { state, self }) end
     return setmetatable(state, self.Host.Meta)
 end
@@ -229,6 +322,15 @@ function bindTooltip(W, target, getText)
         if text and text ~= "" then W:ShowTooltip(target, text) end
     end)
     target.MouseLeave:Connect(function() W:HideTooltip(target) end)
+end
+
+-- For a tab: on its button, where a slim sidebar otherwise shows its name.
+function Container:SetTooltip(text)
+    self.Tooltip = text
+    if self.Tipped or not (text or self.W.Slim) then return end
+    self.Tipped = true
+    local function bind() bindTooltip(self.W, self.Button, function() return self.Tooltip or self.W.Slim and self.Name end) end
+    if rawget(self, "Button") then bind() else self:Mount(bind) end
 end
 
 -- A named field: the name to its left where both fit on one line, above it where they don't. `need` says how
@@ -338,21 +440,10 @@ local function CardHeader(parent, title, icon)
         LayoutOrder = 1,
     }, parent)
     -- The icon a script gave, else the one that fits the title, else a bead of light.
-    local own = resolveIcon(icon)
-    local spot = not own and sheetIcon(icon, title)
-    local textX = 13
-    if own or spot then
-        local image = Themed(New("ImageLabel", {
-            AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.new(0, 0, 0.5, 0),
-            Size = UDim2.fromOffset(16, 16),
-            BackgroundTransparency = 1,
-            Image = own or sheet(),
-            ScaleType = Enum.ScaleType.Fit,
-            ZIndex = 3,
-        }, header), { ImageColor3 = "Accent" })
-        if spot then image.ImageRectOffset, image.ImageRectSize = spot, Vector2.new(ICON_CELL, ICON_CELL) end
-        textX = 24
+    local image, textX = Symbol(header, icon, title, 16, 3), 13
+    if image then
+        image.Position, textX = UDim2.new(0, 8, 0.5, 0), 24
+        Themed(image, { ImageColor3 = "Accent" })
     else
         local bead = Themed(New("Frame", {
             AnchorPoint = Vector2.new(0, 0.5),
@@ -374,40 +465,60 @@ local function CardHeader(parent, title, icon)
 end
 
 -- The card stacks its own content: its material is all corner, gradient and stroke, which no layout moves.
-local function newCard(column, name, order)
+-- `plain`: one inside another card has no material of its own.
+local function newCard(column, name, order, plain)
     local card = New("Frame", {
         Name = name,
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
         LayoutOrder = order,
     }, column)
-    CardMaterial(card, L.CardRadius)
-    New("UIPadding", {
-        PaddingTop = UDim.new(0, L.CardPadding),
-        PaddingBottom = UDim.new(0, L.CardPadding + 2),
-        PaddingLeft = UDim.new(0, L.CardPadding),
-        PaddingRight = UDim.new(0, L.CardPadding),
-    }, card)
+    if plain then
+        card.BackgroundTransparency = 1
+    else
+        CardMaterial(card, L.CardRadius)
+        New("UIPadding", {
+            PaddingTop = UDim.new(0, L.CardPadding),
+            PaddingBottom = UDim.new(0, L.CardPadding + 2),
+            PaddingLeft = UDim.new(0, L.CardPadding),
+            PaddingRight = UDim.new(0, L.CardPadding),
+        }, card)
+    end
     stackLayout(card, 9)
     return card, card
 end
+Container.NewCard, Container.Strike = newCard, strike -- for the files that follow
 
-function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
-    local groupbox = newContainer(W, host)
-    groupbox.Name = title
+function newGroupbox(W, host, getColumn, order, info)
+    local groupbox, title, collapsed = newContainer(W, host), info.Name or "Groupbox", info.Collapsed == true
+    groupbox.Name, groupbox.Type, groupbox.Place = title, "Groupbox", order
     local key, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil
-    groupbox.Collapsed = collapsed == true
-    if Prefs.Folds[key] ~= nil then groupbox.Collapsed = Prefs.Folds[key] end
+    local folds = info.DisableCollapsing ~= true
+    groupbox.Collapsed = folds and collapsed
+    if folds and Prefs.Folds[key] ~= nil then groupbox.Collapsed = Prefs.Folds[key] end
     -- Folds the card to its header, or opens it. What the player did with a click is kept for next time.
     function groupbox:SetCollapsed(value, instant)
-        if self.Collapsed == (value == true) then return end
+        if not folds or self.Collapsed == (value == true) then return end
         self.Collapsed = value == true
         if fold then fold(instant == true or not host:Seen()) end
     end
-    host:Mount(function()
+    function groupbox:ToggleCollapsed() self:SetCollapsed(not self.Collapsed) end
+    -- A line or more under the title, folded away with the rest.
+    local words
+    function groupbox:SetDescription(text)
+        self.Description = text
+        self:Mount(function()
+            words = words or Themed(Text(self.Frame, {
+                FontFace = FONT_MEDIUM, TextSize = 12, TextWrapped = true, TextTruncate = Enum.TextTruncate.None,
+                Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = 0,
+            }), { TextColor3 = "TextMuted" })
+            words.Text, words.Visible = self.Description or "", self.Description ~= nil
+        end)
+    end
+    groupbox:Mount(function()
         local card, body = newCard(nil, "Groupbox_" .. title, order)
-        local header, label = CardHeader(body, title, icon)
-        label.Size -= UDim2.fromOffset(22, 0)
+        local header, label = CardHeader(body, title, info.IconName or info.Icon)
+        label.Size -= UDim2.fromOffset(folds and 22 or 0, 0)
         local hit = New("TextButton", { Name = "Fold", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -10), Size = UDim2.new(1, 0, 1, 18), ZIndex = 4 }, header)
         local turn, mark = FoldMark(header, 3, "TextMuted")
         mark.Position = UDim2.new(1, -7, 0.5, 0)
@@ -419,7 +530,7 @@ function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
             LayoutOrder = 3,
         }, body)
         stackLayout(content, L.ElementGap)
-        groupbox.Card, groupbox.Frame = card, content
+        groupbox:View(card, content)
         local layout, gap = content:FindFirstChildOfClass("UIListLayout"), body:FindFirstChildOfClass("UIListLayout")
         local full, spring = 0, nil
         function fold(instant)
@@ -443,53 +554,63 @@ function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
         end
         turn(not groupbox.Collapsed, true)
         if groupbox.Collapsed then content.Visible = false end
+        if not folds then
+            hit.Visible, mark.Visible = false, false
+        end
         hit.MouseButton1Click:Connect(function()
             groupbox:SetCollapsed(not groupbox.Collapsed)
-            Prefs.Folds[key] = if groupbox.Collapsed == (collapsed == true) then nil else groupbox.Collapsed
+            Prefs.Folds[key] = if groupbox.Collapsed == collapsed then nil else groupbox.Collapsed
             savePrefs()
             playSound(groupbox.Collapsed and "ToggleOff" or "ToggleOn")
         end)
         card.Parent = getColumn()
     end)
+    if info.Description then groupbox:SetDescription(info.Description) end
+    if info.MaxHeight then groupbox:SetMaxHeight(info.MaxHeight) end
+    if info.Visible == false then groupbox:Hide() end
     return groupbox
 end
 
 -------------------------------------------------------------------------------------------------------
 -- Tabbox: a card whose header is a segmented glass track; a liquid plate slides between the segments.
 -------------------------------------------------------------------------------------------------------
-function newTabbox(W, host, getColumn, order)
-    local tabbox = setmetatable({ Tabs = {}, ActiveTab = nil, Name = "Tabbox" }, host.Meta)
+function newTabbox(W, host, getColumn, order, info, plain)
+    local tabbox = newContainer(W, host)
+    tabbox.Name, tabbox.Type = "Tabbox", "Tabbox"
+    tabbox.Tabs = tabbox.Elements
     local track, body, lensTrack, lens
     local trackWidth = 0
 
-    local function segmentGeometry(index)
-        local inner = trackWidth - 6
-        local width = inner / math.max(1, #tabbox.Tabs)
-        return 3 + (index - 1) * width, width
-    end
-
     local function relayout(instant)
-        for i, tab in ipairs(tabbox.Tabs) do
-            local button = rawget(tab, "Button")
+        if not track then return end
+        local shown = {}
+        for _, tab in ipairs(tabbox.Tabs) do if tab.Visible then table.insert(shown, tab) end end
+        local width, active = (trackWidth - 6) / math.max(1, #shown), nil
+        for i, tab in ipairs(shown) do
+            local button, x = rawget(tab, "Button"), 3 + (i - 1) * width
             if button then
-                local x, width = segmentGeometry(i)
                 button.Position = UDim2.fromOffset(x, 0)
                 button.Size = UDim2.new(0, width, 1, 0)
+                if tab.Sign then -- side by side in the middle, the name cut short where there is no room
+                    local name = tab.Label.Text
+                    local room = name == "" and -5 or math.min(textWidth(name, 12, Enum.Font.GothamBold) + 2, width - 30)
+                    tab.Sign.Position = UDim2.new(0.5, -(room + 5) / 2, 0.5, 0)
+                    tab.Label.Position, tab.Label.Size = UDim2.new(0.5, (19 - room) / 2, 0, 0), UDim2.new(0, math.max(0, room), 1, 0)
+                end
             end
+            if tab == tabbox.ActiveTab then active = x end
         end
-        local active = tabbox.ActiveTab
-        if active then
-            local x, width = segmentGeometry(table.find(tabbox.Tabs, active))
-            lens.length = width
-            lens:SetTarget(x)
-            if instant then lens:Snap() end
-        end
+        if not active then return end
+        lens.length = width
+        lens:SetTarget(active)
+        if instant then lens:Snap() end
     end
     local function snapLayout() relayout(true) end
+    tabbox.Arrange = snapLayout
 
-    host:Mount(function()
+    tabbox:Mount(function()
         local card
-        card, body = newCard(nil, "Tabbox", order)
+        card, body = newCard(nil, "Tabbox", order, plain)
         track = New("Frame", {
             Name = "Segments",
             Size = UDim2.new(1, 0, 0, 30),
@@ -507,7 +628,8 @@ function newTabbox(W, host, getColumn, order)
             Axis = "X", Width = 0, MaxStretch = 16, StretchPerSpeed = 0.04,
             Squash = 2, PressX = 0, PressY = 0,
         })
-        tabbox.Card = card
+        tabbox:View(card)
+        tabbox.Track = track
         card.Parent = getColumn()
         host:Track(track, function(width)
             trackWidth = width
@@ -515,29 +637,62 @@ function newTabbox(W, host, getColumn, order)
         end)
     end)
 
-    function tabbox:AddTab(name)
-        local tab = newContainer(W, host)
-        tab.Name, tab.Tabbox = name, tabbox
+    local function open(tab) -- or none
+        local previous = tabbox.ActiveTab
+        tabbox.ActiveTab = tab
+        if tabbox.Opened then tabbox.Opened(tab, previous) end
+        if not track then return end
+        for _, other in ipairs(tabbox.Tabs) do
+            if rawget(other, "Frame") then
+                other.Frame.Visible = other == tab
+                local color = other == tab and Glass.TextPrimary or Glass.TextMuted
+                Tween(other.Label, Motion.Hover, { TextColor3 = color })
+                if other.Sign then Tween(other.Sign, Motion.Hover, { ImageColor3 = color }) end
+            end
+        end
+        if not (tab and previous) then lensTrack.Visible = tab ~= nil end
+        relayout(not previous)
+    end
+
+    function tabbox:SetMaxHeight(height)
+        info.MaxHeight = height
+        for _, tab in ipairs(tabbox.Tabs) do tab:SetMaxHeight(height) end
+    end
+
+    function tabbox:AddTab(name, icon, height)
+        name = tostring(name or "")
+        local tab, key = newContainer(W, host), name:match("%S") and name or tostring(#tabbox.Tabs + 1)
+        tab.Name, tab.Type, tab.Tabbox, tab.Within = key, "SubTab", tabbox, tabbox.Within
+        if key ~= name then name = "" end
 
         function tab:Show()
             if tabbox.ActiveTab == tab then return end
-            tabbox.ActiveTab = tab
             playSound("Tab")
-            if not track then return end
-            for _, other in ipairs(tabbox.Tabs) do
-                if rawget(other, "Frame") then
-                    other.Frame.Visible = other == tab
-                    Tween(other.Label, Motion.Hover, { TextColor3 = other == tab and Glass.TextPrimary or Glass.TextMuted })
-                end
+            open(tab)
+        end
+        function tab:Hide() if tabbox.ActiveTab == tab then open() end end
+        -- Its segment comes or goes. When it was the open one, the first that is left opens.
+        function tab:Update()
+            local on = not self.Off
+            if on == self.Visible then return end
+            self.Visible = on
+            if rawget(self, "Button") then self.Button.Visible = on end
+            if on and not tabbox.ActiveTab then
+                open(self)
+            elseif not on and tabbox.ActiveTab == self then
+                local first
+                for _, other in ipairs(tabbox.Tabs) do if not first and other.Visible then first = other end end
+                open(first)
             end
-            relayout(false)
+            snapLayout()
+            if tabbox.Relist then tabbox.Relist() end
         end
 
-        table.insert(tabbox.Tabs, tab)
+        tabbox:Hold(tab)
         if not tabbox.ActiveTab then tabbox.ActiveTab = tab end
-        host:Mount(function()
+        tab:Mount(function()
             local content = New("Frame", {
-                Name = "Tab_" .. name,
+                Name = "Tab_" .. key,
                 BackgroundTransparency = 1,
                 Size = UDim2.new(1, 0, 0, 0),
                 AutomaticSize = Enum.AutomaticSize.Y,
@@ -545,79 +700,91 @@ function newTabbox(W, host, getColumn, order)
                 Visible = tabbox.ActiveTab == tab,
             }, body)
             stackLayout(content, L.ElementGap)
-            tab.Frame = content
+            tab:View(content, content)
             tab.Button = New("TextButton", {
-                Name = name,
+                Name = key,
                 Text = "",
                 AutoButtonColor = false,
                 BackgroundTransparency = 1,
                 ZIndex = 4,
             }, track)
+            if not tab.Visible then tab.Button.Visible = false end
+            local function color() return tabbox.ActiveTab == tab and Glass.TextPrimary or Glass.TextMuted end
             tab.Label = Themed(Text(tab.Button, {
                 Text = name,
                 TextSize = 12,
                 TextXAlignment = Enum.TextXAlignment.Center,
                 Size = UDim2.fromScale(1, 1),
                 ZIndex = 5,
-            }), { TextColor3 = function() return tabbox.ActiveTab == tab and Glass.TextPrimary or Glass.TextMuted end })
+            }), { TextColor3 = color })
+            tab.Sign = icon and Symbol(tab.Button, icon, nil, 14, 5)
+            if tab.Sign then Themed(tab.Sign, { ImageColor3 = color }) end
             tab.Button.MouseButton1Click:Connect(function() tab:Show() end)
             if not host.Building then relayout(true) end
         end)
-        return tab
+        height = height or info.MaxHeight
+        if height then tab:SetMaxHeight(height) end
+        return tab, key
     end
 
+    return tabbox
+end
+
+-- A tabbox inside a card.
+function Container:AddTabbox(info)
+    local tabbox = newTabbox(self.W, self.Host, function() return self.Frame end, self:NextOrder(), typeof(info) == "table" and info or {}, true)
+    tabbox.Within = self
+    self:Hold(tabbox)
     return tabbox
 end
 
 -------------------------------------------------------------------------------------------------------
 -- Dependency boxes: containers that only show while other elements hold given values.
 -------------------------------------------------------------------------------------------------------
-function Container:AddDependencyBox()
-    local parent, order = self, self:NextOrder()
-    local box = newContainer(self.W, self.Host)
-    box.Dependencies, box.Within = {}, self
+-- Every control change re-checks every box (a slider does it on each step of a drag), so the frame is only touched
+-- when the answer actually flips.
+local function newDependent(parent, build, follows)
+    local box = newContainer(parent.W, parent.Host)
+    box.Dependencies, box.Within = {}, parent
+    function box.Allows()
+        if follows and not parent.Visible then return false end
+        for _, dependency in pairs(box.Dependencies) do
+            local element, expected = dependency[1], dependency[2]
+            local value = element and element.Value
+            if typeof(value) == "table" then value = value[expected] and expected end -- one pick of several
+            if element and value ~= expected then return false end
+        end
+        return true
+    end
+    function box:SetupDependencies(dependencies)
+        box.Dependencies = dependencies or {}
+        box:Update()
+    end
+    box:Mount(function() box:View(build()) end)
+    parent:Hold(box)
+    table.insert(Library.DependencyBoxes, box)
+    return box
+end
 
-    -- Every control change re-checks every box (a slider does it on each step of a drag), so the frame is
-    -- only touched when the answer actually flips.
-    local shown = nil
-    local frame
-    self:Mount(function()
-        frame = New("Frame", {
+function Container:AddDependencyBox()
+    local order = self:NextOrder()
+    return newDependent(self, function()
+        local frame = New("Frame", {
             Name = "DependencyBox",
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             LayoutOrder = order,
-            Visible = shown ~= false,
-        }, parent.Frame)
+        }, self.Frame)
         stackLayout(frame, L.ElementGap)
-        box.Frame = frame
+        return frame, frame
     end)
+end
 
-    function box:SetupDependencies(dependencies)
-        box.Dependencies = dependencies
-        box:Update()
-    end
-
-    function box:Update()
-        local visible = true
-        for _, dependency in ipairs(box.Dependencies) do
-            local element, expected = dependency[1], dependency[2]
-            local value = element and element.Value
-            if typeof(value) == "table" then value = value[expected] and expected end -- one pick of several
-            if element and value ~= expected then
-                visible = false
-                break
-            end
-        end
-        if visible ~= shown then
-            shown, box.Hidden = visible, not visible
-            if frame then frame.Visible = visible end
-        end
-    end
-
-    table.insert(Library.DependencyBoxes, box)
-    return box
+-- The same as a card of its own under the groupbox's, which hides it along with itself.
+function Container:AddDependencyGroupbox()
+    if not self.Place then return self:AddDependencyBox() end
+    return newDependent(self, function() return newCard(self.Card.Parent, "DependencyGroupbox", self.Place) end, true)
 end
 
 function Library:UpdateDependencyBoxes()

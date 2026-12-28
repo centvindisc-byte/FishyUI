@@ -10,7 +10,7 @@ local BuildTabs, BuildPill, BuildSearch, BuildDialog
 local WindowDefaults = {
     Title = "",
     Footer = "",
-    Icon = nil,
+    Icon = nil, -- beside the title
     Position = UDim2.fromOffset(6, 6),
     Size = UDim2.fromOffset(760, 600),
     AutoShow = true,
@@ -28,6 +28,8 @@ local WindowDefaults = {
     Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
     Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
     Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
+    -- Also taken: Resizable, DisableSearch, BackgroundImage, Font, UnlockMouseWhileOpen, Compact, and on phones
+    -- MobileButtonsSide.
     BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
 }
 
@@ -73,7 +75,12 @@ function Library:CreateWindow(info)
     -- parts are laid out for that (W.Arrange). `W.Shape`: "desk", or "side" and "up" for how a phone is held.
     local screen = viewportSize()
     local phone = Library.IsMobile and math.min(screen.X, screen.Y) < 600
-    W.Phone, W.Shape = phone, phone and (screen.X > screen.Y and "side" or "up") or "desk"
+    W.Phone, W.Flat = phone, phone -- Flat: no cards listed under a tab
+    W.Shape = phone and (screen.X > screen.Y and "side" or "up") or "desk"
+    if info.DisableSearch then
+        L.HeaderButtons -= 1
+        L.HeaderReserve -= L.HeaderButton
+    end
     if phone then
         L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10
         L.HeaderReserve = 8 + L.HeaderButtons * L.HeaderButton + 8
@@ -304,25 +311,32 @@ function Library:CreateWindow(info)
         Size = UDim2.new(0, L.SidebarWidth - L.SidebarInset * 2 - 8, 0, L.BrandHeight - 14),
         ZIndex = 6,
     }, Main)
-    local hasBrand = info.Brand ~= ""
+    local hasBrand, title = info.Brand ~= "", info.Title ~= "" and info.Title or "FishyUI"
+    local WindowIcon = info.Icon and Symbol(BrandHeader, info.Icon, nil, 28, 6)
+    local textX = WindowIcon and 37 or 0
+    if WindowIcon then
+        WindowIcon.Position = UDim2.new(0, 12, 0.5, 0)
+        if WindowIcon.ImageRectSize.X > 0 then Themed(WindowIcon, { ImageColor3 = "Accent" }) end -- a picture keeps its own colors
+    end
     local TitleLabel = Themed(Text(BrandHeader, {
         Name = "Title",
-        Text = info.Title ~= "" and info.Title or "FishyUI",
+        Text = title,
         TextSize = 16,
         AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.new(0, 0, 0.5, hasBrand and -8 or 0),
-        Size = UDim2.new(1, 0, 0, 20),
+        Position = UDim2.new(0, textX, 0.5, hasBrand and -8 or 0),
+        Size = UDim2.new(1, -textX, 0, 20),
         ZIndex = 6,
     }), { TextColor3 = "TextPrimary" })
+    local BrandLabel
     if hasBrand then
-        Themed(Text(BrandHeader, {
+        BrandLabel = Themed(Text(BrandHeader, {
             Name = "Brand",
             Text = info.Brand,
             FontFace = FONT_MEDIUM,
             TextSize = 11,
             AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.new(0, 0, 0.5, 10),
-            Size = UDim2.new(1, 0, 0, 14),
+            Position = UDim2.new(0, textX, 0.5, 10),
+            Size = UDim2.new(1, -textX, 0, 14),
             ZIndex = 6,
         }), { TextColor3 = "TextMuted" })
     end
@@ -409,7 +423,7 @@ function Library:CreateWindow(info)
         AnchorPoint = Vector2.new(1, 1),
         Position = UDim2.new(1, -5, 1, -5),
         Size = UDim2.fromOffset(L.ResizeGrip, L.ResizeGrip),
-        Visible = not phone,
+        Visible = not phone and info.Resizable ~= false,
         ZIndex = 25,
     }, Main)
     local gripLines = {}
@@ -626,7 +640,7 @@ function Library:CreateWindow(info)
         end
         W.TitleIndent = indent
         if Grabber then Grabber.Visible = up end
-        for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton, W.SearchButton }) do
+        for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton, W.SearchButton or nil }) do
             button.Position = UDim2.new(1, button.Position.X.Offset, 0, up and 14 or 6)
         end
         W.HeaderKey.Position = UDim2.new(1, -10, 0, up and 17 or 9)
@@ -659,7 +673,8 @@ function Library:CreateWindow(info)
         }, HeaderKey), { BackgroundColor3 = "Rim" })
     end
     W.HeaderKey = HeaderKey
-    local MinimizeButton = HeaderButton(Main, "Minimize", phone and -8 or -14)
+    local inset = phone and -8 or -14
+    local MinimizeButton = HeaderButton(Main, "Minimize", inset)
     local MinimizeBar = Themed(New("Frame", {
         Name = "Bar",
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -674,16 +689,19 @@ function Library:CreateWindow(info)
     MinimizeButton.MouseButton1Click:Connect(function() Library:Toggle(false) end)
 
     -- Customize: the look editor, which opens beside the window.
-    local CustomizeButton = HeaderButton(Main, "Customize", (phone and -8 or -14) - L.HeaderButton)
+    local CustomizeButton = HeaderButton(Main, "Customize", inset - L.HeaderButton)
     CustomizeGlyph(CustomizeButton, 21)
     CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
-    local SearchButton = HeaderButton(Main, "Search", (phone and -8 or -14) - L.HeaderButton * 2)
-    local lens = Symbol(SearchButton, "search", nil, 15, 21)
+    local SearchButton = not info.DisableSearch and HeaderButton(Main, "Search", inset - L.HeaderButton * 2)
+    local lens = SearchButton and Symbol(SearchButton, "search", nil, 15, 21)
     if lens then
         lens.Position = UDim2.fromScale(0.5, 0.5)
         Themed(lens, { ImageColor3 = "TextPrimary" })
     end
     W.MinimizeButton, W.CustomizeButton, W.SearchButton = MinimizeButton, CustomizeButton, SearchButton
+
+    -- A button that is Modal frees the mouse for as long as it shows.
+    if info.UnlockMouseWhileOpen then MinimizeButton.Modal = true end
 
     function W:OnThemeChanged() end
 
@@ -691,10 +709,12 @@ function Library:CreateWindow(info)
     -- Keybind list and scale
     ---------------------------------------------------------------------------------------------------
     -- Most menus never show the keybind list, so it is built when a script first reaches for it.
+    self.Tabs, self.Dialogues = {}, {}
     setmetatable(self, { __index = function(library, key)
-        if key ~= "KeybindFrame" or library.Unloaded then return nil end
-        library.KeybindFrame = BuildKeybindFrame(ScreenGui)
-        return rawget(library, "KeybindFrame")
+        if key == "ActiveTab" then return Window.ActiveTab end
+        if key ~= "KeybindFrame" and key ~= "KeybindMenu" and key ~= "KeybindContainer" or library.Unloaded then return nil end
+        BuildKeybindFrame(ScreenGui)
+        return rawget(library, key)
     end })
 
     function W:FitScale()
@@ -715,7 +735,7 @@ function Library:CreateWindow(info)
     Telemetry.Start()
     BuildTabs(W)
     BuildPill(W)
-    BuildSearch(W, SearchButton)
+    if SearchButton then BuildSearch(W, SearchButton) end
     BuildDialog(W)
     -- The floating info pods and pinned controls are gone. A script that reached for them finds an empty list.
     W.Pods = {}
@@ -752,7 +772,7 @@ function Library:CreateWindow(info)
             Library.PlayerActed = at.X >= topLeft.X and at.Y >= topLeft.Y and at.X <= topLeft.X + extent.X and at.Y <= topLeft.Y + extent.Y
         end
         if UserInputService:GetFocusedTextBox() then return end
-        if input.KeyCode == Enum.KeyCode.F and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then W:OpenSearch() end
+        if input.KeyCode == Enum.KeyCode.F and W.OpenSearch and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then W:OpenSearch() end
         local key = resolveKeyCode(Library.ToggleKeybind)
         if key and input.KeyCode == key and not W.Listening then Library:Toggle() end
     end))
@@ -760,12 +780,14 @@ function Library:CreateWindow(info)
     ---------------------------------------------------------------------------------------------------
     -- Public window API
     ---------------------------------------------------------------------------------------------------
+    local picture
     function Window:SetCornerRadius(radius)
         Library.CornerRadius = radius
         MainPane.Corner.CornerRadius = UDim.new(0, radius)
         MainPane.Specular.Size = UDim2.new(1, -radius * 4, 0, 1)
         MainPane.Edge.SliceScale = math.max(radius, 1) / L.SliceBaseRadius
         SheenCorner.CornerRadius = UDim.new(0, radius)
+        if picture then picture.UICorner.CornerRadius = SheenCorner.CornerRadius end
         if W.Customizing then W.Customizing.Corner(radius) end
     end
 
@@ -775,9 +797,52 @@ function Library:CreateWindow(info)
     end
 
     function Window:SetTitle(text)
-        TitleLabel.Text = text
+        title = text
+        if not W.Slim then TitleLabel.Text = text end
         W.RetitlePill(text)
     end
+    Window.ChangeTitle = Window.SetTitle
+    function Window:Toggle(value) Library:Toggle(value) end
+
+    ---------------------------------------------------------------------------------------------------
+    -- The sidebar's width, and the slim one. Not on phones, which have a layout of their own.
+    ---------------------------------------------------------------------------------------------------
+    local wideWas = L.SidebarWidth
+    function Window:GetSidebarWidth() return L.SidebarWidth end
+    function Window:IsSidebarCompacted() return W.Slim == true end
+    function Window:SetCompact(value) Window:SetSidebarWidth(value and 0 or wideWas) end
+    function Window:SetSidebarWidth(width)
+        if phone then return end
+        local slim = width < 104
+        if slim then width = 60 else
+            width = math.floor(math.clamp(width, 148, math.max(148, Holder.Size.X.Offset - 392)))
+            wideWas = width
+        end
+        L.SidebarWidth = width
+        local inner = width - (slim and 20 or 24) -- the icons of a slim one stand in the middle of its plate
+        BrandHeader.Size = UDim2.fromOffset(inner - 8, L.BrandHeight - 14)
+        Sidebar.Size = UDim2.new(UDim.new(0, inner), Sidebar.Size.Y)
+        SidePlate.Size, Content.Position = UDim2.new(0, width - 12, 1, -16), UDim2.fromOffset(width, 0)
+        placeFooter()
+        W.Slim, W.Flat = slim, slim
+        TitleLabel.Text = slim and (WindowIcon and "" or Looks.Initial(title)) or title
+        TitleLabel.Position = UDim2.new(0, slim and 7 or textX, 0.5, hasBrand and not slim and -8 or 0)
+        if BrandLabel then BrandLabel.Visible = not slim end
+        W.SlimTabs()
+    end
+
+    -- A picture behind everything, faint enough to read over; "" takes it away.
+    function Window:SetBackgroundImage(image)
+        if not picture then
+            picture = New("ImageLabel", { Name = "Picture", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop, ImageTransparency = 0.7, ZIndex = 1 }, Main)
+            Corner(picture, Library.CornerRadius)
+        end
+        picture.Image = resolveIcon(image) or ""
+    end
+    if (info.BackgroundImage or "") ~= "" then Window:SetBackgroundImage(info.BackgroundImage) end
+    -- The menu has its own way of moving, and a place at the edge of the screen: the pill.
+    function Window:SetAnimations() end
+    function Window:SetSnapping() end
 
     function Window:SetAlwaysOnTop(value)
         Window.AlwaysOnTop = value
@@ -786,13 +851,15 @@ function Library:CreateWindow(info)
 
     Window._W = W
     Window.Holder = Holder
-    Window.Main = Main
+    Window.Main, Window.MainFrame = Main, Holder
 
     -- The first-run setup is gone. A script that asks for it goes straight on to what comes after.
     function Window:ShowSetup(callback)
         if callback then callback() else Library:Toggle(true) end
     end
 
+    if info.Compact or info.SidebarCompacted then Window:SetCompact(true) end
+    if info.Font and Library.SetFont then Library:SetFont(info.Font) end
     if info.AutoShow then Library:Toggle(true) end
     return Window
 end

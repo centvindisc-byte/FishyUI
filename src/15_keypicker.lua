@@ -104,7 +104,9 @@ local function refreshKeybindFrame()
         end
     end
     keybindPanel.Paint(keybindPanel.Count, "Text", lit > 0 and lit .. " on" or "")
-    keybindPanel.Resize(math.clamp(math.ceil(KEYS.Pad * 2 + capWidth + nameWidth + 64), KEYS.Width, KEYS.MaxWidth), KEYS.Head + order * KEYS.Row + (order > 0 and KEYS.Foot or 0))
+    local folded = Library.KeybindMenu and Library.KeybindMenu.Collapsed
+    keybindPanel.Paint(rows, "Visible", not folded)
+    keybindPanel.Resize(math.clamp(math.ceil(KEYS.Pad * 2 + capWidth + nameWidth + 64), KEYS.Width, KEYS.MaxWidth), folded and KEYS.Head or KEYS.Head + order * KEYS.Row + (order > 0 and KEYS.Foot or 0))
 end
 
 -- Several things can ask for an update in one go (a bind firing also flips its toggle, which fires
@@ -146,7 +148,7 @@ function BuildKeybindFrame(screenGui)
         FontFace = FONT_MEDIUM, TextSize = 12, Text = "", TextXAlignment = Enum.TextXAlignment.Right,
         AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -KEYS.Pad, 0, 12), Size = UDim2.fromOffset(60, 20), ZIndex = 3,
     }), { TextColor3 = "TextMuted" })
-    New("Frame", {
+    local rows = New("Frame", {
         Name = "Rows", BackgroundTransparency = 1, Position = UDim2.fromOffset(KEYS.Pad, KEYS.Head), Size = UDim2.new(1, -KEYS.Pad * 2, 1, -KEYS.Head), ZIndex = 3,
     }, frame)
 
@@ -292,7 +294,17 @@ function BuildKeybindFrame(screenGui)
     settle()
     at.toY = screen.Y * 0.4
     rest()
-    return frame
+
+    -- Obsidian's object for the list. There is no settings panel here, so opening it does nothing.
+    local menu = { Frame = frame, Container = rows, Collapsed = false, VisibilityControl = false }
+    function menu:SetCollapsed(value)
+        menu.Collapsed = value == true
+        Library:UpdateKeybindFrame()
+    end
+    function menu:ToggleCollapsed() menu:SetCollapsed(not menu.Collapsed) end
+    function menu:SetVisibilityControl(value) menu.VisibilityControl = value == true end
+    for _, call in ipairs({ "SetSettingsOpen", "ToggleSettings", "RefreshSettings", "Destroy" }) do menu[call] = function() end end
+    Library.KeybindFrame, Library.KeybindContainer, Library.KeybindMenu = frame, rows, menu
 end
 
 Elements.KeyPicker = function(container, accessories, parent, idx, info)

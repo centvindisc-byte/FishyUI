@@ -96,7 +96,7 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
         put(panel, "Position", UDim2.fromOffset(x0 + ox, top + oy))
         put(panel, "Size", UDim2.fromOffset(w, h + over))
         put(corner, "CornerRadius", UDim.new(0, r))
-        local late = math.floor(math.clamp(1 - math.abs(at[lead] - from) / height, 0, 1) * 18 + 0.5)
+        local late = math.floor(math.clamp(1 - math.abs(at[lead] - from) / (hangs and height or height / 2), 0, 1) * 18 + 0.5)
         put(inner, "Position", UDim2.fromOffset(0, rest[2] - top - way * late))
         put(inner, "Size", UDim2.fromOffset(stiff and width or w, height))
         put(inner, "Visible", h > 26)
@@ -120,6 +120,10 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
         end
     end
 
+    function pour.Fit(top, tall) -- it lies elsewhere and is taller now
+        rest[2], rest[4], height = top, top + tall, tall
+        Animator.Wake(pour)
+    end
     function pour.Close()
         open, panel.Interactable = false, false
         Animator.Wake(pour)
