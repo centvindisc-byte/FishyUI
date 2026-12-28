@@ -2309,7 +2309,7 @@ self.Scale=self.W.Scale.Scale
 self.Width=self.Inst.AbsoluteSize.X/self.Scale
 end
 local resized,resting={},{}
-local function answerResized()
+local function answerResized(now)
 local tracks=resized
 resized={}
 if Library.Unloaded then return end
@@ -2320,7 +2320,7 @@ if track.Early==early then
 local width,scale=track.Width,track.Scale
 track:Measure()
 local moved=math.abs(track.Width - width)
-if moved<1 and track.Scale~=scale then
+if moved<1 and track.Scale~=scale and not now then
 track.Width=width
 if next(resting)==nil then
 task.delay(0.12,function()
@@ -2344,7 +2344,12 @@ function Host:Track(inst,read,early)
 local track=setmetatable({Inst=inst,Read=read,Early=early==true,W=self.W},Track)
 inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 if resting[track]or not track.Width then return end
-if next(resized)==nil then task.defer(answerResized)end
+if self.Scope.hidden then
+self.Late=self.Late or{}
+self.Late[track]=true
+return
+end
+if next(resized)==nil then task.defer(answerResized,false)end
 resized[track]=true
 end)
 if self.Building then
@@ -2352,6 +2357,15 @@ table.insert(self.Tracks,track)
 else
 track:Measure()
 read(track.Width)()
+end
+end
+function Host:CatchUp()
+local late=self.Late
+if not late then return end
+self.Late=nil
+for _=1,2 do -- twice, because a field gets its width from its row's
+for track in pairs(late)do resized[track]=true end
+answerResized(true)
 end
 end
 function Host:Seen()
@@ -2390,17 +2404,18 @@ end)
 target.MouseLeave:Connect(function()W:HideTooltip(target)end)
 end
 function FieldRow(container,holder,label,field,height,need)
-local W,width=container.W,0
+local width,put=0,PropertyCache()
 local function fit()
 if width==0 then return end
 local name,room=textWidth(label.Text,13,Enum.Font.GothamMedium)*1.04+12,width
 local wants=need()
 local beside=name+wants<=room
 local wide=math.floor(beside and math.min(room - name,math.max(wants,room*0.52))or room)
-holder.Size=UDim2.new(1,0,0,beside and height or height+22)
-label.Size=beside and UDim2.new(1,-wide - 8,1,0)or UDim2.new(1,0,0,18)
-field.AnchorPoint,field.Position=Vector2.new(1,1),UDim2.fromScale(1,1)
-field.Size=UDim2.new(0,wide,0,height)
+put(holder,"Size",UDim2.new(1,0,0,beside and height or height+22))
+put(label,"Size",beside and UDim2.new(1,-wide - 8,1,0)or UDim2.new(1,0,0,18))
+put(field,"AnchorPoint",Vector2.new(1,1))
+put(field,"Position",UDim2.fromScale(1,1))
+put(field,"Size",UDim2.new(0,wide,0,height))
 return wide
 end
 container.Host:Track(holder,function(now)
@@ -2455,7 +2470,6 @@ control.AnchorPoint,control.Position=Vector2.zero,UDim2.new()
 control.Parent=strip
 end
 strip.Parent=row
-local W=container.W
 container.Host:Track(strip,function(width)
 return function()label.Size=UDim2.new(1,-width - 10,1,0)end
 end)
@@ -3311,9 +3325,9 @@ local function draw()
 local stretch=math.min(7,math.abs(levelVelocity)*3)
 local size=thick - 4+(dragging and 3 or(hovered and 1 or 0))
 local inset=math.floor(thick*(1 - level)+0.5)
-fill.Size=UDim2.new(level,inset,1,0)
+put(fill,"Size",UDim2.new(level,inset,1,0))
 pixels:Fit(level*tubeWidth+inset,thick)
-knob.Position=UDim2.new(level,inset - thick/2,0.5,0)
+put(knob,"Position",UDim2.new(level,inset - thick/2,0.5,0))
 put(knob,"Size",UDim2.fromOffset(size+stretch,size - math.min(3,stretch*0.35)))
 if bubble then bubble.Position=UDim2.new(level,inset - thick/2,0,-5)end
 for _,tick in ipairs(ticks)do
@@ -3332,8 +3346,8 @@ if compact then
 host:Track(holder,function(room)
 placeCompact=function()
 local left=math.floor(math.clamp(room - trackRight - 56,0,trackLeft))
-label.Size=UDim2.new(0,math.max(0,left - 8),1,0)
-tube.Position=UDim2.new(0,left,0.5,0)
+put(label,"Size",UDim2.new(0,math.max(0,left - 8),1,0))
+put(tube,"Position",UDim2.new(0,left,0.5,0))
 tube.Size=UDim2.new(1,-left - trackRight,0,thick)
 end
 return placeCompact
@@ -3578,17 +3592,19 @@ return{tostring(value)}
 end
 local holder,label,field,fieldStroke,display,fold,refit
 local fieldWidth=0
+local function showDisplay(text,color)
+if display.Text~=text then display.Text=text end
+if display.TextColor3~=color then display.TextColor3=color end
+end
 local function refreshDisplay()
 if not display then return end
 local names=selectedLabels()
 if #names==0 then
-display.Text=info.Placeholder or "Select..."
-display.TextColor3=Glass.TextMuted
+showDisplay(info.Placeholder or "Select...",Glass.TextMuted)
 else
 local text=table.concat(names,", ")
 if #names>1 and textWidth(text,13,Enum.Font.GothamMedium)>fieldWidth - 44 then text=#names .. " picked" end
-display.Text=text
-display.TextColor3=Glass.TextPrimary
+showDisplay(text,Glass.TextPrimary)
 end
 end
 local remark
@@ -7752,6 +7768,7 @@ local previous=Window.ActiveTab
 host.Scope.hidden=false
 host:Build()
 freshenScope(host.Scope)
+host:CatchUp()
 Window.ActiveTab=Tab
 playSound("Tab")
 for _,other in ipairs(Window.Tabs)do

@@ -35,9 +35,10 @@ restore.forced_layouts	6	forced layouts while it comes back
 all_open.objects	2950	instances once every tab has been opened
 all_open.connections	1080	connections once every tab has been opened
 all_open.idle_writes	0	properties set in 3 s after that, untouched
+resize.writes_per_frame	11	properties set per frame while the menu is pulled bigger, every tab opened
 all_open.theme_writes	5200	a theme change with every tab opened
 all_open.restore_writes	340	bringing the menu back with every tab opened: closed tabs must cost nothing
-turn.writes	800	phones: properties set when the phone is turned, every tab built
+turn.writes	450	phones: properties set when the phone is turned, every tab built
 turn.forced_layouts	5	phones: forced layouts while it turns
 turned.idle_writes	0	phones: properties set in 3 s after that, untouched
 turned_20.objects_left	10	phones: instances left behind after 20 turns: what the other way up needs, once

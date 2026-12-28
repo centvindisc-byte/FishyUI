@@ -183,6 +183,14 @@ return function(sources, part, screen)
 		put("all_open.objects", live.parented)
 		put("all_open.connections", #live.connections)
 		put("all_open.idle_writes", stretch(3).writes)
+		if not options.touch then -- pulled by the corner; a phone's menu has none
+			local at, extent = Window.Main.AbsolutePosition, Window.Main.AbsoluteSize
+			local x, y = at.X + extent.X - 14, at.Y + extent.Y - 14 + C.opt.inset
+			C.move(x, y) C.step() C.down(x, y) C.step()
+			local pull = stretch(1, nil, function(n) C.move(x + n * 2, y + n) end)
+			put("resize.writes_per_frame", perFrame(pull.writes, pull))
+			C.move(x, y) C.step() C.up(x, y) C.leave() settle(3)
+		end
 		put("all_open.theme_writes", stretch(1, function() Library:SetTheme("Glacier") end).writes)
 		settle(6)
 		Library:Toggle(false) settle(3)

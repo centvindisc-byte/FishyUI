@@ -79,17 +79,19 @@ function Container:AddDropdown(idx, info)
     local holder, label, field, fieldStroke, display, fold, refit
     local fieldWidth = 0
 
+    local function showDisplay(text, color)
+        if display.Text ~= text then display.Text = text end
+        if display.TextColor3 ~= color then display.TextColor3 = color end
+    end
     local function refreshDisplay()
         if not display then return end
         local names = selectedLabels()
         if #names == 0 then
-            display.Text = info.Placeholder or "Select..."
-            display.TextColor3 = Glass.TextMuted
+            showDisplay(info.Placeholder or "Select...", Glass.TextMuted)
         else
             local text = table.concat(names, ", ")
             if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth - 44 then text = #names .. " picked" end
-            display.Text = text
-            display.TextColor3 = Glass.TextPrimary
+            showDisplay(text, Glass.TextPrimary)
         end
     end
 

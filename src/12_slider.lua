@@ -153,9 +153,9 @@ local function buildSlider(container, Slider, info, idx, order, format)
         -- The knob keeps 2 px inside the track at both ends, and the fill ends 2 px past the knob.
         -- Whole pixels, because UDim2 cuts offsets down and the pixels would come out up to 1 px off.
         local inset = math.floor(thick * (1 - level) + 0.5)
-        fill.Size = UDim2.new(level, inset, 1, 0)
+        put(fill, "Size", UDim2.new(level, inset, 1, 0))
         pixels:Fit(level * tubeWidth + inset, thick)
-        knob.Position = UDim2.new(level, inset - thick / 2, 0.5, 0)
+        put(knob, "Position", UDim2.new(level, inset - thick / 2, 0.5, 0))
         put(knob, "Size", UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35)))
         if bubble then bubble.Position = UDim2.new(level, inset - thick / 2, 0, -5) end
         for _, tick in ipairs(ticks) do
@@ -175,8 +175,8 @@ local function buildSlider(container, Slider, info, idx, order, format)
         host:Track(holder, function(room)
             placeCompact = function()
                 local left = math.floor(math.clamp(room - trackRight - 56, 0, trackLeft))
-                label.Size = UDim2.new(0, math.max(0, left - 8), 1, 0)
-                tube.Position = UDim2.new(0, left, 0.5, 0)
+                put(label, "Size", UDim2.new(0, math.max(0, left - 8), 1, 0))
+                put(tube, "Position", UDim2.new(0, left, 0.5, 0))
                 tube.Size = UDim2.new(1, -left - trackRight, 0, thick)
             end
             return placeCompact

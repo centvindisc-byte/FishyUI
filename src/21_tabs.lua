@@ -680,6 +680,7 @@ BuildTabs = function(W)
             host.Scope.hidden = false
             host:Build()
             freshenScope(host.Scope)
+            host:CatchUp()
             Window.ActiveTab = Tab
             playSound("Tab")
             for _, other in ipairs(Window.Tabs) do

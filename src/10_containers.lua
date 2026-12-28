@@ -107,7 +107,7 @@ end
 -- them, and a read right after a write lays the whole window out again. While the window only grows or shrinks
 -- as a whole nothing in it changes its width, so those wait until its scale has come to rest.
 local resized, resting = {}, {}
-local function answerResized()
+local function answerResized(now)
     local tracks = resized
     resized = {}
     if Library.Unloaded then return end
@@ -118,7 +118,7 @@ local function answerResized()
                 local width, scale = track.Width, track.Scale
                 track:Measure()
                 local moved = math.abs(track.Width - width)
-                if moved < 1 and track.Scale ~= scale then
+                if moved < 1 and track.Scale ~= scale and not now then
                     track.Width = width
                     if next(resting) == nil then
                         task.delay(0.12, function()
@@ -144,7 +144,12 @@ function Host:Track(inst, read, early)
     local track = setmetatable({ Inst = inst, Read = read, Early = early == true, W = self.W }, Track)
     inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
         if resting[track] or not track.Width then return end
-        if next(resized) == nil then task.defer(answerResized) end
+        if self.Scope.hidden then -- a closed tab: nobody sees it, so it waits until the tab opens
+            self.Late = self.Late or {}
+            self.Late[track] = true
+            return
+        end
+        if next(resized) == nil then task.defer(answerResized, false) end
         resized[track] = true
     end)
     if self.Building then
@@ -152,6 +157,17 @@ function Host:Track(inst, read, early)
     else
         track:Measure()
         read(track.Width)()
+    end
+end
+
+-- The tab opened: what changed its width while it was closed is answered before it is seen.
+function Host:CatchUp()
+    local late = self.Late
+    if not late then return end
+    self.Late = nil
+    for _ = 1, 2 do -- twice, because a field gets its width from its row's
+        for track in pairs(late) do resized[track] = true end
+        answerResized(true)
     end
 end
 
@@ -203,17 +219,18 @@ end
 -- A named field: the name to its left where both fit on one line, above it where they don't. `need` says how
 -- wide the field has to be. Returns the function that looks again, for when either changes.
 function FieldRow(container, holder, label, field, height, need)
-    local W, width = container.W, 0
+    local width, put = 0, PropertyCache()
     local function fit()
         if width == 0 then return end
         local name, room = textWidth(label.Text, 13, Enum.Font.GothamMedium) * 1.04 + 12, width
         local wants = need()
         local beside = name + wants <= room
         local wide = math.floor(beside and math.min(room - name, math.max(wants, room * 0.52)) or room)
-        holder.Size = UDim2.new(1, 0, 0, beside and height or height + 22)
-        label.Size = beside and UDim2.new(1, -wide - 8, 1, 0) or UDim2.new(1, 0, 0, 18)
-        field.AnchorPoint, field.Position = Vector2.new(1, 1), UDim2.fromScale(1, 1)
-        field.Size = UDim2.new(0, wide, 0, height)
+        put(holder, "Size", UDim2.new(1, 0, 0, beside and height or height + 22))
+        put(label, "Size", beside and UDim2.new(1, -wide - 8, 1, 0) or UDim2.new(1, 0, 0, 18))
+        put(field, "AnchorPoint", Vector2.new(1, 1))
+        put(field, "Position", UDim2.fromScale(1, 1))
+        put(field, "Size", UDim2.new(0, wide, 0, height))
         return wide
     end
     container.Host:Track(holder, function(now)
@@ -274,7 +291,6 @@ function AccessoryRow(container, height, order)
             control.Parent = strip
         end
         strip.Parent = row
-        local W = container.W
         container.Host:Track(strip, function(width)
             return function() label.Size = UDim2.new(1, -width - 10, 1, 0) end
         end)

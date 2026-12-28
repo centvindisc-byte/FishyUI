@@ -42,7 +42,7 @@ one() { # name, what to run: at most a few at a time, so they don't starve each 
 }
 
 if [[ $mode = look* ]]; then
-  todo="load controls values theme window editor demo rare"
+  todo="load controls values theme window resize editor demo rare"
   if [ $mode = look-phone ]; then todo="up-phone side-phone up-values side-values up-theme side-theme up-editor side-editor up-demo side-demo"; fi
   for p in $todo; do
     screen=nil; case $p in up-* | side-*) screen="\"${p%-*}\"" ;; esac
@@ -79,7 +79,7 @@ awk -F'\t' -v ref="$ref" '
     if (over) bad++
     done[$1] = 1
     printf "%-34s %9s %9s %9s %s\n", $1, ($1 in was) ? was[$1] : "-", $2, ($1 in limit) ? limit[$1] : "-", over ? "OVER: " about[$1] : "" }
-  END { for (k in limit) if (!(k in done) && k !~ /^(turn|scroll)/) print "not measured: " k " (gone from this version, or the run broke off)"
+  END { for (k in limit) if (!(k in done) && k !~ /^(turn|scroll|resize)/) print "not measured: " k " (gone from this version, or the run broke off)"
         print bad ? bad " over the limit" : "within every limit"; exit bad ? 1 : 0 }
 ' limits.txt "$run/was.txt" "$run/now.txt" || failed=1
 done

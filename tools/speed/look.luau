@@ -154,6 +154,15 @@ local function play(sources, part, screen)
 		end
 		local tab = Window:AddTab("Late") tab:AddLeftGroupbox("Late box") after("a tab added while open", 0, 0.3) tab:Show() after("and shown", 0.1, 1)
 		Window:SetTabOrder({ "Shop", "Main" }) after("tabs reordered", 0.1, 1)
+	elseif part == "resize" then
+		for _, i in { 2, 3, 1 } do tabs[i]:Show() settle(7) end
+		local grip = Library.ScreenGui:FindFirstChild("ResizeGrip", true)
+		drag(grip, 260, 120, 20) after("pulled wider", 0, 0.1) tabs[2]:Show() after("another tab while held", 0, 0.05, 0.3) C.up() C.leave()
+		for _, i in { 3, 4, 1 } do tabs[i]:Show() after(`wide {tabs[i].Name}`, 0, 0.05, 0.3) settle(6) shot(`wide {tabs[i].Name} at rest`) end
+		Library:Toggle(false) settle(1) tabs[2]:Show() Library:Toggle(true) after("back on another tab", 0.1, 0.3) settle(6) shot("back at rest")
+		drag(grip, -420, -200, 20) after("pulled narrower", 0, 0.1) C.up() C.leave()
+		Options.Farming1Pick:SetValue("Item 150") Options.Main1Pick:SetValue("Item 002") Options.Farming1Range:SetValue(12)
+		for _, i in { 3, 4, 9, 1 } do tabs[i]:Show() after(`narrow {tabs[i].Name}`, 0, 0.05, 0.3) settle(6) shot(`narrow {tabs[i].Name} at rest`) end
 	elseif part == "editor" then
 		Library:OpenCustomize() after("editor opens", 0.05, 0.15, 0.4, 1) settle(5) shot("editor at rest")
 		local field = Library.ScreenGui:FindFirstChild("ColorField", true)
