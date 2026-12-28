@@ -198,9 +198,14 @@ end
 
 function Library:SetDPIScale(percent)
     self.DPIScale = (tonumber(tostring(percent):match("[%d.]+")) or 100) / 100
-    for _, scale in pairs(self.Scales) do scale.Scale = self.DPIScale end
-    if self.Window then self.Window:_rescale() end
+    for _, scale in pairs(self.Scales) do scale.Scale = Looks.ScaleFor(200, 40) end
+    if self.Window then
+        self.Window:_rescale()
+        self.Window._W.OnViewportChanged()
+    end
     if self.ActiveLoading then self.ActiveLoading:UpdateLayout() end
+    self:SetNotifySide(self.NotifySide)
+    self:UpdateKeybindFrame()
 end
 
 function Library:OnUnload(callback)

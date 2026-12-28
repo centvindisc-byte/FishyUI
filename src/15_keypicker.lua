@@ -38,7 +38,7 @@ local keybindPanel -- { Paint, Count, Resize }, once the list is built
 local function keybindRow(rows, picker)
     local existing = keybindRows[picker]
     if existing and existing.Row.Parent == rows then return existing end
-    local row = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -2, 0, KEYS.Row), ZIndex = 3 }, rows)
+    local row = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -4, 0, KEYS.Row), ZIndex = 3 }, rows)
     local cap = New("Frame", { Name = "Cap", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), ZIndex = 3 }, row)
     Corner(cap, 6)
     local rim = New("UIStroke", {}, cap)
@@ -88,7 +88,7 @@ local function refreshKeybindFrame()
             if active then lit += 1 end
             local entry = keybindRow(rows, picker)
             local paint, glide = entry.Paint, entry.Glide
-            paint(entry.Row, "Position", UDim2.fromOffset(1, (order - 1) * KEYS.Row))
+            paint(entry.Row, "Position", UDim2.fromOffset(2, (order - 1) * KEYS.Row))
             paint(entry.Cap, "Size", UDim2.fromOffset(capWidth, 24))
             glide(entry.Cap, "BackgroundColor3", active and Glass.Accent or Glass.LensTint)
             glide(entry.Cap, "BackgroundTransparency", active and 0 or 0.88)
@@ -128,6 +128,7 @@ end
 -- takes hold, dragged away it lets go.
 function BuildKeybindFrame(screenGui)
     local put = PropertyCache()
+    local scale = 1 -- its own; where it is counts in the screen's pixels, everything inside in its own
     local frame = New("Frame", {
         Name = "Keybinds",
         BackgroundTransparency = 1,
@@ -136,6 +137,7 @@ function BuildKeybindFrame(screenGui)
         Visible = false,
         ZIndex = 150,
     }, screenGui)
+    local scaler = New("UIScale", {}, frame)
     local body = New("TextButton", { Name = "Body", BackgroundColor3 = Color3.new(1, 1, 1) }, frame)
     Corner(body, KEYS.Radius)
     Themed(New("UIGradient", { Rotation = 90 }, body), { Color = solidGlass })
@@ -158,7 +160,7 @@ function BuildKeybindFrame(screenGui)
     -- More binds than the screen has room for scroll. Else a hand on them moves the list.
     local rows = New("ScrollingFrame", {
         Name = "Rows", BackgroundTransparency = 1, Active = false, ScrollingEnabled = false, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 0,
-        CanvasSize = UDim2.new(), Position = UDim2.fromOffset(KEYS.Pad - 1, KEYS.Head), Size = UDim2.new(1, -KEYS.Pad * 2 + 2, 1, -KEYS.Head - KEYS.Foot), ZIndex = 3,
+        CanvasSize = UDim2.new(), Position = UDim2.fromOffset(KEYS.Pad - 2, KEYS.Head), Size = UDim2.new(1, -KEYS.Pad * 2 + 4, 1, -KEYS.Head - KEYS.Foot), ZIndex = 3,
     }, frame)
 
     -- Where it is: a top left corner on the screen, and the edge it holds on to, if any.
@@ -171,7 +173,7 @@ function BuildKeybindFrame(screenGui)
         screen = screenGui.AbsoluteSize
         local side = at.side
         at.toX, at.toY = math.clamp(at.toX, 0, math.max(0, screen.X - size.X)), math.clamp(at.toY, 0, math.max(0, screen.Y - size.Y))
-        local low = KEYS.Join + 4 -- room for the joins
+        local low = (KEYS.Join + 4) * scale -- room for the joins
         if side == SIDE_LEFT or side == SIDE_RIGHT then
             at.toX = side == SIDE_LEFT and 0 or screen.X - size.X
             at.toY = math.clamp(at.toY, low, math.max(low, screen.Y - size.Y - low))
@@ -204,12 +206,15 @@ function BuildKeybindFrame(screenGui)
         written = UDim2.fromOffset(x, y)
         put(frame, "Position", written)
         -- Stuck, the body runs on past the edge, so its round corners there don't show.
-        local beyond = past[side] or 0
+        local beyond = (past[side] or 0) / scale
+        x, y = x / scale, y / scale
+        local toRight, toBottom = screen.X / scale - x, screen.Y / scale - y
+        local wide, tall = size.X / scale, size.Y / scale
         local over = KEYS.Radius + 1 + beyond
         local l = side == SIDE_LEFT and x + over or 0
         local t = side == SIDE_TOP and y + over or 0
-        local r = side == SIDE_RIGHT and screen.X - x - size.X + over or 0
-        local b = side == SIDE_BOTTOM and screen.Y - y - size.Y + over or 0
+        local r = side == SIDE_RIGHT and toRight - wide + over or 0
+        local b = side == SIDE_BOTTOM and toBottom - tall + over or 0
         put(body, "Position", UDim2.fromOffset(-l, -t))
         put(body, "Size", UDim2.new(1, l + r, 1, t + b))
         put(shadow, "Position", UDim2.new(0.5, (r - l) / 2, 0.5, (b - t) / 2))
@@ -218,7 +223,7 @@ function BuildKeybindFrame(screenGui)
         if side then
             for i, join in ipairs(joins) do
                 join.Place(put, side, i == 2, n, side == SIDE_LEFT and -x - beyond or 0, side == SIDE_TOP and -y - beyond or 0,
-                    side == SIDE_RIGHT and screen.X - x + beyond or size.X, side == SIDE_BOTTOM and screen.Y - y + beyond or size.Y, size.Y)
+                    side == SIDE_RIGHT and toRight + beyond or wide, side == SIDE_BOTTOM and toBottom + beyond or tall, tall)
             end
         else
             for _, join in ipairs(joins) do put(join.Clip, "Visible", false) end
@@ -234,18 +239,20 @@ function BuildKeybindFrame(screenGui)
         at:Render()
     end
     keybindPanel = { Paint = put, Count = count, Resize = function(width, tall)
-        local height, most = KEYS.Head + tall + (tall > 0 and KEYS.Foot or 0), screenGui.AbsoluteSize.Y - KEYS.Join * 2 - 8
+        scale = Looks.ScaleFor(width + 16, 200)
+        scaler.Scale = scale
+        local height, most = KEYS.Head + tall + (tall > 0 and KEYS.Foot or 0), screenGui.AbsoluteSize.Y / scale - KEYS.Join * 2 - 8
         local more = height > most
         height = math.min(height, most)
         put(rows, "CanvasSize", UDim2.fromOffset(0, tall))
         put(rows, "ScrollingEnabled", more)
         put(rows, "Active", more)
-        if width == size.X and height == size.Y then return end
-        local before = size
-        size = Vector2.new(width, height)
+        local before, now = size, Vector2.new(width, height) * scale
+        if now == before then return end
+        size = now
         put(frame, "Size", UDim2.fromOffset(width, height))
         -- It grows away from the edge it holds on to.
-        if at.side == SIDE_RIGHT then at.toX -= width - before.X elseif at.side == SIDE_BOTTOM then at.toY -= height - before.Y end
+        if at.side == SIDE_RIGHT then at.toX -= now.X - before.X elseif at.side == SIDE_BOTTOM then at.toY -= now.Y - before.Y end
         rest()
     end }
 

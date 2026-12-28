@@ -61,7 +61,10 @@ BuildPill = function(W)
             DisplayOrder = W.ScreenGui.DisplayOrder + 1,
         }, nil)
 
-        local Shape = New("Frame", { Name = "Bubble", BackgroundTransparency = 1, Visible = false }, Gui)
+        -- Everything here counts in the pill's own pixels, each `unit` of the screen's.
+        local unit = 1
+        local Scaler = New("UIScale", {}, New("Frame", { Name = "Scaled", BackgroundTransparency = 1 }, Gui))
+        local Shape = New("Frame", { Name = "Bubble", BackgroundTransparency = 1, Visible = false }, Scaler.Parent)
         local Shadow = GlassShadow(Shape, 17, "ShadowTransparency", 1)
         local Body = New("Frame", {
             Name = "Body",
@@ -218,12 +221,15 @@ BuildPill = function(W)
         -----------------------------------------------------------------------------------------------
         local screen, inset = Vector2.new(1, 1), { 0, 0, 0, 0 }
         local function measure()
+            unit = Looks.ScaleFor(size.ListWidth + 24, 260)
+            Scaler.Scale = unit
             screen = Gui.AbsoluteSize
             local safe, whole = W.ScreenGui.AbsolutePosition, Gui.AbsolutePosition
             local far = whole + screen - (safe + W.ScreenGui.AbsoluteSize)
             -- A phone's safe area keeps a little more distance than its notch needs; the pill uses that itself.
             inset = { safe.Y - whole.Y - 10, far.X - 10, far.Y - 10, safe.X - whole.X - 10 }
-            for i, v in ipairs(inset) do inset[i] = math.max(0, v) end
+            for i, v in ipairs(inset) do inset[i] = math.max(0, v / unit) end
+            screen /= unit
         end
         local function sideLength(side) return if side % 2 == 1 then screen.X else screen.Y end
         local function sideStart(side)
@@ -314,7 +320,7 @@ BuildPill = function(W)
             local mode = self.mode
             if mode == "Window" then
                 local scale
-                goal[1], goal[2], goal[3], goal[4], scale = W.PillWindowRect(Gui)
+                goal[1], goal[2], goal[3], goal[4], scale = W.PillWindowRect(Gui, unit)
                 radiusGoal, joinGoal = Library.CornerRadius * scale, 0
                 return
             end
@@ -567,7 +573,7 @@ BuildPill = function(W)
         -----------------------------------------------------------------------------------------------
         local beginPress
         local function pointer(position)
-            return Vector2.new(position.X, position.Y) - Gui.AbsolutePosition
+            return (Vector2.new(position.X, position.Y) - Gui.AbsolutePosition) / unit
         end
 
         local function buildList()
@@ -675,7 +681,7 @@ BuildPill = function(W)
                 end
                 rows.CanvasSize = UDim2.fromOffset(0, #Window.Tabs * size.ListRow)
                 -- Where they don't all fit, it opens at the open one.
-                rows.CanvasPosition = Vector2.new(0, math.max(0, (table.find(Window.Tabs, Window.ActiveTab) or 1) - 3) * size.ListRow)
+                rows.CanvasPosition = Vector2.new(0, math.max(0, (table.find(Window.Tabs, Window.ActiveTab) or 1) - 3) * size.ListRow * unit)
             end
             head.InputBegan:Connect(function(input) beginPress(input) end)
             foot.InputBegan:Connect(function(input) beginPress(input) end)
@@ -686,9 +692,9 @@ BuildPill = function(W)
             -- A press that is still held slides on to a tab and lets go there.
             local lit
             function list.Point(p)
-                local at = p + Gui.AbsolutePosition - rows.AbsolutePosition
+                local at = p * unit + Gui.AbsolutePosition - rows.AbsolutePosition
                 local inside = at.X > 0 and at.Y > 0 and at.X < rows.AbsoluteSize.X and at.Y < rows.AbsoluteSize.Y
-                local tab = inside and Window.Tabs[math.floor((at.Y + rows.CanvasPosition.Y) / size.ListRow) + 1]
+                local tab = inside and Window.Tabs[math.floor((at.Y + rows.CanvasPosition.Y) / (size.ListRow * unit)) + 1]
                 local row = tab and made[tab] or nil
                 if row == lit then return end
                 if lit then lit.Light(false) end
@@ -788,6 +794,7 @@ BuildPill = function(W)
         end
 
         local function letGo(flick)
+            flick /= unit
             if self.docked then
                 -- It keeps its speed and slows down evenly to where that speed takes it.
                 carryTo(function() self.pull = 0 end)
@@ -940,6 +947,7 @@ BuildPill = function(W)
 
         function self:Cling(side, y)
             measure()
+            y /= unit
             local along = side == RIGHT and y or screen.Y - y
             self.docked = true
             self.s = settleAt(sideStart(side) + math.clamp(along, 1, screen.Y - 1))
@@ -1056,15 +1064,16 @@ BuildPill = function(W)
     -- The window's place on the screen, whether or not it is showing.
     -- Asked for on every frame of a pour, so it is only measured again when the window or the screen changed.
     local measured
-    function W.PillWindowRect(gui)
+    function W.PillWindowRect(gui, unit)
         local at, extent, screen = Holder.Position, Holder.Size, Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize
         if not measured or measured.At ~= at or measured.Extent ~= extent or measured.Screen ~= screen or measured.DPI ~= Library.DPIScale then
             local middle = Holder.AbsolutePosition + Holder.AbsoluteSize / 2 - gui.AbsolutePosition
             local scale = W:FitScale()
             measured = { At = at, Extent = extent, Screen = screen, DPI = Library.DPIScale, Middle = middle, Scale = scale }
         end
-        local middle, half = measured.Middle, Vector2.new(extent.X.Offset, extent.Y.Offset) * measured.Scale / 2
-        return middle.X - half.X, middle.Y - half.Y, middle.X + half.X, middle.Y + half.Y, measured.Scale
+        local scale = measured.Scale / unit
+        local middle, half = measured.Middle / unit, Vector2.new(extent.X.Offset, extent.Y.Offset) * scale / 2
+        return middle.X - half.X, middle.Y - half.Y, middle.X + half.X, middle.Y + half.Y, scale
     end
 
     -- The window comes up to its size over the last few percent.
@@ -1130,9 +1139,7 @@ BuildPill = function(W)
         Window:_setVisible(false, true)
     end
 
-    local previousViewport = W.OnViewportChanged
     W.OnViewportChanged = function()
-        if previousViewport then previousViewport() end
         if pill then pill:Refit() end
     end
 

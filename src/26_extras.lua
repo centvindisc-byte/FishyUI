@@ -201,7 +201,7 @@ local pieces = Library.DraggableElements
 local function place(ui, fixed)
     ui.Active = true -- or a finger on it turns the camera as well
     ui.Parent = getFloats()
-    if not fixed then Library.Scales[ui] = New("UIScale", { Scale = Library.DPIScale }, ui) end
+    if not fixed then Library.Scales[ui] = New("UIScale", { Scale = Looks.ScaleFor(200, 40) }, ui) end
     local function height(piece) return math.max(piece.AbsoluteSize.Y, piece.Size.Y.Offset) end -- a new one has only the size it was given
     local y, hit = 6, nil
     repeat

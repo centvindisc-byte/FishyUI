@@ -158,7 +158,7 @@ function Library:CreateLoading(info)
             side.Position, side.Size = UDim2.fromOffset(wide, 0), UDim2.fromOffset(Loading.SidebarWidth, high)
             if shown then size += Vector2.new(Loading.SidebarWidth, 0) end
         end
-        Tween(Scale, Motion.Move, { Scale = math.min(Library.IsMobile and 0.8 or 1, screen.X * L.ViewportFill / size.X, screen.Y * L.ViewportFill / size.Y) * Library.DPIScale })
+        Tween(Scale, Motion.Move, { Scale = math.min(Library.IsMobile and 0.8 or 1, screen.X * L.ViewportFill / size.X, screen.Y * L.ViewportFill / size.Y) * Looks.ScaleFor(size.X, size.Y) })
         Tween(Holder, Holder.Size.X.Offset > 0 and Motion.Move or Motion.Now, { Size = UDim2.fromOffset(size.X, size.Y) })
         if shown == not scope.hidden then return end
         scope.hidden = not shown
