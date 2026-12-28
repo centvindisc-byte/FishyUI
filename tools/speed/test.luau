@@ -841,6 +841,12 @@ check("a script started again before it had its window leaves no second one", fu
 	same(#t.C.live().roots, 0, "on the screen") same(ticks, 0, "its loop ran")
 	same(#t.C.errors, 0, "errors")
 end)
+check("Unload stops the clock of a notification", function(t)
+	t.window() t.settle(1)
+	t.Library:Notify("Stay", 600) t.settle(1)
+	t.Library:Unload() t.settle(30)
+	same(#t.C.live().threads, 0, "threads")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 

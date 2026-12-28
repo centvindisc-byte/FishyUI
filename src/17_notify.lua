@@ -216,7 +216,7 @@ local function showToast(self, info, lifetime, notification)
         glide = Tween(toast, Motion.Move, { Position = UDim2.new() })
         -- The pixels are the clock: one goes out at a time, and none while the pointer rests on the toast.
         local function burn()
-            if steps then return end -- it stays until the last step
+            if steps or Library.Unloaded then return end -- it stays until the last step
             tick = task.delay(pace, function()
                 left -= 1
                 light(math.max(0, left))
