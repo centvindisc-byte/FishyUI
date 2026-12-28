@@ -6214,14 +6214,13 @@ return ai(Y or h.DPIScale,ae(.4,ai(dt.X*e.ViewportFill/du.X.Offset,dt.Y*e.Viewpo
 function k:_rescale()
 Y=nil
 l.Arrange()
-if l.GoingHome then
-l.GoingHome:Cancel()end
 if l.Customizing then
 return l.Customizing.Place(true)end
-ad(s,aa.Now,{Scale=l:FitScale()})
-s.Scale=l:FitScale()
-if not n then
-r.Position=l.KeepInReach(r.Position,s.Scale)end end
+local dt=l:FitScale()
+local du=if n then l.RestAt else l.KeepInReach(l.CustomizeHome or r.Position,dt)
+ad(s,aa.Now,{Scale=dt})
+ad(r,aa.Now,{Position=du})
+s.Scale,r.Position=dt,du end
 aw.Start()
 aS.Tabs(l)
 aS.Pill(l)
@@ -6810,8 +6809,8 @@ dw.Open=false
 M(dw)end end
 if du then
 du.Host.Scope.hidden=true end
-dn.Visible=true
 O(du and du.Host.Built and du or nil,de,du and table.find(j.Tabs,de)<table.find(j.Tabs,du)and-1 or 1)
+dn.Visible=true
 if#de.Sections>0 and not i.Phone then
 de.Open=true
 L(de)end

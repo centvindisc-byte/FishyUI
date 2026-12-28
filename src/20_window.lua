@@ -705,11 +705,13 @@ function Library:CreateWindow(info)
     function Window:_rescale()
         madeAt = nil
         W.Arrange()
-        if W.GoingHome then W.GoingHome:Cancel() end
         if W.Customizing then return W.Customizing.Place(true) end
-        Tween(Scale, Motion.Now, { Scale = W:FitScale() }) -- and no longer to what it was growing to
-        Scale.Scale = W:FitScale()
-        if not phone then Holder.Position = W.KeepInReach(Holder.Position, Scale.Scale) end
+        -- Told as moves too, or one still on its way would write over them.
+        local scale = W:FitScale()
+        local at = if phone then W.RestAt else W.KeepInReach(W.CustomizeHome or Holder.Position, scale)
+        Tween(Scale, Motion.Now, { Scale = scale })
+        Tween(Holder, Motion.Now, { Position = at })
+        Scale.Scale, Holder.Position = scale, at
     end
 
     Telemetry.Start()

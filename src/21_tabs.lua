@@ -755,8 +755,8 @@ function Build.Tabs(W)
             if previous then
                 previous.Host.Scope.hidden = true
             end
-            Page.Visible = true
             slidePages(previous and previous.Host.Built and previous or nil, Tab, previous and table.find(Window.Tabs, Tab) < table.find(Window.Tabs, previous) and -1 or 1)
+            Page.Visible = true -- after the strip: on a phone just turned, that puts away what was on its way out
             if #Tab.Sections > 0 and not W.Phone then
                 Tab.Open = true
                 openDrawerEffects(Tab)
