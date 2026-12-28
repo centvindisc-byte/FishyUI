@@ -249,7 +249,7 @@ function SaveManager:RefreshConfigList()
     for _, path in ipairs(safeListFiles(self:ConfigFolder())) do
         if typeof(path) == "string" and path:sub(-5) == ".json" then
             local name = path:match("([^/\\]+)%.json$")
-            if name and name ~= "autoload" then table.insert(list, name) end
+            if name then table.insert(list, name) end
         end
     end
     table.sort(list)

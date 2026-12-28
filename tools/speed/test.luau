@@ -775,6 +775,14 @@ check("a change on its way to one config isn't lost to another save or load", fu
 	t.Save:Load("a")
 	same(options.B.Value, shown, "B in a, as it was last shown")
 end)
+check("a config may have any name a file can have", function(t)
+	hub(t)
+	local names = { ".hidden", "a b", "a.json", "autoload", "ключ" }
+	for _, name in names do t.Library.Options.SaveManager_ConfigName:SetValue(name) t.click(t.find("Create")) t.settle(0.2) same(t.Library.Options.SaveManager_ConfigList.Value, name, "picked") end
+	same(table.concat(t.Save:RefreshConfigList(), "|"), table.concat(names, "|"), "listed")
+	t.Library.Options.SaveManager_ConfigName:SetValue("x/..\\y") t.click(t.find("Create")) t.settle(0.2)
+	same(t.Save.Current, "x .. y", "slashes")
+end)
 check("what a script turns off as it unloads stays on in the config", function(t)
 	local toggles, options = hub(t)
 	t.Library:OnUnload(function() toggles.A:SetValue(false) options.B:SetValue(0) end)
