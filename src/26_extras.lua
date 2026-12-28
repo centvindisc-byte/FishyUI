@@ -261,6 +261,8 @@ end
 function Piece:Destroy()
     self.Destroyed = true
     for _, connection in pairs(self.Connections) do connection:Disconnect() end
+    drop(pieces, self._ui)
+    Library.Scales[self._ui] = nil
     self._ui:Destroy()
 end
 
