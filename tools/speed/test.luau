@@ -1215,13 +1215,6 @@ check("a length limit holds for Default and SetValue too", function(t)
 	input:SetValue(nil)
 	same(input.Value, "", "nothing")
 end)
-check("the letter count stands above the field without a name too", function(t)
-	local input = t.window():AddInput("I", { MaxLength = 5 })
-	t.settle(1)
-	local count, field = t.find("0/5"), named(input.Holder, "Field")
-	same(count.AbsolutePosition.Y + count.AbsoluteSize.Y <= field.AbsolutePosition.Y, true, "it ends above the field")
-	same(t.find("Label"), nil, "a name nobody gave")
-end)
 check("a color panel opened twice still works", function(t)
 	t.window():AddLabel("C"):AddColorPicker("C", {})
 	t.settle(1)
@@ -1414,6 +1407,157 @@ check("the pill keeps clear of a notch that is told of after the phone was turne
 end, Screens.side)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
+local function editor(t, page, part) t.Library:OpenCustomize(page, part) t.settle(1) return t.Library.ScreenGui.Customize end
+local function savedLook(t) t.settle(1) return t.env.isfile("FishyUI/looks.json") and t.env.readfile("FishyUI/looks.json"):match('"current":"(.-)"') or "" end
+local function seen(root, name) -- the one of that name that is on show
+	for _, d in root:GetDescendants() do
+		local q = d.Name == name and d
+		while q and q ~= root and q.Visible ~= false do q = q.Parent end
+		if q == root then return d end
+	end
+	return nil
+end
+local function turn(t)
+	local v = t.env.workspace.CurrentCamera.ViewportSize
+	t.C.option("notch", v.X < v.Y and { 59, 0, 59, 21 } or { 0, 59, 0, 34 })
+	t.C.resize(v.Y, v.X)
+end
+check("the look editor keeps nothing of the pages it has shown", function(t)
+	t.window():AddToggle("T", {}) t.settle(1)
+	local had = #t.Window._W.Found
+	for _ = 1, 3 do for _, page in { "Glass", "Shape", "Fonts" } do editor(t, page) end end
+	t.Library:CloseCustomize() t.settle(1)
+	same(#t.Window._W.Found, had, "controls the search looks through")
+end)
+check("the window is back in its place however fast the look editor opens and closes", function(t)
+	t.window() t.settle(1)
+	local home = tostring(t.Window.Holder.Position)
+	for i = 1, 9 do
+		if i % 2 == 1 then t.Library:OpenCustomize() else t.Library:CloseCustomize() end
+		t.settle(0.15)
+	end
+	t.Library:CloseCustomize() t.settle(1)
+	same(tostring(t.Window.Holder.Position), home, "position")
+end)
+check("a phone can be turned while the look editor comes or goes", function(t)
+	t.window() t.settle(1)
+	local holder = t.Window.Holder
+	local function place() local p, s = holder.AbsolutePosition, holder.AbsoluteSize return string.format("%.0f %.0f %.0f %.0f", p.X, p.Y, s.X, s.Y) end
+	turn(t) t.settle(1)
+	local alone = place()
+	editor(t, "Glass")
+	local beside = place()
+	t.Library:CloseCustomize() t.settle(1) turn(t) t.settle(1)
+	t.Library:OpenCustomize("Glass") t.settle(0.1) turn(t) t.settle(1)
+	same(place(), beside, "turned while it opened")
+	turn(t) t.settle(1)
+	t.Library:CloseCustomize() t.settle(0.1) turn(t) t.settle(1)
+	same(place(), alone, "turned while it closed")
+end, Screens.up)
+check("the look editor fits on the screen at any interface scale", function(t)
+	t.window() t.settle(1)
+	for _, percent in { 50, 75, 100, 125, 150, 200 } do
+		t.Library:SetDPIScale(percent)
+		local pane, holder = editor(t, "Glass"), t.Window.Holder
+		local p, s, top = pane.AbsolutePosition, pane.AbsoluteSize, t.C.opt.inset
+		same(p.X >= 0 and p.Y + top >= 0 and p.X + s.X <= 1366 and p.Y + top + s.Y <= 768, true, `on the screen at {percent}%`)
+		same(holder.AbsoluteSize.X <= 760 * math.max(1, percent / 100), true, `the window isn't blown up at {percent}%`)
+		t.Library:CloseCustomize() t.settle(1)
+	end
+end, { viewport = { 1366, 768 } })
+check("a look at the hex field changes nothing", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Cards")
+	t.click(seen(pane, "Hex")) t.click(seen(pane, "Mark"))
+	same(savedLook(t), "", "look")
+	t.click(seen(pane, "Hex")) t.C.erase(9) t.C.enter("#f0f") t.C.key("Return")
+	same(savedLook(t), "FISHY1.bDusk.p3_90_FF00FF00", "look with a color typed in")
+end)
+check("Undo after Add gives a part its own color back", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Cards")
+	t.click(t.find("Add", pane))
+	same(savedLook(t):find("p3_90", 1, true) ~= nil, true, "painted")
+	t.click(t.find("Undo", pane))
+	same(savedLook(t), "FISHY1.bDusk", "look")
+end)
+check("an edit right after another look is what shows", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Window")
+	t.click(t.find("Surprise me", pane)) t.settle(0.03)
+	t.click(seen(pane, "Hex")) t.C.erase(9) t.C.enter("102030") t.C.key("Return") t.settle(1)
+	same(t.Library.Themes["My look"].PaneTop:ToHex(), "102030", "top of the window")
+end)
+check("a script may set a theme while a color is being dragged", function(t)
+	t.window() t.settle(1)
+	local e, stops = t.env, {}
+	for i = 0, 4 do stops[i + 1] = e.ColorSequenceKeypoint.new(i / 4, e.Color3.fromHSV(i / 5, 1, 1)) end
+	t.Library:SetAccentGradient(e.ColorSequence.new(stops))
+	local ramp = seen(editor(t, "Paint", "Accent"), "Ramp")
+	local p, s = ramp.AbsolutePosition, ramp.AbsoluteSize
+	local x, y = p.X + s.X * 0.75, p.Y + s.Y / 2 + t.C.opt.inset
+	t.C.move(x, y) t.C.step() t.C.down(x, y) t.C.step() t.C.move(x + 10, y) t.C.step()
+	t.Library:SetTheme("Onyx")
+	t.C.move(x + 20, y) t.C.step() t.C.up(x + 20, y) t.settle(1)
+	same(#t.C.errors, 0, "errors")
+end)
+check("a press on the look editor while it slides away does no harm", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Accent")
+	local x, y = t.middle(seen(pane, "Done"))
+	for _ = 1, 2 do t.C.move(x, y) t.C.down(x, y) t.C.up(x, y) end -- in one slow frame
+	x, y = t.middle(seen(pane, "Ramp"))
+	t.C.move(x, y) t.C.down(x, y) t.C.up(x, y) t.settle(1)
+	same(#t.C.errors, 0, "errors")
+end)
+for who, mine in { ["a player's own look"] = true, ["no look of the player's"] = false } do
+	check("a theme set before the window keeps what was saved, with " .. who, function(t)
+		t.Library:SetSoundVolume(0.3)
+		t.Library:SetTheme("Onyx")
+		t.window() t.settle(1)
+		same(t.Library.ThemeOrder[2], "Blue", "a saved look")
+		same(t.Library.Scheme.BackgroundColor:ToHex() == "131211", not mine, "the script's theme shows")
+		same(t.Library.FontFamily, "Roboto", "font")
+		same(table.concat(t.Library.Window:GetTabOrder(), " "), "Main", "tabs")
+		same(t.env.readfile("FishyUI/setup.json"):find('"Left:0.4"', 1, true) ~= nil, true, "where the pill was")
+		same(t.Library.SoundVolume, 0.3, "volume")
+	end, { files = {
+		["FishyUI/looks.json"] = '{"version":2,"current":"FISHY1.bDusk.p1_90_2244AA00","mine":' .. tostring(mine) .. ',"saved":[{"name":"Blue","code":"FISHY1.bDusk.p1_90_2244AA00"}]}',
+		["FishyUI/setup.json"] = '{"FontFamily":"Roboto","Pill":"Left:0.4"}',
+	} })
+end
+check("the look in use has its colors when it was deleted too", function(t)
+	t.window() t.settle(1)
+	t.Library:SetTheme("Blue") t.settle(1)
+	local pane = editor(t, "Looks")
+	t.click(t.find("Delete", pane)) t.settle(0.5)
+	same(#t.Library.ThemeOrder, 1, "looks") same(t.Library.Themes[t.Library.Theme] ~= nil, true, "colors")
+end, { files = { ["FishyUI/looks.json"] = '{"version":2,"current":"FISHY1.bDusk","mine":false,"saved":[{"name":"Blue","code":"FISHY1.bDusk.p1_90_2244AA00"}]}' } })
+for name, viewport in { ["393 wide"] = { 393, 852 }, ["360 wide"] = { 360, 640 }, ["667 wide"] = { 667, 375 } } do
+	check("no word lies over another on the Paint and Fonts pages, on a phone " .. name, function(t)
+		t.window() t.settle(1)
+		local e, stops = t.env, {}
+		for i = 0, 3 do stops[i + 1] = e.ColorSequenceKeypoint.new(i / 3, e.Color3.fromHSV(i / 5, 1, 1)) end
+		t.Library:SetAccentGradient(e.ColorSequence.new(stops))
+		for page, words in { Paint = { "Add", "Flip", "Remove", "Reset", "Right" }, Fonts = { "Text color", "All", "Titles", "Text", "Small" } } do
+			local pane, last, before = editor(t, page, "Accent"), -math.huge, ""
+			local spots = {}
+			for _, word in words do
+				local u = t.find(word, seen(pane, "Page"))
+				if u then
+					local x, room, wide, side = u.AbsolutePosition.X, u.AbsoluteSize.X, u.TextBounds.X, u.TextXAlignment.Name
+					x += if side == "Right" then room - wide elseif side == "Center" then (room - wide) / 2 else 0
+					table.insert(spots, { word, x, x + wide })
+				end
+			end
+			same(#spots >= 4, true, "words found")
+			for _, spot in spots do
+				same(spot[2] > last + 3, true, `{spot[1]} starts after {before}`)
+				before, last = spot[1], spot[3]
+			end
+		end
+	end, { viewport = viewport, touch = true, inset = 58 })
+end
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

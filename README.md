@@ -185,7 +185,7 @@ stand-in for its client, so none says anything about frame rate.
 | `tools/check_api.py` | Fails the build when `API.md` lacks a call or an option, or names one that isn't there |
 | `tools/speed/` | The counts, comparisons and checks above |
 | `tools/sound.sh` | Writes every sound to `build/sounds/` and measures how loud it is |
-| `tools/art/` | Draws the one shared picture (pixels and icons) and writes it into `src/09_pixels.lua` |
+| `tools/art/` | Draws the two shared pictures (pixels and icons) and writes them into `src/09_pixels.lua` and `src/09_symbols.lua` |
 
 ## Building
 

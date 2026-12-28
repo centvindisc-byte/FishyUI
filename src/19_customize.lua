@@ -200,6 +200,10 @@ do
             -- Editing
             -------------------------------------------------------------------------------------------
             local function repaint(skip)
+                if Library.ThemeMorph then -- on its way to the look as it was before this edit
+                    Library.ThemeMorph:Disconnect()
+                    Library.ThemeMorph = nil
+                end
                 local tokens, painted = Looks.Resolve(Looks.Current)
                 Looks.Painted = painted
                 for key, value in pairs(tokens) do Glass[key] = value end
@@ -280,7 +284,7 @@ do
             Themed(New("UIGradient", { Rotation = 90 }, Sheen), { Transparency = sheenTransparency })
 
             -- Controls on the pane are the library's own. They get the window's context with the pane's scale.
-            local context = setmetatable({ Scale = PaneScale, Holder = Pane, PinControl = false }, { __index = W })
+            local context = setmetatable({ Scale = PaneScale, Holder = Pane, PinControl = false, Found = false }, { __index = W })
             function context:ShowTooltip() end
             function context:HideTooltip() end
 
@@ -471,6 +475,7 @@ do
                         paint = { stops = stops, angle = part.Key == "Window" and 90 or (part.Key == "Accent" or part.Key == "Toggles" or part.Key == "Sliders") and 0 or 90 }
                         Looks.Current.paint[part.Key] = paint
                     end
+                    selected = math.min(selected, #paint.stops) -- a script may have changed the look under the finger
                     return paint.stops, paint
                 end
 
@@ -585,6 +590,7 @@ do
                 -- Exact colour, more colours, and back to automatic
                 local hexBox, addLink, flipLink, removeLink, resetLink, directionLabel
                 local y = rampY + tileSize + (small and 1 or 4)
+                local narrow = inner < 350 -- the words stand closer, and only the arrow says which way it runs
                 hexBox = Themed(New("TextBox", {
                     Name = "Hex", BackgroundTransparency = 1, ClearTextOnFocus = false, Text = "", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
                     Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(74, 26), ZIndex = 9,
@@ -593,22 +599,19 @@ do
                     if closed or not hexBox.Parent or current ~= 1 then return end
                     local hex = hexBox.Text:gsub("[#%s]", "")
                     if #hex == 3 then hex = hex:gsub("%x", "%0%0") end
-                    if #hex == 6 and not hex:find("%X") then
+                    if #hex == 6 and not hex:find("%X") and hex:lower() ~= stopsOf()[selected].color:ToHex() then
                         remember()
                         own()[selected].color = Color3.fromHex(hex)
                         settle()
                     end
                     pageRender()
                 end)
-                addLink = link(editor, "Add", 13, 98, y, 34, accentText, function()
+                addLink = link(editor, "Add", 13, narrow and 86 or 98, y, 34, accentText, function()
                     local count = #stopsOf()
                     if count >= Looks.MAX_STOPS then return end
+                    if count == 1 then return setGradient(true) end
                     remember()
                     local stops = own()
-                    if count == 1 then
-                        table.remove(undo)
-                        return setGradient(true)
-                    end
                     -- Into the widest gap, in the colour the gradient already has there.
                     local at, gap = 0.5, -1
                     for i = 1, #stops - 1 do
@@ -621,7 +624,7 @@ do
                     selected = table.find(stops, fresh)
                     settle()
                 end, { Height = 26 })
-                flipLink = link(editor, "Flip", 13, 140, y, 34, accentText, function()
+                flipLink = link(editor, "Flip", 13, narrow and 122 or 140, y, 34, accentText, function()
                     remember()
                     local stops = own()
                     for _, stop in ipairs(stops) do stop.position = 1 - stop.position end
@@ -629,7 +632,7 @@ do
                     selected = #stops - selected + 1
                     settle()
                 end, { Height = 26 })
-                removeLink = link(editor, "Remove", 13, 180, y, 56, accentText, function()
+                removeLink = link(editor, "Remove", 13, narrow and 156 or 180, y, 56, accentText, function()
                     remember()
                     table.remove(own(), selected)
                     selected = 1
@@ -758,9 +761,9 @@ do
                     put(flipLink, "Visible", many)
                     put(removeLink, "Visible", #stops > 2)
                     put(resetLink, "Visible", paint ~= nil)
-                    put(resetLink, "Position", UDim2.fromOffset(many and inner - 138 or inner - 30, resetLink.Position.Y.Offset))
+                    put(resetLink, "Position", UDim2.fromOffset(inner - (many and not narrow and 138 or 30), resetLink.Position.Y.Offset))
                     put(directionLabel, "Text", DIRECTIONS[math.floor(angle + 0.5)] or "")
-                    put(directionLabel, "Visible", many)
+                    put(directionLabel, "Visible", many and not narrow)
                     if picked ~= part then
                         picked = part
                         pickRing.Parent = swatches[part].Dab
@@ -815,7 +818,8 @@ do
             -- The library's own controls in `frame`: collected first and built in one go by Host:Build().
             local function hosted(frame)
                 local host = newHost(context)
-                host.Scope.hidden, host.Attach, host.Schedule = false, function() end, function() end
+                host.Scope, host.Attach, host.Schedule = Loose, function() end, function() end
+                table.remove(ThemeScopes) -- its own would outlive the page
                 local container = newContainer(context, host)
                 container.Frame = frame
                 return container
@@ -1281,7 +1285,7 @@ do
                 table.clear(tabLabels)
                 local side = box.kind == "side"
                 local function cross(x, y)
-                    local close = glassKey(Head, "Close", x - 15, y - 15, 30, 30, function() W.Customizing.Close() end)
+                    local close = glassKey(Head, "Close", x - 15, y - 15, 30, 30, function() Library:CloseCustomize() end)
                     for _, turn in ipairs({ 45, -45 }) do
                         local bar = Themed(New("Frame", {
                             AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(13, 2), Rotation = turn, ZIndex = 9,
@@ -1371,7 +1375,7 @@ do
                 words(done, "Done", 13, 0, 0, wide, onAccent, { Bold = true, Align = Enum.TextXAlignment.Center, Height = 38, Z = 9 })
                 done.MouseButton1Click:Connect(function()
                     playSound("Close")
-                    W.Customizing.Close()
+                    Library:CloseCustomize()
                 end)
             end
 
@@ -1382,10 +1386,11 @@ do
                 local screen, top = screenArea(), screenTop()
                 local wide, tall = Holder.Size.X.Offset, Holder.Size.Y.Offset
                 local paneHeight = math.clamp(tall, 560, 640)
-                local fit = math.min(Library.DPIScale, screen.X * 0.96 / (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH), screen.Y * L.ViewportFill / math.max(tall, paneHeight))
+                local most = math.min(screen.X * 0.96 / (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH), screen.Y * L.ViewportFill / math.max(tall, paneHeight))
+                local fit = math.min(Library.DPIScale, most)
                 local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
                 local spot, menu, scale
-                if fit >= (touch and 0.78 or 0.6) then
+                if most >= (touch and 0.78 or 0.6) then
                     local left = (screen.X - (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH) * fit) / 2
                     spot = { kind = "wide", width = CUSTOMIZE_WIDTH, height = paneHeight, header = 60, tabs = 50, scale = fit,
                         at = Vector2.new(left + (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH / 2) * fit, screen.Y / 2) }
@@ -1406,18 +1411,16 @@ do
                 local reshaped = not box or box.kind ~= spot.kind or box.width ~= spot.width or box.height ~= spot.height
                 box = spot
                 Pane.Size = UDim2.fromOffset(spot.width, spot.height)
-                local goal = { Position = UDim2.fromOffset(menu.X, menu.Y) }
+                local there, at, pace = UDim2.fromOffset(menu.X, menu.Y), UDim2.fromOffset(spot.at.X, spot.at.Y), instant and Motion.Now or Motion.Move
                 if instant then
-                    Holder.Position, Scale.Scale = goal.Position, scale
-                    Pane.Position, PaneScale.Scale = UDim2.fromOffset(spot.at.X, spot.at.Y), spot.scale
+                    Holder.Position, Scale.Scale, Pane.Position, PaneScale.Scale = there, scale, at, spot.scale
                 else
-                    Tween(Holder, Motion.Move, goal)
-                    Tween(Scale, Motion.Move, { Scale = scale })
-                    local from = spot.kind == "tall" and Vector2.new(0, 60) or Vector2.new(60, 0)
-                    Pane.Position, PaneScale.Scale = UDim2.fromOffset(spot.at.X + from.X, spot.at.Y + from.Y), spot.scale * 0.94
-                    Tween(Pane, Motion.Move, { Position = UDim2.fromOffset(spot.at.X, spot.at.Y) })
-                    Tween(PaneScale, Motion.Move, { Scale = spot.scale })
+                    Pane.Position, PaneScale.Scale = at + (spot.kind == "tall" and UDim2.fromOffset(0, 60) or UDim2.fromOffset(60, 0)), spot.scale * 0.94
                 end
+                Tween(Holder, pace, { Position = there })
+                Tween(Scale, pace, { Scale = scale })
+                Tween(Pane, pace, { Position = at })
+                Tween(PaneScale, pace, { Scale = spot.scale })
                 if reshaped then
                     buildFrame()
                     show(current or lastPage, nil, true)
@@ -1439,7 +1442,7 @@ do
                 Close = function(instant)
                     if closed then return end
                     closed = true
-                    W.Customizing, pageRender = nil, nil
+                    W.Customizing, pageRender = nil, function() end -- a last press may land while it slides away
                     if step then -- closed in the middle of a drag
                         step:Disconnect()
                         step = nil
@@ -1463,10 +1466,13 @@ do
                         Pane:Destroy()
                         return
                     end
-                    task.delay(Motion.Move.Time, function()
-                        if not W.Customizing then W.CustomizeHome = nil end
+                    local going = Tween(Holder, Motion.Move, { Position = back })
+                    W.GoingHome = going
+                    task.delay(Motion.Move.Time + 0.1, function()
+                        if W.Customizing or W.GoingHome ~= going then return end
+                        W.CustomizeHome = nil
+                        if W:FitScale() ~= scale or W.Phone and W.RestAt ~= back then Window:_rescale() end -- turned on the way
                     end)
-                    W.GoingHome = Tween(Holder, Motion.Move, { Position = back })
                     Tween(Scale, Motion.Move, { Scale = scale })
                     Tween(PaneScale, Motion.Exit, { Scale = PaneScale.Scale * 0.9 })
                     Tween(Pane, Motion.Exit, { Position = Pane.Position + (box.kind == "tall" and UDim2.fromOffset(0, box.height + 40) or UDim2.fromOffset(box.width + 60, 0)) })
@@ -1518,6 +1524,12 @@ function Library:CloseCustomize()
     local W = self.Window and self.Window._W
     if W and W.Customizing then W.Customizing.Close() end
 end
+
+-- What the player has is read before a script can set anything: a theme, a font or a volume set ahead of CreateWindow
+-- would otherwise be saved over it.
+loadPrefs()
+Looks.Current = Looks.Load() or Looks.Current
+Looks.Relist()
 
 -------------------------------------------------------------------------------------------------------
 -- AddPalette: the accent's gradient as a bar in a card. It opens the Customize editor on the accent, which

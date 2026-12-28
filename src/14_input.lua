@@ -18,7 +18,7 @@ function Container:AddInput(idx, info)
         Callback = info.Callback,
         Changed = nil,
     })
-    local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil or info.MaxLength ~= nil -- the count has the line above too
+    local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
     Input.Visible = visible
     local function short(text) -- MaxLength counts letters, which can be several bytes each
         local over = Input.MaxLength and utf8.offset(text, Input.MaxLength + 1)
@@ -52,7 +52,7 @@ function Container:AddInput(idx, info)
         })
         if titled then
             label = Themed(Text(holder, {
-                Text = Input.Text or "",
+                Text = Input.Text,
                 FontFace = FONT_MEDIUM,
                 TextSize = 13,
                 Size = UDim2.new(1, 0, 0, 18),
