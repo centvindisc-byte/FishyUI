@@ -72,7 +72,7 @@ local function menu(L, long)
 	local s = stats:AddStats({ Text = say("Measured"), Suffix = "k/s" })
 	s:Set(say("First"), 40) s:Set(say("Second"), 31.25) s:Set(say("Third"), "none")
 	stats:AddStats({ Max = 100, Suffix = "%" }):Set(say("Full"), 73)
-	C:AddRightGroupbox(say("Folded"), nil, true):AddLabel("Away")
+	C:AddRightGroupbox(say("Folded"), nil, true, true):AddLabel("Away")
 
 	-- What scripts do less often.
 	local D = W:AddTab(say("Odd"), "star")
