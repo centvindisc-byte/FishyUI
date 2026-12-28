@@ -371,6 +371,7 @@ function Controls:SetVisible(visible)
     local holder = rawget(self, "Holder")
     if holder then holder.Visible = visible end
     if not visible then leave(self._box.W, holder, { self }) end
+    if self.Settings then self.Settings:Update() end
 end
 
 function Controls:Destroy()

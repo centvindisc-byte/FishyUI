@@ -196,7 +196,7 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
     if lifetime < math.huge then table.insert(toastsShown, notification) elseif not steps then fuse.Visible = false end
     notification._lifetime, notification._steps = lifetime, steps
     local function open()
-        if not closed then Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, toast.AbsoluteSize.Y / stack.UIScale.Scale) }) end
+        if not closed and stack.Parent then Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, toast.AbsoluteSize.Y / stack.UIScale.Scale) }) end
     end
     notification._changed = function()
         if closed then return end

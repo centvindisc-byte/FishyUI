@@ -116,7 +116,7 @@ local function newShell(W, name, radius, onTop)
             if popup.OnClose then popup.OnClose() else popup.Frame:Destroy() end
         end
     end
-    function W.Beside() if popups[1] and not popups[#popups].Stays then W:ClosePopup(#popups) end end
+    function W.Beside(all) if popups[1] and not popups[#popups].Stays then W:ClosePopup(all == true and 1 or #popups) end end
     Scrim.MouseButton1Click:Connect(W.Beside)
     Scrim.MouseButton2Click:Connect(W.Beside)
 
@@ -661,7 +661,7 @@ function Library:CreateWindow(info)
         end
         W.HeaderKey.Position = UDim2.new(1, -10, 0, up and 17 or 9)
         if W.ArrangeTabs then W.ArrangeTabs() end
-        if Library.Toggled then W.AskAgain() end
+        W.AskAgain()
     end
 
     ---------------------------------------------------------------------------------------------------
@@ -806,6 +806,7 @@ function Library:CreateWindow(info)
         if W.Customizing then W.Customizing.Corner(radius) end
     end
 
+    local function showTitle() TitleLabel.Text = W.Slim and (WindowIcon and "" or Looks.Initial(title)) or title end
     function Window:SetFooter(text)
         FooterLabel.Text = text
         placeFooter()
@@ -874,7 +875,7 @@ function Library:CreateWindow(info)
     end
 
     if info.Compact or info.SidebarCompacted then Window:SetCompact(true) end
-    if info.Font and Library.SetFont then Library:SetFont(info.Font) end
+    if info.Font then Library[typeof(info.Font) == "string" and "SetFontFamily" or "SetFont"](Library, info.Font) end
     if info.AutoShow then Library:Toggle(true) end
     return Window
 end

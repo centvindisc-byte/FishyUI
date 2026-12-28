@@ -53,6 +53,12 @@ function Build.Tabs(W)
         return if TabDrag and TabDrag.tab == tab then tab.SlotY else tab.Entry.Position.Y.Offset
     end)
 
+    local function light()
+        local tab = Window.ActiveTab
+        local on = tab ~= nil and tab.Visible and W.Shape ~= "up"
+        if IndicatorTrack.Visible ~= on then IndicatorTrack.Visible = on end
+    end
+
     -- The gap a carried tab will land in; built the first time a tab is picked up.
     local SlotBody, SlotRim, DropSlot
     local function buildDropSlot()
@@ -528,6 +534,8 @@ function Build.Tabs(W)
     -- After a change to who shows, or in which order.
     local function reorder()
         Window.Tabs = shownTabs()
+        W.RefillPill()
+        light()
         layout(true)
     end
 
@@ -890,8 +898,8 @@ function Build.Tabs(W)
         -- Show / interaction
         -----------------------------------------------------------------------------------------------
         function Tab:Show()
-            if TabDrag then return end
-            W:ClosePopup()
+            if TabDrag or Tab.Destroyed then return end
+            W.Beside(true)
             W:HideTooltip()
             if Window.ActiveTab == Tab then
                 if #Tab.Sections > 0 and not W.Flat then
@@ -913,8 +921,7 @@ function Build.Tabs(W)
                 if other ~= Tab and other.Open then closeDrawer(other) end
             end
             if previous then sleep(previous) end
-            local lit = Tab.Visible and W.Shape ~= "up"
-            if IndicatorTrack.Visible ~= lit then IndicatorTrack.Visible = lit end
+            light()
             slidePages(previous and previous.Host.Built and previous or nil, Tab, previous and table.find(All, Tab) < table.find(All, previous) and -1 or 1)
             Page.Visible = true -- after the strip: on a phone just turned, that puts away what was on its way out
             if #Tab.Sections > 0 and not W.Flat then
@@ -928,10 +935,9 @@ function Build.Tabs(W)
         -- Leaves the open tab, and nothing open in its place.
         function Tab:Hide()
             if not isActive() then return end
-            W:ClosePopup()
+            W.Beside(true)
             sleep(Tab)
             Window.ActiveTab = nil
-            IndicatorTrack.Visible = false
             if Page then Page.Visible = false end
             FieldDriver.Release()
             if Tab.Open then closeDrawer(Tab) end
@@ -998,7 +1004,7 @@ function Build.Tabs(W)
             local touch, start = input.UserInputType == Enum.UserInputType.Touch, input.Position
             local lifted, missed, ready = false, false, nil
             local function lift()
-                if TabDrag or missed or Library.Unloaded or #Window.Tabs < 2 then return end
+                if TabDrag or missed or Library.Unloaded or #Window.Tabs < 2 or not Tab.Visible then return end
                 lifted, Tab.SuppressClick = true, true
                 beginTabDrag(Tab)
             end
@@ -1155,6 +1161,7 @@ function Build.Tabs(W)
             function bar.Opened(sub, previous)
                 if previous then previous.Own.Scope.hidden = true end
                 Tab.ActiveSubTab = sub
+                if Tab.Destroyed then return end
                 if sub and not host.Scope.hidden then sub.Own:Open() end
                 if not host.Built then return end
                 Scroller.CanvasPosition = Vector2.zero
@@ -1213,7 +1220,7 @@ function Build.Tabs(W)
             Window.ActiveTab = Tab
             host.Scope.hidden = false
             host:Schedule()
-            IndicatorTrack.Visible = W.Shape ~= "up"
+            light()
         end
         if W.Shape == "up" then W.DressTab(Tab) end
         if W.Slim then W.SlimTabs() end
@@ -1291,7 +1298,7 @@ function Build.Tabs(W)
     function W.ArrangeTabs()
         if TabDrag then W.EndTabDrag() end
         local up = W.Shape == "up"
-        IndicatorTrack.Visible = not up and Window.ActiveTab ~= nil
+        light()
         if barTile then barTile.Visible = up end
         for _, tab in ipairs(All) do
             W.DressTab(tab)

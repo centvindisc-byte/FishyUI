@@ -657,7 +657,7 @@ function Build.Pill(W)
                         row.Button.MouseEnter:Connect(function() if not press then row.Light(true) end end)
                         row.Button.MouseLeave:Connect(function() if not press then row.Light(false) end end)
                         function row.Pick()
-                            tab:Show()
+                            if Window.ActiveTab ~= tab then tab:Show() end
                             Library:Toggle(true)
                         end
                         row.Button.MouseButton1Click:Connect(row.Pick)
@@ -722,17 +722,21 @@ function Build.Pill(W)
             return list
         end
 
+        function self.Fill()
+            List.Fill()
+            List.Frame.Size = UDim2.fromOffset(size.ListWidth, listHeight())
+            wake()
+        end
         function self.OpenList()
             if self.mode == "List" or self.mode == "Window" or self.mode == "Hidden" then return end
             if not List then
                 List = buildList()
                 addFace("List", List.Frame, 0.94)
             end
-            List.Fill()
+            self.Fill()
             -- It hangs from the edge it opens on, so it slides out like a drawer.
             local side = sideAt(self.s)
             local frame = List.Frame
-            frame.Size = UDim2.fromOffset(size.ListWidth, listHeight())
             local flat = not self.docked or side % 2 == 1
             frame.AnchorPoint = Vector2.new(if side == LEFT and self.docked then 1 elseif flat then 0.5 else 0, if side == TOP and self.docked then 1 elseif flat and self.docked then 0 else 0.5)
             frame.Position = UDim2.fromScale(frame.AnchorPoint.X, frame.AnchorPoint.Y)
@@ -1048,6 +1052,9 @@ function Build.Pill(W)
     function W.PillBeside(side, height)
         if not pill or not pill.docked or pill.mode == "Hidden" or pill.mode == "Window" then return false end
         return pill:Beside(side, height)
+    end
+    function W.RefillPill()
+        if pill and pill.mode == "List" then pill.Fill() end
     end
     function W.RetitlePill(text)
         if info.BubbleText then return end

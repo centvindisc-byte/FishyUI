@@ -423,7 +423,7 @@ Elements.KeyPicker = function(container, parent, idx, info)
         if grain then grain.AnchorPoint, grain.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5) end
         local key = Themed(Text(field, { Name = "Key", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 4 }), { BackgroundColor3 = "Accent" })
         Corner(key, 9)
-        field.MouseButton1Click:Connect(function() listen(not listening) end)
+        field.MouseButton1Click:Connect(function() if card then listen(not listening) end end) -- not while it closes
         local hint = line(102, 11, "TextMuted")
 
         local lens, buttons = nil, {}
@@ -624,7 +624,11 @@ Elements.KeyPicker = function(container, parent, idx, info)
         local modifier = name and modifierName(name)
         if listening and modifier and modifier == pressed[#pressed] then
             table.remove(pressed)
-            return bind(name)
+            if allowed(name, KeyPicker.Whitelisted, KeyPicker.Blacklisted) then return bind(name) end
+            paint()
+        elseif listening and not name then -- let go in another program
+            pressed = {}
+            paint()
         end
         if not down then return end
         down = false

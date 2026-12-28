@@ -177,9 +177,13 @@ end
 function Library:AddTooltip(text, disabledText, target)
     local tip = { Disabled = false }
     local enter, leave = bindTooltip(target, function() return tip.Disabled and disabledText or not tip.Disabled and text end)
-    tip.Signals = { self:GiveSignal(enter), self:GiveSignal(leave), self:GiveSignal(target.Destroying:Connect(function() tip:Destroy() end)) }
+    local gone = target.Destroying:Connect(function() tip:Destroy() end)
+    tip.Signals = { self:GiveSignal(enter), self:GiveSignal(leave), self:GiveSignal(gone) }
     function tip:Destroy()
-        for _, connection in ipairs(tip.Signals) do connection:Disconnect() end
+        for _, signal in ipairs(tip.Signals) do
+            signal:Disconnect()
+            drop(Library.Signals, signal)
+        end
         if Library.Window then Library.Window._W:HideTooltip(target) end
     end
     return tip
@@ -251,7 +255,13 @@ local function arrange()
     end)
 end
 
+local function forgetPiece(ui)
+    Library.Scales[ui], spots[ui] = nil, nil
+    drop(pieces, ui)
+end
+
 function place(ui, fixed)
+    for _, other in ipairs(table.clone(pieces)) do if not other.Parent then forgetPiece(other) end end -- its signal may come later
     ui.Active = true -- or a finger on it turns the camera as well
     ui.Parent = getFloats()
     if not fixed then Library.Scales[ui] = New("UIScale", { Scale = Looks.ScaleFor(200, 40) }, ui) end
@@ -265,8 +275,7 @@ function place(ui, fixed)
     end)
     ui.Destroying:Connect(function() -- by the script too, which gets the bare instance
         screen:Disconnect()
-        Library.Scales[ui], spots[ui] = nil, nil
-        table.remove(pieces, table.find(pieces, ui) or #pieces + 1)
+        forgetPiece(ui)
     end)
 end
 end
@@ -307,7 +316,8 @@ end
 function Piece:Destroy()
     self.Destroyed = true
     for _, connection in pairs(self.Connections) do connection:Disconnect() end
-    table.remove(pieces, table.find(pieces, self._ui) or #pieces + 1)
+    drop(pieces, self._ui)
+    Library.Scales[self._ui] = nil
     self._ui:Destroy()
 end
 

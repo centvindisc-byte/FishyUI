@@ -244,6 +244,7 @@ function Container:AddDropdown(idx, info)
         local function drag(from, input)
             local before = Dropdown.Value
             local function reach(position)
+                if not open then return end
                 local at = math.clamp((position.Y - scroller.AbsolutePosition.Y + scroller.CanvasPosition.Y) // (DROPDOWN_ITEM_HEIGHT * W.Scale.Scale) + 1, 1, #shown)
                 Dropdown.Value = table.clone(before)
                 for i = math.min(from, at), math.max(from, at) do
