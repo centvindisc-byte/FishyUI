@@ -61,7 +61,7 @@ Elements.Settings = function(container, parent, info)
 
     function Settings:Open()
         container.Host:Build()
-        if pour or not gear or Settings.Destroyed or parent.Disabled or not parent.Visible then return end
+        if pour or not gear or not gear.Parent or parent.Disabled or not parent.Visible then return end
         host.Scope.hidden = false
         host:Build()
         lay(true)

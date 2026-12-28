@@ -1177,6 +1177,13 @@ check("a settings card goes with its control, hidden or destroyed", function(t)
 		control:Destroy() settings:Open() same(shown(), false, "open for one that is gone")
 	end
 end)
+check("a notification may say that the menu is unloaded, right before it is", function(t)
+	local settings = t.window():AddToggle("A", {}):AddSettings() t.settle(1)
+	local toast = t.Library:Notify("Bye")
+	t.Library:Unload()
+	toast:ChangeTitle("Gone") settings:Open() t.settle(2)
+	same(#t.C.errors, 0, "errors")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", function(t)
