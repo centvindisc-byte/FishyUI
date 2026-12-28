@@ -131,26 +131,28 @@ BuildPill = function(W)
         local Face = New("Frame", {
             Name = "Face", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 5,
         }, Inner)
+        -- The open tab as it looks in the menu: its icon on a lit tile.
+        local Tile = LitTile(Face, 5, 28, 28)
         local Icon = Themed(New("ImageLabel", {
-            Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(20, 20), ScaleType = Enum.ScaleType.Fit, ZIndex = 5,
-        }, Face), { ImageColor3 = solidAccent })
+            Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), ScaleType = Enum.ScaleType.Fit, ZIndex = 6,
+        }, Face), { ImageColor3 = onAccent })
         -- A tab with no icon shows its first letter.
         local Letter = Themed(Text(Face, {
-            Name = "Letter", Text = "", TextSize = 16, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 20),
-            TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5,
-        }), { TextColor3 = solidAccent })
+            Name = "Letter", Text = "", TextSize = 14, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 20),
+            TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6,
+        }), { TextColor3 = onAccent })
         local Signal, paintSignal = signal(Face)
         local Ping = Themed(Text(Face, {
             Name = "Ping", Text = "--", TextSize = 13, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(36, 16),
             TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None, ZIndex = 5,
         }), { TextColor3 = "TextPrimary" })
         local Title = Themed(Text(Face, {
-            Name = "Label", Text = titleText, TextSize = 14, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 41, 0.5, 0), Size = UDim2.new(1, -112, 0, 20), Visible = false, ZIndex = 5,
+            Name = "Label", Text = titleText, TextSize = 14, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 45, 0.5, 0), Size = UDim2.new(1, -116, 0, 20), Visible = false, ZIndex = 5,
         }), { TextColor3 = "TextPrimary" })
         local titleWidth, floatWidth
         local function fitTitle()
             titleWidth = math.min(180, math.ceil(textWidth(titleText, 14, Enum.Font.GothamBold) / textScale() * 1.06) + 4)
-            floatWidth = 41 + titleWidth + 14 + 11 + 8 + 34 + 8
+            floatWidth = 45 + titleWidth + 14 + 11 + 8 + 34 + 8
         end
         fitTitle()
         local Sliver = New("Frame", { Name = "Sliver", BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.5), Visible = false, ZIndex = 5 }, Inner)
@@ -194,7 +196,7 @@ BuildPill = function(W)
                 put(Icon, "ImageRectOffset", image.ImageRectOffset)
                 put(Icon, "ImageRectSize", image.ImageRectSize)
             else
-                put(Letter, "Text", (tab and tab.Name or titleText):sub(1, 1):upper())
+                put(Letter, "Text", Looks.Initial(tab and tab.Name or titleText))
             end
         end
 
@@ -332,7 +334,7 @@ BuildPill = function(W)
                 local x = math.clamp(self.at.X, w / 2 + 6, math.max(w / 2 + 6, screen.X - w / 2 - 6))
                 local y = math.clamp(self.at.Y, h / 2 + 6, math.max(h / 2 + 6, screen.Y - h / 2 - 6))
                 goal[1], goal[2], goal[3], goal[4] = x - w / 2, y - h / 2, x + w / 2, y + h / 2
-                radiusGoal, joinGoal = mode == "List" and size.ListRadius or h / 2, 0
+                radiusGoal, joinGoal = mode == "List" and size.ListRadius or size.Rest.Radius, 0
                 return
             end
             local side, u = sideAt(self.s)
@@ -512,15 +514,17 @@ BuildPill = function(W)
                 end
             elseif full then
                 local icon, bars, ping
+                local out = (size.Rest.Depth - size.Rest.Length) / 2 -- the tile keeps the same distance to three sides
                 if small then
                     icon = UDim2.fromScale(0.5, 0.5)
                 elseif float then
-                    icon, bars, ping = UDim2.new(0, 23, 0.5, 0), UDim2.new(1, -56, 0.5, 0), UDim2.new(1, -26, 0.5, 0)
+                    icon, bars, ping = UDim2.new(0, size.FloatHeight / 2, 0.5, 0), UDim2.new(1, -56, 0.5, 0), UDim2.new(1, -26, 0.5, 0)
                 elseif flat then
-                    icon, bars, ping = UDim2.new(0.5, -30, 0.5, 0), UDim2.new(0.5, -1, 0.5, 0), UDim2.new(0.5, 30, 0.5, 0)
+                    icon, bars, ping = UDim2.new(0.5, out, 0.5, 0), UDim2.new(0.5, 1, 0.5, 0), UDim2.new(0.5, 29, 0.5, 0)
                 else
-                    icon, bars, ping = UDim2.new(0.5, 0, 0.5, -26), UDim2.new(0.5, 0, 0.5, 8), UDim2.new(0.5, 0, 0.5, 32)
+                    icon, bars, ping = UDim2.new(0.5, 0, 0.5, out), UDim2.new(0.5, 0, 0.5, 5), UDim2.new(0.5, 0, 0.5, 29)
                 end
+                put(Tile, "Position", icon)
                 put(Icon, "Position", icon)
                 put(Letter, "Position", icon)
                 if bars then
@@ -573,6 +577,7 @@ BuildPill = function(W)
                 Position = UDim2.fromOffset(0, size.ListHead), Size = UDim2.new(1, 0, 1, -size.ListHead - size.ListFoot), CanvasSize = UDim2.new(), ZIndex = 6,
             }, Frame)
             local foot = New("Frame", { Name = "Foot", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 26), ZIndex = 6 }, Frame)
+            Themed(New("Frame", { Name = "Line", Position = UDim2.fromOffset(18, -5), Size = UDim2.new(1, -36, 0, 1), BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 6 }, foot), { BackgroundColor3 = "Rim" })
             local bars, paintBars = signal(foot)
             bars.Position = UDim2.new(0, 23, 0.5, 0)
             local function stat(x, anchor, align, token, font)
@@ -619,15 +624,19 @@ BuildPill = function(W)
                                 ScaleType = Enum.ScaleType.Fit, ZIndex = 7,
                             }, row.Button), { ImageColor3 = tint })
                         else
+                            row.Mark = Themed(New("Frame", {
+                                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = 6,
+                            }, row.Button), { BackgroundColor3 = "LensTint" })
+                            Corner(row.Mark, 7)
                             row.Glyph = Themed(Text(row.Button, {
-                                Text = tab.Name:sub(1, 1):upper(), TextSize = 14, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0),
+                                Text = Looks.Initial(tab.Name), TextSize = 12, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0),
                                 Size = UDim2.fromOffset(20, 20), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 7,
                             }), { TextColor3 = tint })
                         end
                         row.Label = Themed(Text(row.Button, {
                             Text = tab.Name, FontFace = FONT_MEDIUM, TextSize = Library.IsMobile and 15 or 13,
-                            Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -62, 1, 0), ZIndex = 7,
-                        }), { TextColor3 = function() return Window.ActiveTab == tab and Glass.TextPrimary or Glass.TextSecondary end })
+                            Position = UDim2.fromOffset(47, 0), Size = UDim2.new(1, -63, 1, 0), ZIndex = 7,
+                        }), { FontFace = function() return Window.ActiveTab == tab and Fonts.Bold or Fonts.Medium end, TextColor3 = function() return Window.ActiveTab == tab and Glass.TextPrimary or Glass.TextSecondary end })
                         row.Button.MouseEnter:Connect(function()
                             if Window.ActiveTab ~= tab then Tween(row.Plate, Motion.Hover, { BackgroundTransparency = 0.92 }) end
                             playSound("Hover")
@@ -647,6 +656,8 @@ BuildPill = function(W)
                     row.Button.Position = UDim2.fromOffset(0, (i - 1) * size.ListRow)
                     row.Plate.BackgroundTransparency = 1
                     row.Open.Visible, row.Tile.Visible = on, on
+                    if row.Mark then row.Mark.Visible = not on end
+                    row.Label.FontFace = on and Fonts.Bold or Fonts.Medium
                     row.Label.TextColor3 = on and Glass.TextPrimary or Glass.TextSecondary
                     row.Glyph[tab.IconImage and "ImageColor3" or "TextColor3"] = on and onAccent() or Glass.TextSecondary
                 end
