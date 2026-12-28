@@ -203,6 +203,7 @@ local pieces = Library.DraggableElements
 
 -- Puts a new one below those that are there.
 local function place(ui, fixed)
+    for i = #pieces, 1, -1 do if not pieces[i].Parent then Library.Scales[table.remove(pieces, i)] = nil end end
     ui.Active = true -- or a finger on it turns the camera as well
     ui.Parent = getFloats()
     if not fixed then Library.Scales[ui] = New("UIScale", { Scale = Looks.ScaleFor(200, 40) }, ui) end
@@ -257,7 +258,6 @@ end
 function Piece:Destroy()
     self.Destroyed = true
     for _, connection in pairs(self.Connections) do connection:Disconnect() end
-    table.remove(pieces, table.find(pieces, self._ui) or #pieces + 1)
     self._ui:Destroy()
 end
 

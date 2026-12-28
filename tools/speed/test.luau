@@ -1135,6 +1135,14 @@ check("a label dragged to the edge comes along when the screen gets smaller", fu
 	local at = label.AbsolutePosition + label.AbsoluteSize
 	same(at.X <= 700 and at.Y <= 400, true, `{at} is on the screen`)
 end)
+check("a draggable menu that is gone keeps no room for itself", function(t)
+	t.window() local L = t.Library
+	local first = L:AddDraggableMenu("One") t.settle(0.5)
+	local at = first.Position
+	first:Destroy() L:AddDraggableButton("Two"):Destroy()
+	same(L:AddDraggableLabel("Three").Label.Position, at, "the next one's place")
+	same(#L.DraggableElements, 1, "pieces") same(#keys(L.Scales):split(" "), 1, "scales")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", function(t)
