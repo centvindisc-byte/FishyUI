@@ -180,6 +180,7 @@ function SaveManager:Save(name)
     if not name or name == "" then return false, "no config name" end
     local library = self.Library
     if not library then return false, "no library" end
+    if name ~= self.Current then self:Flush() end
 
     local data = { objects = {} }
     for idx, object in pairs(library.Toggles) do
@@ -200,8 +201,9 @@ function SaveManager:Save(name)
     local written = pcall(function()
         writefile(string.format("%s/%s.json", self:ConfigFolder(), name), encoded)
     end)
-    if written then self.Current, self.Dirty = name, false end
-    return written, written and nil or "write failed"
+    if not written then return false, "write failed" end
+    self.Current, self.Dirty = name, false
+    return true
 end
 
 function SaveManager:Load(name)
@@ -210,6 +212,7 @@ function SaveManager:Load(name)
     local library = self.Library
     if not library then return false, "no library" end
 
+    self:Flush() -- what was changed under the config before this one
     local path = string.format("%s/%s.json", self:ConfigFolder(), name)
     if not isfile(path) then return false, "config does not exist" end
 
@@ -218,7 +221,6 @@ function SaveManager:Load(name)
         return false, "decode failed"
     end
 
-    self:Flush() -- what was changed under the config before this one
     self.Loading = true
     for _, entry in ipairs(decoded.objects) do
         -- One bad entry must not abandon the rest of the config.
@@ -227,7 +229,7 @@ function SaveManager:Load(name)
             if parser and not self.Ignore[entry.idx] then parser.Load(entry.idx, entry, library) end
         end)
     end
-    self.Loading, self.Current = false, name
+    self.Loading, self.Current, self.Dirty = false, name, false
     return true
 end
 
