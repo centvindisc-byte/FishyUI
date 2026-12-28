@@ -856,6 +856,12 @@ check("a player who left is no longer named", function(t)
 	t.C.setPlayers(1) t.settle(1)
 	same(t.find("Joined"), nil, "named after leaving")
 end, { signals = "immediate" })
+check("a dropdown's Default past the end of the list picks nothing", function(t)
+	local box = t.window()
+	same(box:AddDropdown("A", { Values = { "a", "b" }, Default = 7 }).Value, nil, "past the end")
+	same(box:AddDropdown("B", { Values = { 10, 20 }, Default = 20 }).Value, 20, "one of the values")
+	same(box:AddDropdown("C", { Values = { "a", "b" }, Default = 2 }).Value, "b", "a place")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

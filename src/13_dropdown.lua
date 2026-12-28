@@ -447,7 +447,7 @@ function Container:AddDropdown(idx, info)
 
     -- Defaults: an index into an array, a value, or for multi a set / array of values.
     local default = info.Default
-    if typeof(default) == "number" and #Dropdown.Values > 0 and Dropdown.Values[default] ~= nil then default = Dropdown.Values[default] end
+    if typeof(default) == "number" and #Dropdown.Values > 0 and (Dropdown.Values[default] ~= nil or not table.find(Dropdown.Values, default)) then default = Dropdown.Values[default] end
     Dropdown.Value = if Dropdown.Multi then picks(default) else default
     Dropdown.DisabledValues = picks(info.DisabledValues or {})
 

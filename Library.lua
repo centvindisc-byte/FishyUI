@@ -3509,7 +3509,7 @@ w.Visible=M end
 if J and not M then
 o:ClosePopup()end end
 local M=n.Default
-if typeof(M)=="number"and#p.Values>0 and p.Values[M]~=nil then
+if typeof(M)=="number"and#p.Values>0 and(p.Values[M]~=nil or not table.find(p.Values,M))then
 M=p.Values[M]end
 p.Value=if p.Multi then L(M)else M
 p.DisabledValues=L(n.DisabledValues or{})
