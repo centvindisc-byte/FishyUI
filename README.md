@@ -60,17 +60,17 @@ A complete, game-agnostic showcase of every element and setting lives in
 FishyUI adds a set of things most Roblox UI libraries don't have:
 
 - **Liquid glass throughout** — a nine-sliced lensed edge, specular highlights and spring-driven motion.
-  Every animation runs on one shared `Heartbeat` driver that sleeps when nothing is moving.
+  Every spring runs on one shared driver that sleeps when nothing is moving.
 - **Customize** — an editor of the same glass opens beside the menu. Tap any part of the menu to paint it, in
   one colour or a gradient of up to eight at any angle; change the glass, corners, borders, font, boldness and text size;
   save looks by name and share them with a code. Text colours follow what is behind them, so they stay readable.
-- **Magnetic tabs** — hold a sidebar tab and pull to carry it anywhere; the others part to leave a gap
-  and it flies back on release.
+- **Magnetic tabs** — pull a sidebar tab to carry it anywhere (a finger holds it for a moment first); the others part to
+  leave a gap. Let go over the list, it stays in its new place; anywhere else it flies back.
 - **Liquid pill** — minimise, and the window pours into a small pill on the edge of the screen. It slides along
-  all four edges and around the corners like a drop, comes off when pulled, opens the tabs when pointed at (or
-  tapped), tucks itself away when left alone, and stays where it was put.
-- **Sound design** — soft glass ticks on toggles, a grain per slider step, a low sweep on tab changes,
-  with a master volume.
+  all four edges and around the corners like a drop, comes off when pulled, tucks itself away when left alone, and
+  stays where it was put. A click or a tap opens the menu; a right click, or holding it, lists the tabs.
+- **Sound design** — soft taps on toggles and tabs, a grain per slider step, chimes for notifications, all in one key and
+  computed on the player's machine, with a master volume.
 - **Pixel sliders and switches** — small pixels move in the filled part of a slider while it is used,
   then rest. A menu nobody touches redraws nothing.
 - **Tab icons** — picked from the tab's name when a script gives none. A script's own icon always wins.
@@ -158,7 +158,8 @@ stand-in for its client, so none says anything about frame rate.
 | `tools/bundle.py` | What it does that with: leaves out comments and spacing, and shortens the names of locals |
 | `tools/check_api.py` | Fails the build when `API.md` lacks a call or an option, or names one that isn't there |
 | `tools/speed/` | The counts, comparisons and checks above |
-| `tools/art/` | Draws the one shared picture (pixels and icons) and writes it into `src/09_pixels.lua` |
+| `tools/art/` | Draws the two shared pictures (pixels and icons) and writes them into `src/09_pixels.lua` and `src/09_symbols.lua` |
+| `tools/sound.sh` | Measures how loud every sound is |
 
 ## Building
 
