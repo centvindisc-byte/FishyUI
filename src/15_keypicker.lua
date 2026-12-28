@@ -333,6 +333,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         AutoButtonColor = false,
         BackgroundTransparency = 1,
         Size = UDim2.fromOffset(34, 22),
+        Visible = not (Library.IsMobile and parent and parent.Type == "Toggle"), -- no keys there, and the name needs the room
         LayoutOrder = 500,
         ZIndex = 4,
     }, accessories)
@@ -367,6 +368,11 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         Size = UDim2.fromScale(1, 1),
         ZIndex = 6,
     }), { TextColor3 = "TextPrimary" })
+    Shape.Bind(capLabel, function()
+        local text = shownKey
+        shownKey = nil
+        if text then showKey(text) end
+    end)
 
     -- Listening: the rim breathes until a key or mouse button arrives. Escape cancels, Backspace clears.
     cap.MouseButton1Click:Connect(function()

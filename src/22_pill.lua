@@ -33,7 +33,10 @@ local PILL_TOUCH = {
 local TOP, RIGHT, BOTTOM, LEFT = SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT
 local PILL_SIDES = { "Top", "Right", "Bottom", "Left" }
 
+local LookText = Text
 BuildPill = function(W)
+    -- The pill's text keeps its size whatever the look says; only how wide the font runs matters here.
+    local function Text(parent, props) return LookText(parent, props, true) end
     local Window, Holder, Scale, info = W.Window, W.Holder, W.Scale, W.Info
     local titleText = info.BubbleText or ((info.Title ~= "" and info.Title) or "Menu")
     local size = if Library.IsMobile then PILL_TOUCH else PILL
@@ -136,7 +139,7 @@ BuildPill = function(W)
         }), { TextColor3 = "TextPrimary" })
         local titleWidth, floatWidth
         local function fitTitle()
-            titleWidth = math.min(180, math.ceil(textWidth(titleText, 14, Enum.Font.GothamBold) * 1.1) + 4)
+            titleWidth = math.min(180, math.ceil(textWidth(titleText, 14, Enum.Font.GothamBold) / textScale() * 1.06) + 4)
             floatWidth = 41 + titleWidth + 14 + 11 + 8 + 34 + 8
         end
         fitTitle()
@@ -835,6 +838,7 @@ BuildPill = function(W)
         -- From the window. The glass comes up over it, then pours away to the edge.
         function self:Pour(done)
             measure()
+            fitTitle()
             self.opening = nil
             if self.mode == "Hidden" then
                 self.mode = "Window"
@@ -965,7 +969,6 @@ BuildPill = function(W)
                 Scale.Scale = W:FitScale()
             end
             Holder.Visible = visible
-            if visible then W.WakeAmbient() end
             return
         end
         W.EndTabDrag()
@@ -974,7 +977,6 @@ BuildPill = function(W)
             if not showing then
                 Scale.Scale = W:FitScale()
                 Holder.Visible = true
-                W.WakeAmbient()
                 return
             end
             playSound("Open")
@@ -984,7 +986,6 @@ BuildPill = function(W)
                 Scale.Scale = fit * 0.96
                 Holder.Visible = true
                 Tween(Scale, Motion.Hover, { Scale = fit })
-                W.WakeAmbient()
             end)
         elseif Holder.Visible or not showing then
             if W.BeforePour then W.BeforePour(p) end

@@ -1,8 +1,8 @@
-"""Builds the picture src/09_symbols.lua carries: 8 Lucide icons (ISC licence, lucide.dev) and the timer's pixels.
+"""Builds the picture src/09_symbols.lua carries: 10 Lucide icons (ISC licence, lucide.dev) and the timer's pixels.
 
     python3 tools/art/symbols.py symbols.png src/09_symbols.lua
 
-symbols.png is a 320 x 40 white-on-black strip, 40 px an icon. Under it lies one row of cells, 27 of 20 px,
+symbols.png is a 400 x 40 white-on-black strip, 40 px an icon. Under it lies one row of cells, 27 of 20 px,
 which a notification shows less and less of as its time runs out.
 """
 import base64, io, re, sys

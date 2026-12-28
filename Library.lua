@@ -26,7 +26,7 @@ local ENV = (typeof(getgenv) == "function" and getgenv()) or _G
 local FONT_BOLD = Font.fromEnum(Enum.Font.GothamBold)
 local FONT_MEDIUM = Font.new(FONT_BOLD.Family, Enum.FontWeight.Medium)
 local FONT_MONO = Font.fromEnum(Enum.Font.RobotoMono)
-local Fonts = { Bold = FONT_BOLD, Medium = FONT_MEDIUM, Mono = FONT_MONO }
+local Fonts = { Bold = FONT_BOLD, Medium = FONT_MEDIUM, Mono = FONT_MONO, Room = 1 }
 
 -- ===== 02_themes.lua =====
 local Themes = {
@@ -165,10 +165,11 @@ Clear = { 0, 60, "a" }, Cards = { 0, 100, "b" }, Edge = { 0, 100, "c" }, Shine =
 Shadow = { 0, 100, "e" }, Popups = { 0, 40, "f" },
 WindowCorner = { 0, 28, "g" }, CardCorner = { 0, 20, "h" }, ButtonCorner = { 0, 16, "i" },
 SwitchCorner = { 0, 12, "j" }, SliderHeight = { 12, 28, "k" }, Border = { 0, 3, "l" },
+Weight = { 100, 900, "m" }, TextSize = { 85, 120, "n" },
 },
-Effects = { "none", "motes", "snow", "petals", "stars", "aurora", "embers", "scanlines" },
 Current = { base = "Amethyst", paint = {}, set = {} },
 Saved = {}, -- { name, look }
+Fonts = {}, -- the font families by name, filled in by 06_prefs
 Painted = {}, -- live: part -> { Sequence, Angle, Color }
 }
 for i, part in ipairs(Looks.Parts) do
@@ -184,7 +185,7 @@ local x, y = Looks.Luminance(a), Looks.Luminance(b)
 return (math.max(x, y) + 0.05) / (math.min(x, y) + 0.05)
 end
 function Looks.Copy(look)
-local copy = { base = look.base, paint = {}, set = table.clone(look.set), effect = look.effect, still = look.still, raw = look.raw, mine = look.mine, name = look.name }
+local copy = { base = look.base, paint = {}, set = table.clone(look.set), font = look.font, still = look.still, raw = look.raw, mine = look.mine, name = look.name }
 copy.tokens = look.tokens and table.clone(look.tokens)
 for key, paint in pairs(look.paint) do
 local stops = {}
@@ -314,12 +315,12 @@ tokens.PaneTop, tokens.PaneMid, tokens.PaneBottom = Looks.Sample(stops, 0), Look
 tokens.Deep = light and tokens.PaneMid:Lerp(black, 0.68) or white
 end
 local pane = tokens.PaneMid:Lerp(game, through())
-surface("Sidebar", tokens.TextSecondary, pane, 0.8)
+surface("Sidebar", tokens.TextMuted, pane, 0.8)
 surface("Cards", tokens.TextSecondary, pane, math.max(0.4, tokens.CardFill))
 surface("Buttons", tokens.TextPrimary, pane, 0.8)
 surface("Fields", tokens.TextPrimary, pane, 0.85)
 surface("Tabs", tokens.TextPrimary, pane, 0.7)
-surface("Popups", tokens.TextSecondary, game, 1 - tokens.PopupClear)
+surface("Popups", tokens.TextMuted, game, 1 - tokens.PopupClear)
 surface("Accent")
 surface("Toggles")
 surface("Sliders")
@@ -339,12 +340,13 @@ end
 function Looks.Setting(key)
 local set = Looks.Current.set[key]
 if set then return set end
+local tokens = Looks.Resolve(Looks.Current) -- not the palette, which may be on its way to another look
 local percent = {
-Clear = Glass.WindowClear, Cards = Glass.CardFill, Edge = 1 - Glass.EdgeTransparency,
-Shine = 1 - Glass.SheenTransparency, Shadow = 1 - Glass.ShadowTransparency, Popups = Glass.PopupClear,
+Clear = tokens.WindowClear, Cards = tokens.CardFill, Edge = 1 - tokens.EdgeTransparency,
+Shine = 1 - tokens.SheenTransparency, Shadow = 1 - tokens.ShadowTransparency, Popups = tokens.PopupClear,
 }
 if percent[key] then return math.floor(percent[key] * 100 + 0.5) end
-return ({ CardCorner = 12, ButtonCorner = 9, SwitchCorner = 8, SliderHeight = 20, Border = 1 })[key]
+return ({ CardCorner = 12, ButtonCorner = 9, SwitchCorner = 8, SliderHeight = 20, Border = 1, Weight = 500, TextSize = 100 })[key]
 end
 function Looks.Encode(look)
 local out = { "FISHY1", "b" .. look.base }
@@ -371,7 +373,7 @@ end
 end
 table.sort(fields)
 for _, field in ipairs(fields) do table.insert(out, field) end
-if look.effect then table.insert(out, "e" .. look.effect) end
+if look.font then table.insert(out, "f" .. look.font) end
 if look.still then table.insert(out, "x") end
 if look.raw then table.insert(out, "r") end
 return table.concat(out, ".")
@@ -413,8 +415,8 @@ elseif kind == "n" and typeof(like) == "number" and tonumber(value) then
 look.tokens = look.tokens or {}
 look.tokens[key] = math.clamp(tonumber(value) / 1000, 0, 1)
 end
-elseif kind == "e" and table.find(Looks.Effects, rest) then
-look.effect = rest
+elseif kind == "f" and Looks.Fonts[rest] then
+look.font = rest
 elseif field == "x" then
 look.still = true
 elseif field == "r" then
@@ -427,6 +429,14 @@ function Looks.CleanName(name)
 name = tostring(name or ""):gsub("%c", ""):gsub("^%s+", ""):gsub("%s+$", "")
 local ok, cut = pcall(function() return utf8.offset(name, 25) end)
 return if ok and cut then name:sub(1, cut - 1) else name:sub(1, 96)
+end
+function Looks.FreeName(name)
+local free, n = name, 1
+while free == Looks.DEFAULT_NAME or rawget(Themes, free) or Looks.Find(free) do
+n += 1
+free = name .. " " .. n
+end
+return free
 end
 function Looks.Describe(stops)
 local function word(color)
@@ -616,7 +626,7 @@ Icons = {},
 Themes = Themes,
 ThemeOrder = ThemeOrder,
 Theme = Looks.DEFAULT_NAME,
-Language = "en",
+Language = "en", -- the interface is in English; scripts may still read this
 FontFamily = "Gotham",
 AccentGradient = nil, -- the ColorSequence a script last gave SetAccentGradient
 Registry = {}, -- instance -> { property = token name | function }
@@ -681,7 +691,19 @@ LineJoinMode = Enum.LineJoinMode.Round,
 Transparency = transparency or 0,
 }, parent), borderWidth)
 end
+local Sized = {}
+local function textScale() return Shape.Get("TextSize", 100) / 100 end
+local function sized(inst)
+local size = inst.TextSize
+Sized[inst] = size
+if textScale() ~= 1 then inst.TextSize = size * textScale() end
+return inst
+end
 function Shape.Apply()
+local scale = textScale()
+for inst, size in pairs(Sized) do
+if inst.Parent == nil then Sized[inst] = nil else inst.TextSize = size * scale end
+end
 for inst, apply in pairs(Shape.Bound) do
 if inst.Parent == nil then Shape.Bound[inst] = nil else apply(inst) end
 end
@@ -707,6 +729,9 @@ end
 end
 for inst in pairs(Shape.Bound) do
 if inst.Parent == nil then Shape.Bound[inst] = nil end
+end
+for inst in pairs(Sized) do
+if inst.Parent == nil then Sized[inst] = nil end
 end
 end
 local function Themed(inst, props)
@@ -843,7 +868,7 @@ Bold = { FontFace = function() return Fonts.Bold end },
 Medium = { FontFace = function() return Fonts.Medium end },
 Mono = { FontFace = function() return Fonts.Mono end },
 }
-local function Text(parent, props)
+local function Text(parent, props, fixed)
 local label = Instance.new("TextLabel")
 for k, v in pairs(TEXT_DEFAULTS) do
 if props[k] == nil then label[k] = v end
@@ -853,11 +878,13 @@ if k ~= "FontFace" then label[k] = v end
 end
 local font = props.FontFace
 Themed(label, FONT_BOUND[if font == FONT_MONO then "Mono" elseif font == FONT_MEDIUM then "Medium" else "Bold"])
+if not fixed then sized(label) end
 label.Parent = parent
 return label
 end
 local function textWidth(text, size, font)
-return TextService:GetTextSize(text, size, font, Vector2.new(4000, 200)).X
+local width = TextService:GetTextSize(text, size, font, Vector2.new(4000, 200)).X
+return math.ceil(width * textScale() * Fonts.Room)
 end
 local function merge(defaults, overrides)
 local out = {}
@@ -871,6 +898,18 @@ for _, item in ipairs(list) do
 if item ~= excluded then table.insert(out, item) end
 end
 return out
+end
+local function screenArea()
+local gui = Library.ScreenGui
+local size = gui and gui.Parent and gui.AbsoluteSize
+if size and size.X > 0 then return size end
+local cam = Workspace.CurrentCamera
+return cam and cam.ViewportSize or Vector2.new(1280, 720)
+end
+local function screenTop()
+local gui = Library.ScreenGui
+if gui and gui.Parent then return math.max(0, -gui.AbsolutePosition.Y) end
+return GuiService:GetGuiInset().Y
 end
 local function viewportSize()
 local cam = Workspace.CurrentCamera
@@ -1462,6 +1501,64 @@ Animator.Wake(self)
 end
 return mover
 end
+local Turned = { New = {}, Lists = {} } -- Lists: scrolling frame -> its pieces
+function Turned.Clip(scroller, changes)
+local pieces = Turned.Lists[scroller]
+local top = scroller.AbsolutePosition.Y
+local bottom = top + scroller.AbsoluteWindowSize.Y
+for i = #pieces, 1, -1 do
+local piece = pieces[i]
+if not piece.Parent then
+table.remove(pieces, i)
+else
+local size = piece.AbsoluteSize
+local middle, reach = piece.AbsolutePosition.Y + size.Y / 2, math.max(size.X, size.Y) / 2
+local inside = middle - reach >= top - 0.5 and middle + reach <= bottom + 0.5
+if piece.Visible ~= inside then changes[piece] = inside end
+end
+end
+end
+function Turned.Look(scrollers)
+local changes = {}
+for scroller in pairs(scrollers) do
+if Turned.Lists[scroller] then Turned.Clip(scroller, changes) end
+end
+for piece, inside in pairs(changes) do piece.Visible = inside end
+end
+function Turned.Sort()
+Turned.Due = false
+local touched, waiting = {}, {}
+for _, piece in ipairs(Turned.New) do
+local scroller = piece:FindFirstAncestorWhichIsA("ScrollingFrame")
+if scroller then
+local pieces = Turned.Lists[scroller]
+if not pieces then
+pieces = {}
+Turned.Lists[scroller] = pieces
+local function look()
+if #Turned.New > 0 then Turned.Sort() end
+Turned.Look({ [scroller] = true })
+end
+for _, property in ipairs({ "CanvasPosition", "AbsoluteWindowSize", "AbsoluteCanvasSize" }) do
+scroller:GetPropertyChangedSignal(property):Connect(look)
+end
+scroller.Destroying:Connect(function() Turned.Lists[scroller] = nil end)
+end
+table.insert(pieces, piece)
+touched[scroller] = true
+elseif piece.Parent and not piece:FindFirstAncestorWhichIsA("ScreenGui") then
+table.insert(waiting, piece) -- not in the window yet
+end
+end
+Turned.New = waiting
+Turned.Look(touched)
+end
+function Turned.Add(piece)
+table.insert(Turned.New, piece)
+if Turned.Due then return end
+Turned.Due = true
+task.delay(0, Turned.Sort)
+end
 local function Chevron(parent, zIndex)
 local holder = New("Frame", {
 Name = "Chevron",
@@ -1480,6 +1577,7 @@ Rotation = rotation,
 BorderSizePixel = 0,
 ZIndex = zIndex,
 }, holder)
+Turned.Add(lines[i])
 end
 return holder, lines
 end
@@ -1493,16 +1591,16 @@ Size = UDim2.fromOffset(12, 12),
 ZIndex = zIndex,
 }, parent)
 local short = Themed(New("Frame", {
-AnchorPoint = Vector2.new(0, 0.5),
-Position = UDim2.fromOffset(1.5, 6.5),
+AnchorPoint = Vector2.new(0.5, 0.5),
+Position = UDim2.fromOffset(2.9, 7.3),
 Size = UDim2.fromOffset(0, 2),
 Rotation = 45,
 BorderSizePixel = 0,
 ZIndex = zIndex,
 }, holder), { BackgroundColor3 = onAccent })
 local long = Themed(New("Frame", {
-AnchorPoint = Vector2.new(0, 0.5),
-Position = UDim2.fromOffset(4.2, 9.2),
+AnchorPoint = Vector2.new(0.5, 0.5),
+Position = UDim2.fromOffset(7.0, 5.9),
 Size = UDim2.fromOffset(0, 2),
 Rotation = -50,
 BorderSizePixel = 0,
@@ -1510,6 +1608,8 @@ ZIndex = zIndex,
 }, holder), { BackgroundColor3 = onAccent })
 Corner(short, 1)
 Corner(long, 1)
+Turned.Add(short)
+Turned.Add(long)
 local token = 0
 local function reveal(visible, instant)
 token += 1
@@ -1616,9 +1716,7 @@ end
 -- ===== 06_prefs.lua =====
 local PREFS_FILE = THEME_FILE_FOLDER .. "/setup.json"
 local Prefs = {
-Language = "en",
 FontFamily = "Gotham",
-SkipLanguage = false,
 SkipTheme = false,
 SkipFont = false,
 Pill = "", -- where the minimised pill was left: "Right:0.46", or "Float:0.5:0.1"
@@ -1639,13 +1737,12 @@ if not isfile(PREFS_FILE) then return end
 local decoded = HttpService:JSONDecode(readfile(PREFS_FILE))
 if typeof(decoded) ~= "table" then return end
 for key, value in pairs(decoded) do
-if Prefs[key] ~= nil then Prefs[key] = value end
+if typeof(value) == typeof(Prefs[key]) then Prefs[key] = value end
 end
 end)
 end
 local function clearPrefs()
-Prefs.Language, Prefs.FontFamily = "en", "Gotham"
-Prefs.SkipLanguage, Prefs.SkipTheme, Prefs.SkipFont = false, false, false
+Prefs.FontFamily, Prefs.SkipTheme, Prefs.SkipFont = "Gotham", false, false
 Prefs.Pill = ""
 if typeof(delfile) == "function" and typeof(isfile) == "function" then
 pcall(function()
@@ -1656,133 +1753,81 @@ else
 savePrefs()
 end
 end
-local Languages = {
-{ Code = "en", Name = "English", Native = "English" },
-{ Code = "es", Name = "Spanish", Native = "Español" },
-{ Code = "pt", Name = "Portuguese", Native = "Português" },
-{ Code = "fr", Name = "French", Native = "Français" },
-{ Code = "de", Name = "German", Native = "Deutsch" },
-{ Code = "ru", Name = "Russian", Native = "Русский" },
-{ Code = "tr", Name = "Turkish", Native = "Türkçe" },
-{ Code = "ja", Name = "Japanese", Native = "日本語" },
-{ Code = "ko", Name = "Korean", Native = "한국어" },
-{ Code = "zh", Name = "Chinese", Native = "中文" },
+local WORDS = {
+title_theme = "Pick your color", title_font = "Choose your font",
+subtitle = "You can change this anytime in Customize.", continue_ = "Continue",
+dont_show_again = "Don't show this again", factory_reset = "Factory Reset",
 }
-local Strings = {
-en = {
-title_language = "Choose your language", title_theme = "Pick your color", title_font = "Choose your font",
-subtitle = "You can change this anytime in Settings.", continue_ = "Continue",
-dont_show_again = "Don't show this again",
-deploy = "Deploy", stow = "Stow", factory_reset = "Factory Reset",
-},
-es = {
-title_language = "Elige tu idioma", title_theme = "Elige tu color", title_font = "Elige tu fuente",
-subtitle = "Puedes cambiarlo cuando quieras en Ajustes.", continue_ = "Continuar",
-dont_show_again = "No mostrar de nuevo",
-deploy = "Desplegar", stow = "Guardar", factory_reset = "Restablecer",
-},
-pt = {
-title_language = "Escolha seu idioma", title_theme = "Escolha sua cor", title_font = "Escolha sua fonte",
-subtitle = "Você pode mudar isso quando quiser nas Configurações.", continue_ = "Continuar",
-dont_show_again = "Não mostrar novamente",
-deploy = "Abrir", stow = "Guardar", factory_reset = "Redefinir",
-},
-fr = {
-title_language = "Choisissez votre langue", title_theme = "Choisissez votre couleur", title_font = "Choisissez votre police",
-subtitle = "Vous pouvez le changer à tout moment dans les Paramètres.", continue_ = "Continuer",
-dont_show_again = "Ne plus afficher",
-deploy = "Déployer", stow = "Ranger", factory_reset = "Réinitialiser",
-},
-de = {
-title_language = "Wähle deine Sprache", title_theme = "Wähle deine Farbe", title_font = "Wähle deine Schriftart",
-subtitle = "Du kannst das jederzeit in den Einstellungen ändern.", continue_ = "Weiter",
-dont_show_again = "Nicht mehr anzeigen",
-deploy = "Anzeigen", stow = "Verstauen", factory_reset = "Zurücksetzen",
-},
-ru = {
-title_language = "Выберите язык", title_theme = "Выберите цвет", title_font = "Выберите шрифт",
-subtitle = "Это можно изменить в настройках в любое время.", continue_ = "Продолжить",
-dont_show_again = "Больше не показывать",
-deploy = "Открыть", stow = "Убрать", factory_reset = "Сброс",
-},
-tr = {
-title_language = "Dilini seç", title_theme = "Rengini seç", title_font = "Yazı tipini seç",
-subtitle = "Bunu istediğin zaman Ayarlar'dan değiştirebilirsin.", continue_ = "Devam",
-dont_show_again = "Bir daha gösterme",
-deploy = "Çıkar", stow = "Kaldır", factory_reset = "Sıfırla",
-},
-ja = {
-title_language = "言語を選択", title_theme = "色を選択", title_font = "フォントを選択",
-subtitle = "設定からいつでも変更できます。", continue_ = "続ける",
-dont_show_again = "次回から表示しない",
-deploy = "表示", stow = "収納", factory_reset = "初期化",
-},
-ko = {
-title_language = "언어 선택", title_theme = "색상 선택", title_font = "글꼴 선택",
-subtitle = "설정에서 언제든지 변경할 수 있습니다.", continue_ = "계속",
-dont_show_again = "다시 표시 안 함",
-deploy = "꺼내기", stow = "넣기", factory_reset = "초기화",
-},
-zh = {
-title_language = "选择语言", title_theme = "选择颜色", title_font = "选择字体",
-subtitle = "你可以随时在设置中更改。", continue_ = "继续",
-dont_show_again = "不再显示",
-deploy = "展开", stow = "收起", factory_reset = "恢复默认",
-},
+local function T(key) return WORDS[key] or key end
+function Library:SetLanguage() return true end
+function Library:T(key) return T(key) end
+local FontFamilies = {
+{ Name = "Gotham", Font = Enum.Font.Gotham, Weights = { 400, 500, 700, 900 } },
+{ Name = "Builder", Font = Enum.Font.BuilderSans },
+{ Name = "Roboto", Font = Enum.Font.Roboto },
+{ Name = "Nunito", Font = Enum.Font.Nunito, Label = 11 },
+{ Name = "Ubuntu", Font = Enum.Font.Ubuntu },
+{ Name = "Source", Font = Enum.Font.SourceSans, Label = 12 },
+{ Name = "Titillium", Font = Enum.Font.TitilliumWeb, Label = 12 },
+{ Name = "Josefin", Font = Enum.Font.JosefinSans, Label = 11 },
+{ Name = "Oswald", Font = Enum.Font.Oswald, Label = 12 },
+{ Name = "Merriweather", Font = Enum.Font.Merriweather, Room = 1.08 },
+{ Name = "Fredoka", Font = Enum.Font.FredokaOne, Weights = { 400 } },
+{ Name = "Mono", Font = Enum.Font.RobotoMono, Room = 1.12 },
 }
-local function T(key)
-local table_ = Strings[Library.Language] or Strings.en
-return table_[key] or Strings.en[key] or key
+for _, entry in ipairs(FontFamilies) do
+entry.Family = Font.fromEnum(entry.Font).Family
+entry.Weights = entry.Weights or { 400, 700 }
+Looks.Fonts[entry.Name] = entry
 end
-function Library:SetLanguage(code)
-if not Strings[code] then return false end
-self.Language = code
-Prefs.Language = code
-savePrefs()
+local WEIGHTS = { [100] = "Thin", [200] = "ExtraLight", [300] = "Light", [400] = "Regular", [500] = "Medium", [600] = "SemiBold", [700] = "Bold", [800] = "ExtraBold", [900] = "Heavy" }
+local function familyFont(entry, weight)
+return Font.new(entry.Family, Enum.FontWeight[WEIGHTS[math.clamp(math.floor(weight / 100 + 0.5), 1, 9) * 100]])
+end
+local function learnWeights(entry)
+if entry.Learned then return true end
+local ok, info = pcall(function() return TextService:GetFamilyInfoAsync(entry.Family) end)
+if not ok or typeof(info) ~= "table" or typeof(info.Faces) ~= "table" then return false end
+local found, list = {}, {}
+for _, face in pairs(info.Faces) do
+local weight = typeof(face.Weight) == "EnumItem" and face.Weight.Value or tonumber(face.Weight)
+if weight and WEIGHTS[weight] and not found[weight] then
+found[weight] = true
+table.insert(list, weight)
+end
+end
+if #list == 0 then return false end
+table.sort(list)
+entry.Weights, entry.Learned = list, true
 return true
 end
-function Library:T(key)
-return T(key)
-end
-local FontFamilies = {
-{ Name = "Gotham", Font = Enum.Font.Gotham, Sample = "Aa" },
-{ Name = "Roboto", Font = Enum.Font.Roboto, Sample = "Aa" },
-{ Name = "Nunito", Font = Enum.Font.Nunito, Sample = "Aa" },
-{ Name = "Ubuntu", Font = Enum.Font.Ubuntu, Sample = "Aa" },
-{ Name = "Josefin", Font = Enum.Font.JosefinSans, Sample = "Aa" },
-{ Name = "Oswald", Font = Enum.Font.Oswald, Sample = "Aa" },
-{ Name = "Merriweather", Font = Enum.Font.Merriweather, Sample = "Aa" },
-{ Name = "Mono", Font = Enum.Font.RobotoMono, Sample = "Aa" },
-}
-local function familyByName(name)
-for _, entry in ipairs(FontFamilies) do
-if entry.Name == name then return entry end
-end
-return FontFamilies[1]
+local function applyFonts()
+local look = Looks.Current
+local entry = Looks.Fonts[look.font or Prefs.FontFamily] or FontFamilies[1]
+local weight = look.set.Weight or 500
+local bold = math.min(900, weight + 200)
+local id = entry.Name .. weight
+Library.FontFamily = entry.Name
+if Fonts.Id == id then return false end
+Fonts.Id = id
+Fonts.Bold, Fonts.Medium = familyFont(entry, bold), familyFont(entry, weight)
+Fonts.Mono = if entry.Name == "Mono" then Fonts.Bold else FONT_MONO
+Fonts.Room = (entry.Room or 1) * (1 + math.max(0, bold - 700) / 200 * 0.08)
+Library.Scheme.Font = Fonts.Bold
+return true
 end
 function Library:SetFontFamily(name)
-local entry = familyByName(name)
-local base = Font.fromEnum(entry.Font)
-Fonts.Bold = Font.new(base.Family, Enum.FontWeight.Bold)
-Fonts.Medium = Font.new(base.Family, Enum.FontWeight.Medium)
-Fonts.Mono = if entry.Name == "Mono" then Fonts.Bold else FONT_MONO
-self.FontFamily = entry.Name
-self.Scheme.Font = Fonts.Bold
-Prefs.FontFamily = entry.Name
+local look = Looks.Current
+if look.font and not self:_mayRestyle() then return true end -- the player's own look keeps its font
+Prefs.FontFamily = (Looks.Fonts[name] or FontFamilies[1]).Name
 savePrefs()
+if look.font then
+look.font = nil
+Looks.Save()
+end
+if applyFonts() then Shape.Apply() end
 applyTheme()
 return true
-end
-local function applyPrefs()
-loadPrefs()
-Library.Language = Strings[Prefs.Language] and Prefs.Language or "en"
-local entry = familyByName(Prefs.FontFamily)
-local base = Font.fromEnum(entry.Font)
-Fonts.Bold = Font.new(base.Family, Enum.FontWeight.Bold)
-Fonts.Medium = Font.new(base.Family, Enum.FontWeight.Medium)
-Fonts.Mono = if entry.Name == "Mono" then Fonts.Bold else FONT_MONO
-Library.FontFamily = entry.Name
-Library.Scheme.Font = Fonts.Bold
 end
 
 -- ===== 07_sound.lua =====
@@ -1852,185 +1897,6 @@ function applySoundPrefs()
 Library.SoundEnabled = Prefs.SoundEnabled ~= false
 Library.SoundVolume = tonumber(Prefs.SoundVolume) or 0.6
 end
-end
-
--- ===== 08_ambient.lua =====
-local AmbientKinds = {
-Amethyst = "motes",
-Aurora = "aurora",
-Neon = "scanlines",
-Ember = "embers",
-Glacier = "snow",
-Sakura = "petals",
-Midnight = "stars",
-Smoke = "motes",
-Onyx = "none",
-Frost = "none",
-}
-local AMBIENT_DRIFT, AMBIENT_EASE = 5, 2.5 -- seconds of movement, and how much of that is slowing down
-local function randomBetween(low, high)
-return low + math.random() * (high - low)
-end
-local function BuildAmbient(W)
-local Main = W.Main
-local layer = New("Frame", {
-Name = "Ambient",
-BackgroundTransparency = 1,
-Size = UDim2.fromScale(1, 1),
-ClipsDescendants = true,
-ZIndex = 2,
-}, Main)
-W.AmbientCorner = Corner(layer, Library.CornerRadius)
-local kind, particles, bands, lines = "none", {}, {}, {}
-local function clear()
-for _, child in ipairs(layer:GetChildren()) do child:Destroy() end
-table.clear(particles)
-table.clear(bands)
-table.clear(lines)
-end
-local function buildParticles(count, rising, petal)
-for i = 1, count do
-local size = randomBetween(2, if petal then 7 else 4)
-local x, y = math.random(), math.random()
-local base = randomBetween(0.45, 0.85)
-local rotation = if petal then math.random(0, 180) else 0
-local dot = Themed(New("Frame", {
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.fromScale(x, y),
-Size = UDim2.fromOffset(size, if petal then size * 0.6 else size),
-BackgroundTransparency = base,
-BorderSizePixel = 0,
-Rotation = rotation,
-ZIndex = 2,
-}, layer), { BackgroundColor3 = if kind == "embers" then "Warning" else "Accent" })
-Corner(dot, if petal then 2 else 8)
-particles[i] = {
-Frame = dot,
-X = x,
-Y = y,
-Rotation = rotation,
-Speed = randomBetween(0.008, 0.03) * (if rising then -1 else 1),
-Sway = randomBetween(0.003, 0.012),
-Phase = math.random() * math.pi * 2,
-Base = base,
-Clear = base, -- what the frame was last given
-Spin = if petal then randomBetween(-20, 20) else 0,
-}
-end
-end
-local function buildAurora()
-for i = 1, 3 do
-local band = New("Frame", {
-AnchorPoint = Vector2.new(0.5, 0.5),
-Position = UDim2.fromScale(math.random(), randomBetween(0.15, 0.7)),
-Size = UDim2.fromScale(randomBetween(0.7, 1.2), randomBetween(0.12, 0.26)),
-BackgroundColor3 = Color3.new(1, 1, 1),
-BackgroundTransparency = 1,
-BorderSizePixel = 0,
-Rotation = randomBetween(-14, 14),
-ZIndex = 2,
-}, layer)
-Corner(band, 40)
-local gradient = Themed(New("UIGradient", {
-Rotation = 0,
-Transparency = NumberSequence.new({
-NumberSequenceKeypoint.new(0, 1),
-NumberSequenceKeypoint.new(0.5, randomBetween(0.72, 0.88)),
-NumberSequenceKeypoint.new(1, 1),
-}),
-}, band), { Color = accentSequence })
-local position = band.Position
-bands[i] = {
-Frame = band, Gradient = gradient, X = position.X.Scale, Y = position.Y.Scale,
-Speed = randomBetween(0.01, 0.035), Phase = math.random() * 6,
-}
-end
-end
-local function buildScanlines()
-for i = 1, 22 do
-local line = Themed(New("Frame", {
-Position = UDim2.new(0, 0, (i - 1) / 22, 0),
-Size = UDim2.new(1, 0, 0, 2),
-BackgroundTransparency = 0.88,
-BorderSizePixel = 0,
-ZIndex = 2,
-}, layer), { BackgroundColor3 = "Accent" })
-lines[i] = { Frame = line, Offset = (i - 1) / 22 }
-end
-end
-local function rebuild()
-clear()
-kind = Looks.Current.effect or AmbientKinds[Looks.Current.base] or "none"
-if kind == "motes" then
-buildParticles(16, true, false)
-elseif kind == "embers" then
-buildParticles(18, true, false)
-elseif kind == "snow" then
-buildParticles(18, false, false)
-elseif kind == "petals" then
-buildParticles(14, false, true)
-elseif kind == "stars" then
-buildParticles(22, true, false)
-elseif kind == "aurora" then
-buildAurora()
-elseif kind == "scanlines" then
-buildScanlines()
-end
-end
-local clock, left, connection = 0, 0, nil
-local function rest()
-if connection then connection:Disconnect() end
-connection = nil
-end
-local function drift(dt)
-left -= dt
-if left <= 0 or not W.Holder.Visible then return rest() end
-dt *= math.min(1, left / AMBIENT_EASE) -- slows to a stop instead of freezing
-clock += dt
-for _, particle in ipairs(particles) do
-local y = particle.Y + particle.Speed * dt * 6
-if y < -0.05 then y = 1.05 elseif y > 1.05 then y = -0.05 end
-local x = particle.X + math.sin(clock * 0.6 + particle.Phase) * particle.Sway * dt * 6
-if x < -0.05 then x = 1.05 elseif x > 1.05 then x = -0.05 end
-particle.X, particle.Y = x, y
-particle.Frame.Position = UDim2.fromScale(x, y)
-if particle.Spin ~= 0 then
-particle.Rotation += particle.Spin * dt
-particle.Frame.Rotation = particle.Rotation
-end
-local clear = math.clamp(particle.Base + math.sin(clock * 1.3 + particle.Phase) * 0.18, 0.3, 0.97)
-if math.abs(clear - particle.Clear) >= 1 / 128 then
-particle.Clear = clear
-particle.Frame.BackgroundTransparency = clear
-end
-end
-for _, band in ipairs(bands) do
-local x = band.X + band.Speed * dt
-if x > 1.3 then x = -0.3 end
-band.X = x
-band.Y += math.sin(clock * 0.35 + band.Phase) * 0.0009
-band.Frame.Position = UDim2.fromScale(x, band.Y)
-band.Gradient.Rotation = math.sin(clock * 0.2 + band.Phase) * 18
-end
-for _, line in ipairs(lines) do
-local y = (line.Offset + clock * 0.035) % 1
-line.Frame.Position = UDim2.new(0, 0, y, 0)
-end
-end
-function W.WakeAmbient()
-if kind == "none" or Library.Unloaded then return end
-left = AMBIENT_DRIFT
-connection = connection or RunService.Heartbeat:Connect(drift)
-end
-Library:OnUnload(rest)
-local previousTheme = W.OnThemeChanged
-W.OnThemeChanged = function(selfRef)
-if previousTheme then previousTheme(selfRef) end
-rebuild()
-W.WakeAmbient()
-end
-rebuild()
-W.Ambient = layer
 end
 
 -- ===== 09_pixels.lua =====
@@ -2222,11 +2088,11 @@ end
 end
 
 -- ===== 09_symbols.lua =====
-local TIMER_CELLS, TIMER_CELL, Symbol, PixelTimer
+local TIMER_CELLS, TIMER_CELL, Symbol, FoldMark, CheckMark, PixelTimer
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
-local SYMBOL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAhwAAAAwAgMAAAAnYUuLAAAADFBMVEX////////////////1pQ5zAAAABHRSTlMAWqr/q1J2EgAABAdJREFUeNrtmL9v5EQUxz/jdeLdbBEj5aQcnNgt0kCzIFFn5yT+AIrLSVClSIFEs/8AWZOKjqW/Is1Jp70mxdFdtEOkQ6IzQqIhxUqAbpFSuNgQZ+P4UYyd/ZF0NneRyJM8Hn+tsb+e+b437xnu7M4K2b1HeW/ps+vYG7NlkZ7tqUGqFzHc//j1jXHWGYiktlcXGS5iK3Je0gudfr/f7/eDBbh7ac+ePP1CQgv9/dXlAqYGVzOz3FvuFfpwERGR8QIskt2OoWVvilbpAubJRT6yNW7EBWaDpu1UF/Dzj+wMbX8Lv9YsZOTjYB5bnyw9WLEjfPxCWtm1p8P8uq4BKtGqAbAzMNBAJYJVM491Q9TAirc9biVFeBzO0YFWAFAPvSFAJQZoGcAL7TGLpUArLGVdFq1nANaiZA2gOgI4bgJEkMxjTgoc+wAcP3k9KsSjHrx43xleAZsGoBmkLoA7BIj9PFL4FqsYYh9UDMRrAJx2Js1CPNyHn77z0M+B2pld7aPuK4CmcbQKpDrLo2lwfaQK1RMgLSeUHS7r7Zrq5frIVvvSC7sAbauUBFgNwImANjgBJFA3kC1W0SgGE7N/Jp0reXQAnAs4CIA2ycZ6hJkd04Y0AJMHdVMOj/lrKw8Vw9D646S23UFlSzK7naicgiohnjrAmtJWavpKHtUhJE1AkL1dgwF8A+ICAkpfm4YPdu5/WYzHh8u9ZwDOC9g4xrpt5gca9s/sJ/sGJKO73LOYnj6pWDydW5daLg+awXU/0ABLNzyjXZI+fpp0HgGkRzqTB20D8soKYLtm52ET4JupLgUSf/qkiCgpxiMREwHQ6WXyoMvFAUdWjrt7GkC1AX7Uc8N9QNnX//7k9bOS9pf6OIseTpzvNJt440bIS/DGAI0QNu0+8xIqY7KmqLlAH3gMcFbL5KFisI6rcI9HPhrcE4ATP/dTNEiVLKiWwENt5SJMjzJ5VCOwjhvpo85k30nAPd0CHB8ibQAngdQBNqJy4roSEdG7du/OkjCDF1IZQ8OQpx42b4ugYagYKpHNPxgE5fCYyT/qYeaJGi9EJVAfgm09yyOcxWjEeFnyXO95w2L6mNo/2TbT3mPSQRTE6wAbQzh/DMDzWYyR17+XrAPwyc5362XmhTMXX8/lgNONZYqpgcj3Nnlux8Xywrad7+QGHodANwDncqGmmGIrck43KCM/valu6NqaJpmvG9i5f62WwLUxpWh+6vLHcwB+m0UPrAucAiPv6Q9Pf7Hw5+/uwQKWwKhZRjy9yaa+MVtDMkiv1ZoAqoQAom6Gt3LfgPf+5K8HWc74c1ZtzWAA2vAGbPqPQem3+N/hzv7X1hUZ34IGEUluQePckmW543FLeQQQ8/ab22L/AjOGnGRmZ3AhAAAAAElFTkSuQmCC"
-local SYMBOL_FILE = THEME_FILE_FOLDER .. "/symbols1.png"
-local SYMBOLS = { "keyboard", "check", "triangle-alert", "circle-x", "bell", "info", "search", "grip" }
+local SYMBOL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAhwAAAAwAgMAAAAnYUuLAAAADFBMVEX////////////////1pQ5zAAAABHRSTlMAWqr/q1J2EgAABHBJREFUeNrtmLFv20YUxn9HMaJkDWYBB1DaoNKgpV3UApmtC9A/oEMSoJ08ZCjQRf+AIyZTt6p7Bi0BAmXJkG4xdDCQAt1YFOhSDQLaIiqQgYNS0Qql63BHi6I9KJabGKgfIPL4ESS/e+97794JLu3SNrKrt9LRlS9PYu/Milp3zUgMFjKP4f7Hn69N7GCg9cKMKlqP8tiWPjqnDzr9fr/f7wc5uDM3Z08/+lqHBvr723kOE4NjzxS7xe5GE9daa60nOVhrezuGprmppVjkME+/SZ9sTmrxBt6gbgalHH70mfHQ3nfwa9lASn8erGLV2ZXrW+YJH38jrdwzp4P0uiIBCtG2AjAeGEigEMG2WsU6IWJgxNuaNJNNeBys0IFmAFAJvRFAIQZoKsALzS+LLYBmeC5xyVtXAexEyQ5AaQwwrANEkKxizgIY+gAMH74cb8SjEjz72BkdA7sKoB4sXAB3BBD7aaXwDVZQxD6IGIh3AHjdntU34uHe/OKDm34KlKcm2oedFwB15UgR6FKWR13h+ugSlF4Bi5w8ixKETWFHrq+Potwri26qDxvtuRd2AFpGKQmwHYATAS1wAkigosAGa2nbIXiRFf1ofX/MVG+q28fyaAM4b+BpALRIGtUIlX2mBYsAVFrU1eorkwZULY9G9Yw6tfIQMYyMT2flvTbChiS7nIiUglitp9My7PXsrIpvwWNHSCM1eSyP0giSOqDRD+4pFOAr0C6gQcgTbvjk7rVvAFgcStEJ7KzuB+vz+LTYfQzgPIPGEJO2Ng8k9KZmyr4CbekWuwbLyHBZT9vd4iwVfW/vDHEpp/KgHpzMAwlw5ZR3tHLXw0bVVpLGcFxdn8dPs/Yt61ArD1oK9AsjgL2y8cMuwP2lLjUk/vJNEZFNnGn5WB7tWfEMdb0ZVuziOccJ6AD7iHlHsg8iAWhJ2Df1fd+mpTDlfKtb7KUti21OnDl0grfnUZnY6uHE6UqzizephTwHbwJQC2HX8HgOhQn2sGJNu9BUJlBbr4K4QB+4Yxxq5WGmOJIgcIdjHwnuK4BXfpqnSNAlbFFdFYiVhzuEsb8uD3E7FeHi0MqjFIFJ3Egetmc9JwH39W3A8SGSCnASWDhAI8q/dGoDNG3DrLduXITWWst7Zu22TZjCCylMoKZIWw/Tt0VQUxQUhcj0HwwCzsOy/UcltJko8UJEki4QlRF4hkeYxajFeLZ5rnS90dlZrNaIf+wy03rArI0WEFcBGiM4ugPAkyzG2OtfTUyJuHH3++om/sj3hZmL/ZUecLmwLDEx0PoHk6WteLO+sGX8nZzC4wCT/848t6dYYlv6yJaITfvT0/YNHbOnSVb3Ddy9dmIvgWtqyqb9qcsfTwD4LYs+NSnwGhh7j3589IuBv/rwAeSwBMZ1gN8fvnx83pvKZW5k95DH9TqLASLa/IvidPh2mhvw0Z/8dd3W65/tbiuDAUj1bv93EPI9/u9waf9r62g9uQAHtNbJBTg4FyQslzwuKI8AYt7/4aLYv/Gcw74ZhNS5AAAAAElFTkSuQmCC"
+local SYMBOL_FILE = THEME_FILE_FOLDER .. "/symbols2.png"
+local SYMBOLS = { "keyboard", "check", "triangle-alert", "circle-x", "bell", "info", "search", "grip", "chevron-down", "chevron-up" }
 TIMER_CELLS, TIMER_CELL = 27, 10
 local symbolImage
 local function symbols()
@@ -2247,6 +2113,32 @@ return New("ImageLabel", {
 Name = "Icon", BackgroundTransparency = 1, Image = image, ImageRectOffset = spot, ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL),
 ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), ZIndex = zIndex,
 }, parent)
+end
+function FoldMark(parent, zIndex, color)
+local mark = Symbol(parent, "chevron-down", nil, 15, zIndex)
+if not mark then
+local holder, lines = Chevron(parent, zIndex)
+holder.Position, holder.Rotation = UDim2.new(1, -16, 0.5, 0), 90
+for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = color or "TextSecondary" }) end
+return function(open) Tween(holder, Motion.Settle, { Rotation = open and -90 or 90 }) end, holder, lines, "BackgroundColor3"
+end
+mark.Position = UDim2.new(1, -16, 0.5, 0)
+Themed(mark, { ImageColor3 = color or "TextSecondary" })
+return function(open)
+mark.ImageRectOffset = Vector2.new((table.find(SYMBOLS, open and "chevron-up" or "chevron-down") - 1) * ICON_CELL, 0)
+end, mark, { mark }, "ImageColor3"
+end
+function CheckMark(parent, zIndex)
+local mark = Symbol(parent, "check", nil, 14, zIndex)
+if not mark then
+local _, reveal = CheckGlyph(parent, zIndex)
+return reveal
+end
+mark.Position, mark.ImageTransparency = UDim2.fromScale(0.5, 0.5), 1
+Themed(mark, { ImageColor3 = onAccent })
+return function(on, instant)
+if instant then mark.ImageTransparency = on and 0 or 1 else Tween(mark, Motion.Hover, { ImageTransparency = on and 0 or 1 }) end
+end
 end
 function PixelTimer(parent, color, zIndex)
 local image = symbols()
@@ -2770,15 +2662,14 @@ NumberSequenceKeypoint.new(1, 0.3),
 }),
 }, line)
 end
-local diamond = Themed(New("Frame", {
+local dot = Themed(New("Frame", {
 AnchorPoint = Vector2.new(0.5, 0.5),
 Position = UDim2.fromScale(0.5, 0.5),
-Size = UDim2.fromOffset(5, 5),
-Rotation = 45,
+Size = UDim2.fromOffset(4, 4),
 BackgroundTransparency = 0.15,
 BorderSizePixel = 0,
 }, row), { BackgroundColor3 = "Accent" })
-Corner(diamond, 1)
+Corner(dot, 1)
 end
 function Container:AddDivider()
 local order = self:NextOrder()
@@ -3056,7 +2947,7 @@ ZIndex = 4,
 }, box), { BackgroundColor3 = function() return Looks.Painted.Toggles and Looks.Painted.Toggles.Color or Glass.Accent end })
 Corner(fill, 6)
 local fillScale = New("UIScale", { Scale = 0.6 }, fill)
-local _, reveal = CheckGlyph(box, 5)
+local reveal = CheckMark(box, 5)
 local view = {}
 function view.render(instant)
 local on = Toggle.Value
@@ -3202,11 +3093,13 @@ LayoutOrder = order,
 })
 local thick = sliderHeight()
 local trackLeft, trackRight = 0, 0
-if compact then
+local function measure()
+if not compact then return end
 local longest = math.max(textWidth(format(first), 12, Enum.Font.GothamBold), textWidth(format(last), 12, Enum.Font.GothamBold))
 trackLeft = math.max(62, textWidth(info.Text or tostring(idx), 13, Enum.Font.GothamMedium) + 10)
 trackRight = longest + 16 + 8
 end
+measure()
 local label = Themed(Text(holder, {
 Name = "Label",
 Text = Slider.Text,
@@ -3254,7 +3147,9 @@ BorderSizePixel = 0,
 ZIndex = 5,
 }, tube)
 Corner(tick, 1)
-table.insert(ticks, { Frame = tick, Pct = pct })
+local entry = { Frame = tick, Pct = pct }
+Themed(tick, { BackgroundColor3 = function() return entry.Lit and Glass.Knob or Glass.Rim end })
+table.insert(ticks, entry)
 end
 end
 local shownText, chipWidth
@@ -3313,6 +3208,7 @@ knob.Size = UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35))
 if bubble then bubble.Position = UDim2.new(level, inset - thick / 2, 0, -5) end
 for _, tick in ipairs(ticks) do
 local lit = tick.Pct <= level + 0.001
+tick.Lit = lit
 paintTick(tick.Frame, "BackgroundColor3", lit and Glass.Knob or Glass.Rim)
 paintTick(tick.Frame, "BackgroundTransparency", lit and 0.35 or 0.7)
 end
@@ -3321,22 +3217,38 @@ host:Track(tube, function(width)
 tubeWidth = width
 return draw
 end)
+local placeCompact
 if compact then
 host:Track(holder, function(width)
 local room = width / W.Scale.Scale
+placeCompact = function()
 local left = math.floor(math.clamp(room - trackRight - 56, 0, trackLeft))
-return function()
 label.Size = UDim2.new(0, math.max(0, left - 8), 1, 0)
 tube.Position = UDim2.new(0, left, 0.5, 0)
 tube.Size = UDim2.new(1, -left - trackRight, 0, thick)
 end
+return placeCompact
 end, true)
 end
+local drawn = thick
+local measured = Fonts.Room * textScale()
 Shape.Bind(holder, function()
 thick = sliderHeight()
 holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 26 + thick)
-if tube.Size.Y.Offset == thick then return end
+if measured ~= Fonts.Room * textScale() then -- the look's text has grown or shrunk
+measured = Fonts.Room * textScale()
+measure()
+if placeCompact then placeCompact() end
+local text = shownText
+if text then
+shownText = nil
+showValue(text)
+end
+end
+if thick == drawn then return end
+drawn = thick
 tube.Size = UDim2.new(1, tube.Size.X.Offset, 0, thick)
+for _, tick in ipairs(ticks) do tick.Frame.Position = UDim2.new(tick.Pct, thick * (0.5 - tick.Pct), 0.5, 0) end
 draw()
 end)
 local function percentOf(value)
@@ -3492,7 +3404,7 @@ end
 
 -- ===== 13_dropdown.lua =====
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
-local DROPDOWN_ITEM_HEIGHT = 32
+local DROPDOWN_ITEM_HEIGHT = Library.IsMobile and 37 or 32
 local DROPDOWN_FOOT = 34
 local DROPDOWN_MAX_VISIBLE = 7
 local DROPDOWN_SEARCH_AFTER = 8
@@ -3555,7 +3467,7 @@ local value = Dropdown.Value
 if value == nil or not table.find(Dropdown.Values, value) then return {} end
 return { tostring(value) }
 end
-local holder, label, field, fieldStroke, display, chevron, refit
+local holder, label, field, fieldStroke, display, fold, refit
 local fieldWidth = 0
 local function refreshDisplay()
 if not display then return end
@@ -3565,7 +3477,7 @@ display.Text = info.Placeholder or "Select..."
 display.TextColor3 = Glass.TextMuted
 else
 local text = table.concat(names, ", ")
-if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth - 46 then text = #names .. " picked" end
+if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth - 44 then text = #names .. " picked" end
 display.Text = text
 display.TextColor3 = Glass.TextPrimary
 end
@@ -3624,7 +3536,8 @@ TextSize = 13,
 TextXAlignment = Enum.TextXAlignment.Left,
 ClearTextOnFocus = false,
 ZIndex = 3,
-}, panel), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted" })
+}, panel), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
+sized(search)
 end
 local scroller = New("ScrollingFrame", {
 BackgroundTransparency = 1,
@@ -3771,10 +3684,11 @@ end
 if footHeight > 0 then
 local function link(text, side, act)
 local button = Themed(New("TextButton", {
-Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 1, FontFace = FONT_BOLD, TextSize = 13,
+Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 1, TextSize = 13,
 TextXAlignment = side == 0 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right,
 AnchorPoint = Vector2.new(side, 1), Position = UDim2.new(side, 16 - 32 * side, 1, -4), Size = UDim2.new(0.5, -16, 0, footHeight - 4), ZIndex = 4,
-}, panel), { TextColor3 = "Accent" })
+}, panel), { TextColor3 = "Accent", FontFace = FONT_BOUND.Bold.FontFace })
+sized(button)
 button.MouseButton1Click:Connect(act)
 end
 local function set(on)
@@ -3788,11 +3702,11 @@ link("Pick all", 0, function() set(true) end)
 link("Clear", 1, function() set(false) end)
 end
 Tween(fieldStroke, Motion.Hover, { Transparency = 0.35 })
-Tween(chevron, Motion.Settle, { Rotation = -90 })
+fold(true)
 W:OpenPopup(panel, function()
 open, remark = false, nil
 Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 })
-Tween(chevron, Motion.Settle, { Rotation = 90 })
+fold(false)
 Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(width, 0) })
 task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
 end)
@@ -3900,14 +3814,10 @@ display = Text(field, {
 FontFace = FONT_MEDIUM,
 TextSize = 13,
 Position = UDim2.fromOffset(12, 0),
-Size = UDim2.new(1, -60, 1, 0),
+Size = UDim2.new(1, -40, 1, 0),
 ZIndex = 3,
 })
-local lines
-chevron, lines = Chevron(field, 3)
-chevron.Position = UDim2.new(1, -14, 0.5, 0)
-chevron.Rotation = 90
-for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = "TextSecondary" }) end
+fold = FoldMark(field, 3)
 field.MouseButton1Click:Connect(function()
 if open then W:ClosePopup() else openDrawer() end
 end)
@@ -3926,7 +3836,7 @@ for _, entry in ipairs(entries()) do
 if #entry.Label > length then length, long = #entry.Label, entry.Label end
 end
 if Dropdown.Multi then long = "10 picked" end
-return textWidth(long, 13, Enum.Font.GothamMedium) * 1.05 + 46
+return textWidth(long, 13, Enum.Font.GothamMedium) * 1.06 + 46
 end
 if titled then
 local fit = FieldRow(parent, holder, label, field, 32, need)
@@ -3940,6 +3850,7 @@ parent.Host:Track(field, function(width)
 fieldWidth = width / W.Scale.Scale
 return refreshDisplay
 end)
+Shape.Bind(display, function() if fieldWidth > 0 then refreshDisplay() end end)
 end
 refreshDisplay()
 Themed(display, { TextColor3 = function()
@@ -4029,7 +3940,8 @@ TextXAlignment = Enum.TextXAlignment.Left,
 TextTruncate = Enum.TextTruncate.AtEnd,
 ClearTextOnFocus = info.ClearTextOnFocus == true,
 ZIndex = 3,
-}, field), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted" })
+}, field), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
+sized(box)
 local focusLine, focusGlow
 local function light()
 focusLine = Themed(New("Frame", {
@@ -4451,6 +4363,7 @@ Text = "",
 AutoButtonColor = false,
 BackgroundTransparency = 1,
 Size = UDim2.fromOffset(34, 22),
+Visible = not (Library.IsMobile and parent and parent.Type == "Toggle"), -- no keys there, and the name needs the room
 LayoutOrder = 500,
 ZIndex = 4,
 }, accessories)
@@ -4485,6 +4398,11 @@ TextTruncate = Enum.TextTruncate.None,
 Size = UDim2.fromScale(1, 1),
 ZIndex = 6,
 }), { TextColor3 = "TextPrimary" })
+Shape.Bind(capLabel, function()
+local text = shownKey
+shownKey = nil
+if text then showKey(text) end
+end)
 cap.MouseButton1Click:Connect(function()
 if listening then return end
 listening = true
@@ -5178,10 +5096,12 @@ local PART_OF = {
 Switch = "Toggles", Checkbox = "Toggles", Tube = "Sliders", Field = "Fields", Segments = "Fields", Keycap = "Fields",
 SidePlate = "Sidebar", Indicator = "Tabs", Lens = "Tabs", LightLeak = "Accent", Bead = "Accent", Icon = "Icons",
 Title = "Titles", Label = "Text", Value = "Titles", Brand = "Small", Footer = "Small", Button = "Buttons",
+Knob = "Knobs",
 }
 local function partOf(inst)
 local name = inst.Name
 if name == "Button" and inst.Parent.Name ~= "Buttons" then return nil end
+if name == "Knob" and inst.Parent.Name ~= "Switch" and inst.Parent.Name ~= "Tube" then return nil end
 if name:sub(1, 9) == "Groupbox_" or name == "Tabbox" then return "Cards" end
 return PART_OF[name]
 end
@@ -5197,6 +5117,21 @@ end
 local function holds(inst, point)
 local topLeft, size = inst.AbsolutePosition, inst.AbsoluteSize
 return point.X >= topLeft.X and point.Y >= topLeft.Y and point.X <= topLeft.X + size.X and point.Y <= topLeft.Y + size.Y
+end
+local function shownArea(inst, root)
+local topLeft, size = inst.AbsolutePosition, inst.AbsoluteSize
+local left, top, right, bottom = topLeft.X, topLeft.Y, topLeft.X + size.X, topLeft.Y + size.Y
+local parent = inst.Parent
+while parent do
+if parent.ClipsDescendants then
+local from, extent = parent.AbsolutePosition, parent.AbsoluteSize
+left, top = math.max(left, from.X), math.max(top, from.Y)
+right, bottom = math.min(right, from.X + extent.X), math.min(bottom, from.Y + extent.Y)
+end
+if parent == root then break end
+parent = parent.Parent
+end
+return left, top, right, bottom
 end
 local function restingStops(part)
 local function one(color) return { { color = color, position = 0 } } end
@@ -5218,7 +5153,7 @@ end
 local DIRECTIONS = { [0] = "Right", [45] = "Down right", [90] = "Down", [135] = "Down left", [180] = "Left", [225] = "Up left", [270] = "Up", [315] = "Up right" }
 local PAGES = {
 { Name = "Paint", Icon = "palette" }, { Name = "Glass", Icon = "sparkles" }, { Name = "Shape", Icon = "hexagon" },
-{ Name = "Extras", Icon = "settings" }, { Name = "Looks", Icon = "user" },
+{ Name = "Fonts" }, { Name = "Looks", Icon = "user" },
 }
 local function accentText()
 local under, color = Glass.PaneMid:Lerp(Glass.Deep, Glass.CardFill), Glass.Accent
@@ -5253,9 +5188,10 @@ end
 if not Holder.Visible or Library.Unloaded then return end
 W:ClosePopup()
 W:HideTooltip()
-local home = { Position = Holder.Position, Scale = Scale.Scale }
+local home = W.CustomizeHome or Holder.Position
+W.CustomizeHome = home
 local undo = {}
-local pageFrame, pageRender, current, step, saveToken
+local pageFrame, pageRender, current, step, saveToken, editing
 local ringTarget
 local closed = false
 local connections = {}
@@ -5275,18 +5211,27 @@ step = nil
 if not closed then repaint() end
 end)
 end
-local function remember()
+local function remember(edit)
+if edit and edit == editing and saveToken then return end
+editing = edit
 table.insert(undo, Looks.Copy(Looks.Current))
 if #undo > 40 then table.remove(undo, 1) end
 end
 local function settle()
-Looks.Current.mine, Looks.Current.name = true, nil
-Library.Theme = Looks.DEFAULT_NAME
 if step then
 step:Disconnect()
 step = nil
 end
+if applyFonts() then Shape.Apply() end
 repaint()
+local before = undo[#undo]
+if before and Looks.Encode(before) == Looks.Encode(Looks.Current) then
+table.remove(undo)
+editing = nil
+return
+end
+Looks.Current.mine, Looks.Current.name = true, nil
+Library.Theme = Looks.DEFAULT_NAME
 syncScheme()
 Library:UpdateKeybindFrame()
 saveToken = {}
@@ -5297,9 +5242,9 @@ saveToken = nil
 Looks.Save()
 end)
 end
-local function wear(look, mine)
+local function wear(look)
+editing = nil
 Library:_showLook(look, 0.3)
-look.mine = mine
 if pageRender then pageRender(true) end
 Looks.Save()
 end
@@ -5327,7 +5272,7 @@ return Themed(Text(parent, {
 Text = text, TextSize = size, FontFace = options.Bold and FONT_BOLD or FONT_MEDIUM,
 TextXAlignment = options.Align or Enum.TextXAlignment.Left,
 Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, options.Height or 18), ZIndex = options.Z or 8,
-}), { TextColor3 = tone })
+}, true), { TextColor3 = tone })
 end
 local function link(parent, text, size, x, y, width, tone, onClick, options)
 options = options or {}
@@ -5352,12 +5297,13 @@ Name = "Card", Position = UDim2.fromOffset(CUSTOMIZE_PAD, y), Size = UDim2.new(1
 CardMaterial(frame, L.CardRadius)
 return frame
 end
-local function cardTitle(frame, text, width)
+local function cardTitle(frame, text, x, y)
+x, y = x or 14, y or 12
 local bead = Themed(New("Frame", {
-Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(14, 23), Size = UDim2.fromOffset(4, 13), BorderSizePixel = 0, ZIndex = 8,
+Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(x, y + 11), Size = UDim2.fromOffset(4, 13), BorderSizePixel = 0, ZIndex = 8,
 }, frame), { BackgroundColor3 = "Accent" })
 Corner(bead, 2)
-return words(frame, text, 15, 26, 12, width or 150, "TextPrimary", { Bold = true, Height = 22 })
+return words(frame, text, 15, x + 12, y, 150, "TextPrimary", { Bold = true, Height = 22 })
 end
 local Head = New("Frame", { Name = "Head", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), ZIndex = 5 }, Body)
 local Foot = New("Frame", { Name = "Foot", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 56), ZIndex = 5 }, Body)
@@ -5376,9 +5322,16 @@ Ring.Visible = false
 return
 end
 local whole = target == Holder
-local topLeft = whole and Vector2.zero or W:ToLocal(target.AbsolutePosition)
-local size = target.AbsoluteSize / Scale.Scale
-local room = whole and 4 or 5
+local room, topLeft, size = 4, Vector2.zero, Holder.AbsoluteSize / Scale.Scale
+if not whole then
+local left, top, right, bottom = shownArea(target, W.Main)
+if right <= left or bottom <= top then
+Ring.Visible = false
+return
+end
+room = math.min(right - left, bottom - top) > 60 * Scale.Scale and 2 or 5
+topLeft, size = W:ToLocal(Vector2.new(left, top)), Vector2.new(right - left, bottom - top) / Scale.Scale
+end
 local goal = {
 Position = UDim2.fromOffset(topLeft.X - room, topLeft.Y - room),
 Size = UDim2.fromOffset(size.X + room * 2, size.Y + room * 2),
@@ -5396,13 +5349,24 @@ if part == "Window" or part == "Edge" or part == "Shadow" or part == "Borders" t
 local best, bestArea
 visitParts(W.Main, function(inst, of)
 if of ~= part or math.min(inst.AbsoluteSize.X, inst.AbsoluteSize.Y) < 3 * Scale.Scale then return end
-local size, middle = inst.AbsoluteSize, inst.AbsolutePosition + inst.AbsoluteSize / 2
-local area = size.X * size.Y
-if (not best or area > bestArea) and holds(W.Main, middle) then best, bestArea = inst, area end
+local left, top, right, bottom = shownArea(inst, W.Main)
+local area = math.max(0, right - left) * math.max(0, bottom - top)
+if area > 0 and (not best or area > bestArea) then best, bestArea = inst, area end
 end)
 return best
 end
 local build = {}
+local function scrollSafe(region, onStart, onMove, onEnd)
+local page
+gesture(region, function(x, y)
+page = pageFrame
+page.ScrollingEnabled = false
+return onStart(x, y)
+end, onMove, function()
+page.ScrollingEnabled = true
+onEnd()
+end)
+end
 build[1] = function(frame, height)
 local width = box.width - CUSTOMIZE_PAD * 2
 local inner = width - 28
@@ -5412,13 +5376,14 @@ local stripHeight = swatch + (small and 30 or 38)
 local cell = inner / FIELD_COLUMNS
 local fieldY, rampGap, tileSize = small and 38 or 46, small and 8 or 12, small and 28 or 36
 local fixed = fieldY + rampGap + tileSize + (small and 30 or 36)
-local rows = math.clamp(math.floor((height - stripHeight - 8 - fixed) / cell), 4, 12)
+local rows = math.clamp(math.floor((height - stripHeight - 8 - fixed) / cell), 4, 14)
 local editor = card(frame, 0, math.floor(fixed + rows * cell + 0.5))
 editor.Active = true
 local title = cardTitle(editor, "")
 local kept = {} -- a part's other colours, while it is switched to solid
 local selected = 1
 local part = Looks.PartNamed[lastPart]
+local put = PropertyCache() -- while a colour is dragged this runs every frame, and little of it moves
 local function stopsOf() -- the stops on show; reading them changes nothing
 local paint = Looks.Current.paint[part.Key]
 return paint and paint.stops or restingStops(part.Key), paint
@@ -5453,8 +5418,8 @@ end
 selected = 1
 settle()
 end
-gradientLink = link(editor, "Gradient", 13, inner - 52, 8, 66, "TextPrimary", function() setGradient(true) end, { Align = Enum.TextXAlignment.Right })
-solidLink = link(editor, "Solid", 13, inner - 106, 8, 40, "TextMuted", function() setGradient(false) end, { Align = Enum.TextXAlignment.Right })
+gradientLink = link(editor, "Gradient", 13, inner - 60, 8, 74, "TextPrimary", function() setGradient(true) end, { Align = Enum.TextXAlignment.Right })
+solidLink = link(editor, "Solid", 13, inner - 112, 8, 44, "TextMuted", function() setGradient(false) end, { Align = Enum.TextXAlignment.Right })
 local field
 local knobs, chips = {}, {}
 local dragged -- where the finger is; a colour alone doesn't always say
@@ -5471,8 +5436,6 @@ for i, knob in ipairs(knobs) do
 local dx, dy = (knob.Position.X.Scale - x) * size.X, (knob.Position.Y.Scale - y) * size.Y
 if i ~= selected and dx * dx + dy * dy < (13 * PaneScale.Scale) ^ 2 then
 selected = i
-table.remove(undo)
-remember()
 pageRender()
 return
 end
@@ -5524,7 +5487,6 @@ end
 remember()
 selected = nearest
 pageRender()
-return
 end, function(x)
 local stops = own()
 local mine = stops[selected]
@@ -5541,6 +5503,7 @@ Name = "Hex", BackgroundTransparency = 1, ClearTextOnFocus = false, Text = "", T
 Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(74, 26), ZIndex = 9,
 }, editor), { TextColor3 = "TextPrimary", FontFace = function() return Fonts.Bold end })
 hexBox.FocusLost:Connect(function()
+if closed or not hexBox.Parent or current ~= 1 then return end
 local hex = hexBox.Text:gsub("[#%s]", "")
 if #hex == 3 then hex = hex:gsub("%x", "%0%0") end
 if #hex == 6 and not hex:find("%X") then
@@ -5597,7 +5560,8 @@ Name = "Parts", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fr
 CanvasSize = UDim2.fromOffset(#Looks.Parts * 62 + 12, 0), ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.X, ZIndex = 4,
 }, strip)
 local pickRing = Themed(New("UIStroke", { Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }), { Color = "Accent" })
-local swatches = {}
+local swatches, chipStrokes = {}, {}
+local modeShown, picked -- what was drawn last
 local function pick(key, target)
 part, lastPart, selected = Looks.PartNamed[key], key, 1
 moveRing(target or findTarget(key))
@@ -5640,30 +5604,36 @@ pick(entry.Key)
 end)
 swatches[entry] = { Dab = dab, Name = name }
 end
-pageRender = function(restart)
-if restart then selected = 1 end
+pageRender = function()
 local stops, paint = stopsOf()
 selected = math.clamp(selected, 1, #stops)
 local many = #stops > 1
-title.Text = part.Name
-gradientLink.Visible, solidLink.Visible, modeLine.Visible = part.Fill == true, part.Fill == true, part.Fill == true
+local fill = part.Fill == true
+put(title, "Text", part.Name)
+put(gradientLink, "Visible", fill)
+put(solidLink, "Visible", fill)
+put(modeLine, "Visible", fill)
+if fill and modeShown ~= many then
+modeShown = many
 Themed(gradientLink, { TextColor3 = many and "TextPrimary" or "TextMuted" })
 Themed(solidLink, { TextColor3 = many and "TextMuted" or "TextPrimary" })
-modeLine.Position = many and UDim2.fromOffset(14 + inner - 56, 33) or UDim2.fromOffset(14 + inner - 114, 33)
-modeLine.Size = UDim2.fromOffset(many and 56 or 34, 2)
+modeLine.Position = many and UDim2.fromOffset(14 + inner - 56, 33) or UDim2.fromOffset(14 + inner - 104, 33)
+modeLine.Size = UDim2.fromOffset(many and 56 or 36, 2)
+end
 local sequence = Looks.Sequence(stops)
 rampGradient.Color, tileGradient.Color = sequence, sequence
 local angle = paint and paint.angle or 90
 if not paint and (part.Key == "Accent" or part.Key == "Toggles" or part.Key == "Sliders") then angle = 0 end
-tileGradient.Rotation, arrow.Rotation = angle, angle
-tile.Visible = many
-ramp.Size = UDim2.fromOffset(many and inner - tileSize - 14 or inner, 26)
-local middle = Looks.Sample(stops, 0.5)
-for _, line in ipairs(arrowParts) do line.BackgroundColor3 = Looks.Luminance(middle) > 0.45 and BLACK or WHITE end
+put(tileGradient, "Rotation", angle)
+put(arrow, "Rotation", angle)
+put(tile, "Visible", many)
+put(ramp, "Size", UDim2.fromOffset(many and inner - tileSize - 14 or inner, 26))
+local ink = Looks.Luminance(Looks.Sample(stops, 0.5)) > 0.45 and BLACK or WHITE
+for _, line in ipairs(arrowParts) do put(line, "BackgroundColor3", ink) end
 for i = #knobs, #stops + 1, -1 do
 knobs[i]:Destroy()
 chips[i]:Destroy()
-knobs[i], chips[i] = nil, nil
+knobs[i], chips[i], chipStrokes[i] = nil, nil, nil
 end
 for i, stop in ipairs(stops) do
 if not knobs[i] then
@@ -5672,29 +5642,35 @@ Corner(knobs[i], 9)
 New("UIStroke", { Color = WHITE, Thickness = 3 }, knobs[i])
 chips[i] = New("Frame", { Name = "Stop", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), BorderSizePixel = 0, ZIndex = 6 }, ramp)
 Corner(chips[i], 6)
-New("UIStroke", { Color = WHITE }, chips[i])
+chipStrokes[i] = New("UIStroke", { Color = WHITE }, chips[i])
 end
 local on = i == selected
 local x, y = fieldPlace(stop.color)
 if on and dragged then x, y = dragged[1], dragged[2] end
 local knob, chip = knobs[i], chips[i]
-knob.BackgroundColor3, chip.BackgroundColor3 = stop.color, stop.color
-knob.Position = UDim2.fromScale(x, y)
-knob.Size = on and UDim2.fromOffset(30, 30) or UDim2.fromOffset(22, 22)
-knob.ZIndex = on and 10 or 9
-chip.Position = UDim2.new(stop.position, 13 * (1 - 2 * stop.position), 0.5, 0)
-chip:FindFirstChildOfClass("UIStroke").Thickness = on and 3 or 1.5
-chip.Visible = many
+put(knob, "BackgroundColor3", stop.color)
+put(chip, "BackgroundColor3", stop.color)
+put(knob, "Position", UDim2.fromScale(x, y))
+put(knob, "Size", on and UDim2.fromOffset(30, 30) or UDim2.fromOffset(22, 22))
+put(knob, "ZIndex", on and 10 or 9)
+put(chip, "Position", UDim2.new(stop.position, 13 * (1 - 2 * stop.position), 0.5, 0))
+put(chip, "ZIndex", on and 7 or 6)
+put(chipStrokes[i], "Thickness", on and 3 or 1.5)
+put(chip, "Visible", many)
 end
 if not hexBox:IsFocused() then hexBox.Text = "#" .. stops[selected].color:ToHex():upper() end
-addLink.Visible, flipLink.Visible = part.Fill == true and #stops < Looks.MAX_STOPS, many
-removeLink.Visible = #stops > 2
-resetLink.Visible = paint ~= nil
-directionLabel.Text = DIRECTIONS[math.floor(angle + 0.5)] or ""
-directionLabel.Visible = many
+put(addLink, "Visible", fill and #stops < Looks.MAX_STOPS)
+put(flipLink, "Visible", many)
+put(removeLink, "Visible", #stops > 2)
+put(resetLink, "Visible", paint ~= nil)
+put(directionLabel, "Text", DIRECTIONS[math.floor(angle + 0.5)] or "")
+put(directionLabel, "Visible", many)
+if picked ~= part then
+picked = part
 pickRing.Parent = swatches[part].Dab
 for entry, bits in pairs(swatches) do
 bits.Name.TextColor3 = part == entry and Glass.TextPrimary or Glass.TextMuted
+end
 end
 end
 local function tap(point)
@@ -5703,12 +5679,17 @@ if holds(W.CustomizeButton, point) then return W.Customizing.Close() end
 for _, tab in ipairs(Window.Tabs) do
 if tab ~= Window.ActiveTab and holds(tab.Button, point) and holds(W.Sidebar, point) then
 tab:Show()
+task.delay(Motion.Intro.Time, function()
+if not closed and current == 1 then moveRing(findTarget(part.Key)) end
+end)
 return
 end
 end
 local best, bestPart, bestArea
 visitParts(W.Main, function(inst, of)
-if not holds(inst, point) then return end
+if of == "Knobs" then return end -- too small to mean; the swatch picks it
+local left, top, right, bottom = shownArea(inst, W.Main)
+if point.X < left or point.Y < top or point.X > right or point.Y > bottom then return end
 local size = inst.AbsoluteSize
 local area = size.X * size.Y
 if not best or area <= bestArea then best, bestPart, bestArea = inst, of, area end
@@ -5730,21 +5711,24 @@ tapping:Disconnect()
 Cover.Visible = false
 end
 end
-local function controls(frame)
+local function controls(frame, title, gap)
 local holder = New("Frame", {
 Name = "Card", Position = UDim2.fromOffset(CUSTOMIZE_PAD, 0), Size = UDim2.new(1, -CUSTOMIZE_PAD * 2, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3,
 }, frame)
 CardMaterial(holder, L.CardRadius)
-New("UIPadding", { PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 16), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, holder)
-stackLayout(holder, 14)
+New("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 14), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, holder)
+stackLayout(holder, gap)
 local host = newHost(context)
 host.Scope.hidden, host.Attach, host.Schedule = false, function() end, function() end
 local container = newContainer(context, host)
 container.Frame = holder
+local head = New("Frame", { Name = "Title", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = container:NextOrder() }, holder)
+cardTitle(head, title, 0, 0)
 return container
 end
-local function settings(frame, rows)
-local container = controls(frame)
+local function settings(frame, title, height, rows, extra)
+local gap = math.clamp(math.floor((height - 26 - 22 - #rows * 44 - (extra and 30 or 0)) / (#rows + (extra and 1 or 0))), 10, 16)
+local container = controls(frame, title, gap)
 local sliders, quiet = {}, false
 for _, row in ipairs(rows) do
 local key, range = row[1], Looks.Settings[row[1]]
@@ -5753,7 +5737,7 @@ sliders[key] = container:AddSlider(nil, {
 Text = row[2], Min = range[1], Max = range[2], Default = first, Suffix = row[3],
 Callback = function(value)
 if quiet or Looks.Current.set[key] == value then return end
-if not saveToken then remember() end
+remember(key)
 Looks.Current.set[key] = value
 if row[4] then
 if key == "WindowCorner" then Window:SetCornerRadius(value) end
@@ -5763,109 +5747,252 @@ settle()
 end,
 })
 end
+local refreshExtra = extra and extra(container)
 container.Host:Build()
 pageRender = function(restart)
 if not restart then return end
 quiet = true
 for key, slider in pairs(sliders) do slider:SetValue(Looks.Setting(key) or Library.CornerRadius) end
 quiet = false
+if refreshExtra then refreshExtra() end
 end
 end
-build[2] = function(frame)
-settings(frame, {
+local function choice(container, text, key)
+local quiet = false
+local toggle = container:AddToggle(nil, { Text = text, Default = not Looks.Current[key], Callback = function(on)
+if quiet then return end
+remember()
+Looks.Current[key] = not on or nil
+settle()
+end })
+return function()
+quiet = true
+toggle:SetValue(not Looks.Current[key])
+quiet = false
+end
+end
+build[2] = function(frame, height)
+settings(frame, "Glass", height, {
 { "Clear", "See-through", "%" }, { "Cards", "Card strength", "%" }, { "Edge", "Edge light", "%" },
 { "Shine", "Shine", "%" }, { "Shadow", "Shadow", "%" }, { "Popups", "See-through popups", "%" },
 })
 end
-build[3] = function(frame)
-settings(frame, {
+build[3] = function(frame, height)
+settings(frame, "Shape", height, {
 { "WindowCorner", "Window corners", " px", true }, { "CardCorner", "Card corners", " px", true }, { "ButtonCorner", "Button corners", " px", true },
 { "SwitchCorner", "Switch corners", " px", true }, { "SliderHeight", "Slider height", " px", true }, { "Border", "Border width", " px", true },
-})
+}, function(container) return choice(container, "Moving pixels", "still") end)
 end
-build[4] = function(frame)
-local width = box.width - CUSTOMIZE_PAD * 2
-local tileWidth = math.floor((width - 28 - 20) / 3)
-local effects = card(frame, 0, 46 + 2 * 82 + 4)
-cardTitle(effects, "Background")
-local names = { none = "None", motes = "Dots", snow = "Snow", petals = "Petals", stars = "Stars", aurora = "Aurora" }
-local rings = {}
-local function now() return Looks.Current.effect or AmbientKinds[Looks.Current.base] or "none" end
-for i = 1, 6 do
-local kind = Looks.Effects[i]
-local tile = New("TextButton", {
-Name = kind, Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, BorderSizePixel = 0, ClipsDescendants = true,
-Position = UDim2.fromOffset(14 + (i - 1) % 3 * (tileWidth + 10), 44 + (i - 1) // 3 * 82), Size = UDim2.fromOffset(tileWidth, 54), ZIndex = 4,
-}, effects)
-Shape.Corner(tile, 10, "CardCorner", 12)
-Themed(New("UIGradient", {}, tile), { Color = windowGradientColor, Rotation = paintBinding("Window", 115).Rotation })
-rings[kind] = Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile), { Color = function() return now() == kind and Glass.Accent or Glass.Rim end })
-if kind == "aurora" then
-for j = 0, 1 do
-local band = New("Frame", { BackgroundColor3 = WHITE, BorderSizePixel = 0, Position = UDim2.new(0, 0, 0, 14 + j * 16), Size = UDim2.new(1, 0, 0, 9), ZIndex = 5 }, tile)
-Themed(New("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.15 + j * 0.3), NumberSequenceKeypoint.new(1, 1) }) }, band), { Color = accentSequence })
-end
-elseif kind ~= "none" then
-local size = ({ motes = 4, snow = 5, petals = 7, stars = 2 })[kind]
-for j = 1, 7 do
-Themed(New("Frame", {
-BorderSizePixel = 0, BackgroundTransparency = (j % 3) * 0.22,
-Position = UDim2.new((j * 0.37) % 0.9 + 0.04, 0, (j * 0.29) % 0.78 + 0.1, 0), Size = UDim2.fromOffset(size, kind == "petals" and 4 or size), ZIndex = 5,
-}, tile), { BackgroundColor3 = kind == "snow" and "TextPrimary" or "Accent" })
-end
-end
-words(effects, names[kind], 12, tile.Position.X.Offset, tile.Position.Y.Offset + 57, tileWidth, function() return now() == kind and Glass.TextPrimary or Glass.TextMuted end, { Align = Enum.TextXAlignment.Center })
-tile.MouseButton1Click:Connect(function()
-remember()
-Looks.Current.effect = kind
-playSound("Press")
-W:OnThemeChanged()
-settle()
+local function segments(parent, x, y, width, height, list, fontOf, onPick)
+local well = New("Frame", { Name = "Segments", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), ZIndex = 4 }, parent)
+FieldMaterial(well, 8)
+local each = (width - 6) / #list
+local lens = New("Frame", { Name = "Choice", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(each, height - 6), ZIndex = 5 }, well)
+GlassLens(lens, 6, 5)
+local labels, on = {}, 1
+for i, text in ipairs(list) do
+local button = New("TextButton", {
+Name = "Segment", Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+Position = UDim2.fromOffset(3 + (i - 1) * each, 0), Size = UDim2.new(0, each, 1, 0), ZIndex = 8,
+}, well)
+labels[i] = words(button, text, 12, 0, 0, each, function() return on == i and Glass.TextPrimary or Glass.TextMuted end, { Align = Enum.TextXAlignment.Center, Height = height })
+if fontOf then Themed(labels[i], { FontFace = function() return fontOf(i) end }) end
+button.MouseButton1Click:Connect(function()
+playSound("Tab")
+onPick(i)
 end)
 end
-local rest = controls(frame)
-local restCard = rest.Frame
-restCard.Position = UDim2.fromOffset(CUSTOMIZE_PAD, effects.Size.Y.Offset + 10)
-local fontRow = New("Frame", { Name = "Font", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), LayoutOrder = rest:NextOrder() }, restCard)
-words(fontRow, "Font", 13, 0, 5, 80, "TextSecondary")
-local fontName
-local function turnFont(by)
-local at = 1
-for i, family in ipairs(FontFamilies) do
-if family.Name == Library.FontFamily then at = i end
+return well, function(index, instant)
+lens.Visible = index ~= nil
+on = index
+for i, label in ipairs(labels) do label.TextColor3 = on == i and Glass.TextPrimary or Glass.TextMuted end
+if not index then return end
+local goal = { Position = UDim2.fromOffset(3 + (index - 1) * each, 3) }
+if instant then lens.Position = goal.Position else Tween(lens, Motion.Reflow, goal) end
 end
-Library:SetFontFamily(FontFamilies[(at - 1 + by) % #FontFamilies + 1].Name)
-fontName.Text = Library.FontFamily
 end
-local rowWidth = width - 28
-link(fontRow, "‹", 20, rowWidth - 156, 0, 28, accentText, function() turnFont(-1) end, { Align = Enum.TextXAlignment.Center })
-fontName = words(fontRow, Library.FontFamily, 13, rowWidth - 128, 5, 100, "TextPrimary", { Bold = true, Align = Enum.TextXAlignment.Center })
-link(fontRow, "›", 20, rowWidth - 28, 0, 28, accentText, function() turnFont(1) end, { Align = Enum.TextXAlignment.Center })
-local quiet = false
-local function switch(text, key, inverted)
-return rest:AddToggle(nil, { Text = text, Default = (Looks.Current[key] ~= true) == inverted, Callback = function(on)
-if quiet then return end
+local TEXT_PARTS = { "Titles", "Text", "Small" }
+build[4] = function(frame, height)
+local width = box.width - CUSTOMIZE_PAD * 2
+local inner = width - 28
+local alive = true
+local columns, tileGap = 4, 6
+local tileWidth = math.floor((inner - (columns - 1) * tileGap) / columns)
+local tileHeight = 42
+local rows = math.ceil(#FontFamilies / columns)
+local fonts = card(frame, 0, 40 + rows * (tileHeight + tileGap) + 6)
+cardTitle(fonts, "Font")
+local rings, samples = {}, {}
+for i, entry in ipairs(FontFamilies) do
+local tile = Themed(New("TextButton", {
+Name = "Face", Text = "", AutoButtonColor = false, BackgroundTransparency = 0.92, BorderSizePixel = 0,
+Position = UDim2.fromOffset(14 + (i - 1) % columns * (tileWidth + tileGap), 40 + (i - 1) // columns * (tileHeight + tileGap)),
+Size = UDim2.fromOffset(tileWidth, tileHeight), ZIndex = 4,
+}, fonts), { BackgroundColor3 = "LensTint" })
+Shape.Corner(tile, 9, "ButtonCorner", 9)
+rings[entry.Name] = Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile), {
+Color = function() return Library.FontFamily == entry.Name and Glass.Accent or Glass.Rim end,
+})
+samples[i] = words(tile, "Aa", 18, 0, 3, tileWidth, "TextPrimary", { Align = Enum.TextXAlignment.Center, Height = 22 })
+Themed(samples[i], { FontFace = function() return familyFont(entry, math.min(900, Looks.Setting("Weight") + 200)) end })
+local name = words(tile, entry.Name, entry.Label or 10, 0, 25, tileWidth, "TextMuted", { Align = Enum.TextXAlignment.Center, Height = 13 })
+Themed(name, { FontFace = function() return familyFont(entry, 500) end })
+tile.MouseEnter:Connect(function() Tween(tile, Motion.Hover, { BackgroundTransparency = 0.84 }) end)
+tile.MouseLeave:Connect(function() Tween(tile, Motion.Hover, { BackgroundTransparency = 0.92 }) end)
+tile.MouseButton1Click:Connect(function()
+playSound("Press")
 remember()
-Looks.Current[key] = (on ~= inverted) or nil
+Looks.Current.font = entry.Name
 settle()
-end })
+pageRender(true)
+end)
 end
-local moving = switch("Moving pixels", "still", true)
-local readable = switch("Keep text readable", "raw", true)
-rest.Host:Build()
+local style = card(frame, fonts.Size.Y.Offset + 8, 82)
+words(style, "Boldness", 13, 14, 12, 74, "TextSecondary", { Height = 28 })
+local weightWell, showWeight, weightsShown
+local function family() return Looks.Fonts[Library.FontFamily] end
+local function drawWeights()
+local entry = family()
+if weightsShown ~= entry.Weights then
+weightsShown = entry.Weights
+if weightWell then weightWell:Destroy() end
+local names = {}
+for i, weight in ipairs(entry.Weights) do names[i] = #entry.Weights <= 4 and WEIGHTS[weight] or "Aa" end
+weightWell, showWeight = segments(style, 90, 11, inner - 76, 30, names, function(i) return familyFont(entry, entry.Weights[i]) end, function(i)
+remember()
+Looks.Current.set.Weight = entry.Weights[i]
+settle()
+pageRender(true)
+end)
+end
+local want, nearest = Looks.Setting("Weight"), 1
+for i, weight in ipairs(entry.Weights) do
+if math.abs(weight - want) < math.abs(entry.Weights[nearest] - want) then nearest = i end
+end
+showWeight(nearest)
+end
+local function askWeights()
+local entry = family()
+if entry.Learned then return end
+task.spawn(function()
+if learnWeights(entry) and alive and not closed and family() == entry then drawWeights() end
+end)
+end
+local sizes = {}
+for percent = Looks.Settings.TextSize[1], Looks.Settings.TextSize[2], 5 do table.insert(sizes, percent) end
+words(style, "Size", 13, 14, 44, 74, "TextSecondary", { Height = 28 })
+local sizeText = words(style, "", 12, 14 + inner - 44, 44, 44, "TextPrimary", { Bold = true, Align = Enum.TextXAlignment.Right, Height = 28 })
+local track = Themed(New("Frame", {
+Name = "Size", Position = UDim2.fromOffset(92, 48), Size = UDim2.fromOffset(inner - 78 - 54, 20), BorderSizePixel = 0, Active = true, ZIndex = 4,
+}, style), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
+Shape.Bind(New("UICorner", {}, track), function(corner) corner.CornerRadius = UDim.new(0, 7) end)
+Themed(New("UIStroke", { Transparency = 0.78 }, track), { Color = trackRim })
+local fill = AccentFill(track, 5, sliderSequence, "Sliders")
+Corner(fill, 7)
+local knob = GlassKnob(track, 16, 5, 7)
+local function pickSize(x)
+local percent = sizes[math.clamp(math.floor(x * (#sizes - 1) + 0.5) + 1, 1, #sizes)]
+if Looks.Setting("TextSize") == percent then return end
+remember("TextSize")
+Looks.Current.set.TextSize = percent
+playSound("Tick")
+Shape.Apply()
+settle()
+pageRender(true)
+end
+scrollSafe(track, pickSize, pickSize, function() end)
+local cell = inner / FIELD_COLUMNS
+local above = fonts.Size.Y.Offset + 82 + 16
+local fieldRows = math.clamp(math.floor((height - above - 46 - 38) / cell), 3, 8)
+local color = card(frame, above, math.floor(46 + fieldRows * cell + 0.5) + 38)
+cardTitle(color, "Text color")
+local chosen = 1
+local targets = { "All", "Titles", "Text", "Small" }
+local _, showTarget = segments(color, 14 + inner - 206, 9, 206, 28, targets, nil, function(i)
+chosen = i
+pageRender(true)
+end)
+local field, dot, dragged
+local function paintText(tone, x, y)
+dragged = { x, y }
+for i, key in ipairs(TEXT_PARTS) do
+if chosen == 1 or chosen == i + 1 then Looks.Current.paint[key] = { stops = { { color = tone, position = 0 } }, angle = 90 } end
+end
+queueRepaint()
+end
+field = ColorField(color, 14, 46, inner, fieldRows, 4, function(tone, x, y)
+frame.ScrollingEnabled = false
+remember()
+playSound("Press")
+paintText(tone, x, y)
+end, paintText, function()
+frame.ScrollingEnabled = true
+dragged = nil
+settle()
+end)
+dot = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 24), BorderSizePixel = 0, ZIndex = 9 }, field)
+Corner(dot, 8)
+New("UIStroke", { Color = WHITE, Thickness = 3 }, dot)
+local foot = 46 + math.floor(fieldRows * cell + 0.5) + 4
+local reset = link(color, "Reset", 13, 14 + inner - 44, foot, 44, "TextMuted", function()
+remember()
+for i, key in ipairs(TEXT_PARTS) do
+if chosen == 1 or chosen == i + 1 then Looks.Current.paint[key] = nil end
+end
+settle()
+end, { Height = 30, Align = Enum.TextXAlignment.Right })
+local readable = New("TextButton", { Name = "Readable", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(14, foot), Size = UDim2.fromOffset(206, 30), ZIndex = 9 }, color)
+local mark = New("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(32, 18), ZIndex = 9 }, readable)
+FieldMaterial(mark, 7)
+local markFill = AccentFill(mark, 10, toggleSequence, "Toggles")
+markFill.Size = UDim2.fromScale(1, 1)
+Shape.Corner(markFill, 7, "SwitchCorner", 8)
+local markKnob = GlassKnob(mark, 14, 6, 11)
+words(readable, "Keep text readable", 13, 42, 0, 164, "TextSecondary", { Height = 30, Z = 9 })
+readable.MouseButton1Click:Connect(function()
+remember()
+Looks.Current.raw = not Looks.Current.raw or nil
+playSound(Looks.Current.raw and "ToggleOff" or "ToggleOn")
+settle()
+end)
+local checked
 pageRender = function(restart)
-local kind = now()
+if restart then
+drawWeights()
+askWeights()
 for name, ring in pairs(rings) do
-ring.Thickness = name == kind and 2.5 or 1
-ring.Transparency = name == kind and 0 or 0.7
+local on = Library.FontFamily == name
+ring.Thickness, ring.Transparency = on and 2 or 1, on and 0 or 0.75
+ring.Color = on and Glass.Accent or Glass.Rim
 end
-if not restart then return end
-quiet = true
-moving:SetValue(not Looks.Current.still)
-readable:SetValue(not Looks.Current.raw)
-quiet = false
+showTarget(chosen)
+local percent = Looks.Setting("TextSize")
+local x = (percent - sizes[1]) / (sizes[#sizes] - sizes[1])
+sizeText.Text = percent .. "%"
+fill.Size = UDim2.new(x, math.floor(20 * (1 - x) + 0.5), 1, 0)
+knob.Position = UDim2.new(x, math.floor(20 * (1 - x) + 0.5) - 10, 0.5, 0)
 end
-pageRender()
+local key = TEXT_PARTS[chosen == 1 and 2 or chosen - 1]
+local paint = Looks.Current.paint[key]
+local tone = paint and paint.stops[1].color or restingStops(key)[1].color
+local x, y = fieldPlace(tone)
+if dragged then x, y = dragged[1], dragged[2] end
+dot.Position, dot.BackgroundColor3 = UDim2.fromScale(x, y), tone
+local painted = false
+for i, part in ipairs(TEXT_PARTS) do
+if (chosen == 1 or chosen == i + 1) and Looks.Current.paint[part] then painted = true end
+end
+reset.Visible = painted
+local on = not Looks.Current.raw
+if checked ~= on then
+markFill.BackgroundTransparency = on and 0 or 1
+local place = UDim2.new(0, on and 23 or 9, 0.5, 0)
+if checked == nil then markKnob.Position = place else Tween(markKnob, Motion.Settle, { Position = place }) end
+checked = on
+end
+end
+pageRender(true)
+return function() alive = false end
 end
 build[5] = function(frame)
 local width = box.width - CUSTOMIZE_PAD * 2
@@ -5881,29 +6008,36 @@ local tile = New("TextButton", {
 Name = "Look", Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, BorderSizePixel = 0, Position = at, Size = UDim2.fromOffset(tileWidth, tileHeight), ZIndex = 4,
 }, frame)
 Shape.Corner(tile, 12, "CardCorner", 12)
-New("UIGradient", {
+local wash = New("UIGradient", {
 Rotation = painted.Window and painted.Window.Angle or 115,
-Color = mine and windowGradientColor() or painted.Window and painted.Window.Sequence or ColorSequence.new({
+Color = painted.Window and painted.Window.Sequence or ColorSequence.new({
 ColorSequenceKeypoint.new(0, tokens.PaneTop), ColorSequenceKeypoint.new(0.5, tokens.PaneMid), ColorSequenceKeypoint.new(1, tokens.PaneBottom),
 }),
 }, tile)
 if mine then
+Themed(wash, { Color = windowGradientColor, Rotation = paintBinding("Window", 115).Rotation })
 Themed(New("UIStroke", { Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile), { Color = "Accent" })
 else
 New("UIStroke", { Color = tokens.Rim, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile)
 end
-local function bit(x, y2, w, h, color, transparency, radius)
-local f = New("Frame", { Position = UDim2.fromScale(x, y2), Size = UDim2.fromScale(w, h), BackgroundColor3 = color, BackgroundTransparency = transparency, BorderSizePixel = 0, ZIndex = 5 }, tile)
+local function bit(x, y2, w, h, token, transparency, radius)
+local f = New("Frame", { Position = UDim2.fromScale(x, y2), Size = UDim2.fromScale(w, h), BackgroundColor3 = tokens[token] or WHITE, BackgroundTransparency = transparency, BorderSizePixel = 0, ZIndex = 5 }, tile)
+if mine and tokens[token] then Themed(f, { BackgroundColor3 = token }) end
 if radius then Corner(f, radius) end
 return f
 end
-for j = 0, 2 do bit(0.06, 0.14 + j * 0.17, 0.17, 0.08, j == 0 and tokens.LensTint or tokens.Glyph, j == 0 and 0.4 or 0.7, 3) end
-bit(0.29, 0.1, 0.65, 0.8, painted.Cards and painted.Cards.Color or tokens.Deep, 0.5, 8)
-local bar = bit(0.34, 0.24, 0.4, 0.13, WHITE, 0, 4)
-New("UIGradient", { Color = accent }, bar)
-local knob = bit(0.8, 0.24, 0.1, 0.13, WHITE, 0, 4)
-New("UIGradient", { Color = accent }, knob)
-for j = 0, 1 do bit(0.34, 0.5 + j * 0.16, 0.34 - j * 0.1, 0.06, tokens.TextPrimary, 0.35, 2) end
+for j = 0, 2 do bit(0.06, 0.14 + j * 0.17, 0.17, 0.08, j == 0 and "LensTint" or "Glyph", j == 0 and 0.4 or 0.7, 3) end
+local plate = bit(0.29, 0.1, 0.65, 0.8, "Deep", 0.5, 8)
+if mine then
+Themed(plate, { BackgroundColor3 = function() return Looks.Painted.Cards and Looks.Painted.Cards.Color or Glass.Deep end })
+elseif painted.Cards then
+plate.BackgroundColor3 = painted.Cards.Color
+end
+for _, spot in ipairs({ { 0.34, 0.4 }, { 0.8, 0.1 } }) do
+local light = New("UIGradient", { Color = accent }, bit(spot[1], 0.24, spot[2], 0.13, nil, 0, 4))
+if mine then Themed(light, { Color = accentSequence }) end
+end
+for j = 0, 1 do bit(0.34, 0.5 + j * 0.16, 0.34 - j * 0.1, 0.06, "TextPrimary", 0.35, 2) end
 local caption = words(frame, entry.name, 13, at.X.Offset + 2, at.Y.Offset + tileHeight + 6, tileWidth - 62, "TextPrimary", { Bold = true })
 table.insert(shown, tile)
 table.insert(shown, caption)
@@ -5914,9 +6048,8 @@ tile.MouseButton1Click:Connect(function()
 remember()
 playSound("Open")
 local look = Looks.Copy(entry.look)
-wear(look, true)
-look.name = entry.name
-Library.Theme = entry.name
+look.name, look.mine = entry.name, true
+wear(look)
 end)
 table.insert(shown, link(frame, "Delete", 12, at.X.Offset + tileWidth - 62, at.Y.Offset + tileHeight + 2, 60, "TextMuted", function()
 local _, index = Looks.Find(entry.name)
@@ -5932,23 +6065,28 @@ local inner = width - 28
 local function row(y, name, placeholder, action, onClick)
 local box2 = Themed(New("TextBox", {
 Name = name, BackgroundTransparency = 1, ClearTextOnFocus = false, Text = "", PlaceholderText = placeholder, TextSize = 13,
-TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true, Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(inner - 96, 36), ZIndex = 8,
+TextXAlignment = Enum.TextXAlignment.Left, ClipsDescendants = true, Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(inner - 112, 36), ZIndex = 8,
 }, tools), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = function() return Fonts.Medium end })
 local button
-button = link(tools, action, 13, 14 + inner - 90, y, 90, accentText, function() onClick(box2, button) end, { Align = Enum.TextXAlignment.Right, Height = 36 })
+button = link(tools, action, 13, 14 + inner - 108, y, 108, accentText, function() onClick(box2, button) end, { Align = Enum.TextXAlignment.Right, Height = 36 })
 Themed(New("Frame", { Position = UDim2.fromOffset(14, y + 37), Size = UDim2.new(1, -28, 0, 1), BackgroundTransparency = 0.85, BorderSizePixel = 0, Visible = y < 80, ZIndex = 5 }, tools), { BackgroundColor3 = "Rim" })
 return box2, button
 end
+local ownWords, answers = {}, {}
 local function answer(button, text)
-local old = button.Text
-button.Text = text
-task.delay(1.6, function() if button.Parent then button.Text = old end end)
+ownWords[button] = ownWords[button] or button.Text
+local token = {}
+answers[button], button.Text = token, text
+task.delay(1.6, function() if answers[button] == token and button.Parent then button.Text = ownWords[button] end end)
 end
 row(10, "NewName", "Name this look", "Save", function(input, button)
 local paint = Looks.Current.paint.Window
 local name = Looks.CleanName(input.Text)
-if name == "" then name = paint and Looks.Describe(paint.stops) or "Look " .. (#Looks.Saved + 1) end
-if name == Looks.DEFAULT_NAME then name ..= " 2" end
+if name == "" then
+name = Looks.FreeName(paint and Looks.Describe(paint.stops) or "Look")
+elseif name == Looks.DEFAULT_NAME or rawget(Themes, name) then
+name = Looks.FreeName(name)
+end
 local entry = Looks.Find(name)
 if entry then
 entry.look = Looks.Copy(Looks.Current)
@@ -5963,8 +6101,7 @@ Looks.Save()
 pageRender(true)
 answer(button, "Saved")
 end)
-local codeBox
-local _, copyButton = row(50, "MyCode", "Share this look with a code", "Copy my code", function(input, button)
+row(50, "MyCode", "Share this look with a code", "Copy my code", function(input, button)
 local code = Looks.Encode(Looks.Current)
 local copy = typeof(setclipboard) == "function" and setclipboard or typeof(toclipboard) == "function" and toclipboard
 if copy and pcall(copy, code) then
@@ -5973,12 +6110,13 @@ else
 input.Text = code -- no clipboard here: the code is there to select
 end
 end)
-codeBox = row(90, "Paste", "Paste a friend's code here", "Use it", function(input, button)
+row(90, "Paste", "Paste a friend's code here", "Use it", function(input, button)
 local look = Looks.Decode(input.Text)
 if not look then return answer(button, "Not a code") end
 remember()
 input.Text = ""
-wear(look, true)
+look.mine = true
+wear(look)
 answer(button, "Done")
 end)
 pageRender = function(restart)
@@ -6000,6 +6138,7 @@ end
 end
 if not PAGES[index] then index = 1 end
 if part and Looks.PartNamed[part] then lastPart = part end
+if index == 1 then W:ClosePopup() end
 if leavePage then leavePage() end
 leavePage, pageRender = nil, nil
 if pageFrame then pageFrame:Destroy() end
@@ -6016,7 +6155,7 @@ Themed(pageFrame, { ScrollBarImageColor3 = "Accent" })
 leavePage = build[index](pageFrame, height)
 for i, tab in ipairs(tabLabels) do
 local on = i == index
-if tab.Icon then Themed(tab.Icon, { ImageColor3 = on and "Accent" or "Glyph" }) end
+if tab.Icon then Themed(tab.Icon, { [tab.Icon:IsA("TextLabel") and "TextColor3" or "ImageColor3"] = on and "Accent" or "Glyph" }) end
 if tab.Label then Themed(tab.Label, { TextColor3 = on and "TextPrimary" or "TextMuted" }) end
 end
 tabLens:SetTarget(CUSTOMIZE_PAD + (index - 1) * tabLens.length)
@@ -6063,7 +6202,11 @@ local button = New("TextButton", {
 Name = page.Name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
 Position = UDim2.fromOffset(CUSTOMIZE_PAD + (i - 1) * each, y), Size = UDim2.fromOffset(each, high), ZIndex = 8,
 }, Head)
-local tab = { Icon = icon(button, page.Icon, 19, 9, "Glyph") }
+local tab = { Icon = page.Icon and icon(button, page.Icon, 19, 9, "Glyph") }
+if not page.Icon then
+tab.Icon = words(button, "Aa", 16, 0, 0, 40, "Glyph", { Align = Enum.TextXAlignment.Center, Bold = true, Height = 20, Z = 9 })
+tab.Icon.AnchorPoint = Vector2.new(0.5, 0.5)
+end
 if tab.Icon then tab.Icon.Position = UDim2.new(0.5, 0, side and 0.5 or 0, side and 0 or 17) end
 if not (side and tab.Icon) then
 tab.Label = words(button, page.Name, 12, 0, 0, each, "TextMuted", { Align = Enum.TextXAlignment.Center, Bold = true, Z = 9 })
@@ -6081,12 +6224,12 @@ end)
 end
 link(Foot, "Undo", 13, CUSTOMIZE_PAD + 4, 8, 44, "TextPrimary", function()
 local before = table.remove(undo)
-if before then wear(before, before.mine) end
+if before then wear(before) end
 end, { Height = 36 })
-link(Foot, "Surprise me", 13, CUSTOMIZE_PAD + 60, 8, 90, "TextPrimary", function()
+link(Foot, "Surprise me", 13, CUSTOMIZE_PAD + 60, 8, 104, "TextPrimary", function()
 remember()
 local look = Looks.Copy(Looks.Current)
-look.name = nil
+look.name, look.mine = nil, true
 local hue, turn = math.random(), (math.random() < 0.5 and -1 or 1) * (0.06 + math.random() * 0.14)
 local bright = math.random() < 0.2
 local sat, value = bright and 0.12 + math.random() * 0.2 or 0.55 + math.random() * 0.4, bright and 0.97 or 0.4 + math.random() * 0.6
@@ -6100,7 +6243,7 @@ Accent = { angle = 0, stops = {
 { color = Color3.fromHSV((spark + 0.07) % 1, bright and 0.75 or 0.5, bright and 0.92 or 1), position = 1 },
 } },
 }
-wear(look, true)
+wear(look)
 end, { Height = 36 })
 local done = Themed(New("TextButton", {
 Name = "Done", Text = "Done", TextSize = 14, AutoButtonColor = false, BorderSizePixel = 0, BackgroundColor3 = WHITE,
@@ -6116,8 +6259,7 @@ W.Customizing.Close()
 end)
 end
 function place(instant)
-local screen = viewportSize()
-local top = GuiService:GetGuiInset().Y
+local screen, top = screenArea(), screenTop()
 local wide, tall = Holder.Size.X.Offset, Holder.Size.Y.Offset
 local paneHeight = math.clamp(tall, 560, 640)
 local fit = math.min(1, screen.X * 0.96 / (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH), screen.Y * L.ViewportFill / math.max(tall, paneHeight)) * Library.DPIScale
@@ -6167,6 +6309,7 @@ place(instant)
 if ringTarget then task.defer(function() if not closed then moveRing(ringTarget) end end) end
 end,
 Show = show,
+Refresh = function() if pageRender then pageRender(true) end end,
 Corner = function(radius)
 material.Corner.CornerRadius, sheenCorner.CornerRadius = UDim.new(0, radius), UDim.new(0, radius)
 material.Specular.Size = UDim2.new(1, -radius * 4, 0, 1)
@@ -6175,8 +6318,12 @@ end,
 Close = function(instant)
 if closed then return end
 closed = true
-W.Customizing = nil
-if step then step:Disconnect() end
+W.Customizing, pageRender = nil, nil
+if step then -- closed in the middle of a drag
+step:Disconnect()
+step = nil
+repaint()
+end
 if leavePage then leavePage() end
 for _, connection in ipairs(connections) do connection:Disconnect() end
 if saveToken then
@@ -6186,12 +6333,19 @@ end
 Cover:Destroy()
 Ring:Destroy()
 local scale = W:FitScale()
+local back = W:KeepOnScreen(home, scale) -- the phone may have been turned since
 if instant then
-Holder.Position, Scale.Scale = home.Position, scale
+W.CustomizeHome = nil
+Tween(Holder, TweenInfo.new(0), { Position = back })
+Tween(Scale, TweenInfo.new(0), { Scale = scale })
+Holder.Position, Scale.Scale = back, scale
 Pane:Destroy()
 return
 end
-Tween(Holder, Motion.Settle, { Position = home.Position })
+task.delay(Motion.Settle.Time, function()
+if not W.Customizing then W.CustomizeHome = nil end
+end)
+Tween(Holder, Motion.Settle, { Position = back })
 Tween(Scale, Motion.Settle, { Scale = scale })
 Tween(PaneScale, Motion.Outro, { Scale = PaneScale.Scale * 0.9 })
 Tween(Pane, Motion.Outro, { Position = Pane.Position + (box.kind == "tall" and UDim2.fromOffset(0, box.height + 40) or UDim2.fromOffset(box.width + 60, 0)) })
@@ -6317,12 +6471,12 @@ self.CornerRadius = info.CornerRadius
 self.NotifySide = info.NotifySide
 self.ShowCustomCursor = info.ShowCustomCursor
 self.ToggleKeybind = info.ToggleKeybind
-applyPrefs() -- language and font chosen on a previous run, before anything is built
+loadPrefs() -- the font chosen on a previous run, before anything is built
 applySoundPrefs()
 local look = Looks.Load()
 Looks.Relist()
 if info.Theme and rawget(Themes, info.Theme) and not (look and look.mine) then
-look = { base = info.Theme, paint = {}, set = {} }
+look = { base = info.Theme, paint = {}, set = {}, name = info.Theme }
 self.Theme = info.Theme
 end
 if look then
@@ -6331,6 +6485,7 @@ local tokens, painted = Looks.Resolve(look)
 Looks.Painted = painted
 for key, value in pairs(tokens) do Glass[key] = value end
 end
+applyFonts()
 info.OwnCornerRadius = info.CornerRadius
 info.CornerRadius = Looks.Current.set.WindowCorner or info.CornerRadius
 self.CornerRadius = info.CornerRadius
@@ -6344,6 +6499,13 @@ OnThemeChanged = nil,
 }
 local W = { Info = info, Window = Window }
 self.Window = Window
+local screen = viewportSize()
+local phone = Library.IsMobile and math.min(screen.X, screen.Y) < 600
+W.Phone, W.Shape = phone, phone and (screen.X > screen.Y and "side" or "up") or "desk"
+if phone then
+L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10
+L.HeaderReserve = 8 + L.HeaderButtons * L.HeaderButton + 8
+end
 local size = toPixels(info.Size)
 size = Vector2.new(math.max(size.X, L.MinWindow.X), math.max(size.Y, L.MinWindow.Y))
 local ScreenGui = New("ScreenGui", {
@@ -6576,6 +6738,7 @@ TextXAlignment = Enum.TextXAlignment.Center,
 AnchorPoint = Vector2.new(0.5, 1),
 Position = UDim2.new(0.5, 0, 1, 0),
 Size = UDim2.new(1, -160, 0, L.FooterHeight),
+Visible = not phone,
 ZIndex = 15,
 }), { TextColor3 = "TextMuted" })
 local ResizeGrip = New("TextButton", {
@@ -6586,6 +6749,7 @@ BackgroundTransparency = 1,
 AnchorPoint = Vector2.new(1, 1),
 Position = UDim2.new(1, -5, 1, -5),
 Size = UDim2.fromOffset(L.ResizeGrip, L.ResizeGrip),
+Visible = not phone,
 ZIndex = 25,
 }, Main)
 local gripLines = {}
@@ -6618,7 +6782,7 @@ ResizeGrip.MouseLeave:Connect(function()
 if not windowResize then paintGrip(false) end
 end)
 ResizeGrip.InputBegan:Connect(function(input)
-if not isPointer(input) then return end
+if not isPointer(input) or W.Customizing then return end
 windowResize = { start = input.Position, size = Holder.Size, pos = Holder.Position }
 paintGrip(true)
 local connection
@@ -6632,7 +6796,7 @@ end)
 Library:GiveSignal(UserInputService.InputChanged:Connect(function(input)
 if not windowResize or not isMove(input) then return end
 local scale = Scale.Scale
-local vp = viewportSize()
+local vp = screenArea()
 local delta = input.Position - windowResize.start
 local startW, startH = windowResize.size.X.Offset, windowResize.size.Y.Offset
 local w = math.clamp(startW + delta.X / scale, L.MinWindow.X, math.max(L.MinWindow.X, vp.X * L.ViewportFill / scale))
@@ -6674,7 +6838,8 @@ end
 end
 function W:BindDrag(handle)
 handle.InputBegan:Connect(function(input)
-if not isPointer(input) then return end
+if not isPointer(input) or W.Customizing then return end
+if W.Shape == "up" then return W.PullSheet(input) end
 local start, origin = input.Position, Holder.Position
 local moved = false
 local moveConnection, endConnection
@@ -6694,7 +6859,78 @@ end)
 end
 BrandHeader.Active = true
 W:BindDrag(BrandHeader)
-local MinimizeButton = HeaderButton(Main, "Minimize", -14, true)
+local phoneScale, Grabber = 1, nil
+function W.PullSheet(input)
+local start, rest = input.Position.Y, Holder.Position
+local pulled = 0
+local moveConnection, endConnection
+moveConnection = UserInputService.InputChanged:Connect(function(changed)
+if not isMove(changed) then return end
+pulled = math.max(0, changed.Position.Y - start)
+Holder.Position = rest + UDim2.fromOffset(0, pulled)
+end)
+endConnection = input.Changed:Connect(function()
+if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
+moveConnection:Disconnect()
+endConnection:Disconnect()
+if pulled > 90 then
+W.AfterPour = function() Holder.Position = rest end
+Library:Toggle(false)
+elseif pulled > 0 then
+Tween(Holder, Motion.Drop, { Position = rest })
+end
+end)
+end
+function W.Arrange()
+if not phone then return end
+local room = screenArea()
+local up = room.Y > room.X
+local shape = up and "up" or "side"
+if up then
+phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
+local height = math.min(room.Y * 0.72, 640)
+Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / phoneScale), math.floor(height / phoneScale))
+Holder.Position = UDim2.new(0.5, 0, 1, -math.floor(height / 2) - 4)
+else
+phoneScale = math.clamp((room.X - 16) / 636, 1, 1.25)
+local width, height = math.min(room.X - 16, 820), room.Y - 12
+Holder.Size = UDim2.fromOffset(math.floor(width / phoneScale), math.floor(height / phoneScale))
+Holder.Position = UDim2.fromScale(0.5, 0.5)
+end
+Scale.Scale = W:FitScale()
+W.Shape = shape
+BrandHeader.Visible = not up
+if up then
+local bar = 60
+Sidebar.Position, Sidebar.Size = UDim2.new(0, 10, 1, -bar - 4), UDim2.new(1, -20, 0, bar - 4)
+Sidebar.ScrollingDirection = Enum.ScrollingDirection.X
+SidePlate.Position, SidePlate.Size = UDim2.new(0, 6, 1, -bar - 6), UDim2.new(1, -12, 0, bar)
+Content.Position, Content.Size = UDim2.fromOffset(0, 8), UDim2.new(1, 0, 1, -bar - 18)
+if not Grabber then
+Grabber = Themed(New("Frame", {
+Name = "Grabber", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(34, 4),
+BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 22,
+}, Main), { BackgroundColor3 = "Rim" })
+Corner(Grabber, 2)
+end
+else
+local free = GuiService.TopbarInset
+local left, top = (room.X - Holder.Size.X.Offset * phoneScale) / 2, 6
+local below = if free.Min.X > left + 20 then math.max(0, (free.Max.Y - top) / phoneScale - 8) else 0
+local head = L.BrandHeight + 2 + below
+BrandHeader.Position = UDim2.fromOffset(L.SidebarInset + 8, 10 + below)
+Sidebar.Position, Sidebar.Size = UDim2.fromOffset(L.SidebarInset, head), UDim2.new(0, L.SidebarWidth - L.SidebarInset * 2, 1, -head - 14)
+Sidebar.ScrollingDirection = Enum.ScrollingDirection.Y
+SidePlate.Position, SidePlate.Size = UDim2.fromOffset(8, 8), UDim2.new(0, L.SidebarWidth - 12, 1, -16)
+Content.Position, Content.Size = UDim2.fromOffset(L.SidebarWidth, 0), UDim2.new(1, -L.SidebarWidth, 1, 0)
+end
+if Grabber then Grabber.Visible = up end
+for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton }) do
+button.Position = UDim2.new(1, button.Position.X.Offset, 0, up and 14 or 6)
+end
+if W.ArrangeTabs then W.ArrangeTabs() end
+end
+local MinimizeButton = HeaderButton(Main, "Minimize", phone and -8 or -14, true)
 local MinimizeBar = Themed(New("Frame", {
 Name = "Bar",
 AnchorPoint = Vector2.new(0.5, 0.5),
@@ -6707,7 +6943,7 @@ Corner(MinimizeBar, 1)
 MinimizeButton.MouseEnter:Connect(function() Tween(MinimizeBar, Motion.Hover, { Size = UDim2.fromOffset(13, 2) }) end)
 MinimizeButton.MouseLeave:Connect(function() Tween(MinimizeBar, Motion.Hover, { Size = UDim2.fromOffset(11, 2) }) end)
 MinimizeButton.MouseButton1Click:Connect(function() Library:Toggle(false) end)
-local CustomizeButton = HeaderButton(Main, "Customize", -14 - L.HeaderButton - 6)
+local CustomizeButton = HeaderButton(Main, "Customize", phone and -8 - L.HeaderButton or -14 - L.HeaderButton - 6, phone)
 CustomizeGlyph(CustomizeButton, 21)
 CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
 W.MinimizeButton, W.CustomizeButton = MinimizeButton, CustomizeButton
@@ -6718,14 +6954,31 @@ library.KeybindFrame = BuildKeybindFrame(ScreenGui)
 return rawget(library, "KeybindFrame")
 end })
 function W:FitScale()
-local vp = viewportSize()
+if phone then return phoneScale * Library.DPIScale end
+local vp = screenArea()
 local s = Holder.Size
 local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)
 return math.max(0.4, fit) * Library.DPIScale
 end
+function W:KeepOnScreen(position, scale)
+if phone then return position end -- W.Arrange has put it where it belongs
+local area, top = screenArea(), screenTop()
+local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * scale / 2
+local function fit(at, share, low, high, size)
+local center = share * size + at
+if low > high then return at end -- no room to be choosy
+return at + math.clamp(center, low, high) - center
+end
+return UDim2.new(
+position.X.Scale, fit(position.X.Offset, position.X.Scale, half.X, area.X - half.X, area.X),
+position.Y.Scale, fit(position.Y.Offset, position.Y.Scale, math.min(top + half.Y, area.Y - half.Y), area.Y - half.Y, area.Y)
+)
+end
 function Window:_rescale()
+W.Arrange()
 if W.Customizing then return W.Customizing.Place(true) end
 Scale.Scale = W:FitScale()
+Holder.Position = W:KeepOnScreen(Holder.Position, Scale.Scale)
 end
 Telemetry.Start()
 BuildTabs(W)
@@ -6734,9 +6987,9 @@ W.Pods = {}
 W.OpenAttachments = function() end
 W.PinControl = function() end
 BuildCustomize(W)
-BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
 W.OpenCursors = function() end
 mountGui(ScreenGui)
+W.Arrange()
 local camera = Workspace.CurrentCamera
 if camera then
 Library:GiveSignal(camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
@@ -6744,6 +6997,7 @@ Window:_rescale()
 if W.OnViewportChanged then W.OnViewportChanged() end
 end))
 end
+Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() Window:_rescale() end))
 Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
 if not Library.PlayerActed and Holder.Visible and isPointer(input) then
 local at, topLeft, extent = input.Position, Holder.AbsolutePosition, Holder.AbsoluteSize
@@ -6760,7 +7014,6 @@ MainPane.Specular.Size = UDim2.new(1, -radius * 4, 0, 1)
 MainPane.Edge.SliceScale = math.max(radius, 1) / L.SliceBaseRadius
 SheenCorner.CornerRadius = UDim.new(0, radius)
 if W.Customizing then W.Customizing.Corner(radius) end
-if W.AmbientCorner then W.AmbientCorner.CornerRadius = UDim.new(0, radius) end
 end
 function Window:SetFooter(text)
 FooterLabel.Text = text
@@ -6839,7 +7092,40 @@ local function beadY(index)
 return L.DrawerPadTop + (index - 1) * L.SubHeight + (L.SubHeight - L.BeadHeight) / 2
 end
 local canvasHeight = nil
+local dots -- under the open tab, in the bar of an upright phone
+local function layoutBar(animate)
+local wide = Sidebar.AbsoluteSize.X / Scale.Scale
+local count = #Window.Tabs
+local step = count <= 5 and wide / math.max(1, count) or math.max(58, wide / 5.35)
+for i, tab in ipairs(Window.Tabs) do
+tab.SlotY, tab.RestY = 0, nil
+tab.Entry.AnchorPoint = Vector2.zero
+tab.Entry.Position, tab.Entry.Size = UDim2.fromOffset(math.floor((i - 1) * step), 0), UDim2.new(0, math.floor(step), 1, 0)
+end
+Sidebar.CanvasSize = UDim2.fromOffset(math.floor(count * step), 0)
+canvasHeight = nil
+local at = table.find(Window.Tabs, Window.ActiveTab)
+if not at then return end
+if not dots then
+dots = New("Frame", { Name = "Dots", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(23, 3), ZIndex = 11 }, Sidebar)
+for i = 0, 4 do
+Themed(New("Frame", { BorderSizePixel = 0, Position = UDim2.fromOffset(i * 5, 0), Size = UDim2.fromOffset(3, 3), ZIndex = 11 }, dots), {
+BackgroundColor3 = function() return Glass.AccentDeep:Lerp(Glass.Accent, i / 4) end,
+})
+end
+end
+dots.Visible = true
+local spot = { Position = UDim2.new(0, math.floor((at - 0.5) * step), 1, -3) }
+local scroll = { CanvasPosition = Vector2.new(math.clamp((at - 0.5) * step - wide / 2, 0, math.max(0, count * step - wide)) * Scale.Scale, 0) }
+if animate then
+Tween(dots, Motion.Settle, spot)
+Tween(Sidebar, Motion.Settle, scroll)
+else
+dots.Position, Sidebar.CanvasPosition = spot.Position, scroll.CanvasPosition
+end
+end
 local function layout(animate, order, floating, tweenInfo)
+if W.Shape == "up" then return layoutBar(animate) end
 local y = 0
 for _, tab in ipairs(order or Window.Tabs) do
 tab.SlotY = y
@@ -6879,8 +7165,8 @@ Tween(tab.Label, Motion.Hover, { TextColor3 = on and Glass.TextPrimary or Glass.
 if tab.IconImage then
 Tween(tab.IconImage, Motion.Hover, { ImageColor3 = on and Glass.Accent or Glass.Glyph })
 end
-for _, line in ipairs(tab.ChevronLines) do
-Tween(line, Motion.Hover, { BackgroundColor3 = on and Glass.TextSecondary or Glass.TextMuted })
+for _, part in ipairs(tab.ChevronParts) do
+Tween(part, Motion.Hover, { [tab.ChevronColor] = on and Glass.TextSecondary or Glass.TextMuted })
 end
 Tween(tab.Hover, Motion.Hover, { BackgroundTransparency = 1 })
 end
@@ -6890,7 +7176,7 @@ end
 local function openDrawerEffects(tab)
 tab.EffectToken += 1
 local token = tab.EffectToken
-Tween(tab.Chevron, Motion.Settle, { Rotation = 90 })
+tab.Fold(true)
 tab.BuildDrawer()
 Tween(tab.Rail, Motion.FadeIn, { BackgroundTransparency = 0.8 })
 for i, section in ipairs(tab.Sections) do
@@ -6912,7 +7198,7 @@ end)
 end
 local function closeDrawerEffects(tab)
 tab.EffectToken += 1
-Tween(tab.Chevron, Motion.Settle, { Rotation = 0 })
+tab.Fold(false)
 if not tab.Rail then return end
 Tween(tab.Rail, Motion.FadeOut, { BackgroundTransparency = 1 })
 Tween(tab.BeadBody, Motion.FadeOut, { BackgroundTransparency = 1 })
@@ -7016,7 +7302,7 @@ local wasOpen = tab.Open
 if wasOpen then
 tab.Open = false
 tab.EffectToken += 1
-Tween(tab.Chevron, Motion.Settle, { Rotation = 0 })
+tab.Fold(false)
 end
 if tab.Rail then
 tab.Rail.BackgroundTransparency = 1
@@ -7195,12 +7481,8 @@ Position = UDim2.fromOffset(L.IconX + L.IconSize + 12, 0),
 Size = UDim2.new(1, -(L.IconX + L.IconSize + 12 + 28), 1, 0),
 ZIndex = 11,
 }), { TextColor3 = function() return isActive() and Glass.TextPrimary or Glass.TextSecondary end })
-Tab.Chevron, Tab.ChevronLines = Chevron(Button, 11)
-Tab.Chevron.Position = UDim2.new(1, -16, 0.5, 0)
+Tab.Fold, Tab.Chevron, Tab.ChevronParts, Tab.ChevronColor = FoldMark(Button, 11, function() return isActive() and Glass.TextSecondary or Glass.TextMuted end)
 Tab.Chevron.Visible = false
-for _, line in ipairs(Tab.ChevronLines) do
-Themed(line, { BackgroundColor3 = function() return isActive() and Glass.TextSecondary or Glass.TextMuted end })
-end
 local Drawer = New("Frame", {
 Name = "Drawer",
 BackgroundTransparency = 1,
@@ -7212,6 +7494,7 @@ ZIndex = 10,
 Tab.Entry, Tab.Button, Tab.Hover, Tab.Drawer = Entry, Button, Hover, Drawer
 local Page, Scroller, LeftColumn, RightColumn
 local programmaticScroll = 0
+if W.Phone then description = nil end -- no room to spare for it
 host:Mount(function()
 Page = New("Frame", {
 Name = "Page_" .. name,
@@ -7285,6 +7568,8 @@ New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortO
 return frame
 end
 LeftColumn, RightColumn = column("Left"), column("Right")
+Tab.Columns = Columns
+if W.Phone then W.ArrangeColumns(Tab) end
 Tab.Page, Tab.Scroller = Page, Scroller
 Scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 if os.clock() < programmaticScroll or #Tab.Sections == 0 then return end
@@ -7312,7 +7597,7 @@ if TabDrag then return end
 W:ClosePopup()
 W:HideTooltip()
 if Window.ActiveTab == Tab then
-if #Tab.Sections > 0 then
+if #Tab.Sections > 0 and not W.Phone then
 Tab.Open = not Tab.Open
 if Tab.Open then openDrawerEffects(Tab) else closeDrawerEffects(Tab) end
 layout(true)
@@ -7339,14 +7624,13 @@ Page.Visible = true
 Scroller.Position = UDim2.fromOffset(0, L.PageHeaderHeight + 10)
 Tween(Scroller, Motion.Settle, { Position = UDim2.fromOffset(0, L.PageHeaderHeight) })
 playPageIntro(Tab)
-if #Tab.Sections > 0 then
+if #Tab.Sections > 0 and not W.Phone then
 Tab.Open = true
 openDrawerEffects(Tab)
 end
 layout(true)
 if previous then paintTab(previous) end
 paintTab(Tab)
-if W.WakeAmbient then W.WakeAmbient() end
 end
 Button.MouseEnter:Connect(function()
 if Window.ActiveTab ~= Tab and not TabDrag then
@@ -7355,8 +7639,9 @@ Tween(Tab.Label, Motion.Hover, { TextColor3 = Glass.TextPrimary })
 end
 end)
 Button.MouseLeave:Connect(function()
+if TabDrag and TabDrag.tab == Tab then return end -- carried, it has a plate of its own
 Tween(Hover, Motion.Hover, { BackgroundTransparency = 1 })
-if Window.ActiveTab ~= Tab and not (TabDrag and TabDrag.tab == Tab) then
+if Window.ActiveTab ~= Tab then
 Tween(Tab.Label, Motion.Hover, { TextColor3 = Glass.TextSecondary })
 end
 Indicator:SetPressed(false)
@@ -7374,7 +7659,7 @@ end
 Tab:Show()
 end)
 Button.InputBegan:Connect(function(input)
-if not isPointer(input) or TabDrag then return end
+if not isPointer(input) or TabDrag or W.Shape == "up" then return end
 Tab.SuppressClick = false
 local start = input.Position
 local lifted, held = false, false
@@ -7489,16 +7774,16 @@ local function addSection(sectionName, box)
 local index = #Tab.Sections + 1
 local Section = { Name = sectionName, Title = sectionName, Index = index, Box = box }
 table.insert(Tab.Sections, Section)
-Tab.Chevron.Visible = true
+Tab.Chevron.Visible = not W.Phone -- a phone has no room for the list of cards under a tab
 if not Tab.ActiveSection then Tab.ActiveSection = Section end
 if Tab.Rail then
 buildSubTab(Section)
 Tab.Rail.Size = UDim2.fromOffset(1, L.DrawerPadTop + (index - 0.5) * L.SubHeight)
 end
-if Window.ActiveTab == Tab and not Tab.Open then
+if Window.ActiveTab == Tab and not Tab.Open and not W.Phone then
 Tab.Open = true
 Tab.BuildDrawer()
-Tab.Chevron.Rotation = 90
+Tab.Fold(true)
 Tab.Rail.BackgroundTransparency = 0.8
 Tab.BeadBody.BackgroundTransparency = 0
 Tab.BeadGlow.ImageTransparency = 0.5
@@ -7555,17 +7840,18 @@ Visible = false,
 }, Scroller)
 Corner(WarningBox, L.CardRadius)
 warningStroke = New("UIStroke", { Color = Glass.Warning, Transparency = 0.45, Thickness = 1 }, WarningBox)
+local words = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, WarningBox)
 New("UIPadding", {
 PaddingTop = UDim.new(0, 10),
 PaddingBottom = UDim.new(0, 12),
 PaddingLeft = UDim.new(0, 40),
 PaddingRight = UDim.new(0, 12),
-}, WarningBox)
-stackLayout(WarningBox, 2)
+}, words)
+stackLayout(words, 2)
 warningGlyph = New("TextLabel", {
 BackgroundColor3 = Glass.Warning,
 BorderSizePixel = 0,
-Position = UDim2.new(0, -28, 0, 1),
+Position = UDim2.fromOffset(12, 11),
 Size = UDim2.fromOffset(18, 18),
 Text = "!",
 FontFace = FONT_BOLD,
@@ -7574,8 +7860,8 @@ TextColor3 = Color3.fromRGB(30, 20, 5),
 ZIndex = 3,
 }, WarningBox)
 Corner(warningGlyph, 9)
-warningTitle = Text(WarningBox, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
-warningText = Themed(Text(WarningBox, {
+warningTitle = Text(words, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
+warningText = Themed(Text(words, {
 FontFace = FONT_MEDIUM,
 TextSize = 12,
 RichText = true,
@@ -7622,11 +7908,52 @@ if not Window.ActiveTab then
 Window.ActiveTab = Tab
 host.Scope.hidden = false
 host:Schedule()
-IndicatorTrack.Visible = true
+IndicatorTrack.Visible = W.Shape ~= "up"
 end
+if W.Shape == "up" then W.DressTab(Tab) end
 layout(false)
 paintTab(Tab)
 return Tab
+end
+function W.DressTab(tab)
+local up = W.Shape == "up"
+local icon, label = tab.Button:FindFirstChild("Icon"), tab.Label
+tab.Button.Size = up and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, L.TabHeight)
+if icon then icon.Position = up and UDim2.new(0.5, 0, 0, 17) or UDim2.new(0, L.RailX, 0.5, 0) end
+Sized[label], label.TextSize = nil, up and 11 or 14
+if not up then sized(label) end
+label.TextXAlignment = up and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+label.Position = up and UDim2.fromOffset(1, 29) or UDim2.fromOffset(L.IconX + L.IconSize + 12, 0)
+label.Size = up and UDim2.new(1, -2, 0, 15) or UDim2.new(1, -(L.IconX + L.IconSize + 12 + 20), 1, 0)
+if not up then tab.Entry.AnchorPoint = Vector2.new(0.5, 0) end
+tab.RestY = nil
+end
+function W.ArrangeColumns(tab)
+local columns = tab.Columns
+if not columns then return end
+local up, list = W.Shape == "up", columns:FindFirstChildOfClass("UIListLayout")
+if up and not list then
+New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, columns)
+elseif list and not up then
+list:Destroy()
+end
+for order, name in ipairs({ "Left", "Right" }) do
+local column = columns[name]
+column.LayoutOrder = order
+column.Size = up and UDim2.fromScale(1, 0) or UDim2.new(0.5, -L.ColumnGap / 2, 0, 0)
+column.Position = up and UDim2.new() or UDim2.new(order == 1 and 0 or 0.5, order == 1 and 0 or L.ColumnGap / 2, 0, 0)
+end
+end
+function W.ArrangeTabs()
+if TabDrag then W.EndTabDrag() end
+local up = W.Shape == "up"
+IndicatorTrack.Visible = not up and Window.ActiveTab ~= nil
+if dots then dots.Visible = up end
+for _, tab in ipairs(Window.Tabs) do
+W.DressTab(tab)
+if rawget(tab, "Columns") then W.ArrangeColumns(tab) end
+end
+layout(false)
 end
 function Window:GetTabOrder()
 local names = {}
@@ -7675,7 +8002,9 @@ Magnet = 72, Catch = 34, Pull = 84, TuckAfter = 4, HoverDelay = 0.12, LeaveDelay
 }
 local TOP, RIGHT, BOTTOM, LEFT = SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM, SIDE_LEFT
 local PILL_SIDES = { "Top", "Right", "Bottom", "Left" }
+local LookText = Text
 BuildPill = function(W)
+local function Text(parent, props) return LookText(parent, props, true) end
 local Window, Holder, Scale, info = W.Window, W.Holder, W.Scale, W.Info
 local titleText = info.BubbleText or ((info.Title ~= "" and info.Title) or "Menu")
 local size = if Library.IsMobile then PILL_TOUCH else PILL
@@ -7761,7 +8090,7 @@ Name = "Label", Text = titleText, TextSize = 14, AnchorPoint = Vector2.new(0, 0.
 }), { TextColor3 = "TextPrimary" })
 local titleWidth, floatWidth
 local function fitTitle()
-titleWidth = math.min(180, math.ceil(textWidth(titleText, 14, Enum.Font.GothamBold) * 1.1) + 4)
+titleWidth = math.min(180, math.ceil(textWidth(titleText, 14, Enum.Font.GothamBold) / textScale() * 1.06) + 4)
 floatWidth = 41 + titleWidth + 14 + 11 + 8 + 34 + 8
 end
 fitTitle()
@@ -8385,6 +8714,7 @@ save()
 end
 function self:Pour(done)
 measure()
+fitTitle()
 self.opening = nil
 if self.mode == "Hidden" then
 self.mode = "Window"
@@ -8502,7 +8832,6 @@ shownOnce = true
 Scale.Scale = W:FitScale()
 end
 Holder.Visible = visible
-if visible then W.WakeAmbient() end
 return
 end
 W.EndTabDrag()
@@ -8511,7 +8840,6 @@ if visible then
 if not showing then
 Scale.Scale = W:FitScale()
 Holder.Visible = true
-W.WakeAmbient()
 return
 end
 playSound("Open")
@@ -8521,7 +8849,6 @@ local fit = W:FitScale()
 Scale.Scale = fit * 0.96
 Holder.Visible = true
 Tween(Scale, Motion.Hover, { Scale = fit })
-W.WakeAmbient()
 end)
 elseif Holder.Visible or not showing then
 if W.BeforePour then W.BeforePour(p) end
@@ -8567,7 +8894,6 @@ local SETUP_COLUMNS, SETUP_ROWS = 5, 2
 BuildSetupFlow = function(W, onDone)
 local ScreenGui = W.ScreenGui
 local steps = {}
-if not Prefs.SkipLanguage then table.insert(steps, "language") end
 if not Prefs.SkipTheme then table.insert(steps, "theme") end
 if not Prefs.SkipFont then table.insert(steps, "font") end
 if #steps == 0 then
@@ -8596,7 +8922,7 @@ local panelScale = New("UIScale", { Scale = 1 }, panel)
 GlassShadow(panel, 40, "ShadowTransparency", 500)
 PopupMaterial(panel, 20, 560)
 local function fitScale()
-local vp = viewportSize()
+local vp = screenArea()
 return math.min(1, vp.X * 0.92 / designW, vp.Y * 0.92 / designH)
 end
 panelScale.Scale = fitScale() * 0.96
@@ -8726,50 +9052,6 @@ card.MouseLeave:Connect(function() Tween(scale, Motion.Pop, { Scale = 1 }) end)
 card.MouseButton1Click:Connect(onClick)
 return card
 end
-local function buildLanguage()
-local rings = {}
-local cardW, cardH = 148, 68
-local function paint()
-for code, ring in pairs(rings) do
-local on = Library.Language == code
-Tween(ring, Motion.Hover, { Thickness = on and 2 or 1, Transparency = on and 0 or 0.6 })
-end
-end
-for i, entry in ipairs(Languages) do
-local column, row = (i - 1) % SETUP_COLUMNS, math.floor((i - 1) / SETUP_COLUMNS)
-local card = selectable(column * (cardW + SETUP_GAP), row * (cardH + SETUP_GAP + 8), cardW, cardH, function()
-Library:SetLanguage(entry.Code)
-paint()
-refreshLabels()
-end)
-local plate = Themed(New("Frame", {
-Size = UDim2.fromScale(1, 1),
-BackgroundTransparency = 0.88,
-BorderSizePixel = 0,
-ZIndex = 503,
-}, card), { BackgroundColor3 = "LensTint" })
-Corner(plate, 12)
-rings[entry.Code] = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.6 }, plate), { Color = "Accent" })
-Themed(Text(plate, {
-Text = entry.Native,
-TextSize = 15,
-TextXAlignment = Enum.TextXAlignment.Center,
-Position = UDim2.fromOffset(0, 14),
-Size = UDim2.new(1, 0, 0, 20),
-ZIndex = 504,
-}), { TextColor3 = "TextPrimary" })
-Themed(Text(plate, {
-Text = entry.Name,
-FontFace = FONT_MEDIUM,
-TextSize = 11,
-TextXAlignment = Enum.TextXAlignment.Center,
-Position = UDim2.fromOffset(0, 36),
-Size = UDim2.new(1, 0, 0, 16),
-ZIndex = 504,
-}), { TextColor3 = "TextMuted" })
-end
-paint()
-end
 local function buildTheme()
 local knob
 local frame
@@ -8797,7 +9079,7 @@ New("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, knob)
 end
 local function buildFont()
 local rings = {}
-local cardW, cardH = 180, 84
+local cardW, cardH = 180, 74
 local columns = 4
 local function paint()
 for name, ring in pairs(rings) do
@@ -8821,24 +9103,23 @@ ZIndex = 503,
 }, card), { BackgroundColor3 = "LensTint" })
 Corner(plate, 12)
 rings[entry.Name] = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.6 }, plate), { Color = "Accent" })
-local base = Font.fromEnum(entry.Font)
 New("TextLabel", {
 BackgroundTransparency = 1,
 Text = "Aa",
-FontFace = Font.new(base.Family, Enum.FontWeight.Bold),
-TextSize = 28,
+FontFace = familyFont(entry, 700),
+TextSize = 24,
 TextColor3 = Glass.TextPrimary,
-Position = UDim2.fromOffset(0, 10),
-Size = UDim2.new(1, 0, 0, 34),
+Position = UDim2.fromOffset(0, 9),
+Size = UDim2.new(1, 0, 0, 30),
 ZIndex = 504,
 }, plate)
 New("TextLabel", {
 BackgroundTransparency = 1,
 Text = entry.Name,
-FontFace = Font.new(base.Family, Enum.FontWeight.Medium),
+FontFace = familyFont(entry, 500),
 TextSize = 12,
 TextColor3 = Glass.TextMuted,
-Position = UDim2.fromOffset(0, 50),
+Position = UDim2.fromOffset(0, 44),
 Size = UDim2.new(1, 0, 0, 18),
 ZIndex = 504,
 }, plate)
@@ -8862,9 +9143,7 @@ skipChecked = false
 skipFill.BackgroundTransparency = 1
 skipCheck(false, true)
 local step = steps[index]
-if step == "language" then
-buildLanguage()
-elseif step == "theme" then
+if step == "theme" then
 buildTheme()
 else
 buildFont()
@@ -8890,8 +9169,7 @@ continueButton.MouseButton1Click:Connect(function()
 if closed then return end
 local step = steps[index]
 if skipChecked then
-if step == "language" then Prefs.SkipLanguage = true
-elseif step == "theme" then Prefs.SkipTheme = true
+if step == "theme" then Prefs.SkipTheme = true
 else Prefs.SkipFont = true end
 end
 if index < #steps then
@@ -8936,7 +9214,10 @@ for key, value in pairs(tokens) do Glass[key] = value end
 applyTheme()
 syncScheme()
 self:UpdateKeybindFrame()
+local W = self.Window and self.Window._W
+if W and W.Customizing then W.Customizing.Refresh() end
 end
+if applyFonts() then reshaped = true end
 local window = self.Window
 local W = window and window._W
 if reshaped then Shape.Apply() end
@@ -9020,12 +9301,12 @@ local tokens, painted = Looks.Resolve(Looks.Current)
 Looks.Painted = painted
 Glass.Accent, Glass.AccentDeep = tokens.Accent, tokens.AccentDeep
 applyTheme(true)
+local W = self.Window and self.Window._W
+if W and W.Customizing then W.Customizing.Refresh() end
 end
 function Library:FactoryReset()
 clearPrefs()
 self.AccentGradient = nil
-self:SetLanguage("en")
-self:SetFontFamily("Gotham")
 self:_showLook({ base = "Amethyst", paint = {}, set = {} }, THEME_MORPH_TIME)
 Looks.Save()
 local window = self.Window
@@ -9118,6 +9399,9 @@ table.clear(self.Registry)
 table.clear(ThemeWritten)
 table.clear(ThemeScopeOf)
 table.clear(Shape.Bound)
+table.clear(Sized)
+table.clear(Turned.New)
+table.clear(Turned.Lists)
 end
 ENV.Library = Library
 return Library

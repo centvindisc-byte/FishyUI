@@ -107,7 +107,7 @@ local function buildCheckbox(row, Toggle)
     }, box), { BackgroundColor3 = function() return Looks.Painted.Toggles and Looks.Painted.Toggles.Color or Glass.Accent end })
     Corner(fill, 6)
     local fillScale = New("UIScale", { Scale = 0.6 }, fill)
-    local _, reveal = CheckGlyph(box, 5)
+    local reveal = CheckMark(box, 5)
 
     local view = {}
     function view.render(instant)

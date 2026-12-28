@@ -4,7 +4,7 @@
 -- lists that take several picks "Pick all" and "Clear".
 -------------------------------------------------------------------------------------------------------
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
-local DROPDOWN_ITEM_HEIGHT = 32
+local DROPDOWN_ITEM_HEIGHT = Library.IsMobile and 37 or 32
 local DROPDOWN_FOOT = 34
 local DROPDOWN_MAX_VISIBLE = 7
 local DROPDOWN_SEARCH_AFTER = 8
@@ -76,7 +76,7 @@ function Container:AddDropdown(idx, info)
     end
 
     -- The view, once it is built
-    local holder, label, field, fieldStroke, display, chevron, refit
+    local holder, label, field, fieldStroke, display, fold, refit
     local fieldWidth = 0
 
     local function refreshDisplay()
@@ -87,7 +87,7 @@ function Container:AddDropdown(idx, info)
             display.TextColor3 = Glass.TextMuted
         else
             local text = table.concat(names, ", ")
-            if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth - 46 then text = #names .. " picked" end
+            if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth - 44 then text = #names .. " picked" end
             display.Text = text
             display.TextColor3 = Glass.TextPrimary
         end
@@ -155,7 +155,8 @@ function Container:AddDropdown(idx, info)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 ClearTextOnFocus = false,
                 ZIndex = 3,
-            }, panel), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted" })
+            }, panel), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
+            sized(search)
         end
 
         local scroller = New("ScrollingFrame", {
@@ -317,10 +318,11 @@ function Container:AddDropdown(idx, info)
         if footHeight > 0 then
             local function link(text, side, act)
                 local button = Themed(New("TextButton", {
-                    Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 1, FontFace = FONT_BOLD, TextSize = 13,
+                    Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 1, TextSize = 13,
                     TextXAlignment = side == 0 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right,
                     AnchorPoint = Vector2.new(side, 1), Position = UDim2.new(side, 16 - 32 * side, 1, -4), Size = UDim2.new(0.5, -16, 0, footHeight - 4), ZIndex = 4,
-                }, panel), { TextColor3 = "Accent" })
+                }, panel), { TextColor3 = "Accent", FontFace = FONT_BOUND.Bold.FontFace })
+                sized(button)
                 button.MouseButton1Click:Connect(act)
             end
             -- Only what the search shows, so a filtered list picks just that.
@@ -336,11 +338,11 @@ function Container:AddDropdown(idx, info)
         end
 
         Tween(fieldStroke, Motion.Hover, { Transparency = 0.35 })
-        Tween(chevron, Motion.Settle, { Rotation = -90 })
+        fold(true)
         W:OpenPopup(panel, function()
             open, remark = false, nil
             Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 })
-            Tween(chevron, Motion.Settle, { Rotation = 90 })
+            fold(false)
             Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(width, 0) })
             task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
         end)
@@ -468,14 +470,10 @@ function Container:AddDropdown(idx, info)
             FontFace = FONT_MEDIUM,
             TextSize = 13,
             Position = UDim2.fromOffset(12, 0),
-            Size = UDim2.new(1, -60, 1, 0),
+            Size = UDim2.new(1, -40, 1, 0),
             ZIndex = 3,
         })
-        local lines
-        chevron, lines = Chevron(field, 3)
-        chevron.Position = UDim2.new(1, -14, 0.5, 0)
-        chevron.Rotation = 90
-        for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = "TextSecondary" }) end
+        fold = FoldMark(field, 3)
 
         field.MouseButton1Click:Connect(function()
             if open then W:ClosePopup() else openDrawer() end
@@ -497,7 +495,7 @@ function Container:AddDropdown(idx, info)
                 if #entry.Label > length then length, long = #entry.Label, entry.Label end
             end
             if Dropdown.Multi then long = "10 picked" end
-            return textWidth(long, 13, Enum.Font.GothamMedium) * 1.05 + 46
+            return textWidth(long, 13, Enum.Font.GothamMedium) * 1.06 + 46
         end
         if titled then
             local fit = FieldRow(parent, holder, label, field, 32, need)
@@ -511,6 +509,7 @@ function Container:AddDropdown(idx, info)
                 fieldWidth = width / W.Scale.Scale
                 return refreshDisplay
             end)
+            Shape.Bind(display, function() if fieldWidth > 0 then refreshDisplay() end end)
         end
         refreshDisplay()
         Themed(display, { TextColor3 = function()

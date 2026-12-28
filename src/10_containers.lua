@@ -587,15 +587,14 @@ local function buildDivider(parent, order)
             }),
         }, line)
     end
-    local diamond = Themed(New("Frame", {
+    local dot = Themed(New("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(5, 5),
-        Rotation = 45,
+        Size = UDim2.fromOffset(4, 4),
         BackgroundTransparency = 0.15,
         BorderSizePixel = 0,
     }, row), { BackgroundColor3 = "Accent" })
-    Corner(diamond, 1)
+    Corner(dot, 1)
 end
 
 function Container:AddDivider()

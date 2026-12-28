@@ -32,7 +32,10 @@ function Library:_showLook(look, seconds)
         applyTheme()
         syncScheme()
         self:UpdateKeybindFrame()
+        local W = self.Window and self.Window._W
+        if W and W.Customizing then W.Customizing.Refresh() end
     end
+    if applyFonts() then reshaped = true end
     local window = self.Window
     local W = window and window._W
     if reshaped then Shape.Apply() end
@@ -126,15 +129,15 @@ function Library:SetAccentGradient(sequence)
     Looks.Painted = painted
     Glass.Accent, Glass.AccentDeep = tokens.Accent, tokens.AccentDeep
     applyTheme(true)
+    local W = self.Window and self.Window._W
+    if W and W.Customizing then W.Customizing.Refresh() end
 end
 
--- Wipes the language, font, look in use and "don't show again" choices, then walks the setup flow again.
+-- Wipes the font, the look in use and "don't show again" choices, then walks the setup flow again.
 -- Looks the player saved by name are theirs, and stay.
 function Library:FactoryReset()
     clearPrefs()
     self.AccentGradient = nil
-    self:SetLanguage("en")
-    self:SetFontFamily("Gotham")
     self:_showLook({ base = "Amethyst", paint = {}, set = {} }, THEME_MORPH_TIME)
     Looks.Save()
     local window = self.Window
@@ -242,6 +245,9 @@ function Library:Unload()
     table.clear(ThemeWritten)
     table.clear(ThemeScopeOf)
     table.clear(Shape.Bound)
+    table.clear(Sized)
+    table.clear(Turned.New)
+    table.clear(Turned.Lists)
 end
 
 ENV.Library = Library

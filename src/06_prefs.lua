@@ -1,13 +1,11 @@
 -------------------------------------------------------------------------------------------------------
--- Preferences: language, font family, and which setup steps to skip. Saved alongside the theme choice so
+-- Preferences: the font family, and which setup steps to skip. Saved alongside the theme choice so
 -- a returning user drops straight into the interface. A factory reset clears all of it.
 -------------------------------------------------------------------------------------------------------
 local PREFS_FILE = THEME_FILE_FOLDER .. "/setup.json"
 
 local Prefs = {
-    Language = "en",
     FontFamily = "Gotham",
-    SkipLanguage = false,
     SkipTheme = false,
     SkipFont = false,
     Pill = "", -- where the minimised pill was left: "Right:0.46", or "Float:0.5:0.1"
@@ -30,14 +28,13 @@ local function loadPrefs()
         local decoded = HttpService:JSONDecode(readfile(PREFS_FILE))
         if typeof(decoded) ~= "table" then return end
         for key, value in pairs(decoded) do
-            if Prefs[key] ~= nil then Prefs[key] = value end
+            if typeof(value) == typeof(Prefs[key]) then Prefs[key] = value end
         end
     end)
 end
 
 local function clearPrefs()
-    Prefs.Language, Prefs.FontFamily = "en", "Gotham"
-    Prefs.SkipLanguage, Prefs.SkipTheme, Prefs.SkipFont = false, false, false
+    Prefs.FontFamily, Prefs.SkipTheme, Prefs.SkipFont = "Gotham", false, false
     Prefs.Pill = ""
     if typeof(delfile) == "function" and typeof(isfile) == "function" then
         pcall(function()
@@ -49,146 +46,98 @@ local function clearPrefs()
     end
 end
 
--------------------------------------------------------------------------------------------------------
--- Languages: the ten most spoken on Roblox, English first.
--------------------------------------------------------------------------------------------------------
-local Languages = {
-    { Code = "en", Name = "English", Native = "English" },
-    { Code = "es", Name = "Spanish", Native = "Español" },
-    { Code = "pt", Name = "Portuguese", Native = "Português" },
-    { Code = "fr", Name = "French", Native = "Français" },
-    { Code = "de", Name = "German", Native = "Deutsch" },
-    { Code = "ru", Name = "Russian", Native = "Русский" },
-    { Code = "tr", Name = "Turkish", Native = "Türkçe" },
-    { Code = "ja", Name = "Japanese", Native = "日本語" },
-    { Code = "ko", Name = "Korean", Native = "한국어" },
-    { Code = "zh", Name = "Chinese", Native = "中文" },
+-- The words of the first-run setup. The interface used to come in ten languages; SetLanguage and T are still
+-- here for scripts that call them, and a language saved back then is ignored.
+local WORDS = {
+    title_theme = "Pick your color", title_font = "Choose your font",
+    subtitle = "You can change this anytime in Customize.", continue_ = "Continue",
+    dont_show_again = "Don't show this again", factory_reset = "Factory Reset",
 }
+local function T(key) return WORDS[key] or key end
 
-local Strings = {
-    en = {
-        title_language = "Choose your language", title_theme = "Pick your color", title_font = "Choose your font",
-        subtitle = "You can change this anytime in Settings.", continue_ = "Continue",
-        dont_show_again = "Don't show this again",
-        deploy = "Deploy", stow = "Stow", factory_reset = "Factory Reset",
-    },
-    es = {
-        title_language = "Elige tu idioma", title_theme = "Elige tu color", title_font = "Elige tu fuente",
-        subtitle = "Puedes cambiarlo cuando quieras en Ajustes.", continue_ = "Continuar",
-        dont_show_again = "No mostrar de nuevo",
-        deploy = "Desplegar", stow = "Guardar", factory_reset = "Restablecer",
-    },
-    pt = {
-        title_language = "Escolha seu idioma", title_theme = "Escolha sua cor", title_font = "Escolha sua fonte",
-        subtitle = "Você pode mudar isso quando quiser nas Configurações.", continue_ = "Continuar",
-        dont_show_again = "Não mostrar novamente",
-        deploy = "Abrir", stow = "Guardar", factory_reset = "Redefinir",
-    },
-    fr = {
-        title_language = "Choisissez votre langue", title_theme = "Choisissez votre couleur", title_font = "Choisissez votre police",
-        subtitle = "Vous pouvez le changer à tout moment dans les Paramètres.", continue_ = "Continuer",
-        dont_show_again = "Ne plus afficher",
-        deploy = "Déployer", stow = "Ranger", factory_reset = "Réinitialiser",
-    },
-    de = {
-        title_language = "Wähle deine Sprache", title_theme = "Wähle deine Farbe", title_font = "Wähle deine Schriftart",
-        subtitle = "Du kannst das jederzeit in den Einstellungen ändern.", continue_ = "Weiter",
-        dont_show_again = "Nicht mehr anzeigen",
-        deploy = "Anzeigen", stow = "Verstauen", factory_reset = "Zurücksetzen",
-    },
-    ru = {
-        title_language = "Выберите язык", title_theme = "Выберите цвет", title_font = "Выберите шрифт",
-        subtitle = "Это можно изменить в настройках в любое время.", continue_ = "Продолжить",
-        dont_show_again = "Больше не показывать",
-        deploy = "Открыть", stow = "Убрать", factory_reset = "Сброс",
-    },
-    tr = {
-        title_language = "Dilini seç", title_theme = "Rengini seç", title_font = "Yazı tipini seç",
-        subtitle = "Bunu istediğin zaman Ayarlar'dan değiştirebilirsin.", continue_ = "Devam",
-        dont_show_again = "Bir daha gösterme",
-        deploy = "Çıkar", stow = "Kaldır", factory_reset = "Sıfırla",
-    },
-    ja = {
-        title_language = "言語を選択", title_theme = "色を選択", title_font = "フォントを選択",
-        subtitle = "設定からいつでも変更できます。", continue_ = "続ける",
-        dont_show_again = "次回から表示しない",
-        deploy = "表示", stow = "収納", factory_reset = "初期化",
-    },
-    ko = {
-        title_language = "언어 선택", title_theme = "색상 선택", title_font = "글꼴 선택",
-        subtitle = "설정에서 언제든지 변경할 수 있습니다.", continue_ = "계속",
-        dont_show_again = "다시 표시 안 함",
-        deploy = "꺼내기", stow = "넣기", factory_reset = "초기화",
-    },
-    zh = {
-        title_language = "选择语言", title_theme = "选择颜色", title_font = "选择字体",
-        subtitle = "你可以随时在设置中更改。", continue_ = "继续",
-        dont_show_again = "不再显示",
-        deploy = "展开", stow = "收起", factory_reset = "恢复默认",
-    },
-}
-
-local function T(key)
-    local table_ = Strings[Library.Language] or Strings.en
-    return table_[key] or Strings.en[key] or key
-end
-
-function Library:SetLanguage(code)
-    if not Strings[code] then return false end
-    self.Language = code
-    Prefs.Language = code
-    savePrefs()
-    return true
-end
-
-function Library:T(key)
-    return T(key)
-end
+function Library:SetLanguage() return true end
+function Library:T(key) return T(key) end
 
 -------------------------------------------------------------------------------------------------------
 -- Fonts
+--
+-- Weights are what a family is known to have until the engine is asked, which it is the first time the
+-- Fonts page opens. Room is how much wider than Gotham the family sets, for places that have to measure.
+-- Label is the size of its name on the Fonts page, where it isn't 10: some faces draw small.
 -------------------------------------------------------------------------------------------------------
 local FontFamilies = {
-    { Name = "Gotham", Font = Enum.Font.Gotham, Sample = "Aa" },
-    { Name = "Roboto", Font = Enum.Font.Roboto, Sample = "Aa" },
-    { Name = "Nunito", Font = Enum.Font.Nunito, Sample = "Aa" },
-    { Name = "Ubuntu", Font = Enum.Font.Ubuntu, Sample = "Aa" },
-    { Name = "Josefin", Font = Enum.Font.JosefinSans, Sample = "Aa" },
-    { Name = "Oswald", Font = Enum.Font.Oswald, Sample = "Aa" },
-    { Name = "Merriweather", Font = Enum.Font.Merriweather, Sample = "Aa" },
-    { Name = "Mono", Font = Enum.Font.RobotoMono, Sample = "Aa" },
+    { Name = "Gotham", Font = Enum.Font.Gotham, Weights = { 400, 500, 700, 900 } },
+    { Name = "Builder", Font = Enum.Font.BuilderSans },
+    { Name = "Roboto", Font = Enum.Font.Roboto },
+    { Name = "Nunito", Font = Enum.Font.Nunito, Label = 11 },
+    { Name = "Ubuntu", Font = Enum.Font.Ubuntu },
+    { Name = "Source", Font = Enum.Font.SourceSans, Label = 12 },
+    { Name = "Titillium", Font = Enum.Font.TitilliumWeb, Label = 12 },
+    { Name = "Josefin", Font = Enum.Font.JosefinSans, Label = 11 },
+    { Name = "Oswald", Font = Enum.Font.Oswald, Label = 12 },
+    { Name = "Merriweather", Font = Enum.Font.Merriweather, Room = 1.08 },
+    { Name = "Fredoka", Font = Enum.Font.FredokaOne, Weights = { 400 } },
+    { Name = "Mono", Font = Enum.Font.RobotoMono, Room = 1.12 },
 }
-
-local function familyByName(name)
-    for _, entry in ipairs(FontFamilies) do
-        if entry.Name == name then return entry end
-    end
-    return FontFamilies[1]
+for _, entry in ipairs(FontFamilies) do
+    entry.Family = Font.fromEnum(entry.Font).Family
+    entry.Weights = entry.Weights or { 400, 700 }
+    Looks.Fonts[entry.Name] = entry
 end
 
-function Library:SetFontFamily(name)
-    local entry = familyByName(name)
-    local base = Font.fromEnum(entry.Font)
-    Fonts.Bold = Font.new(base.Family, Enum.FontWeight.Bold)
-    Fonts.Medium = Font.new(base.Family, Enum.FontWeight.Medium)
-    Fonts.Mono = if entry.Name == "Mono" then Fonts.Bold else FONT_MONO
-    self.FontFamily = entry.Name
-    self.Scheme.Font = Fonts.Bold
-    Prefs.FontFamily = entry.Name
-    savePrefs()
-    applyTheme()
+local WEIGHTS = { [100] = "Thin", [200] = "ExtraLight", [300] = "Light", [400] = "Regular", [500] = "Medium", [600] = "SemiBold", [700] = "Bold", [800] = "ExtraBold", [900] = "Heavy" }
+
+local function familyFont(entry, weight)
+    return Font.new(entry.Family, Enum.FontWeight[WEIGHTS[math.clamp(math.floor(weight / 100 + 0.5), 1, 9) * 100]])
+end
+
+-- Asks the engine which weights a family really has. Yields; false when it can't say.
+local function learnWeights(entry)
+    if entry.Learned then return true end
+    local ok, info = pcall(function() return TextService:GetFamilyInfoAsync(entry.Family) end)
+    if not ok or typeof(info) ~= "table" or typeof(info.Faces) ~= "table" then return false end
+    local found, list = {}, {}
+    for _, face in pairs(info.Faces) do
+        local weight = typeof(face.Weight) == "EnumItem" and face.Weight.Value or tonumber(face.Weight)
+        if weight and WEIGHTS[weight] and not found[weight] then
+            found[weight] = true
+            table.insert(list, weight)
+        end
+    end
+    if #list == 0 then return false end
+    table.sort(list)
+    entry.Weights, entry.Learned = list, true
     return true
 end
 
--- Applies whatever was saved last run. Called before the window is built.
-local function applyPrefs()
-    loadPrefs()
-    Library.Language = Strings[Prefs.Language] and Prefs.Language or "en"
-    local entry = familyByName(Prefs.FontFamily)
-    local base = Font.fromEnum(entry.Font)
-    Fonts.Bold = Font.new(base.Family, Enum.FontWeight.Bold)
-    Fonts.Medium = Font.new(base.Family, Enum.FontWeight.Medium)
-    Fonts.Mono = if entry.Name == "Mono" then Fonts.Bold else FONT_MONO
+-- Sets the faces everything is written in from the look, or from the font a script or the setup chose.
+-- Titles and buttons are two steps bolder than the rest. True when something changed.
+local function applyFonts()
+    local look = Looks.Current
+    local entry = Looks.Fonts[look.font or Prefs.FontFamily] or FontFamilies[1]
+    local weight = look.set.Weight or 500
+    local bold = math.min(900, weight + 200)
+    local id = entry.Name .. weight
     Library.FontFamily = entry.Name
+    if Fonts.Id == id then return false end
+    Fonts.Id = id
+    Fonts.Bold, Fonts.Medium = familyFont(entry, bold), familyFont(entry, weight)
+    Fonts.Mono = if entry.Name == "Mono" then Fonts.Bold else FONT_MONO
+    Fonts.Room = (entry.Room or 1) * (1 + math.max(0, bold - 700) / 200 * 0.08)
     Library.Scheme.Font = Fonts.Bold
+    return true
+end
+
+function Library:SetFontFamily(name)
+    local look = Looks.Current
+    if look.font and not self:_mayRestyle() then return true end -- the player's own look keeps its font
+    Prefs.FontFamily = (Looks.Fonts[name] or FontFamilies[1]).Name
+    savePrefs()
+    if look.font then
+        look.font = nil
+        Looks.Save()
+    end
+    if applyFonts() then Shape.Apply() end
+    applyTheme()
+    return true
 end
