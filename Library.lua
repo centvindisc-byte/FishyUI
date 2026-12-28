@@ -5550,35 +5550,36 @@ function T(dG)
 local dH,dI=aW(),cz()
 local dJ,dK=B.Size.X.Offset,B.Size.Y.Offset
 local dL=af(dK,560,640)
-local dM=ai(1,dH.X*.96/(dJ+cn+bX),dH.Y*aa.ViewportFill/ad(dK,dL))*g.DPIScale
-local dN=aF.TouchEnabled and not aF.KeyboardEnabled
-local dO,dP,dQ
-if dM>=(dN and.78 or.6)then
-local dR=(dH.X-(dJ+cn+bX)*dM)/2
-dO={kind="wide",width=bX,height=dL,header=60,tabs=50,scale=dM,at=ab(dR+(dJ+cn+bX/2)*dM,dH.Y/2)}
-dP,dQ=ab(dR+dJ*dM/2,dH.Y/2),dM elseif dH.X>dH.Y then
-local dR,dS=af(ae(dH.X*.45),300,400),ai(dH.Y-24,560)
-local dT,dU=dH.X-dR-36,dH.Y-dI-12
-dO={kind="side",width=dR,height=dS,header=0,tabs=46,scale=1,at=ab(dH.X-12-dR/2,dH.Y/2)}
-dQ=ai(dT/dJ,dU/dK)
-dP=ab(12+dT/2,dI+dU/2)else
-local dR,dS=ai(dH.X-16,460),af(ae(dH.Y*.56),380,520)
-local dT=dH.Y-dI-dS-24
-dO={kind="tall",width=dR,height=dS,header=0,tabs=58,scale=1,at=ab(dH.X/2,dH.Y-8-dS/2)}
-dQ=ai((dH.X-20)/dJ,dT/dK)
-dP=ab(dH.X/2,dI+4+dT/2)end
-local dR=not dh or dh.kind~=dO.kind or dh.width~=dO.width or dh.height~=dO.height
-dh=dO
-cO.Size=b(dO.width,dO.height)
-local dS,dT,dU=b(dP.X,dP.Y),b(dO.at.X,dO.at.Y),dG and h.Now or h.Move
+local dM=ai(dH.X*.96/(dJ+cn+bX),dH.Y*aa.ViewportFill/ad(dK,dL))
+local dN=ai(ai(1,dM)*g.DPIScale,dM)
+local dO=aF.TouchEnabled and not aF.KeyboardEnabled
+local dP,dQ,dR
+if dM>=(dO and.78 or.6)then
+local dS=(dH.X-(dJ+cn+bX)*dN)/2
+dP={kind="wide",width=bX,height=dL,header=60,tabs=50,scale=dN,at=ab(dS+(dJ+cn+bX/2)*dN,dH.Y/2)}
+dQ,dR=ab(dS+dJ*dN/2,dH.Y/2),dN elseif dH.X>dH.Y then
+local dS,dT=af(ae(dH.X*.45),300,400),ai(dH.Y-24,560)
+local dU,dV=dH.X-dS-36,dH.Y-dI-12
+dP={kind="side",width=dS,height=dT,header=0,tabs=46,scale=1,at=ab(dH.X-12-dS/2,dH.Y/2)}
+dR=ai(dU/dJ,dV/dK)
+dQ=ab(12+dU/2,dI+dV/2)else
+local dS,dT=ai(dH.X-16,460),af(ae(dH.Y*.56),380,520)
+local dU=dH.Y-dI-dT-24
+dP={kind="tall",width=dS,height=dT,header=0,tabs=58,scale=1,at=ab(dH.X/2,dH.Y-8-dT/2)}
+dR=ai((dH.X-20)/dJ,dU/dK)
+dQ=ab(dH.X/2,dI+4+dU/2)end
+local dS=not dh or dh.kind~=dP.kind or dh.width~=dP.width or dh.height~=dP.height
+dh=dP
+cO.Size=b(dP.width,dP.height)
+local dT,dU,dV=b(dQ.X,dQ.Y),b(dP.at.X,dP.at.Y),dG and h.Now or h.Move
 if dG then
-B.Position,C.Scale,cO.Position,cP.Scale=dS,dQ,dT,dO.scale else
-cO.Position,cP.Scale=dT+(dO.kind=="tall"and b(0,60)or b(60,0)),dO.scale*.94 end
-ac(B,dU,{Position=dS})
-ac(C,dU,{Scale=dQ})
-ac(cO,dU,{Position=dT})
-ac(cP,dU,{Scale=dO.scale})
-if dR then
+B.Position,C.Scale,cO.Position,cP.Scale=dT,dR,dU,dP.scale else
+cO.Position,cP.Scale=dU+(dP.kind=="tall"and b(0,60)or b(60,0)),dP.scale*.94 end
+ac(B,dV,{Position=dT})
+ac(C,dV,{Scale=dR})
+ac(cO,dV,{Position=dU})
+ac(cP,dV,{Scale=dP.scale})
+if dS then
 dF()
 U(M or E,nil,true)end end
 z.Customizing={Place=function(dG)

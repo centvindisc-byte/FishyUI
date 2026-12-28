@@ -1380,10 +1380,11 @@ do
                 local screen, top = screenArea(), screenTop()
                 local wide, tall = Holder.Size.X.Offset, Holder.Size.Y.Offset
                 local paneHeight = math.clamp(tall, 560, 640)
-                local fit = math.min(1, screen.X * 0.96 / (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH), screen.Y * L.ViewportFill / math.max(tall, paneHeight)) * Library.DPIScale
+                local most = math.min(screen.X * 0.96 / (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH), screen.Y * L.ViewportFill / math.max(tall, paneHeight))
+                local fit = math.min(math.min(1, most) * Library.DPIScale, most)
                 local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
                 local spot, menu, scale
-                if fit >= (touch and 0.78 or 0.6) then
+                if most >= (touch and 0.78 or 0.6) then
                     local left = (screen.X - (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH) * fit) / 2
                     spot = { kind = "wide", width = CUSTOMIZE_WIDTH, height = paneHeight, header = 60, tabs = 50, scale = fit,
                         at = Vector2.new(left + (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH / 2) * fit, screen.Y / 2) }

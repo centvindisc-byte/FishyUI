@@ -789,6 +789,17 @@ check("a phone can be turned while the look editor comes or goes", function(t)
 	t.Library:CloseCustomize() t.settle(0.1) turn(t) t.settle(1)
 	same(place(), alone, "turned while it closed")
 end, Screens.up)
+check("the look editor fits on the screen at any interface scale", function(t)
+	t.window() t.settle(1)
+	for _, percent in { 50, 75, 100, 125, 150, 200 } do
+		t.Library:SetDPIScale(percent)
+		local pane, holder = editor(t, "Glass"), t.Window.Holder
+		local p, s, top = pane.AbsolutePosition, pane.AbsoluteSize, t.C.opt.inset
+		same(p.X >= 0 and p.Y + top >= 0 and p.X + s.X <= 1366 and p.Y + top + s.Y <= 768, true, `on the screen at {percent}%`)
+		same(holder.AbsoluteSize.X <= 760 * math.max(1, percent / 100), true, `the window isn't blown up at {percent}%`)
+		t.Library:CloseCustomize() t.settle(1)
+	end
+end, { viewport = { 1366, 768 } })
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}
