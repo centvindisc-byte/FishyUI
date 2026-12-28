@@ -864,6 +864,21 @@ check("a menu made smaller on a small screen opens at that size again", function
 	t.C.resize(1600, 900) t.settle(1)
 	same(t.Window._W.Scale.Scale, 1, "scale on a large screen")
 end, { viewport = { 640, 400 } })
+check("a tip stays on the screen", function(t)
+	t.window():AddToggle("T", { Tooltip = "What it does" })
+	t.settle(1)
+	local row, C = t.Library.Toggles.T.Holder, t.C
+	drag(t, named(t.Window.Main, "BrandHeader"), 0, 430, 10, { wait = 0.2 })
+	local _, high = C.viewport()
+	local x, y = t.middle(row)
+	drag(t, named(t.Window.Main, "BrandHeader"), 0, high - 24 - y, 10, { wait = 0.2 })
+	x, y = t.middle(row)
+	C.move(x, y) t.settle(1)
+	local tip = t.find("What it does")
+	same(tip ~= nil, true, "it shows")
+	local bottom = tip.AbsolutePosition.Y + tip.AbsoluteSize.Y + C.opt.inset
+	same(bottom <= high, true, `it ends at {bottom} of {high}`)
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 

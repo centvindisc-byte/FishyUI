@@ -266,9 +266,9 @@ function Library:CreateWindow(info)
             TooltipText.Size = UDim2.fromOffset(math.min(240, textWidth(text, 12, Enum.Font.GothamMedium) * 1.05 + 2), 0)
             local topLeft = W:ToLocal(target.AbsolutePosition)
             local targetSize = target.AbsoluteSize / Scale.Scale
-            local left, _, right, bottom = inView()
+            local left, _, right = inView()
             local under = topLeft.Y + targetSize.Y + 6
-            local above = under + 44 > bottom + 60 -- it may stick out of the window, not of the screen
+            local above = under + 44 > W:ToLocal(ScreenGui.AbsolutePosition + screenArea()).Y -- it may stick out of the window, not of the screen
             Tooltip.AnchorPoint = Vector2.new(0, above and 1 or 0)
             Tooltip.Position = UDim2.fromOffset(math.clamp(topLeft.X, left + 8, math.max(left + 8, right - 260)), above and topLeft.Y - 6 or under)
             if not Tooltip.Visible then
