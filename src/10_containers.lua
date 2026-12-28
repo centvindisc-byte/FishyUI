@@ -265,6 +265,7 @@ function Container:Destroy()
     for i = #found, 1, -1 do if found[i][2] == self then table.remove(found, i) end end
     drop(self.List, self)
     drop(Library.DependencyBoxes, self)
+    if self._gone then self._gone() end
     self:Update()
     if self.Own then self.Own:Drop() end
     for _, key in ipairs({ "Card", "Button", "Page", "Entry" }) do

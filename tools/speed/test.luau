@@ -1118,6 +1118,14 @@ check("a config put in as text goes into the one that is saved by itself", funct
 	t.Save.Dirty = false t.Save:Load("a")
 	same(toggle.Value, true, "what was saved")
 end)
+check("a card made again under its name is as the player left it", function(t)
+	t.window() local box
+	local function make() box = t.Tab:AddRightGroupbox("Again") box:AddToggle("A", {}) t.settle(1) end
+	make() t.click(box.Card:FindFirstChild("Fold", true)) t.settle(1)
+	same(box.Collapsed, true, "folded")
+	box:Destroy() make()
+	same(box.Collapsed, true, "folded still")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", function(t)
