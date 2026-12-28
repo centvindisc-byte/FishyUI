@@ -603,6 +603,7 @@ function Library:CreateWindow(info)
         end
         W.RestAt = Holder.Position
         Scale.Scale = W:FitScale()
+        if W.Shape ~= shape then beside() end -- what is open lies where its button was
         W.Shape = shape
         BrandHeader.Visible = not up
         local indent = 0

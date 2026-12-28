@@ -5990,6 +5990,8 @@ r.Size=b(ae(dk/df),ae(dl/df))
 r.Position=l.KeepInReach(db or ag(.5,.5),l:FitScale())end
 l.RestAt=r.Position
 s.Scale=l:FitScale()
+if l.Shape~=dj then
+A()end
 l.Shape=dj
 K.Visible=not di
 local dk=0

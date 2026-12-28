@@ -844,6 +844,16 @@ check("the pill tucks away after the menu came and went under a held press", fun
 	t.C.up(x, y) t.C.move(5, 5) t.settle(7)
 	same(shape.Visible and shape.AbsoluteSize.X < 30, true, "tucked away")
 end)
+check("an open list closes when the phone is turned", function(t)
+	t.window():AddDropdown("D", { Values = { "Aa", "Bb" } })
+	t.settle(1)
+	t.click(named(t.Window.Main, "Field")) t.settle(1)
+	same(t.find("Bb") ~= nil, true, "the list shows")
+	t.C.resize(393, 852) t.settle(1)
+	same(t.find("Bb"), nil, "the list")
+	t.click(named(t.Window.Main, "Field")) t.settle(1)
+	same(t.find("Bb") ~= nil, true, "it opens again")
+end, Screens.side)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 
