@@ -246,7 +246,7 @@ Elements.ColorPicker = function(container, parent, idx, info)
         settle(transparency)
     end
 
-    function ColorPicker._gone() if panelRefs then W:ClosePopup() end end
+    function ColorPicker._shut() if panelRefs then W:ClosePopup() end end
 
     return ColorPicker
 end

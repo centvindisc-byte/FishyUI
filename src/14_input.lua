@@ -103,7 +103,7 @@ function Container:AddInput(idx, info)
             box.TextEditable = not Input.Disabled
             sink()
         end
-        Input._paint, Input._field, Input._words, Input._inset = lock, field, box, 5
+        Input._paint, Input._field, Input._words, Input._inset, Input._taken = lock, field, box, counter and 16 or 5, 12
 
         local wobble -- what a letter in a numeric field runs into; more of them only push it on
         local function shake()
@@ -152,9 +152,11 @@ function Container:AddInput(idx, info)
         end)
         function refit()
             if counter then
-                count = textWidth(("0"):rep(#tostring(Input.MaxLength) * 2) .. "/", 11, Enum.Font.GothamMedium) + 8
-                counter.Size, box.Size = UDim2.new(0, count, 1, 0), UDim2.new(1, -24 - count, 1, 0)
-                Input._inset = count + 16
+                local wide = textWidth(("0"):rep(#tostring(Input.MaxLength) * 2) .. "/", 11, Enum.Font.GothamMedium) + 8
+                Input._inset, Input._taken, count = Input._inset + wide - count, Input._taken + wide - count, wide
+                counter.Size = UDim2.new(0, count, 1, 0)
+                if Input._line then Input._line.Position = UDim2.new(1, -Input._inset, 0.5, 0) end
+                Input:_fit()
             end
             if fit then fit() end
         end

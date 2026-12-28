@@ -224,8 +224,8 @@ local function newShell(W, name, radius, onTop)
         end)
     end
 
-    function W:HideTooltip(target)
-        if target and target ~= tooltipTarget then return end
+    function W:HideTooltip(target) -- or what lies in it
+        if target and not (tooltipTarget and (target == tooltipTarget or tooltipTarget:IsDescendantOf(target))) then return end
         tooltipTarget = nil
         tooltipToken += 1
         if not Tooltip or not Tooltip.Visible then return end
@@ -609,7 +609,7 @@ function Library:CreateWindow(info)
         local room = screenArea()
         local up = room.Y > room.X
         local shape = up and "up" or "side"
-        if W.Shape ~= shape then W.Beside() end -- what is open lies where its button was
+        if W.Shape ~= shape then W:ClosePopup() end -- what is open lies where its button was
         W.Shape = shape
         if up then
             phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
@@ -661,6 +661,7 @@ function Library:CreateWindow(info)
         end
         W.HeaderKey.Position = UDim2.new(1, -10, 0, up and 17 or 9)
         if W.ArrangeTabs then W.ArrangeTabs() end
+        if Library.Toggled then W.AskAgain() end
     end
 
     ---------------------------------------------------------------------------------------------------
@@ -786,7 +787,7 @@ function Library:CreateWindow(info)
             Library.PlayerActed = at.X >= topLeft.X and at.Y >= topLeft.Y and at.X <= topLeft.X + extent.X and at.Y <= topLeft.Y + extent.Y
         end
         if UserInputService:GetFocusedTextBox() then return end
-        if input.KeyCode == Enum.KeyCode.F and W.OpenSearch and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then W:OpenSearch() end
+        if input.KeyCode == Enum.KeyCode.F and W.OpenSearch and not W.Listening and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then W:OpenSearch() end
         local key = resolveKeyCode(Library.ToggleKeybind)
         if key and input.KeyCode == key and not W.Listening then Library:Toggle() end
     end))
@@ -810,9 +811,10 @@ function Library:CreateWindow(info)
         placeFooter()
     end
 
+    local function showTitle() TitleLabel.Text = W.Slim and (WindowIcon and "" or Looks.Initial(title)) or title end
     function Window:SetTitle(text)
         title = text
-        if not W.Slim then TitleLabel.Text = text end
+        showTitle()
         W.RetitlePill(text)
     end
     Window.ChangeTitle = Window.SetTitle
@@ -837,7 +839,7 @@ function Library:CreateWindow(info)
         SidePlate.Size, Content.Position = UDim2.new(0, width - 8, 1, -16), UDim2.fromOffset(width, 0)
         placeFooter()
         W.Slim, W.Flat = slim, slim
-        TitleLabel.Text = slim and (WindowIcon and "" or Looks.Initial(title)) or title
+        showTitle()
         TitleLabel.Position = UDim2.new(0, slim and 8 or textX, 0.5, hasBrand and not slim and -9 or 0)
         if WindowIcon then WindowIcon.Position = UDim2.new(0, slim and 14 or 12, 0.5, 0) end -- in the middle of the plate
         if BrandLabel then BrandLabel.Visible = not slim end

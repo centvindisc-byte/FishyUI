@@ -113,7 +113,7 @@ function Container:AddDropdown(idx, info)
             if shownIcon then shownIcon:Destroy() end
             shownImage, shownIcon = image, picture(field, image, 20)
             display.Position = UDim2.fromOffset(shownIcon and 36 or 12, 0)
-            Dropdown._fit()
+            Dropdown:_fit()
         end
         if #names == 0 then
             showDisplay(info.Placeholder or "Select...", Glass.TextMuted)
@@ -575,7 +575,6 @@ function Container:AddDropdown(idx, info)
         local mark
         fold, mark = FoldMark(field, 3)
         Dropdown._field, Dropdown._words, Dropdown._inset, Dropdown._taken = field, display, 28, 28
-        function Dropdown._fit() display.Size = UDim2.new(1, -display.Position.X.Offset - Dropdown._taken, 1, 0) end
 
         field.MouseButton1Click:Connect(function()
             if open then W:ClosePopup() else openDrawer() end

@@ -30,7 +30,7 @@ Host = {}
 Host.__index = Host
 
 -- Fields scripts may read an instance from. Reading one early builds the tab it is on.
-local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Sides = true, Button = true, Label = true, TextLabel = true, ImageLabel = true, TextLabel = true, VideoFrame = true, ViewportFrame = true }
+local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Sides = true, Button = true, Label = true, TextLabel = true, ImageLabel = true, VideoFrame = true, ViewportFrame = true }
 local Controls = {} -- the methods every control has
 
 function newHost(W)
@@ -229,6 +229,24 @@ function Container:Mount(build, control)
     self.Host:Mount(function() if not self.Destroyed and not (control and control.Destroyed) then build() end end)
 end
 
+-- Nobody can see these any more: what they have open closes.
+local function shut(items)
+    for _, item in ipairs(items) do
+        if item.Close then item:Close() end -- the card of a gear
+        if item._shut then item._shut() end
+        shut(item.Addons or item.Elements)
+    end
+end
+-- `inst`, if it is built, goes out of sight with them. Nothing will say that the pointer has left what is in it.
+local function leave(W, inst, items)
+    if not inst then return end
+    shut(items)
+    W:HideTooltip(inst)
+    for field in pairs(FieldDriver.live) do
+        if field.Label:IsDescendantOf(inst) then field.hovered, field.held = false, false end
+    end
+end
+
 -- `box` is one of what this one holds, and goes when it goes.
 function Container:Hold(box)
     box.List = self.Elements
@@ -253,6 +271,7 @@ function Container:Update()
     self.Visible = on
     local card = rawget(self, "Card")
     if card then card.Visible = on end
+    if not on then leave(self.W, card, self.Elements) end
     if self.Relist then self.Relist() end
     for _, box in ipairs(self.Elements) do if box.Allows then box:Update() end end
 end
@@ -261,8 +280,7 @@ function Container:Destroy()
     if self.Destroyed then return end
     self.Destroyed, self.Off = true, true
     for _, item in ipairs(table.clone(self.Elements)) do if item.Destroy then item:Destroy() end end
-    local found = self.W.Found
-    for i = #found, 1, -1 do if found[i][2] == self then table.remove(found, i) end end
+    if self._gone then self._gone() end
     drop(self.List, self)
     drop(Library.DependencyBoxes, self)
     self:Update()
@@ -277,12 +295,22 @@ for name in ("Resize RefreshSides Hover UpdateTabInfo UpdateCorners SetPoppedOut
     Container[name] = function() end
 end
 
--- Keeps the whole card to `height`, or lets it be as tall as it comes with nil: past that its content scrolls.
+-- Keeps the whole card to `height`, or lets it be as tall as it comes with nil: past that its content scrolls. A page
+-- and the card of a gear scroll by themselves.
 function Container:SetMaxHeight(height)
     self.MaxHeight = height
     self:Mount(function()
         if self.Fit then return self.Fit() end
-        local frame = self.Frame
+        local card, frame = rawget(self, "Card"), self.Frame
+        if not card then return end
+        local less = if self.Tabbox then 65 else 55 -- the card's padding and its header
+        if card == frame and not self.Tabbox then -- a dependency box holds its elements itself: they move into a frame that can scroll
+            less = card:FindFirstChildOfClass("UIPadding") and 26 or 2
+            frame = New("Frame", { Name = "Content", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 0), AutomaticSize = Enum.AutomaticSize.Y })
+            for _, child in ipairs(card:GetChildren()) do if child:IsA("GuiObject") then child.Parent = frame end end
+            stackLayout(frame, L.ElementGap)
+            frame.Parent, self.Frame, self.Container = card, frame, frame
+        end
         local scroll = Themed(New("ScrollingFrame", {
             BackgroundTransparency = 1, LayoutOrder = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
             ScrollBarThickness = 3, ScrollBarImageTransparency = 0.6, ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -292,8 +320,7 @@ function Container:SetMaxHeight(height)
         frame.Parent = scroll
         function self.Fit()
             scroll.Visible = frame.Visible
-            -- Less the card's padding and its header.
-            scroll.Size = UDim2.new(1, 16, 0, math.ceil(math.min(frame.AbsoluteSize.Y / self.W.Scale.Scale + 2, math.max(40, (self.MaxHeight or 9999) - (self.Tabbox and 65 or 55)))))
+            scroll.Size = UDim2.new(1, 16, 0, math.ceil(math.min(frame.AbsoluteSize.Y / self.W.Scale.Scale + 2, math.max(40, (self.MaxHeight or 9999) - less))))
         end
         for _, property in ipairs({ "AbsoluteSize", "Visible" }) do frame:GetPropertyChangedSignal(property):Connect(self.Fit) end
         self.Fit()
@@ -302,7 +329,7 @@ end
 
 -------------------------------------------------------------------------------------------------------
 -- What every control can do. Its own file sets `Holder` (its row, once built), `_paint` (draws it from its state),
--- `_gone` (what else goes with it), `_shut` (closes what it has open) and `_strip`, or `_field`, `_words` and `_inset`, where pickers and a gear go.
+-- `_gone` (what else goes with it), `_shut` (closes what it has open) and `_strip`, or `_field`, `_words`, `_inset` and `_taken`, where pickers and a gear go.
 -------------------------------------------------------------------------------------------------------
 function changed(control)
     Library:SafeCallback(control.Callback, control.Value)
@@ -326,12 +353,15 @@ end
 function Controls:OnChanged(callback) self.Changed = callback end
 function Controls:RunChanged() if not self.Disabled then changed(self) end end
 
-function Controls:Display() if self._paint then self._paint() end end
+function Controls:Display()
+    if self._paint then self._paint() end
+    if self.SetText and self.Text then self:SetText(self.Text) end
+end
 for name in ("UpdateColors Update RefreshPool BuildDropdownList RecalculateListSize"):gmatch("%a+") do Controls[name] = Controls.Display end
 
 function Controls:SetDisabled(disabled)
     self.Disabled = disabled
-    Controls.Display(self)
+    if self._paint then self._paint() end
     if disabled and self._shut then self._shut() end
     if self.Settings then self.Settings:Update() end
 end
@@ -340,27 +370,28 @@ function Controls:SetVisible(visible)
     self.Visible = visible
     local holder = rawget(self, "Holder")
     if holder then holder.Visible = visible end
-    if not visible and self._shut then self._shut() end
+    if not visible then leave(self._box.W, holder, { self }) end
 end
 
 function Controls:Destroy()
     if self.Destroyed then return end
-    self.Destroyed = true
+    self.Destroyed, self.Disabled = true, true -- a hand that still holds it moves nothing
     local list, idx, W, holder = self._list, self.Idx, self._box.W, rawget(self, "Holder")
-    if self._shut then self._shut() end
+    leave(W, holder, { self })
     if self._gone then self._gone() end
     for _, addon in ipairs(table.clone(self.Addons)) do addon:Destroy() end
-    if holder then
-        W:HideTooltip()
-        holder:Destroy()
-    end
+    if holder then holder:Destroy() end
     drop(self.Parent.Addons or self.Parent.Elements, self)
     if list and idx == nil then drop(list, self) elseif list and list[idx] == self then list[idx] = nil end
     for i, entry in ipairs(W.Found or {}) do if entry[1] == self then table.remove(W.Found, i) break end end
     -- What depended on it goes by the rest of its conditions.
     for _, box in ipairs(Library.DependencyBoxes) do
-        for i = #box.Dependencies, 1, -1 do if box.Dependencies[i][1] == self then table.remove(box.Dependencies, i) end end
-        box:Update()
+        for i = #box.Dependencies, 1, -1 do
+            if box.Dependencies[i][1] == self then
+                table.remove(box.Dependencies, i)
+                box:Update()
+            end
+        end
     end
 end
 
@@ -407,18 +438,20 @@ local function newStrip(container, parent, control, fit, early)
     return strip
 end
 
--- In a field or a button that line lies inside, and the words give up width for it.
+-- In a field or a button that line lies inside, `_inset` from its right end, and the words give up width for it:
+-- `_taken` is what they have to leave free there.
 function Controls:_strip()
-    local words, inset = self._words, self._inset
-    assert(words, "nothing can be added to a " .. self.Type .. " like this one")
+    assert(self._words, "nothing can be added to a " .. self.Type .. " like this one")
     local strip = newStrip(self._box, self._field, nil, function(width)
-        self._taken = inset + width + 4
-        self._fit()
+        self._taken = self._inset + width + 4
+        self:_fit()
     end, true)
-    strip.Position, strip.ZIndex = UDim2.new(1, -inset, 0.5, 0), 5
-    function self._fit() words.Size = UDim2.new(1, -words.Position.X.Offset - self._taken, 1, 0) end
+    strip.Position, strip.ZIndex, self._line = UDim2.new(1, -self._inset, 0.5, 0), 5, strip
     self._strip = function() return strip end
     return strip
+end
+function Controls:_fit()
+    self._words.Size = UDim2.new(1, -self._words.Position.X.Offset - self._taken, 1, 0)
 end
 
 function Container:NextOrder()
@@ -576,12 +609,17 @@ local function newCard(column, name, order, plain)
 end
 Container.NewCard = newCard -- for the files that follow
 
-function newGroupbox(W, host, getColumn, order, info)
+-- `named`: the cards of its page by their names.
+function newGroupbox(W, host, getColumn, order, info, named)
     local groupbox, title, collapsed = newContainer(W, host), info.Name or "Groupbox", info.Collapsed == true
     groupbox.Name, groupbox.Type, groupbox.Place = title, "Groupbox", order
     local key, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil
     while host[key] do key ..= "+" end -- another card of that name is kept apart
-    host[key] = true
+    host[key], named[title] = true, groupbox
+    function groupbox._gone()
+        host[key] = nil
+        if named[title] == groupbox then named[title] = nil end
+    end
     local folds = info.DisableCollapsing ~= true -- by the player; a script always can
     groupbox.Collapsed = collapsed
     if folds and Prefs.Folds[key] ~= nil then groupbox.Collapsed = Prefs.Folds[key] end
@@ -589,6 +627,7 @@ function newGroupbox(W, host, getColumn, order, info)
     function groupbox:SetCollapsed(value, instant)
         if self.Collapsed == (value == true) then return end
         self.Collapsed = value == true
+        if self.Collapsed then leave(W, rawget(self, "Frame"), self.Elements) end
         if fold then fold(instant == true or not host:Seen()) end
     end
     function groupbox:ToggleCollapsed() self:SetCollapsed(not self.Collapsed) end
@@ -733,6 +772,7 @@ function newTabbox(W, host, getColumn, order, info, plain)
 
     local function open(tab) -- or none
         local previous = tabbox.ActiveTab
+        if previous then leave(W, rawget(previous, "Frame"), previous.Elements) end
         tabbox.ActiveTab = tab
         if tabbox.Opened then tabbox.Opened(tab, previous) end
         if not track then return end
@@ -855,6 +895,7 @@ local function newDependent(parent, build, follows)
     end
     box:Mount(function() box:View(build()) end)
     parent:Hold(box)
+    box:Update()
     table.insert(Library.DependencyBoxes, box)
     return box
 end
@@ -1192,7 +1233,7 @@ function Container:AddButton(...)
                 Themed(icon, { ImageColor3 = function() return ButtonLook.Text(Button) end, ImageTransparency = function() return Button.Disabled and 0.55 or 0 end })
             end
             label.Position = UDim2.fromOffset(icon and 30 or 6, 0)
-            Button._fit()
+            Button:_fit()
         end
 
         local function build()
@@ -1341,7 +1382,6 @@ function Container:AddButton(...)
                 Library:SafeCallback(Button.Func)
             end)
             Button.Holder, Button._field, Button._words, Button._inset, Button._taken = holder, holder, label, 4, 6
-            function Button._fit() label.Size = UDim2.new(1, -label.Position.X.Offset - Button._taken, 1, 0) end
             if Button.Icon then paintIcon() end
             holder.Parent = strip
             relayout()

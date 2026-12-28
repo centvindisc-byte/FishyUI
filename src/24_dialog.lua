@@ -205,6 +205,14 @@ function Build.Dialog(W)
         return Dialog
     end
 
+    -- One that has to be answered and was put away comes back.
+    function W.AskAgain()
+        local asked = W.Unanswered
+        if not asked then return end
+        W.Unanswered = nil
+        asked._again()
+    end
+
     -- A question of a script's own, as (info) or (idx, info). The menu opens for it.
     function Window:AddDialog(first, second)
         if not Library.Toggled then Library:Toggle(true) end

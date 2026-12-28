@@ -566,8 +566,7 @@ function Build.Tabs(W)
         end
 
         function Tab:AddGroupbox(info)
-            local groupbox = newGroupbox(W, host, columnOf(info.Side), Tab:NextOrder(), info)
-            Tab.Groupboxes[groupbox.Name] = groupbox
+            local groupbox = newGroupbox(W, host, columnOf(info.Side), Tab:NextOrder(), info, Tab.Groupboxes)
             list(groupbox.Name, groupbox)
             return groupbox
         end
@@ -765,9 +764,13 @@ function Build.Tabs(W)
         -----------------------------------------------------------------------------------------------
         local Page, Scroller
         local programmaticScroll, about = 0, nil
-        -- What the page's header says. A script can have it say something else for as long as it wants.
+        -- What the page's header says. A script can have it say something else for as long as it wants: no title is its own.
         function Tab:_info(title, text)
             host:Build()
+            if not title then
+                local sub = Tab.ActiveSubTab
+                title, text = Tab.Name, sub and sub.Description or Tab.Description
+            end
             local label = Tab.PageTitle
             local more = text and text ~= ""
             label.Text = title
@@ -807,7 +810,7 @@ function Build.Tabs(W)
                 TextSize = 20,
                 ZIndex = 6,
             }), { TextColor3 = "TextPrimary" })
-            Tab:_info(name, description)
+            Tab:_info()
             Tab.Page = Page
             if kind == "Custom" then
                 Tab.Container = New("Frame", {
@@ -930,6 +933,7 @@ function Build.Tabs(W)
             Window.ActiveTab = nil
             IndicatorTrack.Visible = false
             if Page then Page.Visible = false end
+            FieldDriver.Release()
             if Tab.Open then closeDrawer(Tab) end
             reorder()
             paintTab(Tab)
@@ -946,7 +950,7 @@ function Build.Tabs(W)
             end
             if Tab.Destroyed then
                 drop(All, Tab)
-                Library.Tabs[name] = nil
+                if Library.Tabs[name] == Tab then Library.Tabs[name] = nil end
             end
             reorder()
             openAny()
@@ -1148,14 +1152,13 @@ function Build.Tabs(W)
             end)
             Tab:Hold(bar)
             Tab.SubTabs = bar.Tabs
-            local function told() Tab:_info(name, Tab.ActiveSubTab.Description or description) end
             function bar.Opened(sub, previous)
                 if previous then previous.Own.Scope.hidden = true end
                 Tab.ActiveSubTab = sub
-                if not sub or host.Scope.hidden then return end
+                if sub and not host.Scope.hidden then sub.Own:Open() end
+                if not host.Built then return end
                 Scroller.CanvasPosition = Vector2.zero
-                sub.Own:Open()
-                told()
+                Tab:_info()
             end
             function Tab:AddSubTab(...)
                 local given, own = asInfo(...), newHost(W)
@@ -1192,7 +1195,7 @@ function Build.Tabs(W)
                 if bar.ActiveTab == sub then
                     Tab.ActiveSubTab, own.Scope.hidden = sub, host.Scope.hidden
                     if not own.Scope.hidden then own:Schedule() end
-                    if given.Description then Tab:Mount(told) end
+                    if given.Description and host.Built then Tab:_info() end
                 end
                 return sub
             end
@@ -1231,8 +1234,7 @@ function Build.Tabs(W)
         if Window.ActiveTab then Window.ActiveTab:_info(tostring(name), description) end
     end
     function Window:HideTabInfo()
-        local tab = Window.ActiveTab
-        if tab then tab:_info(tab.Name, tab.Description) end
+        if Window.ActiveTab then Window.ActiveTab:_info() end
     end
 
     -- A slim sidebar shows the icons alone: no names, and no cards under them.
