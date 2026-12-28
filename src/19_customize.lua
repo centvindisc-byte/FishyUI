@@ -609,12 +609,9 @@ do
                 addLink = link(editor, "Add", 13, 98, y, 34, accentText, function()
                     local count = #stopsOf()
                     if count >= Looks.MAX_STOPS then return end
+                    if count == 1 then return setGradient(true) end
                     remember()
                     local stops = own()
-                    if count == 1 then
-                        table.remove(undo)
-                        return setGradient(true)
-                    end
                     -- Into the widest gap, in the colour the gradient already has there.
                     local at, gap = 0.5, -1
                     for i = 1, #stops - 1 do

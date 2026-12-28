@@ -4919,11 +4919,10 @@ d5=db(dI,"Add",13,98,ea,34,x,function()
 local eb=#dO()
 if eb>=c.MAX_STOPS then
 return end
+if eb==1 then
+return dQ(true)end
 Y()
 local ec=dP()
-if eb==1 then
-table.remove(J)
-return dQ(true)end
 local ed,ee=.5,-1
 for ef=1,#ec-1 do
 local eg=ec[ef+1].position-ec[ef].position

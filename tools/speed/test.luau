@@ -808,6 +808,14 @@ check("a look at the hex field changes nothing", function(t)
 	t.click(seen(pane, "Hex")) t.C.erase(9) t.C.enter("#f0f") t.C.key("Return")
 	same(savedLook(t), "FISHY1.bDusk.p3_90_FF00FF00", "look with a color typed in")
 end)
+check("Undo after Add gives a part its own color back", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Cards")
+	t.click(t.find("Add", pane))
+	same(savedLook(t):find("p3_90", 1, true) ~= nil, true, "painted")
+	t.click(t.find("Undo", pane))
+	same(savedLook(t), "FISHY1.bDusk", "look")
+end)
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}
