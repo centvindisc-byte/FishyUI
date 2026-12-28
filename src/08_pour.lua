@@ -57,7 +57,7 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
 
     local put = PropertyCache()
     local lead, tail = up and 2 or 4, up and 4 or 2 -- the end that runs ahead, and the one that lets go last
-    local far, tall = math.abs(rest[lead] - from), height -- how far the first runs to open, and the height it has now
+    local far, tall = math.max(1, math.abs(rest[lead] - from)), height -- how far the first runs until it is open, and the height it has now
     local at = { middle - neck / 2, from, middle + neck / 2, from }
     local speed, goal = { 0, 0, 0, 0 }, { at[1], from, at[3], from }
     local open = true
@@ -125,6 +125,7 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
         if value == tall then return end
         tall = value
         if up then rest[2] = rest[4] - tall else rest[4] = rest[2] + tall end
+        far = math.clamp(math.abs(rest[lead] - from), 1, far) -- shorter or longer, it stays open
         Animator.Wake(pour)
     end
     function pour.Close()

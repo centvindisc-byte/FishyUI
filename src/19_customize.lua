@@ -1529,7 +1529,7 @@ function Container:AddPalette(idx, info)
         holder = New("Frame", {
             Name = "Palette",
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 46),
+            Size = UDim2.new(1, 0, 0, 42), -- a slider's
             LayoutOrder = order,
             Visible = visible,
         })

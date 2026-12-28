@@ -1418,7 +1418,7 @@ M.AnchorPoint=Vector2.zero
 local N=z and{bw(I,3),bw(I,3)}or{}
 local O=aE()
 local P,Q=t and 2 or 4,t and 4 or 2
-local R,S=ah(w[P]-A),p
+local R,S=ad(1,ah(w[P]-A)),p
 local T={F-E/2,A,F+E/2,A}
 local U,V={0,0,0,0},{T[1],A,T[3],A}
 local W=true
@@ -1478,6 +1478,7 @@ S=Y
 if t then
 w[2]=w[4]-S else
 w[4]=w[2]+S end
+R=ae(ah(w[P]-A),1,R)
 ak.Wake(X)end
 function X.Close()
 W,m.Interactable=false,false
@@ -1877,18 +1878,18 @@ g(s,{[r and"ImageColor3"or"BackgroundColor3"]=p})
 return function(t,u,v,w,x)
 q(s,"Visible",u>0)
 q(s,"Position",b(0,t))
-q(s,"Size",b(u*w/v,4))
+q(s,"Size",b(u*(w+2)/v-2,4))
 if r then
-q(s,"ImageRectSize",ab(u*bT*2,8))end
+q(s,"ImageRectSize",ab((u*bT-2)*2,8))end
 q(s,r and"ImageTransparency"or"BackgroundTransparency",x)end end
 function cK(n,o,p)
 local q,r=aS*bT,aE()
 local s=a("Frame",{Name="Fuse",BackgroundTransparency=1,Size=b(q,4),ZIndex=p},n)
 local t,u=c.Bar(s,p,"TextMuted",r),c.Bar(s,p,function()
 return o end,r)
-t(0,aS,aS,q,.78)
+t(0,aS,aS,q-2,.78)
 return s,function(v)
-u(0,v,aS,q,0)end end end
+u(0,v,aS,q-2,0)end end end
 local bD,aO,cg,ch,aC,bE,bd,ci,cj,ck,cl,cL
 do
 bD={}
@@ -2111,7 +2112,7 @@ return r,v end
 local function o(p,q,r)
 local s=a("Frame",{Name=q,Size=d(1,0,0,0),AutomaticSize=Enum.AutomaticSize.Y,LayoutOrder=r},p)
 bR(s,f.CardRadius)
-a("UIPadding",{PaddingTop=aq(0,f.CardPadding),PaddingBottom=aq(0,f.CardPadding+2),PaddingLeft=aq(0,f.CardPadding),PaddingRight=aq(0,f.CardPadding)},s)
+a("UIPadding",{PaddingTop=aq(0,f.CardPadding),PaddingBottom=aq(0,f.CardPadding),PaddingLeft=aq(0,f.CardPadding),PaddingRight=aq(0,f.CardPadding)},s)
 bd(s,9)
 return s,s end
 function cl(p,q,r,s,t,u,v)
@@ -2224,7 +2225,7 @@ local E=a("Frame",{Name="Tab_"..C,BackgroundTransparency=1,Size=d(1,0,0,0),Autom
 bd(E,f.ElementGap)
 D.Frame=E
 D.Button=a("TextButton",{Name=C,Text="",AutoButtonColor=false,BackgroundTransparency=1,ZIndex=4},u)
-D.Label=g(ao(D.Button,{Text=C,TextSize=12,TextXAlignment=an.Center,Size=ag(1,1),ZIndex=5}),{TextColor3=function()
+D.Label=g(ao(D.Button,{Text=C,TextSize=12,TextXAlignment=an.Center,Position=b(4,0),Size=d(1,-8,1,0),ZIndex=5}),{TextColor3=function()
 return t.ActiveTab==D and e.TextPrimary or e.TextMuted end})
 D.Button.MouseButton1Click:Connect(function()
 D:Show()end)
@@ -4162,7 +4163,7 @@ local v,w,x=u.Value:ToHSV()
 local y,z,A
 o:Mount(function()
 y=a("TextButton",{Name="ColorOrb",Text="",AutoButtonColor=false,BackgroundTransparency=1,Size=b(22,22),LayoutOrder=600,ZIndex=4},p())
-z=a("Frame",{AnchorPoint=ab(.5,.5),Position=ag(.5,.5),Size=b(18,18),BackgroundColor3=u.Value,BorderSizePixel=0,ZIndex=4},y)
+z=a("Frame",{AnchorPoint=ab(.5,.5),Position=ag(.5,.5),Size=b(20,20),BackgroundColor3=u.Value,BorderSizePixel=0,ZIndex=4},y)
 al(z,6)
 g(a("UIStroke",{Thickness=1.5,Transparency=.35},z),{Color="Rim"})
 a("UIGradient",{Rotation=90,Color=ColorSequence.new(ap(1,1,1),Color3.fromRGB(214,214,222))},z)
@@ -5694,7 +5695,7 @@ j=j or{}
 local k,l,m,n=self.W,self:NextOrder(),true,nil
 local o=self:Control{Type="Palette",Text=j.Text or"Accent Gradient"}
 self:Mount(function()
-n=a("Frame",{Name="Palette",BackgroundTransparency=1,Size=d(1,0,0,46),LayoutOrder=l,Visible=m})
+n=a("Frame",{Name="Palette",BackgroundTransparency=1,Size=d(1,0,0,42),LayoutOrder=l,Visible=m})
 g(ao(n,{Name="Label",Text=o.Text,FontFace=av,TextSize=13,Size=d(1,0,0,18)}),{TextColor3="TextSecondary"})
 local p=a("TextButton",{Name="Ramp",Text="",AutoButtonColor=false,AnchorPoint=ab(0,1),Position=d(0,0,1,0),Size=d(1,0,0,20),BackgroundColor3=ap(1,1,1),BorderSizePixel=0,ZIndex=2},n)
 am.Bind(a("UICorner",{},p),bV)

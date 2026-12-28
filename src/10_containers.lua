@@ -385,7 +385,7 @@ local function newCard(column, name, order)
     CardMaterial(card, L.CardRadius)
     New("UIPadding", {
         PaddingTop = UDim.new(0, L.CardPadding),
-        PaddingBottom = UDim.new(0, L.CardPadding + 2),
+        PaddingBottom = UDim.new(0, L.CardPadding),
         PaddingLeft = UDim.new(0, L.CardPadding),
         PaddingRight = UDim.new(0, L.CardPadding),
     }, card)
@@ -559,7 +559,8 @@ function newTabbox(W, host, getColumn, order)
                 Text = name,
                 TextSize = 12,
                 TextXAlignment = Enum.TextXAlignment.Center,
-                Size = UDim2.fromScale(1, 1),
+                Position = UDim2.fromOffset(4, 0),
+                Size = UDim2.new(1, -8, 1, 0),
                 ZIndex = 5,
             }), { TextColor3 = function() return tabbox.ActiveTab == tab and Glass.TextPrimary or Glass.TextMuted end })
             tab.Button.MouseButton1Click:Connect(function() tab:Show() end)
