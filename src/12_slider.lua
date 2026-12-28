@@ -61,7 +61,6 @@ local function buildSlider(container, Slider, info, order, format)
         AnchorPoint = Vector2.new(0, compact and 0.5 or 1),
         Position = compact and UDim2.new(0, trackLeft, 0.5, 0) or UDim2.new(0, 0, 1, 0),
         Size = UDim2.new(1, -trackLeft - trackRight, 0, thick),
-        BorderSizePixel = 0,
         ZIndex = 2,
     }, holder), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
     Shape.Bind(New("UICorner", {}, tube), sliderCorner)
@@ -84,9 +83,9 @@ local function buildSlider(container, Slider, info, order, format)
         for i = 1, math.max(count, #ticks) do
             local entry = ticks[i]
             if not entry then
-                entry = { Frame = New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(2, 6), BorderSizePixel = 0, ZIndex = 5 }, tube) }
+                entry = { Frame = New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(2, 6), ZIndex = 5 }, tube) }
                 Corner(entry.Frame, 1)
-                Themed(entry.Frame, { BackgroundColor3 = function() return entry.Lit and Glass.Knob or Glass.Rim end })
+                Themed(entry.Frame, { BackgroundColor3 = function() return entry.Lit and Glass.Knob or Glass.Glyph end })
                 ticks[i] = entry
             end
             entry.Pct = i / steps
@@ -125,7 +124,6 @@ local function buildSlider(container, Slider, info, order, format)
                 AnchorPoint = Vector2.new(0.5, 1),
                 Size = UDim2.fromOffset(chipWidth + 12, 20),
                 BackgroundTransparency = 0,
-                BorderSizePixel = 0,
                 ZIndex = 8,
             }), { BackgroundColor3 = "Accent", TextColor3 = onAccent })
             Corner(bubble, 6)
@@ -136,8 +134,6 @@ local function buildSlider(container, Slider, info, order, format)
 
     local hit = New("TextButton", {
         Name = "Hitbox",
-        Text = "",
-        AutoButtonColor = false,
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(0, -4),
         Size = UDim2.new(1, 0, 1, 8),
@@ -175,7 +171,7 @@ local function buildSlider(container, Slider, info, order, format)
         for _, tick in ipairs(ticks) do
             local lit = tick.Pct <= level + 0.001
             tick.Lit = lit
-            paintTick(tick.Frame, "BackgroundColor3", lit and Glass.Knob or Glass.Rim)
+            paintTick(tick.Frame, "BackgroundColor3", lit and Glass.Knob or Glass.Glyph)
             paintTick(tick.Frame, "BackgroundTransparency", lit and 1 or 0.6) -- they would get lost among the pixels
         end
     end
@@ -358,7 +354,7 @@ local function buildSlider(container, Slider, info, order, format)
     -- A click on the number turns it into a box to type in.
     local box
     local typing = New("TextButton", {
-        Name = "Type", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1),
+        Name = "Type", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1),
         Position = UDim2.new(1, 4, 1, 0), Size = UDim2.new(1, 12, 1, 3), ZIndex = 11, -- the track's own reach begins right under it
     }, chip)
     typing.MouseButton1Click:Connect(function()
@@ -369,7 +365,7 @@ local function buildSlider(container, Slider, info, order, format)
             AnchorPoint = chip.AnchorPoint, Position = chip.Position, Size = UDim2.fromOffset(math.max(64, chipWidth), 18), ZIndex = 12,
         }, holder)
         New("Frame", {
-            BackgroundColor3 = solidAccent(), BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
+            BackgroundColor3 = solidAccent(), AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
             Size = UDim2.fromOffset(math.max(28, chipWidth), 1), ZIndex = 12,
         }, box)
         chip.Visible = false

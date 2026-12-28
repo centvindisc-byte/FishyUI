@@ -359,7 +359,6 @@ local function CardHeader(parent, title, icon)
             AnchorPoint = Vector2.new(0, 0.5),
             Position = UDim2.fromScale(0, 0.5),
             Size = UDim2.fromOffset(4, 13),
-            BorderSizePixel = 0,
             ZIndex = 3,
         }, header), { BackgroundColor3 = "Accent" })
         Corner(bead, 2)
@@ -456,7 +455,7 @@ function newGroupbox(W, host, getColumn, title, icon, order, visible, collapsed,
         if turn then
             turn(not groupbox.Collapsed, true)
             -- Out to the card's edges, and down to where the first control's own reach begins.
-            local hit = New("TextButton", { Name = "Fold", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(-L.CardPadding, -L.CardPadding), Size = UDim2.new(1, L.CardPadding * 2, 1, L.CardPadding + 6), ZIndex = 4 }, header)
+            local hit = New("TextButton", { Name = "Fold", BackgroundTransparency = 1, Position = UDim2.fromOffset(-L.CardPadding, -L.CardPadding), Size = UDim2.new(1, L.CardPadding * 2, 1, L.CardPadding + 6), ZIndex = 4 }, header)
             hit.MouseButton1Click:Connect(function()
                 groupbox:SetCollapsed(not groupbox.Collapsed)
                 Prefs.Folds[key] = if groupbox.Collapsed == (collapsed == true) then nil else groupbox.Collapsed
@@ -563,8 +562,6 @@ function newTabbox(W, host, getColumn, order)
             tab.Frame = content
             tab.Button = New("TextButton", {
                 Name = name,
-                Text = "",
-                AutoButtonColor = false,
                 BackgroundTransparency = 1,
                 ZIndex = 4,
             }, track)
@@ -860,7 +857,6 @@ local function buildDivider(parent, order)
             Position = UDim2.new(side, 0, 0.5, 0),
             Size = UDim2.new(0.5, -9, 0, 1),
             BackgroundTransparency = 0.55,
-            BorderSizePixel = 0,
         }, row), { BackgroundColor3 = "Rim" })
         New("UIGradient", {
             Rotation = side == 0 and 0 or 180,
@@ -872,7 +868,6 @@ local function buildDivider(parent, order)
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(4, 4),
         BackgroundTransparency = 0.15,
-        BorderSizePixel = 0,
     }, row), { BackgroundColor3 = "Accent" })
     Corner(dot, 1)
 end
@@ -961,9 +956,6 @@ function Container:AddButton(first, second)
         local function build()
             local holder = Themed(New("TextButton", {
                 Name = "Button",
-                Text = "",
-                AutoButtonColor = false,
-                BorderSizePixel = 0,
                 LayoutOrder = place,
                 ClipsDescendants = true,
                 Visible = not hidden[Button],
@@ -1077,7 +1069,6 @@ function Container:AddButton(first, second)
                         Name = "Fuse",
                         AnchorPoint = Vector2.new(0.5, 1),
                         Position = UDim2.new(0.5, 0, 1, 0),
-                        BorderSizePixel = 0,
                         ZIndex = 4,
                     }, holder), { BackgroundColor3 = "Warning" })
                     fuse.Size = UDim2.new(1, 0, 0, 2)

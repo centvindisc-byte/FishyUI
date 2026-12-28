@@ -147,8 +147,19 @@ local Library = {
 -------------------------------------------------------------------------------------------------------
 -- Helpers
 -------------------------------------------------------------------------------------------------------
+-- What everything starts from: no border, a button without words that is lit by its own plate, and bare words.
+local Blank = {
+    TextButton = { Text = "", AutoButtonColor = false },
+    TextLabel = { BackgroundTransparency = 1, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd },
+}
+for _, class in ipairs({ "Frame", "TextButton", "ImageLabel", "TextLabel", "TextBox", "ScrollingFrame" }) do
+    local blank = Instance.new(class)
+    blank.BorderSizePixel = 0
+    for k, v in pairs(Blank[class] or {}) do blank[k] = v end
+    Blank[class] = blank
+end
 local function New(class, props, parent)
-    local inst = Instance.new(class)
+    local inst = Blank[class] and Blank[class]:Clone() or Instance.new(class)
     for k, v in pairs(props) do inst[k] = v end
     if parent then inst.Parent = parent end
     return inst
@@ -473,19 +484,8 @@ local FONT_BOUND = {
 }
 
 -- `fixed` keeps a label at its own size whatever the look says, for places with no room to give.
-local Text
-do
-local TEXT_DEFAULTS = {
-    BackgroundTransparency = 1,
-    TextSize = 14,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextTruncate = Enum.TextTruncate.AtEnd,
-}
-function Text(parent, props, fixed)
-    local label = Instance.new("TextLabel")
-    for k, v in pairs(TEXT_DEFAULTS) do
-        if props[k] == nil then label[k] = v end
-    end
+local function Text(parent, props, fixed)
+    local label = Blank.TextLabel:Clone()
     for k, v in pairs(props) do
         if k ~= "FontFace" then label[k] = v end
     end
@@ -494,7 +494,6 @@ function Text(parent, props, fixed)
     if not fixed then sized(label) end
     label.Parent = parent
     return label
-end
 end
 
 -- How wide a text comes out at a design size. The engine only measures its older fonts at once, so this

@@ -47,7 +47,7 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
     inner.Parent = panel
     -- W:OpenPopup keeps clicks inside a popup by itself, but the shell is as big as the window, and a click beside
     -- the panel has to close it.
-    New("TextButton", { Name = "Catcher", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0 }, panel)
+    New("TextButton", { Name = "Catcher", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0 }, panel)
     New("Folder", { Name = "PopupCatcher" }, shell)
     panel.AnchorPoint, panel.ZIndex, panel.ClipsDescendants = Vector2.zero, 2, true
     panel.Parent = cut

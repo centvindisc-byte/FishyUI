@@ -207,7 +207,6 @@ function PixelField(parent, zIndex, color, rest)
         Position = UDim2.new(0, 3, 0.5, 0), -- clear of the squircle's corners
         Size = UDim2.new(1, -6, 0, FIELD_ROW / 2),
         BackgroundTransparency = image and 1 or 0,
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent), { [image and "ImageColor3" or "BackgroundColor3"] = color })
     local gradient, following -- `following`: the next picture, there only while the two melt together

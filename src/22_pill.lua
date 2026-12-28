@@ -66,7 +66,6 @@ BuildPill = function(W)
         local Body = New("Frame", {
             Name = "Body",
             BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
             Size = UDim2.fromScale(1, 1),
             ZIndex = 2,
         }, Shape)
@@ -100,7 +99,6 @@ BuildPill = function(W)
                     bits[#bits + 1] = {
                         Column = column,
                         Frame = New("Frame", {
-                            BorderSizePixel = 0,
                             Position = UDim2.fromOffset(column * 4, 8 - row * 4),
                             Size = UDim2.fromOffset(3, 3),
                             ZIndex = 5,
@@ -186,11 +184,11 @@ BuildPill = function(W)
         end
         local slivers = {}
         for i = 1, 3 do
-            slivers[i] = New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, Size = UDim2.fromOffset(3, 3), ZIndex = 5 }, Sliver)
+            slivers[i] = New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(3, 3), ZIndex = 5 }, Sliver)
             Corner(slivers[i], 1)
         end
 
-        local Hit = New("TextButton", { Name = "Hitbox", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 6 }, Shape)
+        local Hit = New("TextButton", { Name = "Hitbox", BackgroundTransparency = 1, ZIndex = 6 }, Shape)
 
         local List -- built the first time it opens
         local function refresh(repaint)
@@ -575,18 +573,18 @@ BuildPill = function(W)
         local function buildList()
             local Frame = New("Frame", { Name = "List", BackgroundTransparency = 1, Visible = false, ZIndex = 6 }, Inner)
             local head = New("TextButton", {
-                Name = "Head", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size.ListHead), ZIndex = 6,
+                Name = "Head", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size.ListHead), ZIndex = 6,
             }, Frame)
             local name = Themed(Text(head, { Text = titleText, TextSize = 14, Position = UDim2.fromOffset(18, 2), Size = UDim2.new(1, -52, 1, 0), ZIndex = 7 }), { TextColor3 = "TextPrimary" })
             local arrow, lines = Chevron(head, 7)
             arrow.Position = UDim2.new(1, -22, 0.5, 2)
             for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = "TextMuted" }) end
             local rows = New("ScrollingFrame", {
-                Name = "Rows", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.Y,
+                Name = "Rows", BackgroundTransparency = 1, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.Y,
                 Position = UDim2.fromOffset(0, size.ListHead), Size = UDim2.new(1, 0, 1, -size.ListHead - size.ListFoot), CanvasSize = UDim2.new(), ZIndex = 6,
             }, Frame)
             local foot = New("Frame", { Name = "Foot", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 26), ZIndex = 6 }, Frame)
-            Themed(New("Frame", { Name = "Line", Position = UDim2.fromOffset(18, -5), Size = UDim2.new(1, -36, 0, 1), BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 6 }, foot), { BackgroundColor3 = "Rim" })
+            Themed(New("Frame", { Name = "Line", Position = UDim2.fromOffset(18, -5), Size = UDim2.new(1, -36, 0, 1), BackgroundTransparency = 0.86, ZIndex = 6 }, foot), { BackgroundColor3 = "Rim" })
             local bars, paintBars = signal(foot)
             bars.Position = UDim2.new(0, 23, 0.5, 0)
             local function stat(x, anchor, align, token, font)
@@ -615,11 +613,11 @@ BuildPill = function(W)
                     if not row then
                         row = {}
                         row.Button = New("TextButton", {
-                            Name = "Tab_" .. tab.Name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+                            Name = "Tab_" .. tab.Name, BackgroundTransparency = 1,
                             Size = UDim2.new(1, 0, 0, size.ListRow), ZIndex = 6,
                         }, rows)
                         row.Plate = Themed(New("Frame", {
-                            Position = UDim2.fromOffset(9, 1), Size = UDim2.new(1, -18, 1, -2), BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 6,
+                            Position = UDim2.fromOffset(9, 1), Size = UDim2.new(1, -18, 1, -2), BackgroundTransparency = 1, ZIndex = 6,
                         }, row.Button), { BackgroundColor3 = "LensTint" })
                         Corner(row.Plate, 9)
                         row.Tile = LitTile(row.Button, 6, 24, 24, 7)
@@ -634,7 +632,7 @@ BuildPill = function(W)
                             }, row.Button), { ImageColor3 = tint })
                         else
                             row.Mark = Themed(New("Frame", {
-                                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = 6,
+                                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 0.9, ZIndex = 6,
                             }, row.Button), { BackgroundColor3 = "LensTint" })
                             Corner(row.Mark, 7)
                             row.Glyph = Themed(Text(row.Button, {

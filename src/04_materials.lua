@@ -18,7 +18,6 @@ local function GlassEdge(parent, radius, transparency, zIndex)
         Name = "GlassEdge",
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
-        BorderSizePixel = 0,
         Image = Assets.GlassEdge,
         ScaleType = Enum.ScaleType.Slice,
         SliceCenter = Rect.new(50, 50, 78, 78),
@@ -59,7 +58,6 @@ local function Specular(parent, inset, transparency, zIndex)
         Position = UDim2.new(0.5, 0, 0, 1),
         Size = UDim2.new(1, -inset, 0, 1),
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
         ZIndex = zIndex or 1,
     }, parent), { BackgroundTransparency = function()
         return 1 - (1 - transparency) * (1 - Glass.Calm)
@@ -117,7 +115,6 @@ local function solidRim() return math.max(0, Glass.BorderTransparency - 0.12) en
 -- The window, bubble, popups and notifications all use it so they read as one material.
 local function PaneMaterial(frame, radius, edgeZ, isWindow)
     frame.BackgroundColor3 = Color3.new(1, 1, 1)
-    frame.BorderSizePixel = 0
     Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PaneTransparency" })
     local corner = Corner(frame, radius)
     local wash = Themed(New("UIGradient", {
@@ -220,7 +217,6 @@ end
 
 -- Groupbox card: a surface of its own on the pane.
 local function CardMaterial(frame, radius)
-    frame.BorderSizePixel = 0
     Themed(frame, { BackgroundColor3 = plateColor("Cards"), BackgroundTransparency = cardTransparency })
     Shape.Corner(frame, radius, "CardCorner", 12)
     Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90))
@@ -233,7 +229,6 @@ end
 -- `plain` is for a check box: one filled with the painted color of the fields would look ticked.
 local function FieldMaterial(frame, radius, plain)
     local function painted() return not plain and Looks.Painted.Fields end
-    frame.BorderSizePixel = 0
     Themed(frame, {
         BackgroundColor3 = function() return painted() and Color3.new(1, 1, 1) or Glass.Field end,
         BackgroundTransparency = function()
@@ -269,7 +264,6 @@ local function AccentFill(parent, zIndex, color, part)
     local fill = New("Frame", {
         Name = "Fill",
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent)
     Themed(New("UIGradient", {}, fill), {
@@ -288,7 +282,6 @@ local function GlassKnob(parent, size, radius, zIndex)
         Name = "Knob",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Size = UDim2.fromOffset(size, size),
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent), {
         -- Themes with a pale accent have a dark Knob, which would vanish on an empty track.
@@ -317,7 +310,6 @@ local function ChosenPlate(parent, radius, zIndex, rim, short)
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromScale(1, 1),
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent), { BackgroundTransparency = plateClear })
     Corner(plate, radius)
@@ -334,7 +326,6 @@ local function LitTile(parent, zIndex, width, height, radius)
         AnchorPoint = Vector2.new(0.5, 0.5),
         Size = UDim2.fromOffset(width, height),
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, parent)
     Corner(tile, radius or 8)
@@ -351,7 +342,6 @@ local function Pulse(parent, zIndex)
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(0, 0),
         BackgroundTransparency = 0.72,
-        BorderSizePixel = 0,
         ZIndex = zIndex or 5,
     }, parent), { BackgroundColor3 = "Accent" })
     Corner(ring, 999)
@@ -367,8 +357,6 @@ end
 local function HeaderButton(parent, name, place)
     local button = New("TextButton", {
         Name = name,
-        Text = "",
-        AutoButtonColor = false,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 0),
         Position = UDim2.new(1, -L.PagePadding - place * L.HeaderButton, 0, 14),
@@ -384,7 +372,6 @@ local function HeaderButton(parent, name, place)
                 Position = UDim2.fromScale(0.5, 0.5),
                 Size = UDim2.new(1, -6, 0, 24),
                 BackgroundTransparency = 1,
-                BorderSizePixel = 0,
                 ZIndex = 20,
             }, button), { BackgroundColor3 = "LensTint" })
             Corner(plate, 7)
@@ -413,8 +400,6 @@ end
 local function PopupClose(panel, W)
     local button = New("TextButton", {
         Name = "Close",
-        Text = "",
-        AutoButtonColor = false,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 0),
         Position = UDim2.new(1, -12, 0, 10),
@@ -424,7 +409,6 @@ local function PopupClose(panel, W)
     local plate = Themed(New("Frame", {
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 0.9,
-        BorderSizePixel = 0,
         ZIndex = 30,
     }, button), { BackgroundColor3 = "LensTint" })
     Corner(plate, 6)
@@ -432,7 +416,6 @@ local function PopupClose(panel, W)
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(9, 2),
-        BorderSizePixel = 0,
         ZIndex = 31,
     }, button), { BackgroundColor3 = "TextSecondary" })
     Corner(bar, 1)
@@ -635,7 +618,6 @@ local function Chevron(parent, zIndex)
             Position = UDim2.new(0.5, 0, 0.5, i == 1 and -2 or 2),
             Size = UDim2.fromOffset(6, 1.5),
             Rotation = rotation,
-            BorderSizePixel = 0,
             ZIndex = zIndex,
         }, holder)
         Turned.Add(lines[i])
@@ -658,7 +640,6 @@ local function CheckGlyph(parent, zIndex)
         Position = UDim2.fromOffset(2.9, 7.3),
         Size = UDim2.fromOffset(0, 2),
         Rotation = 45,
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, holder), { BackgroundColor3 = onAccent })
     local long = Themed(New("Frame", {
@@ -666,7 +647,6 @@ local function CheckGlyph(parent, zIndex)
         Position = UDim2.fromOffset(7.3, 5.6),
         Size = UDim2.fromOffset(0, 2),
         Rotation = -50,
-        BorderSizePixel = 0,
         ZIndex = zIndex,
     }, holder), { BackgroundColor3 = onAccent })
     Corner(short, 1)

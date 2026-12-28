@@ -32,7 +32,7 @@ local function keybindRow(rows, picker)
     local existing = keybindRows[picker]
     if existing and existing.Row.Parent == rows then return existing end
     local row = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, -2, 0, KEYS.Row), ZIndex = 3 }, rows)
-    local cap = New("Frame", { Name = "Cap", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), BorderSizePixel = 0, ZIndex = 3 }, row)
+    local cap = New("Frame", { Name = "Cap", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), ZIndex = 3 }, row)
     Corner(cap, 6)
     local rim = New("UIStroke", {}, cap)
     local key = Text(cap, { TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None, Size = UDim2.fromScale(1, 1), ZIndex = 4 })
@@ -127,7 +127,7 @@ function BuildKeybindFrame(screenGui)
         Visible = false,
         ZIndex = 150,
     }, screenGui)
-    local body = New("TextButton", { Name = "Body", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, frame)
+    local body = New("TextButton", { Name = "Body", BackgroundColor3 = Color3.new(1, 1, 1) }, frame)
     Corner(body, KEYS.Radius)
     Themed(New("UIGradient", { Rotation = 90 }, body), { Color = solidGlass })
     Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, body), { Color = "Rim", Transparency = solidRim })
@@ -148,7 +148,7 @@ function BuildKeybindFrame(screenGui)
     }), { TextColor3 = "TextMuted" })
     -- More binds than the screen has room for scroll. Else a hand on them moves the list.
     local rows = New("ScrollingFrame", {
-        Name = "Rows", BackgroundTransparency = 1, BorderSizePixel = 0, Active = false, ScrollingEnabled = false, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 0,
+        Name = "Rows", BackgroundTransparency = 1, Active = false, ScrollingEnabled = false, ScrollingDirection = Enum.ScrollingDirection.Y, ScrollBarThickness = 0,
         CanvasSize = UDim2.new(), Position = UDim2.fromOffset(KEYS.Pad - 1, KEYS.Head), Size = UDim2.new(1, -KEYS.Pad * 2 + 2, 1, -KEYS.Head - KEYS.Foot), ZIndex = 3,
     }, frame)
 
@@ -382,7 +382,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         field.Text, field.AutoButtonColor = "", false
         local grain = Looks.Grain(field, 3, 198, 45, 328, Looks.ENDS, { ImageColor3 = "Accent" })
         if grain then grain.AnchorPoint, grain.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5) end
-        local key = Themed(Text(field, { Name = "Key", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BorderSizePixel = 0, ZIndex = 4 }), { BackgroundColor3 = "Accent" })
+        local key = Themed(Text(field, { Name = "Key", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 4 }), { BackgroundColor3 = "Accent" })
         Corner(key, 9)
         field.MouseButton1Click:Connect(function() listen(not listening) end)
         local hint = line(102, 11, "TextMuted")
@@ -393,7 +393,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
             lens = ChosenPlate(track, 7, 3, false, true)
             lens.AnchorPoint, lens.Size = Vector2.zero, UDim2.new(1 / #modes, -6, 1, -6)
             for i, mode in ipairs(modes) do
-                local button = Themed(New("TextButton", { Text = tostring(mode), AutoButtonColor = false, BackgroundTransparency = 1, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromScale((i - 1) / #modes, 0), Size = UDim2.fromScale(1 / #modes, 1), ZIndex = 4 }, track), FONT_BOUND.Bold)
+                local button = Themed(New("TextButton", { Text = tostring(mode), BackgroundTransparency = 1, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromScale((i - 1) / #modes, 0), Size = UDim2.fromScale(1 / #modes, 1), ZIndex = 4 }, track), FONT_BOUND.Bold)
                 sized(button)
                 buttons[mode] = button
                 button.MouseButton1Click:Connect(function()
@@ -438,11 +438,8 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
     local function build(accessories)
         cap = Themed(New("TextButton", {
             Name = "Keycap",
-            Text = "",
             RichText = true,
-            AutoButtonColor = false,
             BackgroundTransparency = 0.84,
-            BorderSizePixel = 0,
             TextSize = 11,
             Visible = not (Library.IsMobile and parent and parent.Type == "Toggle"), -- no keys there, and the name needs the room
             LayoutOrder = 500,

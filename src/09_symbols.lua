@@ -86,7 +86,7 @@ end
 Looks.BAR_CELLS = TIMER_CELLS
 function Looks.Bar(parent, zIndex, color, put)
     local image = symbols()
-    local bar = New(image and "ImageLabel" or "Frame", { Name = "Bar", BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = zIndex }, parent)
+    local bar = New(image and "ImageLabel" or "Frame", { Name = "Bar", BackgroundTransparency = 1, ZIndex = zIndex }, parent)
     if image then bar.Image, bar.ImageRectOffset = image, Vector2.new(0, ICON_CELL) end
     Themed(bar, { [image and "ImageColor3" or "BackgroundColor3"] = color })
     return function(y, lit, cells, width, faint)

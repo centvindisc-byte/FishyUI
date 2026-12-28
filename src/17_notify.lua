@@ -104,13 +104,10 @@ local function showToast(self, info, lifetime, notification)
         LayoutOrder = notifyOrder,
     }, stack)
     local toast = New("TextButton", {
-        Text = "",
-        AutoButtonColor = false,
         Size = UDim2.new(1, 0, 0, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
         Position = away,
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
         ZIndex = 2,
     }, slot)
     Corner(toast, 14)
@@ -124,7 +121,7 @@ local function showToast(self, info, lifetime, notification)
     if icon then
         local plate = New("Frame", {
             Name = "Plate", Position = UDim2.fromOffset(13, slim and 6 or 13), Size = UDim2.fromOffset(slim and 28 or 36, slim and 28 or 36), BackgroundColor3 = color, BackgroundTransparency = 0.82,
-            BorderSizePixel = 0, ZIndex = 4,
+            ZIndex = 4,
         }, toast)
         Corner(plate, slim and 8 or 10)
         icon.Position, icon.ImageColor3, icon.Parent = UDim2.fromScale(0.5, 0.5), color, plate

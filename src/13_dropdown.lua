@@ -156,7 +156,7 @@ function Container:AddDropdown(idx, info)
                 Themed(glass, { ImageColor3 = "TextMuted" })
             end
             Themed(New("Frame", {
-                Position = UDim2.fromOffset(10, searchHeight + 1), Size = UDim2.new(1, -20, 0, 1), BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 3,
+                Position = UDim2.fromOffset(10, searchHeight + 1), Size = UDim2.new(1, -20, 0, 1), BackgroundTransparency = 0.82, ZIndex = 3,
             }, panel), { BackgroundColor3 = "Rim" })
             search = Themed(New("TextBox", {
                 BackgroundTransparency = 1,
@@ -175,7 +175,6 @@ function Container:AddDropdown(idx, info)
 
         local scroller = New("ScrollingFrame", {
             BackgroundTransparency = 1,
-            BorderSizePixel = 0,
             Position = UDim2.fromOffset(0, 6 + searchHeight),
             Size = UDim2.new(1, 0, 1, -edges),
             CanvasSize = UDim2.new(),
@@ -192,7 +191,7 @@ function Container:AddDropdown(idx, info)
             Visible = false,
             ZIndex = 2,
         }, scroller)
-        local lensBody = Themed(New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.92, BorderSizePixel = 0, ZIndex = 2 }, lensTrack), { BackgroundColor3 = "LensTint" })
+        local lensBody = Themed(New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 0.92, ZIndex = 2 }, lensTrack), { BackgroundColor3 = "LensTint" })
         Corner(lensBody, 8)
         local lens = LiquidMover(lensTrack, lensBody, Springs.ListLens)
         -- It fades in under the pointer, and out when the pointer has left the list.
@@ -214,8 +213,6 @@ function Container:AddDropdown(idx, info)
             local rowY = (index - 1) * DROPDOWN_ITEM_HEIGHT
             local item = New("TextButton", {
                 Name = entry.Label,
-                Text = "",
-                AutoButtonColor = false,
                 BackgroundTransparency = 1,
                 Position = UDim2.fromOffset(6, rowY),
                 Size = UDim2.new(1, -12, 0, DROPDOWN_ITEM_HEIGHT),
@@ -347,7 +344,7 @@ function Container:AddDropdown(idx, info)
         if footHeight > 0 then
             local function link(text, side, act)
                 local button = Themed(New("TextButton", {
-                    Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 0.88, BorderSizePixel = 0, TextSize = 12,
+                    Name = text, Text = text, BackgroundTransparency = 0.88, TextSize = 12,
                     AnchorPoint = Vector2.new(side, 1), Position = UDim2.new(side, 6 - 12 * side, 1, -6), Size = UDim2.new(0.5, -9, 0, footHeight - 8), ZIndex = 4,
                 }, panel), { TextColor3 = "TextPrimary", BackgroundColor3 = "LensTint", FontFace = FONT_BOUND.Bold.FontFace })
                 Corner(button, 8)
@@ -489,8 +486,6 @@ function Container:AddDropdown(idx, info)
         end
         field = New("TextButton", {
             Name = "Field",
-            Text = "",
-            AutoButtonColor = false,
             AnchorPoint = Vector2.new(0, 1),
             Position = UDim2.new(0, 0, 1, 0),
             Size = UDim2.new(1, 0, 0, L.RowHeight),

@@ -52,7 +52,7 @@ BuildDialog = function(W)
             local rim = main and 0.6 or Looks.Button.Rim(look)
             local from, to = math.floor((i - 1) * (wide + 8) / #answers), math.floor(i * (wide + 8) / #answers) - 8
             local button = Themed(New("TextButton", {
-                Name = "Answer", Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+                Name = "Answer", 
                 AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, PAD + from, 1, -PAD), Size = UDim2.fromOffset(to - from, KEY), ZIndex = 3,
             }, panel), { BackgroundColor3 = function() return main and Color3.new(1, 1, 1) or Looks.Button.Color(look) end, BackgroundTransparency = clear })
             Shape.Corner(button, 9, "ButtonCorner", 9)
@@ -84,7 +84,7 @@ BuildDialog = function(W)
             pour.Fit(math.floor(place(title.AbsoluteSize.Y / scale, body and body.AbsoluteSize.Y / scale or 0) + 0.5))
         end
         for _, label in ipairs({ title, body or nil }) do label:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit) end
-        local shade = New("TextButton", { Name = "Shade", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(), BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 0 }, pour.Shell)
+        local shade = New("TextButton", { Name = "Shade", BackgroundColor3 = Color3.new(), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0 }, pour.Shell)
         Corner(shade, Library.CornerRadius)
         Tween(shade, Motion.Enter, { BackgroundTransparency = 0.55 })
         shade.MouseButton1Click:Connect(function() if info.Dismissable ~= false then Dialog:Dismiss() end end)

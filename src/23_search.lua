@@ -72,14 +72,14 @@ BuildSearch = function(W, button)
             glass.Position = UDim2.fromOffset(25, HEAD / 2)
             Themed(glass, { ImageColor3 = "TextMuted" })
         end
-        Themed(New("Frame", { Position = UDim2.fromOffset(12, HEAD), Size = UDim2.new(1, -24, 0, 1), BackgroundTransparency = 0.82, BorderSizePixel = 0, ZIndex = 3 }, panel), { BackgroundColor3 = "Rim" })
+        Themed(New("Frame", { Position = UDim2.fromOffset(12, HEAD), Size = UDim2.new(1, -24, 0, 1), BackgroundTransparency = 0.82, ZIndex = 3 }, panel), { BackgroundColor3 = "Rim" })
         local box = Themed(New("TextBox", {
             Name = "Search", BackgroundTransparency = 1, Position = UDim2.fromOffset(47, 0), Size = UDim2.new(1, -59, 0, HEAD), Text = "", PlaceholderText = "Search the menu",
             TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ZIndex = 3,
         }, panel), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
         sized(box)
         local list = New("ScrollingFrame", {
-            Name = "Results", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, TOP), Size = UDim2.new(1, 0, 0, ROW),
+            Name = "Results", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, TOP), Size = UDim2.new(1, 0, 0, ROW),
             CanvasSize = UDim2.new(), ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 2,
         }, panel)
         Themed(list, { ScrollBarImageColor3 = "Accent" })
@@ -97,7 +97,7 @@ BuildSearch = function(W, button)
             local made = rows[i]
             if made then return made end
             local first, room, spot = i == 1, WIDTH - 60, UDim2.new(0, 19, 0.5, -1)
-            local button = New("TextButton", { Name = "Result", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(6, (i - 1) * ROW), Size = UDim2.new(1, -12, 0, ROW), ZIndex = 3 }, list)
+            local button = New("TextButton", { Name = "Result", BackgroundTransparency = 1, Position = UDim2.fromOffset(6, (i - 1) * ROW), Size = UDim2.new(1, -12, 0, ROW), ZIndex = 3 }, list)
             if first then
                 local plate = ChosenPlate(button, 8, 2)
                 plate.Position, plate.Size = UDim2.new(0.5, 0, 0.5, -1), UDim2.new(1, 0, 1, -2)
@@ -112,7 +112,7 @@ BuildSearch = function(W, button)
                     Corner(key, 6)
                 end
             else
-                local plate = Themed(New("Frame", { Size = UDim2.new(1, 0, 1, -2), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2 }, button), { BackgroundColor3 = "LensTint" })
+                local plate = Themed(New("Frame", { Size = UDim2.new(1, 0, 1, -2), BackgroundTransparency = 1, ZIndex = 2 }, button), { BackgroundColor3 = "LensTint" })
                 Corner(plate, 8)
                 button.MouseEnter:Connect(function() Tween(plate, Motion.Hover, { BackgroundTransparency = 0.92 }) end)
                 button.MouseLeave:Connect(function() Tween(plate, Motion.Leave, { BackgroundTransparency = 1 }) end)

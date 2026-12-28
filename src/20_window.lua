@@ -118,7 +118,6 @@ function Library:CreateWindow(info)
         Name = "Sheen",
         Size = UDim2.new(1, 0, 0.55, 0),
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BorderSizePixel = 0,
         ZIndex = 2,
     }, Main)
     local SheenCorner = Corner(Sheen, info.CornerRadius)
@@ -137,8 +136,6 @@ function Library:CreateWindow(info)
     }, Holder)
     local Scrim = New("TextButton", {
         Name = "Scrim",
-        Text = "",
-        AutoButtonColor = false,
         BackgroundTransparency = 1,
         Position = UDim2.fromOffset(-4000, -4000),
         Size = UDim2.new(1, 8000, 1, 8000),
@@ -161,8 +158,6 @@ function Library:CreateWindow(info)
         if not frame:FindFirstChild("PopupCatcher") then
             New("TextButton", {
                 Name = "PopupCatcher",
-                Text = "",
-                AutoButtonColor = false,
                 BackgroundTransparency = 1,
                 Size = UDim2.fromScale(1, 1),
                 ZIndex = 0,
@@ -340,7 +335,6 @@ function Library:CreateWindow(info)
     local Sidebar = New("ScrollingFrame", {
         Name = "Sidebar",
         BackgroundTransparency = 1,
-        BorderSizePixel = 0,
         Position = UDim2.fromOffset(L.SidebarInset - L.SidebarPad, sidebarTop),
         CanvasSize = UDim2.new(),
         ScrollBarThickness = 0,
@@ -355,7 +349,6 @@ function Library:CreateWindow(info)
         Name = "SidePlate",
         Position = UDim2.fromOffset(8, 8),
         Size = UDim2.new(0, L.SidebarWidth - 8, 1, -16),
-        BorderSizePixel = 0,
         ZIndex = 1,
     }, Main), {
         BackgroundColor3 = plateColor("Sidebar"),
@@ -411,8 +404,6 @@ function Library:CreateWindow(info)
 
     local ResizeGrip = New("TextButton", {
         Name = "ResizeGrip",
-        Text = "",
-        AutoButtonColor = false,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 1),
         Position = UDim2.new(1, -2, 1, -2), -- its arrow lies below the page, clear of cards and scrollbar
@@ -433,7 +424,6 @@ function Library:CreateWindow(info)
             Size = UDim2.fromOffset(stroke.size.X, stroke.size.Y),
             Rotation = stroke.rotation,
             BackgroundTransparency = 0.35,
-            BorderSizePixel = 0,
             ZIndex = 26,
         }, ResizeGrip), { BackgroundColor3 = "Glyph" }))
     end
@@ -613,7 +603,7 @@ function Library:CreateWindow(info)
             if not Grabber then
                 Grabber = Themed(New("Frame", {
                     Name = "Grabber", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(34, 4),
-                    BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 22,
+                    BackgroundTransparency = 0.5, ZIndex = 22,
                 }, Main), { BackgroundColor3 = "Rim" })
                 Corner(Grabber, 2)
             end
@@ -651,7 +641,6 @@ function Library:CreateWindow(info)
         Position = UDim2.new(1, -L.PagePadding, 0, 15),
         Size = UDim2.fromOffset(L.HeaderButtons * L.HeaderButton, 30),
         BackgroundTransparency = 0.88,
-        BorderSizePixel = 0,
         ZIndex = 19,
     }, Main), { BackgroundColor3 = "LensTint" })
     Corner(HeaderKey, 10)
@@ -662,7 +651,6 @@ function Library:CreateWindow(info)
             Position = UDim2.new(i / L.HeaderButtons, 0, 0, 8),
             Size = UDim2.new(0, 1, 1, -16),
             BackgroundTransparency = 0.8,
-            BorderSizePixel = 0,
             ZIndex = 20,
         }, HeaderKey), { BackgroundColor3 = "Rim" })
     end
@@ -673,7 +661,6 @@ function Library:CreateWindow(info)
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(11, 2),
-        BorderSizePixel = 0,
         ZIndex = 21,
     }, MinimizeButton), { BackgroundColor3 = "TextPrimary" })
     Corner(MinimizeBar, 1)

@@ -14,7 +14,6 @@ local function buildSwitch(row, Toggle)
     local track = Themed(New("Frame", {
         Name = "Switch",
         Size = UDim2.fromOffset(SWITCH_WIDTH, SWITCH_HEIGHT),
-        BorderSizePixel = 0,
         LayoutOrder = 1000,
         ZIndex = 3,
     }), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
@@ -220,13 +219,10 @@ function Container:AddToggle(idx, info)
         -- read as a lozenge: wider than the padding it would be clipped square by the card's own corner.
         local hit = Themed(New("TextButton", {
             Name = "Hitbox",
-            Text = "",
-            AutoButtonColor = false,
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
             Size = UDim2.new(1, 8, 1, 6),
             BackgroundTransparency = 1,
-            BorderSizePixel = 0,
             ZIndex = 1,
         }, row.Row), { BackgroundColor3 = "LensTint" })
         Corner(hit, 11)

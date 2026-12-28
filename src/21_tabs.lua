@@ -62,7 +62,6 @@ BuildTabs = function(W)
             Position = UDim2.fromScale(0.5, 0.5),
             Size = UDim2.fromScale(1, 1),
             BackgroundTransparency = 1,
-            BorderSizePixel = 0,
             ZIndex = 5,
         }, SlotTrack), { BackgroundColor3 = "LensTint" })
         Corner(SlotBody, L.TabRadius)
@@ -523,10 +522,7 @@ BuildTabs = function(W)
         -- The button is also the plate that lights up under the pointer and while the tab is carried.
         local Button = Themed(New("TextButton", {
             Name = "Button",
-            Text = "",
-            AutoButtonColor = false,
             BackgroundTransparency = 1,
-            BorderSizePixel = 0,
             Size = UDim2.new(1, 0, 0, L.TabHeight),
             ZIndex = 10,
         }, Entry), { BackgroundColor3 = "LensTint" })
@@ -561,7 +557,6 @@ BuildTabs = function(W)
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.new(0, L.RailX, 0.5, 0),
                 Size = UDim2.fromOffset(22, 22),
-                BorderSizePixel = 0,
                 ZIndex = 11,
             }, Button), { BackgroundColor3 = "LensTint", BackgroundTransparency = function() return isActive() and 1 or 0.9 end })
             Corner(Tab.MarkTile, 7)
@@ -642,7 +637,6 @@ BuildTabs = function(W)
             Scroller = New("ScrollingFrame", {
                 Name = "Scroller",
                 BackgroundTransparency = 1,
-                BorderSizePixel = 0,
                 Position = UDim2.fromOffset(0, L.PageHeaderHeight),
                 Size = UDim2.new(1, -4, 1, -L.PageHeaderHeight), -- its bar stands clear of the window's edge
                 CanvasSize = UDim2.new(),
@@ -836,8 +830,6 @@ BuildTabs = function(W)
         local function buildSubTab(section)
             local SubButton = New("TextButton", {
                 Name = "Sub_" .. section.Name,
-                Text = "",
-                AutoButtonColor = false,
                 BackgroundTransparency = 1,
                 Position = UDim2.fromOffset(0, L.DrawerPadTop + (section.Index - 1) * L.SubHeight),
                 Size = UDim2.new(1, 0, 0, L.SubHeight),
@@ -969,7 +961,7 @@ BuildTabs = function(W)
                 New("UIPadding", { PaddingTop = UDim.new(0, 11), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 52), PaddingRight = UDim.new(0, 14) }, words)
                 stackLayout(words, 2)
                 local tile = Themed(New("Frame", {
-                    Name = "Tile", BackgroundTransparency = 0.8, BorderSizePixel = 0, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(28, 28), ZIndex = 3,
+                    Name = "Tile", BackgroundTransparency = 0.8, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(28, 28), ZIndex = 3,
                 }, box), { BackgroundColor3 = tone })
                 Corner(tile, 8)
                 notice = { Box = box, Tile = tile }

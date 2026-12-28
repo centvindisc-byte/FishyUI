@@ -45,13 +45,12 @@ do
             Position = UDim2.fromOffset(x, y),
             Size = UDim2.fromOffset(width, math.floor(cell * rows + 0.5)),
             BackgroundColor3 = WHITE,
-            BorderSizePixel = 0,
             ZIndex = zIndex,
         }, parent)
         New("UIGradient", { Color = hueSequence() }, field)
         local function layer(name, color, position, size, z, transparency, rotation)
             local frame = New("Frame", {
-                Name = name, BackgroundColor3 = color, Position = position, Size = size, BorderSizePixel = 0, ZIndex = z,
+                Name = name, BackgroundColor3 = color, Position = position, Size = size, ZIndex = z,
             }, field)
             New("UIGradient", { Rotation = 90, Transparency = transparency, Color = rotation }, frame)
             return frame
@@ -275,7 +274,7 @@ do
             local Body = New("Frame", { Name = "Body", Size = UDim2.fromScale(1, 1), Active = true, ClipsDescendants = true, ZIndex = 1 }, Pane)
             local material = PaneMaterial(Body, Library.CornerRadius, 50, true)
             local Sheen = New("Frame", {
-                Name = "Sheen", Size = UDim2.new(1, 0, 0.55, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 2,
+                Name = "Sheen", Size = UDim2.new(1, 0, 0.55, 0), BackgroundColor3 = WHITE, ZIndex = 2,
             }, Body)
             local sheenCorner = Corner(Sheen, Library.CornerRadius)
             Themed(New("UIGradient", { Rotation = 90 }, Sheen), { Transparency = sheenTransparency })
@@ -298,7 +297,7 @@ do
                 options = options or {}
                 local role = options.Medium and "Medium" or "Bold"
                 local button = Themed(New("TextButton", {
-                    Name = "Link", Text = text, TextSize = size, AutoButtonColor = false, BackgroundTransparency = 1,
+                    Name = "Link", Text = text, TextSize = size, BackgroundTransparency = 1,
                     TextXAlignment = options.Align or Enum.TextXAlignment.Left, TextTransparency = 0.08,
                     Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, options.Height or 28), ZIndex = 9,
                 }, parent), { TextColor3 = tone, FontFace = function() return Fonts[role] end })
@@ -313,7 +312,7 @@ do
             -- A button for what isn't the main thing to do here: glass, like the buttons in the menu.
             local function glassKey(parent, name, x, y, width, height, onClick)
                 local button = Themed(New("TextButton", {
-                    Name = name, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+                    Name = name, 
                     Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), ZIndex = 8,
                 }, parent), { BackgroundColor3 = function() return Looks.Button.Color({}) end, BackgroundTransparency = function() return Looks.Button.Clear({}) end })
                 Shape.Corner(button, 10, "ButtonCorner", 9)
@@ -344,7 +343,7 @@ do
             local function cardTitle(frame, text, x, y)
                 x, y = x or 14, y or 12
                 local bead = Themed(New("Frame", {
-                    Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(x, y + 11), Size = UDim2.fromOffset(4, 13), BorderSizePixel = 0, ZIndex = 8,
+                    Name = "Mark", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(x, y + 11), Size = UDim2.fromOffset(4, 13), ZIndex = 8,
                 }, frame), { BackgroundColor3 = "Accent" })
                 Corner(bead, 2)
                 return words(frame, text, 15, x + 12, y, 150, "TextPrimary", { Bold = true, Height = 22 })
@@ -357,7 +356,7 @@ do
             -- The part being painted, ringed on the real window
             -------------------------------------------------------------------------------------------
             local Cover = New("TextButton", {
-                Name = "PaintCover", Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+                Name = "PaintCover", BackgroundTransparency = 1,
                 Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 4,
             }, W.Overlay)
             local Ring = New("Frame", { Name = "PaintRing", BackgroundTransparency = 1, Visible = false, ZIndex = 6 }, W.Overlay)
@@ -414,19 +413,6 @@ do
             -------------------------------------------------------------------------------------------
             local build = {}
 
-            -- A gesture on a page that scrolls: the page holds still until it ends.
-            local function scrollSafe(region, onStart, onMove, onEnd)
-                local page
-                gesture(region, function(x, y)
-                    page = pageFrame
-                    page.ScrollingEnabled = false
-                    return onStart(x, y)
-                end, onMove, function()
-                    page.ScrollingEnabled = true
-                    onEnd()
-                end)
-            end
-
             -- A row of choices in a well, with the tinted plate over the one in use.
             local function segments(parent, x, y, width, height, list, fontOf, onPick)
                 local well = New("Frame", { Name = "Segments", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), ZIndex = 4 }, parent)
@@ -437,7 +423,7 @@ do
                 local labels, on = {}, 1
                 for i, text in ipairs(list) do
                     local button = New("TextButton", {
-                        Name = "Segment", Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+                        Name = "Segment", BackgroundTransparency = 1,
                         Position = UDim2.fromOffset(3 + (i - 1) * each, 0), Size = UDim2.new(0, each, 1, 0), ZIndex = 8,
                     }, well)
                     labels[i] = words(button, text, 12, 0, 0, each, function() return on == i and Glass.TextPrimary or Glass.TextMuted end, { Align = Enum.TextXAlignment.Center, Height = height })
@@ -544,14 +530,14 @@ do
                 local rampY = fieldY + math.floor(rows * cell + 0.5) + rampGap
                 local ramp = New("Frame", {
                     Name = "Ramp", Position = UDim2.fromOffset(14, rampY + (tileSize - 26) / 2), Size = UDim2.fromOffset(inner - tileSize - 14, 26),
-                    BackgroundColor3 = WHITE, BorderSizePixel = 0, Active = true, ZIndex = 4,
+                    BackgroundColor3 = WHITE, Active = true, ZIndex = 4,
                 }, editor)
                 Corner(ramp, 9)
                 local rampGradient = New("UIGradient", {}, ramp)
                 Looks.Hairline(ramp)
                 local tile = New("TextButton", {
-                    Name = "Direction", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(14 + inner - tileSize, rampY),
-                    Size = UDim2.fromOffset(tileSize, tileSize), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 4,
+                    Name = "Direction", Position = UDim2.fromOffset(14 + inner - tileSize, rampY),
+                    Size = UDim2.fromOffset(tileSize, tileSize), BackgroundColor3 = WHITE, ZIndex = 4,
                 }, editor)
                 Corner(tile, 11)
                 local tileGradient = New("UIGradient", {}, tile)
@@ -564,7 +550,7 @@ do
                 for i, spot in ipairs({ { 9, 9, 16, 0 }, { 13.6, 6.2, 8, 45 }, { 13.6, 11.8, 8, -45 } }) do
                     arrowParts[i] = New("Frame", {
                         AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(spot[1] / 18, 0, spot[2] / 18, 0), Size = UDim2.fromOffset(spot[3], 2),
-                        Rotation = spot[4], BorderSizePixel = 0, ZIndex = 6,
+                        Rotation = spot[4], ZIndex = 6,
                     }, arrow)
                 end
                 tile.MouseButton1Click:Connect(function()
@@ -664,7 +650,7 @@ do
                 local pitch = reach // (reach // 56)
                 local listX = 14 - (pitch - swatch) // 2
                 local list = New("ScrollingFrame", {
-                    Name = "Parts", BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1),
+                    Name = "Parts", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1),
                     CanvasSize = UDim2.fromOffset(#Looks.Parts * pitch + listX * 2, 0), ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.X, ZIndex = 4,
                 }, strip)
                 local pickRing = Themed(New("UIStroke", { Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }), { Color = "Accent" })
@@ -681,11 +667,11 @@ do
                 for i, entry in ipairs(Looks.Parts) do
                     local x = listX + (i - 1) * pitch
                     local button = New("TextButton", {
-                        Name = entry.Key, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+                        Name = entry.Key, BackgroundTransparency = 1,
                         Position = UDim2.fromOffset(x, 0), Size = UDim2.new(0, pitch, 1, 0), ZIndex = 5,
                     }, list)
                     local dab = Themed(New("Frame", {
-                        Name = "Dab", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, small and 7 or 10), Size = UDim2.fromOffset(swatch, swatch), BorderSizePixel = 0, ZIndex = 6,
+                        Name = "Dab", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, small and 7 or 10), Size = UDim2.fromOffset(swatch, swatch), ZIndex = 6,
                     }, button), { BackgroundColor3 = function()
                         if entry.Fill then return WHITE end
                         local paint = Looks.Painted[entry.Key]
@@ -743,10 +729,10 @@ do
                     end
                     for i, stop in ipairs(stops) do
                         if not knobs[i] then
-                            knobs[i] = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = 9 }, field)
+                            knobs[i] = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 9 }, field)
                             Corner(knobs[i], 9)
                             New("UIStroke", { Thickness = 3 }, knobs[i])
-                            chips[i] = New("Frame", { Name = "Stop", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), BorderSizePixel = 0, ZIndex = 6 }, ramp)
+                            chips[i] = New("Frame", { Name = "Stop", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), ZIndex = 6 }, ramp)
                             Corner(chips[i], 6)
                             chipStrokes[i] = New("UIStroke", {}, chips[i])
                         end
@@ -926,7 +912,7 @@ do
                     local left = column * (inner + tileGap) // columns
                     local tileWidth = (column + 1) * (inner + tileGap) // columns - tileGap - left -- whole pixels, and the last one ends at the edge
                     local tile = Themed(New("TextButton", {
-                        Name = "Face", Text = "", AutoButtonColor = false, BackgroundTransparency = 0.92, BorderSizePixel = 0,
+                        Name = "Face", BackgroundTransparency = 0.92, 
                         Position = UDim2.fromOffset(14 + left, 40 + (i - 1) // columns * (tileHeight + tileGap)),
                         Size = UDim2.fromOffset(tileWidth, tileHeight), ZIndex = 4,
                     }, fonts), { BackgroundColor3 = "LensTint" })
@@ -1026,7 +1012,7 @@ do
                     dragged = nil
                     settle()
                 end)
-                dot = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 24), BorderSizePixel = 0, ZIndex = 9 }, field)
+                dot = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 24), ZIndex = 9 }, field)
                 Corner(dot, 8)
                 local dotRing = New("UIStroke", { Thickness = 3 }, dot)
                 local foot = 46 + math.floor(fieldRows * cell + 0.5) + 4
@@ -1084,7 +1070,7 @@ do
                     local accent = painted.Accent and painted.Accent.Sequence or ColorSequence.new(tokens.AccentDeep, tokens.Accent)
                     local at = UDim2.fromOffset(CUSTOMIZE_PAD + i % 2 * (tileWidth + 12), y + i // 2 * (tileHeight + 34))
                     local tile = New("TextButton", {
-                        Name = "Look", Text = "", AutoButtonColor = false, BackgroundColor3 = WHITE, BorderSizePixel = 0, Position = at, Size = UDim2.fromOffset(tileWidth, tileHeight), ZIndex = 4,
+                        Name = "Look", BackgroundColor3 = WHITE, Position = at, Size = UDim2.fromOffset(tileWidth, tileHeight), ZIndex = 4,
                     }, frame)
                     Shape.Corner(tile, 12, "CardCorner", 12)
                     -- The first one is the look in use, so it follows the palette.
@@ -1101,7 +1087,7 @@ do
                         New("UIStroke", { Color = tokens.Rim, Transparency = 0.6, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, tile)
                     end
                     local function bit(x, y2, w, h, token, transparency, radius)
-                        local f = New("Frame", { Position = UDim2.fromScale(x, y2), Size = UDim2.fromScale(w, h), BackgroundColor3 = tokens[token] or WHITE, BackgroundTransparency = transparency, BorderSizePixel = 0, ZIndex = 5 }, tile)
+                        local f = New("Frame", { Position = UDim2.fromScale(x, y2), Size = UDim2.fromScale(w, h), BackgroundColor3 = tokens[token] or WHITE, BackgroundTransparency = transparency, ZIndex = 5 }, tile)
                         if mine and tokens[token] then Themed(f, { BackgroundColor3 = token }) end
                         if radius then Corner(f, radius) end
                         return f
@@ -1150,7 +1136,7 @@ do
                     }, tools), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = function() return Fonts.Medium end })
                     local button
                     button = link(tools, action, 13, 14 + inner - 108, y, 108, accentText, function() onClick(box2, button) end, { Align = Enum.TextXAlignment.Right, Height = 36 })
-                    Themed(New("Frame", { Position = UDim2.fromOffset(14, y + 37), Size = UDim2.new(1, -28, 0, 1), BackgroundTransparency = 0.85, BorderSizePixel = 0, Visible = y < 80, ZIndex = 5 }, tools), { BackgroundColor3 = "Rim" })
+                    Themed(New("Frame", { Position = UDim2.fromOffset(14, y + 37), Size = UDim2.new(1, -28, 0, 1), BackgroundTransparency = 0.85, Visible = y < 80, ZIndex = 5 }, tools), { BackgroundColor3 = "Rim" })
                     return box2, button
                 end
                 -- A button says what happened for a moment, then has its own words back.
@@ -1266,7 +1252,7 @@ do
                 local top = box.header + box.tabs + 8
                 local height = box.height - top - 58
                 pageFrame = New("ScrollingFrame", {
-                    Name = "Page", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, -4, 0, height), -- its bar stands clear of the edge
+                    Name = "Page", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, -4, 0, height), -- its bar stands clear of the edge
                     CanvasSize = UDim2.new(), AutomaticCanvasSize = index ~= 5 and Enum.AutomaticSize.Y or Enum.AutomaticSize.None, ScrollingDirection = Enum.ScrollingDirection.Y,
                     ScrollingEnabled = index ~= 1, ScrollBarThickness = index ~= 1 and 3 or 0, ScrollBarImageTransparency = 0.5, ZIndex = 5,
                 }, Body)
@@ -1298,7 +1284,7 @@ do
                     local close = glassKey(Head, "Close", x - 15, y - 15, 30, 30, function() W.Customizing.Close() end)
                     for _, turn in ipairs({ 45, -45 }) do
                         local bar = Themed(New("Frame", {
-                            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(13, 2), Rotation = turn, BorderSizePixel = 0, ZIndex = 9,
+                            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(13, 2), Rotation = turn, ZIndex = 9,
                         }, close), { BackgroundColor3 = "TextPrimary" })
                         Corner(bar, 1)
                     end
@@ -1322,7 +1308,7 @@ do
                 })
                 for i, page in ipairs(PAGES) do
                     local button = New("TextButton", {
-                        Name = page.Name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+                        Name = page.Name, BackgroundTransparency = 1,
                         Position = UDim2.fromOffset(CUSTOMIZE_PAD + (i - 1) * each, y), Size = UDim2.fromOffset(each, high), ZIndex = 8,
                     }, Head)
                     -- The Fonts page shows the font itself.
@@ -1375,7 +1361,7 @@ do
                 end)
                 local wide = math.min(124, box.width - CUSTOMIZE_PAD * 2 - 188) -- what the other two leave
                 local done = Themed(New("TextButton", {
-                    Name = "Done", Text = "Done", TextSize = 14, AutoButtonColor = false, BorderSizePixel = 0, BackgroundColor3 = WHITE,
+                    Name = "Done", Text = "Done", TextSize = 14, BackgroundColor3 = WHITE,
                     AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -CUSTOMIZE_PAD, 0, 6), Size = UDim2.fromOffset(wide, 38), ZIndex = 8,
                 }, Foot), { FontFace = function() return Fonts.Bold end })
                 done.Text = ""
@@ -1396,7 +1382,7 @@ do
                 local screen, top = screenArea(), screenTop()
                 local wide, tall = Holder.Size.X.Offset, Holder.Size.Y.Offset
                 local paneHeight = math.clamp(tall, 560, 640)
-                local fit = math.min(1, screen.X * 0.96 / (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH), screen.Y * L.ViewportFill / math.max(tall, paneHeight)) * Library.DPIScale
+                local fit = math.min(Library.DPIScale, screen.X * 0.96 / (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH), screen.Y * L.ViewportFill / math.max(tall, paneHeight))
                 local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
                 local spot, menu, scale
                 if fit >= (touch and 0.78 or 0.6) then
@@ -1516,7 +1502,7 @@ local function CustomizeGlyph(parent, zIndex)
     end
     for i = -1, 1 do
         Corner(Themed(New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, i * 6, 0.5, i == 0 and -3 or 2), Size = UDim2.fromOffset(5, 5), BorderSizePixel = 0, ZIndex = zIndex,
+            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, i * 6, 0.5, i == 0 and -3 or 2), Size = UDim2.fromOffset(5, 5), ZIndex = zIndex,
         }, parent), { BackgroundColor3 = i == 0 and "TextPrimary" or "Accent" }), 3)
     end
     return nil
@@ -1559,13 +1545,10 @@ function Container:AddPalette(idx, info)
         }), { TextColor3 = "TextSecondary" })
         local ramp = New("TextButton", {
             Name = "Ramp",
-            Text = "",
-            AutoButtonColor = false,
             AnchorPoint = Vector2.new(0, 1),
             Position = UDim2.new(0, 0, 1, 0),
             Size = UDim2.new(1, 0, 0, 20),
             BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
             ZIndex = 2,
         }, holder)
         Shape.Bind(New("UICorner", {}, ramp), sliderCorner)
