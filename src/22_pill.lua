@@ -873,15 +873,11 @@ BuildPill = function(W)
                 if press ~= mine then return end
                 press, self.press = nil, nil
                 if Library.Unloaded or self.mode == "Window" or self.mode == "Hidden" then return end -- a key opened the window meanwhile
-                if mine.list then
-                    if not cancelled then List.LetGo() end
-                elseif mine.moved then
-                    letGo(flick)
-                else
-                    wake()
-                    if cancelled and self.mode == "Drag" then letGo(Vector2.zero)
-                    elseif not wasList and not cancelled then Library:Toggle(true) end
-                end
+                wake()
+                if mine.list and not cancelled then List.LetGo() end
+                if mine.moved and not mine.list then letGo(flick)
+                elseif not (cancelled or wasList or mine.list) then Library:Toggle(true)
+                elseif self.mode == "Drag" then letGo(Vector2.zero) end -- caught on its way, or the menu came and went meanwhile
             end)
         end
 

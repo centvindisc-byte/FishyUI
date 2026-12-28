@@ -7606,14 +7606,13 @@ return end
 dF,E.press=nil,nil
 if h.Unloaded or E.mode=="Window"or E.mode=="Hidden"then
 return end
-if d4.list then
-if not d6 then
-di.LetGo()end elseif d4.moved then
-d_(d5)else
 dK()
-if d6 and E.mode=="Drag"then
-d_(Vector2.zero)elseif not d1 and not d6 then
-h:Toggle(true)end end end)end
+if d4.list and not d6 then
+di.LetGo()end
+if d4.moved and not d4.list then
+d_(d5)elseif not(d6 or d1 or d4.list)then
+h:Toggle(true)elseif E.mode=="Drag"then
+d_(Vector2.zero)end end)end
 dg.InputBegan:Connect(dS)
 dg.MouseEnter:Connect(function()
 if aF:GetLastInputType()==Enum.UserInputType.Touch then

@@ -836,6 +836,14 @@ check("a tab added, or tabs put in order, while the player carries one", functio
 	same(table.concat(t.Window:GetTabOrder(), " "):sub(1, 9), "Late Four", "order")
 	for _, tab in t.Window.Tabs do same(tab.Entry.Position.Y.Offset, tab.SlotY, tab.Name .. " in its place") end
 end)
+check("the pill tucks away after the menu came and went under a held press", function(t)
+	local shape = pill(t)
+	local x, y = t.middle(shape)
+	t.C.move(x, y) t.C.down(x, y) t.settle(0.8)
+	t.C.key("RightControl") t.settle(0.8) t.C.key("RightControl") t.settle(1)
+	t.C.up(x, y) t.C.move(5, 5) t.settle(7)
+	same(shape.Visible and shape.AbsoluteSize.X < 30, true, "tucked away")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 
