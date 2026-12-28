@@ -2109,6 +2109,9 @@ function cl(p,q,r,s,t,u,v)
 local w=bE(p,q)
 w.Name=s
 local x,y=string.format("%s/%s/%s",p.Info.Title,tostring(q.Name),s),nil
+while q[x]do
+x..="+"end
+q[x]=true
 w.Collapsed=v==true
 if ay.Folds[x]~=nil then
 w.Collapsed=ay.Folds[x]end

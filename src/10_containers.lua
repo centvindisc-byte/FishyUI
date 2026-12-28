@@ -396,6 +396,8 @@ function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
     local groupbox = newContainer(W, host)
     groupbox.Name = title
     local key, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil
+    while host[key] do key ..= "+" end -- another card of that name is kept apart
+    host[key] = true
     groupbox.Collapsed = collapsed == true
     if Prefs.Folds[key] ~= nil then groupbox.Collapsed = Prefs.Folds[key] end
     -- Folds the card to its header, or opens it. What the player did with a click is kept for next time.

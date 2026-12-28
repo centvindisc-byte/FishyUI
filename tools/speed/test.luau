@@ -911,6 +911,16 @@ check("a button goes back to its own color when the pointer leaves it held", fun
 	t.C.move(x, y + 200) t.C.step() t.C.up(x, y + 200) t.settle(1)
 	same(button.Holder.BackgroundColor3, color, "color")
 end)
+check("two cards with one name are folded each for itself", function(t)
+	local function two() t.window() return t.Box, t.Tab:AddRightGroupbox("Card") end
+	local left, right = two()
+	t.settle(1)
+	t.click(named(right.Card, "Fold")) t.settle(1.5)
+	t.Library:Unload()
+	t.Library = t.chunk(t.sources.library, "Library")()
+	left, right = two()
+	same(left.Collapsed, false, "the left one") same(right.Collapsed, true, "the right one")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 
