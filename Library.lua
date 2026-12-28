@@ -5740,8 +5740,8 @@ local y=a("TextButton",{Name="Scrim",Text="",AutoButtonColor=false,BackgroundTra
 l.Overlay=x
 local z
 function l:OpenPopup(A,B,C)
-if z then
-l:ClosePopup()end
+l:ClosePopup()
+l:HideTooltip()
 A.ZIndex=10
 A.Parent=x
 if not A:FindFirstChild"PopupCatcher"then

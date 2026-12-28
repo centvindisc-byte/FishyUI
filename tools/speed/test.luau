@@ -768,6 +768,17 @@ check("the menu's size and place hold when they change while it is still moving"
 	same(W.Scale.Scale, W:FitScale(), "scale on the smaller screen")
 	same(place, W.KeepInReach(place, W.Scale.Scale), "in reach there")
 end)
+check("a tip goes when the list of its field opens", function(t)
+	t.window():AddDropdown("D", { Values = { "A", "B" }, Tooltip = "Pick one" })
+	t.settle(1)
+	local field = named(t.Window.Main, "Field")
+	t.C.move(t.middle(field)) t.settle(1)
+	same(t.find("Pick one") ~= nil, true, "the tip shows")
+	t.click(field) t.settle(1)
+	same(t.find("Pick one"), nil, "the tip")
+	t.click(t.find("A")) t.settle(1)
+	same(t.find("Pick one"), nil, "the tip after a pick")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 

@@ -149,7 +149,8 @@ function Library:CreateWindow(info)
 
     local activePopup
     function W:OpenPopup(frame, onClose, stays) -- `stays`: a click beside it doesn't close it
-        if activePopup then W:ClosePopup() end
+        W:ClosePopup()
+        W:HideTooltip()
         frame.ZIndex = 10
         frame.Parent = Overlay
         -- Only GuiButtons sink input. A popup's own body and its Frame-based controls (a colour field, a
