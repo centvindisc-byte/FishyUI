@@ -721,9 +721,11 @@ end
 function Animator.Wake(object)
     if Library.Unloaded then return end
     if Animator.stepping then
-        Animator.pending[object] = true -- tables must not grow while they are being iterated
-    else
-        Animator.active[object] = true
+        object.Again = true -- for the next frame, also when it falls asleep in this one
+        table.insert(Animator.pending, object)
+    elseif not object.Awake then
+        object.Awake = true
+        table.insert(Animator.active, object)
     end
     if Animator.connection then return end
     Animator.connection = RunService.RenderStepped:Connect(function(whole)
@@ -733,25 +735,40 @@ function Animator.Wake(object)
         local step = dt / steps
         Animator.frame += 1
         Animator.stepping = true
-        for object in pairs(Animator.active) do
-            local moving = false
-            if object.Whole then
-                moving = object:Step(whole)
-            else
-                for _ = 1, steps do
-                    moving = object:Step(step)
-                    if not moving then break end
+        -- In the order they woke up, and those that follow another one (`Late`) after all the rest: what they follow has
+        -- been moved by then, so the two never come a frame apart.
+        for pass = 1, 2 do
+            for _, object in ipairs(Animator.active) do
+                if (object.Late == true) == (pass == 2) then
+                    local moving = false
+                    if object.Whole then
+                        moving = object:Step(whole)
+                    else
+                        for _ = 1, steps do
+                            moving = object:Step(step)
+                            if not moving then break end
+                        end
+                    end
+                    if object.Render then object:Render() end
+                    object.Awake = moving
                 end
             end
-            if object.Render then object:Render() end
-            if not moving then Animator.active[object] = nil end
         end
         Animator.stepping = false
-        for object in pairs(Animator.pending) do
-            Animator.active[object] = true
-            Animator.pending[object] = nil
+        local awake = {}
+        for _, object in ipairs(Animator.active) do
+            if object.Awake then table.insert(awake, object) end
         end
-        if next(Animator.active) == nil then
+        for _, object in ipairs(Animator.pending) do
+            if object.Again and not object.Awake then
+                object.Awake = true
+                table.insert(awake, object)
+            end
+            object.Again = nil
+        end
+        Animator.active = awake
+        table.clear(Animator.pending)
+        if #awake == 0 then
             Animator.connection:Disconnect()
             Animator.connection = nil
         end

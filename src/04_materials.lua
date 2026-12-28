@@ -447,7 +447,7 @@ local function LiquidMover(track, body, config, flare)
     local vertical = config.Axis ~= "X"
     local baseA, baseB = vertical and track.Position.X or track.Position.Y, vertical and track.Size.X or track.Size.Y
     local mover = {
-        Whole = true,
+        Whole = true, Late = true,
         value = 0,
         velocity = 0,
         target = 0,
