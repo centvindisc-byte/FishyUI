@@ -249,15 +249,16 @@ function Container:AddToggle(idx, info)
                 view.hold(input, W.Scale.Scale, function(on)
                     slid = os.clock()
                     if on == Toggle.Value or Toggle.Disabled then return view.render(false) end
-                    Toggle:SetValue(on)
+                    task.spawn(Toggle.SetValue, Toggle, on)
                     playSound(on and "ToggleOn" or "ToggleOff")
                 end)
             end)
         end
         hit.MouseButton1Click:Connect(function()
             if Toggle.Disabled or view.sliding or os.clock() - slid < 0.05 then return end
-            Toggle:SetValue(not Toggle.Value)
-            playSound(Toggle.Value and "ToggleOn" or "ToggleOff")
+            local on = not Toggle.Value
+            task.spawn(Toggle.SetValue, Toggle, on)
+            playSound(on and "ToggleOn" or "ToggleOff")
         end)
 
         paintDisabled()
@@ -283,7 +284,6 @@ function Container:AddToggle(idx, info)
         end
         for _, addon in ipairs(Toggle.Addons) do if addon.SyncToggleState then addon.Toggled = Toggle.Value end end
         changed(Toggle)
-        if Toggle._synced then Library:UpdateKeybindFrame() end
     end
 
     function Toggle:SetText(text)

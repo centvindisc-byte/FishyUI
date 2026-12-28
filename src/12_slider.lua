@@ -275,7 +275,7 @@ local function buildSlider(container, Slider, info, order, format)
             leanSpeed += math.min(8, math.abs(speed) / 40)
             playSound("End")
         end
-        Slider:SetValue(Slider.Min + (Slider.Max - Slider.Min) * math.clamp(hand, 0, 1))
+        task.spawn(Slider.SetValue, Slider, Slider.Min + (Slider.Max - Slider.Min) * math.clamp(hand, 0, 1))
         Animator.Wake(feel)
     end
     -- Taken by the knob it stays as it lies in the hand; taken anywhere else on the track it comes over.
@@ -374,7 +374,7 @@ local function buildSlider(container, Slider, info, order, format)
             local number = not Slider.Disabled and (tonumber(box.Text) or tonumber((box.Text:gsub("[^%d%.%-]", ""))))
             box:Destroy()
             box, chip.Visible = nil, true
-            if number then Slider:SetValue(number) end
+            if number then task.spawn(Slider.SetValue, Slider, number) end
         end)
         box:CaptureFocus()
         box.CursorPosition, box.SelectionStart = #box.Text + 1, 1
@@ -455,7 +455,7 @@ function Container:AddSlider(idx, info)
         if view then view.show(seen) end
         if moved then
             if view then view.changed(seen) end
-            changed(Slider)
+            changed(Slider, value)
         end
     end
 

@@ -65,6 +65,46 @@ return function(was, now)
 		errors(C, "the older demo")
 	end
 
+	-- What a script calls comes back after its callbacks, however long they wait, and they run in the same order.
+	local function order(version)
+		local C, run, settle = client()
+		local E, L, log = C.env, run(version.library, "Library"), {}
+		local function note(what) table.insert(log, `{math.floor(C.time * 10 + 0.5)} {what}`) end
+		local function slow(what) return function(value) note(`{what} {if type(value) == "table" then "a list" else tostring(value)}`) E.task.wait(0.5) note(`{what} done`) end end
+		local box = L:CreateWindow({ Title = "T" }):AddTab("Main"):AddLeftGroupbox("G")
+		local function info(what, more) more.Callback, more.Changed = slow(what), slow(`{what} changed`) return more end
+		local list = {
+			{ box:AddToggle("a", info("toggle", {})), true }, { box:AddCheckbox("b", info("checkbox", {})), true },
+			{ box:AddSlider("s", info("slider", {})), 5 }, { box:AddInput("i", info("input", {})), "x" },
+			{ box:AddDropdown("d", info("dropdown", { Values = { "x", "y" } })), "y" }, { box:AddDropdown("m", info("list", { Values = { "x", "y" }, Multi = true })), { y = true } },
+		}
+		box:AddLabel("c"):AddColorPicker("c", info("color", {})) box:AddLabel("k"):AddKeyPicker("k", { ChangedCallback = slow("key") })
+		L.Options.k:OnChanged(slow("key changed")) L.Options.k:OnClick(slow("key clicked")) L.Options.k.Callback = slow("key pressed")
+		for i = 1, 6 do list[i][1]:OnChanged(slow("changed " .. i)) end
+		L.Options.c:OnChanged(slow("color changed"))
+		box:AddToggle("t", { Text = "Fly", Callback = slow("fly") }):AddKeyPicker("tk", { Default = "J", SyncToggleState = true, Callback = slow("fly key") })
+		settle(1)
+		local script = coroutine.create(setfenv(function()
+			for i, pair in list do pair[1]:SetValue(pair[2]) note(`{i} came back`) end
+			L.Options.c:SetValueRGB(E.Color3.fromRGB(1, 2, 3)) note("color came back")
+			L.Options.k:SetValue({ "G", "Toggle" }) note("key came back")
+			L.Options.s:SetMax(3) note("a slider's end came back")
+			L:SafeCallback(slow("own"), 1) note("own came back")
+			L.Toggles.a.Callback = function() error("on purpose") end
+			L.Toggles.a:SetValue(false) note("an error came back")
+		end, E))
+		assert(coroutine.resume(script))
+		settle(14)
+		note(coroutine.status(script))
+		C.key("G") settle(2) C.key("J") settle(3)
+		return log
+	end
+	local before, after = order(was), order(now)
+	for i = 1, math.max(#before, #after) do
+		if before[i] ~= after[i] then say(`callbacks, step {i}: was "{before[i]}", now "{after[i]}"`) break end
+	end
+	if #before < 40 then say(`callbacks: only {#before} steps`) end
+
 	-- Every pairing of library and addon writes a config that every other one reads.
 	local function start(library, addon, files)
 		local C, run, settle = client(files)

@@ -66,7 +66,7 @@ end)
 On any Box. Each call returns the element, unless it says otherwise.
 
 Toggle, Slider, Dropdown and Input share the options `Text? Tooltip? Disabled=false DisabledTooltip? Visible=true Callback?`, the field `Value` and the methods
-`SetValue(v) OnChanged(fn) SetText(s) SetDisabled(bool) SetVisible(bool)`. `Callback` and `fn` get the new Value, and may wait or loop. Every element has `Destroy()`.
+`SetValue(v) OnChanged(fn) SetText(s) SetDisabled(bool) SetVisible(bool)`. `Callback` and `fn` get the new Value; `fn` runs once Callback is through. `SetValue` comes back after both, so a loop belongs in a thread of its own. Every element has `Destroy()`.
 
 - `AddToggle(idx, o)`, `AddCheckbox(idx, o)`: `Default=false Risky=false` (red). Value: bool.
 - `AddSlider(idx, o)`: `Min=0 Max=100 Default=Min Rounding=0` (decimals) `Prefix="" Suffix="" Compact=false` (one line) `HideMax=true` (false: "5/100")
@@ -118,7 +118,7 @@ notifications come at the top. Keys are hidden on toggles and buttons, so never 
 
 1. `Default` never runs the Callback. To act on a default, call your function yourself.
 2. `SetValue` runs the Callback even when nothing changed (a Slider only when it did). Don't call it for the same element inside its own Callback.
-3. `OnChanged` keeps one function: a second call replaces the first. It runs besides Callback.
+3. `OnChanged` keeps one function: a second call replaces the first. It runs after Callback.
 4. A number as a Dropdown's `Default` is a position in `Values`. For Multi pass a list: `Default = { "Red", "Blue" }`.
 5. `Toggles.X` for toggles and checkboxes, `Options.X` for all others, pickers included. Reusing an idx replaces the earlier element there and in configs.
 6. Stop your loops and undo your changes in `Library:OnUnload(fn)`.
@@ -165,7 +165,7 @@ notifications come at the top. Keys are hidden on toggles and buttons, so never 
 - `SetAccentGradient(ColorSequence?) ApplyScheme({ BackgroundColor?, MainColor?, AccentColor?, OutlineColor?, FontColor?, RedColor?, DarkColor? }) GetScheme() SetFont(Font or Enum.Font) SetBackgroundImage(image)`
   `FactoryReset()` (look, font and sounds) `OpenCustomize(page?, part?)` ("Paint" "Glass" "Shape" "Fonts" "Looks") `CloseCustomize()`
 - `PlaySound(name)`: Hover Tick End Press ToggleOn ToggleOff Tab Open Close Lift Drop Deploy Ask Notify Success Warning Error
-- `SafeCallback(fn, ...)` runs fn in its own thread and returns what it returned, unless it waited. An error becomes a warning, with `Library.NotifyOnError = true` a notification too.
+- `SafeCallback(fn, ...)` runs fn, waits for it and returns what it returned. An error becomes a warning, with `Library.NotifyOnError = true` a notification too.
 - `SetIconModule({ GetAsset = function(name) end })`: every icon name goes to it first, so set it before the tabs. No set comes with FishyUI.
 - Fields: `Tabs` (by name) `ActiveTab Theme ThemeOrder` (the player's looks) `ForceCheckbox=false`, `KeybindMenu` with `SetCollapsed(bool) ToggleCollapsed()`
 

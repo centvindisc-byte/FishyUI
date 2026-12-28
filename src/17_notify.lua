@@ -313,7 +313,7 @@ function Library:Notify(info, duration, sound, volume)
             drop(Library.Signals, gone)
         end
         if notification._close then notification._close() else drop(toastsWaiting, show) end
-        Library:SafeCallback(info.Callback, reason or "script", notification)
+        task.spawn(Library.SafeCallback, Library, info.Callback, reason or "script", notification)
     end
     if marker then gone = self:GiveSignal(marker.Destroying:Connect(function() notification:Destroy("timer") end)) end
     if info.SoundId and self.SoundEnabled then -- it plays as it goes, so nothing of it stays

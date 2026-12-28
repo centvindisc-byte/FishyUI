@@ -684,18 +684,15 @@ function Library:GiveSignal(connection)
     return connection
 end
 
--- A script's function runs in a thread of its own, so one that waits or loops holds nothing else up. Returns what
--- it returned, if it did so at once.
+-- Runs a script's function and returns what it returned. Where that waits, this does: scripts count on it that what
+-- they call comes back after their callbacks are through. What the library does for the player calls it in a thread of
+-- its own, which nothing else depends on.
 function Library:SafeCallback(callback, ...)
     if typeof(callback) ~= "function" then return end
-    local result
-    task.spawn(function(...)
-        result = table.pack(pcall(callback, ...))
-        if result[1] then return end
-        warn("[FishyUI] callback error: " .. tostring(result[2]))
-        if Library.NotifyOnError then Library:Notify({ Title = "Error", Description = tostring(result[2]), Type = "Error" }) end
-    end, ...)
-    if result and result[1] then return table.unpack(result, 2, result.n) end
+    local result = table.pack(pcall(callback, ...))
+    if result[1] then return table.unpack(result, 2, result.n) end
+    warn("[FishyUI] callback error: " .. tostring(result[2]))
+    if Library.NotifyOnError then Library:Notify({ Title = "Error", Description = tostring(result[2]), Type = "Error" }) end
 end
 
 -------------------------------------------------------------------------------------------------------

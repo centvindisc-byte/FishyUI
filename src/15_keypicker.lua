@@ -498,40 +498,28 @@ Elements.KeyPicker = function(container, parent, idx, info)
         return KeyPicker.Toggled
     end
 
-    local running = 0 -- how many of a script's functions are still at it
-    local function call(callback, state)
-        if typeof(callback) ~= "function" then return end
-        running += 1
-        Library:SafeCallback(function()
-            local ok, err = pcall(callback, state)
-            running -= 1
-            if running == 0 and KeyPicker.Mode == "Press" then
-                KeyPicker.Toggled = false
-                Library:UpdateKeybindFrame()
-            end
-            if not ok then error(err, 0) end
-        end)
-    end
-
+    local running = 0 -- presses whose callbacks are not through
     local function fire(state)
         if KeyPicker.Mode == "Press" and (info.WaitForCallback and running > 0 or onButton and parent.Disabled) then return end
         KeyPicker.Toggled = state
+        tap()
         if KeyPicker.SyncToggleState and onToggle and parent.Value ~= state then
             parent:SetValue(state)
         end
-        tap()
-        call(KeyPicker.Callback, state)
-        call(KeyPicker.Clicked, state)
-        if onButton then call(parent.Func, state) end
-        if running == 0 and KeyPicker.Mode == "Press" then KeyPicker.Toggled = false end
-        Library:UpdateKeybindFrame()
+        running += 1
+        relay(function() Library:UpdateKeybindFrame() end, KeyPicker.Callback, function()
+            Library:SafeCallback(KeyPicker.Clicked, state)
+            if onButton then Library:SafeCallback(parent.Func, state) end
+            running -= 1
+            if running == 0 and KeyPicker.Mode == "Press" then KeyPicker.Toggled = false end
+        end, state)
     end
 
     function KeyPicker._mode(mode)
         KeyPicker._ended() -- the release of the old key would go unnoticed
         if mode and table.find(KeyPicker.Modes, mode) then KeyPicker.Mode = mode end
         -- What a press had left on is not held by anybody.
-        if KeyPicker.Mode == "Hold" and KeyPicker.Toggled and not KeyPicker.SyncToggleState then fire(false) end
+        if KeyPicker.Mode == "Hold" and KeyPicker.Toggled and not KeyPicker.SyncToggleState then task.spawn(fire, false) end
         paint()
         if Library._changed then Library._changed() end
         Library:UpdateKeybindFrame()
@@ -556,7 +544,7 @@ Elements.KeyPicker = function(container, parent, idx, info)
     function KeyPicker:OnClick(callback) KeyPicker.Clicked = callback end
     -- What a press does, without one. The state stays, as nobody pressed.
     function KeyPicker:DoClick()
-        if not listening and not parent.Disabled then fire(KeyPicker.Mode == "Press" or KeyPicker:GetState()) end
+        if not listening and not parent.Disabled then task.spawn(fire, KeyPicker.Mode == "Press" or KeyPicker:GetState()) end
         if Library.ToggleKeybind == KeyPicker then Library:Toggle() end
     end
     function KeyPicker:Display(text) paint(text) end
@@ -632,7 +620,7 @@ Elements.KeyPicker = function(container, parent, idx, info)
         end
         if not down then return end
         down = false
-        fire(false)
+        task.spawn(fire, false)
     end
     function KeyPicker._listening() return listening end
 

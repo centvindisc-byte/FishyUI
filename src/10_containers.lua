@@ -16,7 +16,7 @@
 -- yet holds one tab's worth of instances, and a saved config sets values without touching any. So a method
 -- may only touch the view once it is built; the build itself draws the control from its state.
 -------------------------------------------------------------------------------------------------------
-local Elements, Host, newHost, FieldRow, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, newGroupbox, newTabbox, changed, drop
+local Elements, Host, newHost, FieldRow, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, newGroupbox, newTabbox, relay, changed, drop
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 Elements = {}
 
@@ -331,10 +331,22 @@ end
 -- What every control can do. Its own file sets `Holder` (its row, once built), `_paint` (draws it from its state),
 -- `_gone` (what else goes with it), `_shut` (closes what it has open) and `_strip`, or `_field`, `_words`, `_inset` and `_taken`, where pickers and a gear go.
 -------------------------------------------------------------------------------------------------------
-function changed(control)
-    Library:SafeCallback(control.Callback, control.Value)
-    Library:SafeCallback(control.Changed, control.Value)
-    Library:UpdateDependencyBoxes()
+-- Runs a script's callbacks one after the other and waits for each, then shows what depends on the value with `show`.
+-- Where one of them waits or loops, that doesn't: it shows as soon as it does.
+function relay(show, first, second, ...)
+    local through = false
+    task.defer(function() if not through then show() end end)
+    Library:SafeCallback(first, ...)
+    Library:SafeCallback(second, ...)
+    through = true
+    show()
+end
+-- `said`: what both are told; without it the second hears the value as it is by then.
+function changed(control, said)
+    relay(function()
+        Library:UpdateDependencyBoxes()
+        if control._synced then Library:UpdateKeybindFrame() end
+    end, control.Callback, function(value) return Library:SafeCallback(control.Changed, if said == nil then control.Value else value) end, if said == nil then control.Value else said)
 end
 
 -- The object a script gets back for a control. `list` is where it is found by `idx`, `owner` the control it sits on.

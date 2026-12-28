@@ -167,7 +167,7 @@ Elements.ColorPicker = function(container, parent, idx, info)
             alphaThumb = railThumb(alphaRail)
             handle(alphaRail, alphaThumb, function() return ColorPicker.Transparency end, function(x)
                 ColorPicker.Transparency = x
-                ColorPicker:Update()
+                task.spawn(ColorPicker.Update, ColorPicker)
             end, 7)
             y += RAIL + 8
         end
@@ -200,7 +200,7 @@ Elements.ColorPicker = function(container, parent, idx, info)
         hex.FocusLost:Connect(function()
             local ok, color = pcall(Color3.fromHex, (hex.Text:gsub("#", "")))
             if ok and color then
-                ColorPicker:SetValueRGB(color)
+                task.spawn(ColorPicker.SetValueRGB, ColorPicker, color)
             else
                 render()
             end
@@ -212,11 +212,11 @@ Elements.ColorPicker = function(container, parent, idx, info)
         }
         handle(field, cursor, function() return ColorPicker.Sat, 1 - ColorPicker.Vib end, function(x, fraction)
             ColorPicker.Sat, ColorPicker.Vib = x, 1 - fraction
-            ColorPicker:Update()
+            task.spawn(ColorPicker.Update, ColorPicker)
         end, CURSOR)
         handle(hueRail, hueThumb, function() return ColorPicker.Hue end, function(x)
             ColorPicker.Hue = x
-            ColorPicker:Update()
+            task.spawn(ColorPicker.Update, ColorPicker)
         end, 7)
         render()
 

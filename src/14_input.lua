@@ -45,7 +45,7 @@ function Container:AddInput(idx, info)
 
     local function commit(text)
         Input.Value = text
-        changed(Input)
+        changed(Input, text)
     end
 
     self:Mount(function()
@@ -130,7 +130,7 @@ function Container:AddInput(idx, info)
             end
             updateCounter()
             if not Input.Finished and clean ~= Input.Value then
-                if judged(clean) == clean then commit(clean) else Input:SetValue(clean) end
+                if judged(clean) == clean then task.spawn(commit, clean) else task.spawn(Input.SetValue, Input, clean) end
             end
         end)
 
@@ -140,7 +140,7 @@ function Container:AddInput(idx, info)
         box.FocusLost:Connect(function(enterPressed)
             Tween(fieldStroke, Motion.Leave, { Transparency = 0.78, Color = trackRim() })
             if not Input.Finished or box.Text == Input.Value then return end
-            if enterPressed then Input:SetValue(box.Text) elseif Input.ClearTextOnBlur then box.Text = Input.Value end
+            if enterPressed then task.spawn(Input.SetValue, Input, box.Text) elseif Input.ClearTextOnBlur then box.Text = Input.Value end
         end)
         bindTooltip(field, function() return Input:_says() end, self.W)
         updateCounter()

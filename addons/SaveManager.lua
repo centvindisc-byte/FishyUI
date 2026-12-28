@@ -239,7 +239,8 @@ function SaveManager:LoadJSON(text)
         -- One bad entry must not abandon the rest of the config.
         pcall(function()
             local parser = self.Parser[entry.type]
-            if parser and not self.Ignore[entry.idx] then parser.Load(entry.idx, entry, library) end
+            if not parser or self.Ignore[entry.idx] then return end
+            task.spawn(pcall, parser.Load, entry.idx, entry, library) -- a callback that waits or loops doesn't hold up the others
         end)
     end
     self.Loading = false

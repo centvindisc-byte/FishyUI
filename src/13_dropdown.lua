@@ -342,14 +342,14 @@ function Container:AddDropdown(idx, info)
                 if blocked then return end
                 if Dropdown.Multi then
                     Dropdown.Value[entry.Key] = (not Dropdown.Value[entry.Key]) or nil
-                    fire()
+                    task.spawn(fire)
                 else
                     if Dropdown.Value == entry.Key and Dropdown.AllowNull then
                         Dropdown.Value = nil
                     else
                         Dropdown.Value = entry.Key
                     end
-                    fire()
+                    task.spawn(fire)
                     if open then W:ClosePopup() end -- a callback may have opened a dialog in its place
                 end
             end)
@@ -425,7 +425,7 @@ function Container:AddDropdown(idx, info)
                 for _, entry in ipairs(shown) do
                     if not entry.Divider and isSelected(entry.Key) ~= on and not Dropdown.DisabledValues[entry.Key] then Dropdown.Value[entry.Key], changed = on or nil, true end
                 end
-                if changed then fire() end
+                if changed then task.spawn(fire) end
             end
             link("Pick all", 0, function() set(true) end)
             link("Clear", 1, function() set(false) end)
