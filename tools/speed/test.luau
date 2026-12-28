@@ -773,6 +773,42 @@ check("a card takes Obsidian's arguments: name, icon, visible, collapsed, fixed"
 	same(t.find("Fixed label"), nil, "a script can still fold it")
 	same(#t.C.errors, 0, "errors")
 end)
+check("configs and themes saved by Obsidian load, as files and as text", function(t)
+	local box, L = t.window(), t.Library
+	t.addons("Hub")
+	local order = {}
+	box:AddToggle("a", { Callback = function() table.insert(order, "a") end }) box:AddSlider("s", { Rounding = 1 }) box:AddInput("i", {})
+	box:AddDropdown("d", { Values = { "x", "y" }, Callback = function() table.insert(order, "d") end }) box:AddDropdown("m", { Values = { "x", "y" }, Multi = true })
+	box:AddLabel("c"):AddColorPicker("c", { Transparency = 0 }) box:AddLabel("k"):AddKeyPicker("k", {})
+	local config = [[{"timestamp":"01.12.2026 10:00:00","name":"old","objects":[{"type":"Toggle","idx":"a","value":true},{"type":"Slider","idx":"s","value":"3.5"},
+		{"type":"Input","idx":"i","text":"hi"},{"type":"Dropdown","idx":"d","value":"y","multi":false},{"type":"Dropdown","idx":"m","value":{"x":true},"multi":true},
+		{"type":"ColorPicker","idx":"c","value":"ff0000","transparency":0.5},{"type":"KeyPicker","idx":"k","key":"G","mode":"Hold","modifiers":[],"toggled":false},
+		{"type":"Groupbox","idx":"Card","tabIdx":"Main","collapsed":true}],"keybindMenu":{"visible":true}}]]
+	t.env.writefile("Hub/settings/old.json", config)
+	local function read() local o = L.Options return `{L.Toggles.a.Value} {o.s.Value} {o.i.Value} {o.d.Value} {keys(o.m.Value)} {o.c.Value:ToHex()} {o.c.Transparency} {o.k.Value} {o.k.Mode}` end
+	local want = "true 3.5 hi y x ff0000 0.5 G Hold"
+	same(t.Save:Load("old"), true, "Load") same(read(), want, "from the file")
+	local text = t.Save:SaveJSON()
+	L.Toggles.a:SetValue(false) L.Options.s:SetValue(0) L.Options.m:SetValue({}) L.Options.d:SetValue("x")
+	table.clear(order)
+	t.Save:SetLoadingOrder(true, { "Dropdown", "Toggle" })
+	same(t.Save:LoadJSON(text), true, "LoadJSON") same(read(), want, "from the text") same(table.concat(order, " "), "d a", "the order")
+	same(t.Save:LoadJSON("{"), false, "a text that isn't a config")
+	same(t.Save:SaveAutoloadConfig("none"), false, "autoload of a config that isn't there")
+	same(t.Save:SaveAutoloadConfig("old"), true, "autoload") same(t.Save:GetAutoloadConfig(), "old", "its name")
+	same(t.Save:DeleteAutoLoadConfig(), true, "no autoload") same(t.Save:GetAutoloadConfig(), nil, "its name after")
+
+	t.env.writefile("Hub/themes/mine.json", [[{"FontColor":"fefefe","MainColor":"1e1842","AccentColor":"c50754","BackgroundColor":"191335","OutlineColor":"3c355d","FontFace":"Code","BackgroundImage":""}]])
+	same(t.Theme:GetDefaultTheme(), "none", "no default yet")
+	t.Theme:SaveDefault("mine") same(t.Theme:GetDefaultTheme(), "mine", "default")
+	same(t.Theme:LoadDefault(), true, "LoadDefault") t.settle(1)
+	same(L.Scheme.AccentColor:ToHex(), "c50754", "accent") same(L.Scheme.BackgroundColor:ToHex(), "191335", "background")
+	local look = t.Theme:SaveJSON()
+	t.Theme:SetDefaultTheme({ AccentColor = t.env.Color3.new(0, 1, 0) }) t.settle(1) same(L.Scheme.AccentColor:ToHex(), "00ff00", "SetDefaultTheme")
+	same(t.Theme:LoadJSON(look), true, "LoadJSON") t.settle(1) same(L.Scheme.AccentColor:ToHex(), "c50754", "accent from the text")
+	same(t.Theme:DeleteDefaultTheme(), true, "DeleteDefaultTheme") same(t.Theme:LoadDefault(), false, "nothing to load")
+	same(#t.C.errors, 0, "errors") same(#t.C.logs, 0, "warnings")
+end)
 check("a dialog takes Obsidian's index and footer buttons", function(t)
 	t.window() t.settle(1)
 	local heard = {}
