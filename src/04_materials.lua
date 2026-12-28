@@ -149,6 +149,12 @@ end
 
 -- The empty part of a switch or a slider.
 local function trackTransparency() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end
+-- The knob of a switch that is off, sunk a little into the card. On a pale track it isn't, or it would be gone. A
+-- window the player painted keeps the look it was saved with.
+local function restingMark()
+    local pale = not Looks.Painted.Window and math.max(paleness(), math.clamp(Glass.Field.G * 2 - 1, 0, 1)) or 0
+    return Glass.Glyph:Lerp(Glass.Deep, 0.4 * (1 - pale))
+end
 -- A control keeps an outline a finger can find where the window's own border has gone quiet.
 local function trackRim()
     return if Looks.Current.paint.Borders then Glass.Rim else Glass.Rim:Lerp(Glass.LensTint, math.max(paleness(), 0.85))
