@@ -6923,18 +6923,17 @@ j.Ordered=true
 j:_order(Y)end
 function j:_order(Y)
 V(true)
-local Z,_,c9={},{},{}
-for da,db in ipairs(j.Tabs)do
-Z[db.Name]=db end
-for da,db in ipairs(Y)do
-local dc=Z[db]
-if dc and not c9[dc]then
-aj(_,dc)
-c9[dc]=true end end
-for da,db in ipairs(j.Tabs)do
-if not c9[db]then
-aj(_,db)end end
-j.Tabs=_
+local Z,_={},{}
+for c9,da in ipairs(Y)do
+for db,dc in ipairs(j.Tabs)do
+if dc.Name==da and not _[dc]then
+aj(Z,dc)
+_[dc]=true
+break end end end
+for c9,da in ipairs(j.Tabs)do
+if not _[da]then
+aj(Z,da)end end
+j.Tabs=Z
 H(true)end end
 do
 local i={Tuck={Length=62,Depth=9,Radius=5,Join=9},Rest={Length=104,Depth=40,Radius=15,Join=13},ListWidth=188,ListHead=44,ListFoot=42,ListRow=34,ListRadius=18,ListJoin=16,FloatHeight=42,Magnet=72,Catch=30,Pull=74,TuckAfter=4}

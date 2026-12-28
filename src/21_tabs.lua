@@ -1109,13 +1109,14 @@ BuildTabs = function(W)
     end
     function Window:_order(names)
         endTabDrag(true)
-        local byName, ordered, used = {}, {}, {}
-        for _, tab in ipairs(Window.Tabs) do byName[tab.Name] = tab end
+        local ordered, used = {}, {}
         for _, tabName in ipairs(names) do
-            local tab = byName[tabName]
-            if tab and not used[tab] then
-                table.insert(ordered, tab)
-                used[tab] = true
+            for _, tab in ipairs(Window.Tabs) do
+                if tab.Name == tabName and not used[tab] then -- two may share a name
+                    table.insert(ordered, tab)
+                    used[tab] = true
+                    break
+                end
             end
         end
         for _, tab in ipairs(Window.Tabs) do

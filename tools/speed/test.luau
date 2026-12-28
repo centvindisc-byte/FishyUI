@@ -879,6 +879,14 @@ check("a tip stays on the screen", function(t)
 	local bottom = tip.AbsolutePosition.Y + tip.AbsoluteSize.Y + C.opt.inset
 	same(bottom <= high, true, `it ends at {bottom} of {high}`)
 end)
+check("tabs that share a name keep their order", function(t)
+	t.window()
+	for _, name in { "Misc", "Other", "Misc" } do t.Window:AddTab(name) end
+	t.settle(1)
+	local before = table.clone(t.Window.Tabs)
+	t.Window:SetTabOrder(t.Window:GetTabOrder()) t.settle(1)
+	for i, tab in before do same(t.Window.Tabs[i] == tab, true, `tab {i} where it was`) end
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 
