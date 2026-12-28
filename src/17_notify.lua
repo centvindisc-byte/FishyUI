@@ -123,7 +123,7 @@ local function showToast(self, info, lifetime, notification)
         or Symbol(toast, "bell", nil, 19, 5)
     if icon then
         local plate = New("Frame", {
-            Name = "Plate", Position = UDim2.fromOffset(slim and 8 or 13, slim and 6 or 13), Size = UDim2.fromOffset(slim and 28 or 36, slim and 28 or 36), BackgroundColor3 = color, BackgroundTransparency = 0.82,
+            Name = "Plate", Position = UDim2.fromOffset(13, slim and 6 or 13), Size = UDim2.fromOffset(slim and 28 or 36, slim and 28 or 36), BackgroundColor3 = color, BackgroundTransparency = 0.82,
             BorderSizePixel = 0, ZIndex = 4,
         }, toast)
         Corner(plate, slim and 8 or 10)
@@ -133,21 +133,21 @@ local function showToast(self, info, lifetime, notification)
     local body = New("Frame", {
         Name = "Body",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 0),
+        Size = UDim2.new(1, 0, 0, slim and 44 or 67), -- at least; a few words stand level with the icon
         AutomaticSize = Enum.AutomaticSize.Y,
         ZIndex = 3,
     }, toast)
-    local padding = New("UIPadding", { PaddingLeft = UDim.new(0, if not icon then 14 elseif slim then 46 else 60), PaddingRight = UDim.new(0, 14) }, body)
-    New("UIListLayout", { Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder }, body)
+    New("UIPadding", {
+        PaddingLeft = UDim.new(0, if not icon then 13 elseif slim then 50 else 59), PaddingRight = UDim.new(0, 13), PaddingTop = UDim.new(0, slim and 6 or 15), PaddingBottom = UDim.new(0, slim and 10 or 20),
+    }, body)
+    New("UIListLayout", { Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, body)
 
     local title, text
     local function say()
         local hasTitle, hasText = info.Title and info.Title ~= "", info.Description and info.Description ~= ""
-        padding.PaddingTop = UDim.new(0, if slim then (hasTitle and 4 or 12) elseif hasTitle then 13 else 22)
-        padding.PaddingBottom = UDim.new(0, if slim then (hasTitle and 11 or 18) elseif hasTitle then 22 else 32)
         if hasTitle then
-            title = title or Text(body, { TextSize = slim and 13 or 14, TextColor3 = Glass.TextPrimary, LayoutOrder = 1, ZIndex = 3 })
-            title.Text, title.Size = tostring(info.Title), UDim2.new(1, 0, 0, if hasText then (slim and 16 or 18) elseif slim then 32 else 36)
+            title = title or Text(body, { TextSize = slim and 13 or 14, Size = UDim2.new(1, 0, 0, slim and 15 or 18), TextColor3 = Glass.TextPrimary, LayoutOrder = 1, ZIndex = 3 })
+            title.Text = tostring(info.Title)
         end
         if hasText then
             text = text or Text(body, {
