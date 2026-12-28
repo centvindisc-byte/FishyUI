@@ -481,6 +481,7 @@ do
                         paint = { stops = stops, angle = part.Key == "Window" and 90 or (part.Key == "Accent" or part.Key == "Toggles" or part.Key == "Sliders") and 0 or 90 }
                         Looks.Current.paint[part.Key] = paint
                     end
+                    selected = math.min(selected, #paint.stops) -- a script may have changed the look under the finger
                     return paint.stops, paint
                 end
 

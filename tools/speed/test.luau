@@ -823,6 +823,19 @@ check("an edit right after another look is what shows", function(t)
 	t.click(seen(pane, "Hex")) t.C.erase(9) t.C.enter("102030") t.C.key("Return") t.settle(1)
 	same(t.Library.Themes["My look"].PaneTop:ToHex(), "102030", "top of the window")
 end)
+check("a script may set a theme while a color is being dragged", function(t)
+	t.window() t.settle(1)
+	local e, stops = t.env, {}
+	for i = 0, 4 do stops[i + 1] = e.ColorSequenceKeypoint.new(i / 4, e.Color3.fromHSV(i / 5, 1, 1)) end
+	t.Library:SetAccentGradient(e.ColorSequence.new(stops))
+	local ramp = seen(editor(t, "Paint", "Accent"), "Ramp")
+	local p, s = ramp.AbsolutePosition, ramp.AbsoluteSize
+	local x, y = p.X + s.X * 0.75, p.Y + s.Y / 2 + t.C.opt.inset
+	t.C.move(x, y) t.C.step() t.C.down(x, y) t.C.step() t.C.move(x + 10, y) t.C.step()
+	t.Library:SetTheme("Onyx")
+	t.C.move(x + 20, y) t.C.step() t.C.up(x + 20, y) t.settle(1)
+	same(#t.C.errors, 0, "errors")
+end)
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

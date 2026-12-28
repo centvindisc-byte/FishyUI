@@ -4824,6 +4824,7 @@ local dQ,dR=dO()
 if not dR then
 dR={stops=dQ,angle=dM.Key=="Window"and 90 or(dM.Key=="Accent"or dM.Key=="Toggles"or dM.Key=="Sliders")and 0 or 90}
 c.Current.paint[dM.Key]=dR end
+dL=ai(dL,#dR.stops)
 return dR.stops,dR end
 local function dQ(dR)
 local dS=#dO()
