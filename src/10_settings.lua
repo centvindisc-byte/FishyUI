@@ -25,7 +25,7 @@ Elements.Settings = function(container, parent, info)
 
     container:Mount(function()
         gear = Themed(New("TextButton", {
-            Name = "Gear", Text = "", AutoButtonColor = false, BackgroundTransparency = 0.84, BorderSizePixel = 0, TextSize = 12,
+            Name = "Gear", BackgroundTransparency = 0.84, TextSize = 12,
             Size = UDim2.fromOffset(24, 24), LayoutOrder = 700, ZIndex = 5,
         }, parent:_strip()), { BackgroundColor3 = "LensTint", TextColor3 = "TextSecondary", FontFace = FONT_BOUND.Bold.FontFace })
         Corner(gear, 7)
@@ -46,7 +46,7 @@ Elements.Settings = function(container, parent, info)
 
     host:Mount(function()
         content = New("ScrollingFrame", {
-            Name = "Content", BackgroundTransparency = 1, BorderSizePixel = 0, CanvasSize = UDim2.new(), ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 2,
+            Name = "Content", BackgroundTransparency = 1, CanvasSize = UDim2.new(), ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 2,
         }, W.Overlay)
         Themed(content, { ScrollBarImageColor3 = "Accent" })
         New("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, content)

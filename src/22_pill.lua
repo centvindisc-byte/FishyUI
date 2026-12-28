@@ -66,7 +66,6 @@ BuildPill = function(W)
         local Body = New("Frame", {
             Name = "Body",
             BackgroundColor3 = Color3.new(1, 1, 1),
-            BorderSizePixel = 0,
             Size = UDim2.fromScale(1, 1),
             ZIndex = 2,
         }, Shape)
@@ -100,7 +99,6 @@ BuildPill = function(W)
                     bits[#bits + 1] = {
                         Column = column,
                         Frame = New("Frame", {
-                            BorderSizePixel = 0,
                             Position = UDim2.fromOffset(column * 4, 8 - row * 4),
                             Size = UDim2.fromOffset(3, 3),
                             ZIndex = 5,
@@ -134,12 +132,11 @@ BuildPill = function(W)
         -- The open tab as it looks in the menu: its icon on a lit tile.
         local Tile = LitTile(Face, 5, 28, 28)
         local Icon = Themed(New("ImageLabel", {
-            Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), ScaleType = Enum.ScaleType.Fit, ZIndex = 6,
-        }, Face), { ImageColor3 = onAccent })
+            Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(18, 18), ScaleType = Enum.ScaleType.Fit, ZIndex = 6,
+        }, Tile), { ImageColor3 = onAccent })
         -- A tab with no icon shows its first letter.
-        local Letter = Themed(Text(Face, {
-            Name = "Letter", Text = "", TextSize = 14, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 20),
-            TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6,
+        local Letter = Themed(Text(Tile, {
+            Name = "Letter", TextSize = 14, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6,
         }), { TextColor3 = onAccent })
         local Stats = New("Frame", { Name = "Stats", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 5 }, Face)
         local Signal, paintSignal = signal(Stats)
@@ -165,47 +162,33 @@ BuildPill = function(W)
         addFace("Full", Face, 0)
         addFace("Stats", Stats, 0)
         addFace("Tuck", Sliver, 0)
-        local function showFace(name, on, wait)
+        local function showFace(name, on, wait, instant)
             local face = faces[name]
             if not face or on == face.On then return end
             face.On = on
             face.Token += 1
             local mine = face.Token
-            if not Shape.Visible then
-                Tween(face.Scale, Motion.Now, { Scale = on and 1 or face.Small })
-                face.Frame.Visible = on
+            if instant or not Shape.Visible then
+                if face.Tween then face.Tween:Cancel() end
+                face.Scale.Scale, face.Frame.Visible = on and 1 or face.Small, on
             elseif not on then
-                Tween(face.Scale, Motion.Press, { Scale = face.Small })
+                face.Tween = Tween(face.Scale, Motion.Press, { Scale = face.Small })
                 task.delay(Motion.Press.Time, function() if mine == face.Token then face.Frame.Visible = false end end)
             else
                 task.delay(wait and Motion.Press.Time or 0, function()
                     if mine ~= face.Token then return end
                     face.Frame.Visible = true
-                    Tween(face.Scale, Motion.Enter, { Scale = 1 })
+                    face.Tween = Tween(face.Scale, Motion.Enter, { Scale = 1 })
                 end)
             end
         end
         local slivers = {}
         for i = 1, 3 do
-            slivers[i] = New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, Size = UDim2.fromOffset(3, 3), ZIndex = 5 }, Sliver)
+            slivers[i] = New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(3, 3), ZIndex = 5 }, Sliver)
             Corner(slivers[i], 1)
         end
 
-        local Hit = New("TextButton", { Name = "Hitbox", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 6 }, Shape)
-
-        local function showIcon()
-            local tab = Window.ActiveTab
-            local image = tab and tab.IconImage
-            put(Icon, "Visible", image ~= nil)
-            put(Letter, "Visible", image == nil)
-            if image then
-                put(Icon, "Image", image.Image)
-                put(Icon, "ImageRectOffset", image.ImageRectOffset)
-                put(Icon, "ImageRectSize", image.ImageRectSize)
-            else
-                put(Letter, "Text", Looks.Initial(tab and tab.Name or titleText))
-            end
-        end
+        local Hit = New("TextButton", { Name = "Hitbox", BackgroundTransparency = 1, ZIndex = 6 }, Shape)
 
         local List -- built the first time it opens
         local function refresh(repaint)
@@ -388,7 +371,7 @@ BuildPill = function(W)
         function self:Step(dt)
             local moving = false
             -- `slack` is how far it still is from the hand after a turn around a corner; let go, it glides to `sGoal`.
-            local gap, rate = self.s - self.sGoal, press and Feel.Quick or self.glide or Feel.Glide
+            local gap, rate = self.s - self.sGoal, press and Feel.Grip or self.glide or Feel.Glide
             if math.abs(gap) > 0.3 or math.abs(self.sSpeed) > 4 then
                 carryTo(function() self.s, self.sSpeed = Animator.Solve(self.s, self.sSpeed, self.sGoal, rate, 1, dt) end)
                 moving = true
@@ -505,12 +488,13 @@ BuildPill = function(W)
             if timer then pcall(task.cancel, timer) end
         end
         -- Something that is already showing moves to its new place; anything else is put there.
+        local leading = {}
         local function lead(object, place, shown)
             if object.Position == place then return end
             if shown and Shape.Visible then
-                Tween(object, Motion.Hover, { Position = place })
+                leading[object] = Tween(object, Motion.Hover, { Position = place })
             else
-                Tween(object, Motion.Now, { Position = place })
+                if leading[object] then leading[object]:Cancel() end
                 object.Position = place
             end
         end
@@ -530,7 +514,7 @@ BuildPill = function(W)
                 end
             elseif full then
                 put(Title, "Visible", float)
-                showIcon()
+                Looks.ShowTab(put, Icon, Letter, Window.ActiveTab, titleText)
                 local icon, bars, ping
                 local out = (size.Rest.Depth - size.Rest.Length) / 2 -- the tile keeps the same distance to three sides
                 if small then
@@ -542,12 +526,12 @@ BuildPill = function(W)
                 else
                     icon, bars, ping = UDim2.new(0.5, 0, 0.5, out), UDim2.new(0.5, 0, 0.5, 5), UDim2.new(0.5, 0, 0.5, 29)
                 end
-                for _, object in ipairs({ Tile, Icon, Letter }) do lead(object, icon, was) end
+                lead(Tile, icon, was)
                 if bars then
                     lead(Signal, bars, was and stats)
                     lead(Ping, ping, was and stats)
                 end
-                showFace("Stats", not small)
+                showFace("Stats", not small, false, not was) -- coming in with the rest, it needs no growing of its own
             end
             showFace("Full", full, taken)
             showFace("Tuck", tuck, taken)
@@ -589,18 +573,18 @@ BuildPill = function(W)
         local function buildList()
             local Frame = New("Frame", { Name = "List", BackgroundTransparency = 1, Visible = false, ZIndex = 6 }, Inner)
             local head = New("TextButton", {
-                Name = "Head", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size.ListHead), ZIndex = 6,
+                Name = "Head", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, size.ListHead), ZIndex = 6,
             }, Frame)
             local name = Themed(Text(head, { Text = titleText, TextSize = 14, Position = UDim2.fromOffset(18, 2), Size = UDim2.new(1, -52, 1, 0), ZIndex = 7 }), { TextColor3 = "TextPrimary" })
             local arrow, lines = Chevron(head, 7)
-            arrow.Position = UDim2.new(1, -22, 0.5, 1)
+            arrow.Position = UDim2.new(1, -22, 0.5, 2)
             for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = "TextMuted" }) end
             local rows = New("ScrollingFrame", {
-                Name = "Rows", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.Y,
+                Name = "Rows", BackgroundTransparency = 1, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.Y,
                 Position = UDim2.fromOffset(0, size.ListHead), Size = UDim2.new(1, 0, 1, -size.ListHead - size.ListFoot), CanvasSize = UDim2.new(), ZIndex = 6,
             }, Frame)
             local foot = New("Frame", { Name = "Foot", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 26), ZIndex = 6 }, Frame)
-            Themed(New("Frame", { Name = "Line", Position = UDim2.fromOffset(18, -5), Size = UDim2.new(1, -36, 0, 1), BackgroundTransparency = 0.86, BorderSizePixel = 0, ZIndex = 6 }, foot), { BackgroundColor3 = "Rim" })
+            Themed(New("Frame", { Name = "Line", Position = UDim2.fromOffset(18, -5), Size = UDim2.new(1, -36, 0, 1), BackgroundTransparency = 0.86, ZIndex = 6 }, foot), { BackgroundColor3 = "Rim" })
             local bars, paintBars = signal(foot)
             bars.Position = UDim2.new(0, 23, 0.5, 0)
             local function stat(x, anchor, align, token, font)
@@ -629,11 +613,11 @@ BuildPill = function(W)
                     if not row then
                         row = {}
                         row.Button = New("TextButton", {
-                            Name = "Tab_" .. tab.Name, Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+                            Name = "Tab_" .. tab.Name, BackgroundTransparency = 1,
                             Size = UDim2.new(1, 0, 0, size.ListRow), ZIndex = 6,
                         }, rows)
                         row.Plate = Themed(New("Frame", {
-                            Position = UDim2.fromOffset(9, 1), Size = UDim2.new(1, -18, 1, -3), BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 6,
+                            Position = UDim2.fromOffset(9, 1), Size = UDim2.new(1, -18, 1, -2), BackgroundTransparency = 1, ZIndex = 6,
                         }, row.Button), { BackgroundColor3 = "LensTint" })
                         Corner(row.Plate, 9)
                         row.Tile = LitTile(row.Button, 6, 24, 24, 7)
@@ -648,7 +632,7 @@ BuildPill = function(W)
                             }, row.Button), { ImageColor3 = tint })
                         else
                             row.Mark = Themed(New("Frame", {
-                                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = 6,
+                                AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 0.9, ZIndex = 6,
                             }, row.Button), { BackgroundColor3 = "LensTint" })
                             Corner(row.Mark, 7)
                             row.Glyph = Themed(Text(row.Button, {
@@ -690,6 +674,8 @@ BuildPill = function(W)
                     end
                 end
                 rows.CanvasSize = UDim2.fromOffset(0, #Window.Tabs * size.ListRow)
+                -- Where they don't all fit, it opens at the open one.
+                rows.CanvasPosition = Vector2.new(0, math.max(0, (table.find(Window.Tabs, Window.ActiveTab) or 1) - 3) * size.ListRow)
             end
             head.InputBegan:Connect(function(input) beginPress(input) end)
             foot.InputBegan:Connect(function(input) beginPress(input) end)
@@ -768,7 +754,7 @@ BuildPill = function(W)
         local function dock(on, s)
             self.docked, self.pull, self.sSpeed = on, 0, 0
             if on then self.s, self.sGoal = s, s end
-            playSound("Tick")
+            playSound(on and "Drop" or "Lift")
             setMode("Drag")
         end
         local function carry(p)
@@ -814,7 +800,7 @@ BuildPill = function(W)
                     local pace = math.clamp(math.abs(along / far), 1 / THROW, math.sqrt(Feel.Move))
                     self.glide, self.sSpeed = pace * pace, math.clamp(along, -math.abs(pace * far), math.abs(pace * far))
                 end
-                playSound("ToggleOff")
+                playSound("Drop")
             else
                 local throw = flick * THROW
                 if throw.Magnitude > 260 then throw = throw.Unit * 260 end
@@ -1081,6 +1067,12 @@ BuildPill = function(W)
         return middle.X - half.X, middle.Y - half.Y, middle.X + half.X, middle.Y + half.Y, measured.Scale
     end
 
+    -- The window comes up to its size over the last few percent.
+    local function arrive(from)
+        local fit = W:FitScale()
+        Scale.Scale = fit * from
+        if from < 1 then Tween(Scale, Motion.Enter, { Scale = fit }) end
+    end
     function Window:_setVisible(visible, usePill)
         token += 1
         local mine = token
@@ -1090,10 +1082,9 @@ BuildPill = function(W)
         end
         local showing = pill and pill.mode ~= "Hidden"
         if (not (info.Bubble or usePill) and not showing) or not shownOnce then
-            if visible then
-                shownOnce = true
-                Scale.Scale = W:FitScale()
-            end
+            -- Not the first time on a phone, where loading is slow enough without it.
+            if visible and not Holder.Visible then arrive(W.Phone and not shownOnce and 1 or 0.97) end
+            shownOnce = shownOnce or visible
             Holder.Visible = visible
             return
         end
@@ -1101,17 +1092,15 @@ BuildPill = function(W)
         local p = thePill()
         if visible then
             if not showing then
-                Scale.Scale = W:FitScale()
+                arrive(0.97)
                 Holder.Visible = true
                 return
             end
             playSound("Open")
             p:Grow(function()
                 if mine ~= token then return end
-                local fit = W:FitScale()
-                Scale.Scale = fit * 0.96
+                arrive(0.96)
                 Holder.Visible = true
-                Tween(Scale, Motion.Hover, { Scale = fit })
             end)
         elseif Holder.Visible or not showing then
             if W.BeforePour then W.BeforePour(p) end

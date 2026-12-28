@@ -239,7 +239,7 @@ return function(check, same, keys)
 		same(list.Value, "Two", "the list") 
 		t.click(t.find("Reset", gui)) t.settle(1)
 		same(t.find("Sure?", gui) ~= nil, true, "it asks")
-		local yes for _, d in gui:GetDescendants() do if d.Name == "Answer" and d.Text == "Reset" then yes = d end end
+		local yes for _, d in gui:GetDescendants() do if d.Name == "Answer" and t.find("Reset", d) then yes = d end end
 		t.click(yes) t.settle(1) same(pressed, true, "the button")
 		Loading:ShowSidebarPage(false) t.settle(1)
 		same(t.find("Skip", gui), nil, "away again")

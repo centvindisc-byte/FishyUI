@@ -117,7 +117,7 @@ Library.ApplyLucideIcon = Library.ApplyIcon
 -- Frames of a script's own
 -------------------------------------------------------------------------------------------------------
 function Library:MakeLine(frame, info)
-    return Themed(New("Frame", merge({ BorderSizePixel = 0, BackgroundTransparency = 0.8, ZIndex = frame.ZIndex }, info), frame), { BackgroundColor3 = "Rim" })
+    return Themed(New("Frame", merge({ BackgroundTransparency = 0.8, ZIndex = frame.ZIndex }, info), frame), { BackgroundColor3 = "Rim" })
 end
 function Library:AddOutline(frame)
     local border = Themed(Shape.Border(frame), { Color = "Rim", Transparency = solidRim })
@@ -184,7 +184,6 @@ end
 
 -- Words lie right on it, so it is one color: a gradient would run through them too.
 function glass(ui)
-    ui.BorderSizePixel = 0
     Corner(ui, 10)
     return Library:AddOutline(Themed(ui, { BackgroundColor3 = function() return glassAt(0.5) end })), GlassEdge(ui, 10, 0.8, 1)
 end
@@ -278,7 +277,6 @@ local function newPiece(class, info, size)
         end
     end)
     if class == "TextButton" then
-        ui.AutoButtonColor = false
         ui.MouseEnter:Connect(function()
             Tween(border, Motion.Hover, { Transparency = 0 })
             playSound("Hover")

@@ -14,7 +14,6 @@ local function buildSwitch(row, Toggle)
     local track = Themed(New("Frame", {
         Name = "Switch",
         Size = UDim2.fromOffset(SWITCH_WIDTH, SWITCH_HEIGHT),
-        BorderSizePixel = 0,
         LayoutOrder = 1000,
         ZIndex = 3,
     }), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
@@ -54,7 +53,7 @@ local function buildSwitch(row, Toggle)
         put(knob, "Position", UDim2.fromOffset(center, SWITCH_HEIGHT / 2))
         put(knob, "Size", UDim2.fromOffset(width, height))
     end
-    local travelSpring = Spring(520, Feel.Give, travel, function(value, velocity)
+    local travelSpring = Spring(Feel.Move, Feel.Give, travel, function(value, velocity)
         travel, travelVelocity = value, velocity
         drawKnob()
     end, 0.002)
@@ -64,7 +63,7 @@ local function buildSwitch(row, Toggle)
     local function knobLook()
         local on, color = Toggle.Value, Glass.Knob
         if not on then
-            color = Glass.Glyph:Lerp(Glass.Deep, 0.4)
+            color = restingMark()
         elseif not Looks.Current.paint.Knobs and Glass.Knob.G <= 0.5 then
             color = Color3.new(1, 1, 1)
         end
@@ -206,7 +205,7 @@ function Container:AddToggle(idx, info)
     end
 
     self:Mount(function()
-        row = AccessoryRow(self, 30, order)
+        row = AccessoryRow(self, order)
         row.Label.Text = Toggle.Text
         Themed(row.Label, { TextColor3 = labelColor })
         view = if checkbox then buildCheckbox(row, Toggle) else buildSwitch(row, Toggle)
@@ -215,13 +214,10 @@ function Container:AddToggle(idx, info)
         -- read as a lozenge: wider than the padding it would be clipped square by the card's own corner.
         local hit = Themed(New("TextButton", {
             Name = "Hitbox",
-            Text = "",
-            AutoButtonColor = false,
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
             Size = UDim2.new(1, 8, 1, 6),
             BackgroundTransparency = 1,
-            BorderSizePixel = 0,
             ZIndex = 1,
         }, row.Row), { BackgroundColor3 = "LensTint" })
         Corner(hit, 11)

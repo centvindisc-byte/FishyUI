@@ -5,7 +5,6 @@
 do
 local TOP, PAD, BELOW = 48, 16, 220
 local WORDS = { FontFace = FONT_MEDIUM, TextWrapped = true, TextTruncate = Enum.TextTruncate.None, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.fromScale(1, 0) }
-local FILLS = { Primary = "Accent", Destructive = "Danger" }
 
 local LoadingDefaults = {
     Title = "FishyUI",
@@ -66,7 +65,7 @@ function Library:CreateLoading(info)
         mark.Position, left = UDim2.new(0, PAD + wide / 2, 0.5, 0), PAD + wide + 10
     end
     Themed(Text(bar, { Text = Loading.Title, TextSize = 16, Position = UDim2.fromOffset(left, 0), Size = UDim2.new(1, -left - PAD, 1, 0) }), { TextColor3 = "TextPrimary" })
-    Themed(New("Frame", { Position = UDim2.new(0, PAD, 1, 0), Size = UDim2.new(1, -PAD * 2, 0, 1), BackgroundTransparency = 0.82, BorderSizePixel = 0 }, bar), { BackgroundColor3 = "Rim" })
+    Themed(New("Frame", { Position = UDim2.new(0, PAD, 1, 0), Size = UDim2.new(1, -PAD * 2, 0, 1), BackgroundTransparency = 0.82 }, bar), { BackgroundColor3 = "Rim" })
 
     -- Its pages have the size they will have at once, and the window grows or shrinks around them.
     local function page(top, gap, align)
@@ -116,7 +115,7 @@ function Library:CreateLoading(info)
     local card = New("Frame", { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, -8, 1, -16) }, side)
     CardMaterial(card, 10)
     local scroller = Themed(New("ScrollingFrame", {
-        BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2,
+        BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2,
     }, card), { ScrollBarImageColor3 = "Rim" })
     local room = UDim.new(0, 12)
     New("UIPadding", { PaddingTop = room, PaddingBottom = room, PaddingLeft = room, PaddingRight = room }, scroller)
@@ -200,9 +199,9 @@ function Library:CreateLoading(info)
         answers:ClearAllChildren()
         New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), Wraps = true }, answers)
         for key, button in pairs(buttons) do
-            local variant = button.Variant or "Primary"
-            local answer = Looks.Answer(answers, button.Title or key, FILLS[variant] or "LensTint", variant == "Ghost")
-            answer.Size = UDim2.fromOffset(textWidth(answer.Text, 13, Enum.Font.GothamBold) + 30, 30)
+            local text = tostring(button.Title or key)
+            local answer = Looks.Answer(answers, text, Looks.Variant(button.Variant))
+            answer.Size = UDim2.fromOffset(textWidth(text, 13, Enum.Font.GothamBold) + 30, 30)
             answer.MouseButton1Click:Connect(function()
                 playSound("Press")
                 Library:SafeCallback(button.Callback, Loading)

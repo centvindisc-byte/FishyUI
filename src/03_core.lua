@@ -32,6 +32,7 @@ local L = {
 
     SidebarWidth = 208,
     SidebarInset = 12,
+    SidebarPad = 4, -- how far the list of tabs reaches past them, so it never cuts the outline of the open one
     BrandHeight = 56,
     TabHeight = 38,
     TabGap = 4,
@@ -53,6 +54,7 @@ local L = {
     CardPadding = 12,
     CardRadius = 12,
     ElementGap = 8,
+    RowHeight = 30, -- of everything that takes one line in a card, so their middles are evenly apart
 
     Grip = 72, -- how much of a header stays on the screen, to drag the window back by
     TapSlop = 6,
@@ -60,15 +62,16 @@ local L = {
     PingFair = 200,
 }
 L.RailX = L.IconX + L.IconSize / 2 -- the middle of a tab's icon
-L.SubLabelX = L.RailX + 14
+L.LabelX = L.IconX + L.IconSize + 12 -- where names start: a tab's, and those of its cards under it
 -- Width a page header must leave clear on the right so its title never runs under the header buttons.
 L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + 14
 
--- How the controls move. Everything a hand holds is on the pointer; what springs does so at one of three paces, and
+-- How the controls move. Everything a hand holds is on the pointer; what springs does so at one of four paces, and
 -- none of them wobbles.
 local Feel = {
-    Quick = 900, -- a press, a grip, a soft end
-    Move = 420, -- a knob, a tab, a card going to its place
+    Grip = 1400, -- what is taken hold of comes to the hand
+    Quick = 900, -- a press, a soft end
+    Move = 520, -- a knob, a tab, a card going to its place
     Glide = 150, -- the window
     Give = 0.9, -- their damping
 }
@@ -143,8 +146,19 @@ Looks.Synced = {} -- what syncScheme last wrote there
 -------------------------------------------------------------------------------------------------------
 -- Helpers
 -------------------------------------------------------------------------------------------------------
+-- What everything starts from: no border, a button without words that is lit by its own plate, and bare words.
+local Blank = {
+    TextButton = { Text = "", AutoButtonColor = false },
+    TextLabel = { BackgroundTransparency = 1, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd },
+}
+for _, class in ipairs({ "Frame", "TextButton", "ImageLabel", "TextLabel", "TextBox", "ScrollingFrame" }) do
+    local blank = Instance.new(class)
+    blank.BorderSizePixel = 0
+    for k, v in pairs(Blank[class] or {}) do blank[k] = v end
+    Blank[class] = blank
+end
 local function New(class, props, parent)
-    local inst = Instance.new(class)
+    local inst = Blank[class] and Blank[class]:Clone() or Instance.new(class)
     for k, v in pairs(props) do inst[k] = v end
     if parent then inst.Parent = parent end
     return inst
@@ -470,19 +484,8 @@ local FONT_BOUND = {
 }
 
 -- `fixed` keeps a label at its own size whatever the look says, for places with no room to give.
-local Text
-do
-local TEXT_DEFAULTS = {
-    BackgroundTransparency = 1,
-    TextSize = 14,
-    TextXAlignment = Enum.TextXAlignment.Left,
-    TextTruncate = Enum.TextTruncate.AtEnd,
-}
-function Text(parent, props, fixed)
-    local label = Instance.new("TextLabel")
-    for k, v in pairs(TEXT_DEFAULTS) do
-        if props[k] == nil then label[k] = v end
-    end
+local function Text(parent, props, fixed)
+    local label = Blank.TextLabel:Clone()
     for k, v in pairs(props) do
         if k ~= "FontFace" then label[k] = v end
     end
@@ -492,13 +495,16 @@ function Text(parent, props, fixed)
     label.Parent = parent
     return label
 end
-end
 
 -- How wide a text comes out at a design size. The engine only measures its older fonts at once, so this
 -- measures Gotham and leaves the room the look's own font, weight and size may need on top.
 local function textWidth(text, size, font)
     local width = TextService:GetTextSize(text, size, font, Vector2.new(4000, 200)).X
     return math.ceil(width * textScale() * Fonts.Room)
+end
+-- And how high, wrapped to `width`.
+local function textHeight(text, size, width)
+    return math.ceil(TextService:GetTextSize(text, size * textScale(), Enum.Font.GothamMedium, Vector2.new(width / Fonts.Room, 4000)).Y)
 end
 
 local function merge(defaults, overrides)
@@ -628,7 +634,7 @@ local function gesture(region, onStart, onMove, onEnd, edge)
             local topLeft, size = region.AbsolutePosition, region.AbsoluteSize
             local inset = edge * size.Y / math.max(1, region.Size.Y.Offset) -- the menu's own scale
             return math.clamp((position.X - grabX - topLeft.X - inset) / math.max(1, size.X - inset * 2), 0, 1),
-                math.clamp((position.Y - grabY - topLeft.Y) / math.max(1, size.Y), 0, 1)
+                math.clamp((position.Y - grabY - topLeft.Y - inset) / math.max(1, size.Y - inset * 2), 0, 1)
         end
         local x, y = at(input.Position)
         local heldX, heldY = onStart(x, y)
@@ -725,9 +731,11 @@ end
 function Animator.Wake(object)
     if Library.Unloaded then return end
     if Animator.stepping then
-        Animator.pending[object] = true -- tables must not grow while they are being iterated
-    else
-        Animator.active[object] = true
+        object.Again = true -- for the next frame, also when it falls asleep in this one
+        table.insert(Animator.pending, object)
+    elseif not object.Awake then
+        object.Awake = true
+        table.insert(Animator.active, object)
     end
     if Animator.connection then return end
     Animator.connection = RunService.RenderStepped:Connect(function(whole)
@@ -737,25 +745,40 @@ function Animator.Wake(object)
         local step = dt / steps
         Animator.frame += 1
         Animator.stepping = true
-        for object in pairs(Animator.active) do
-            local moving = false
-            if object.Whole then
-                moving = object:Step(whole)
-            else
-                for _ = 1, steps do
-                    moving = object:Step(step)
-                    if not moving then break end
+        -- In the order they woke up, and those that follow another one (`Late`) after all the rest: what they follow has
+        -- been moved by then, so the two never come a frame apart.
+        for pass = 1, 2 do
+            for _, object in ipairs(Animator.active) do
+                if (object.Late == true) == (pass == 2) then
+                    local moving = false
+                    if object.Whole then
+                        moving = object:Step(whole)
+                    else
+                        for _ = 1, steps do
+                            moving = object:Step(step)
+                            if not moving then break end
+                        end
+                    end
+                    if object.Render then object:Render() end
+                    object.Awake = moving
                 end
             end
-            if object.Render then object:Render() end
-            if not moving then Animator.active[object] = nil end
         end
         Animator.stepping = false
-        for object in pairs(Animator.pending) do
-            Animator.active[object] = true
-            Animator.pending[object] = nil
+        local awake = {}
+        for _, object in ipairs(Animator.active) do
+            if object.Awake then table.insert(awake, object) end
         end
-        if next(Animator.active) == nil then
+        for _, object in ipairs(Animator.pending) do
+            if object.Again and not object.Awake then
+                object.Awake = true
+                table.insert(awake, object)
+            end
+            object.Again = nil
+        end
+        Animator.active = awake
+        table.clear(Animator.pending)
+        if #awake == 0 then
             Animator.connection:Disconnect()
             Animator.connection = nil
         end

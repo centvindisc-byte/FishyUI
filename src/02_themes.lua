@@ -18,11 +18,11 @@ local Themes = {
     -- Violet glass.
     Amethyst = { "261642 0F091B 07030F E2D2FF E8E0FF C0A6F8 DECEFF 000000 CD91FF 9D5BFF FFFFFF B2A0CD 030108 F8F6FD C0B7D8 968BB4", "0.3 0.66 0.5 0.9 0.94 0.72 0.55" },
     -- Clear ice: thinner, brighter glass with a pale cyan edge that catches much more light.
-    Glacier = { "183250 0A1526 040712 CEEAFF DEF0FF 94C6F4 C8E6FF 000814 7CD0FF 3E96EE FFFFFF 9AB8D2 01040A F4FAFF B4CCE2 809AB4", "0.44 0.46 0.34 0.82 0.93 0.66 0.62" },
+    Glacier = { "183250 0A1526 040712 CEEAFF DEF0FF 94C6F4 C8E6FF 000814 7CD0FF 3E96EE FFFFFF 9AB8D2 01040A F4FAFF B4CCE2 809AB4", "0.44 0.46 0.34 0.82 0.93 0.66 0.62", Clear = 0.09 },
     -- Blossom at night: rose glass over deep plum.
     Sakura = { "4E1E38 1C0A18 0B040C FFD8EA FFE4F0 F6A2CC FFD2E6 0A0006 FF8EC2 E85298 FFFFFF D6AAC0 080206 FFF7FB E6C0D2 B28A9E", "0.3 0.62 0.48 0.9 0.94 0.72 0.55" },
     -- Northern lights: teal glass deepening into violet, with a mint glow.
-    Aurora = { "10423E 091822 0D0618 C6FFEC D6FFF2 96CEEE BEFAE4 000808 62F2C2 26C696 FFFFFF 9ACEC0 010606 F2FFFA B0DED0 7CAA9E", "0.3 0.6 0.45 0.88 0.94 0.72 0.55" },
+    Aurora = { "10423E 091822 0D0618 C6FFEC D6FFF2 96CEEE BEFAE4 000808 62F2C2 26C696 FFFFFF 9ACEC0 010606 F2FFFA B0DED0 7CAA9E", "0.3 0.6 0.45 0.88 0.94 0.72 0.55", Clear = 0.09 },
     -- Matte black stone with gold inlay: nearly opaque, no sheen, the edge barely catches light.
     Onyx = { "24221F 131211 0A0A09 96886E D2C4AA 968468 ECD4A4 000000 EAC278 C69646 FCF6EA ACA292 000000 F6F1E8 C0B7A8 8A8276", "0.04 0.9 0.7 1 0.95 0.6 0.35" },
     -- Light frosted glass with dark ink: the one light theme.
@@ -34,14 +34,14 @@ local Themes = {
     -- OLED black: flat and fully opaque, a crisp hairline instead of lensed glass.
     Midnight = { "08080A 030304 000000 484854 787882 50505A FFFFFF FFFFFF 8EA2FF 6270F2 F2F2F8 8E8E98 000000 EEEEF4 A2A2AC 666670", "0.02 1 0.25 1 0.965 0.95 0.3" },
     -- Neutral smoked glass in greyscale, with a dark knob so white accents still read.
-    Smoke = { "303036 151518 08080A ECECF2 F0F0F6 B2B2BE F0F0F8 000000 EEEEF6 AAAAB8 1C1C20 AAAAB2 000000 F8F8FA C0C0C6 8C8C94", "0.34 0.6 0.55 0.88 0.94 0.72 0.55" },
+    Smoke = { "303036 151518 08080A ECECF2 F0F0F6 B2B2BE F0F0F8 000000 EEEEF6 AAAAB8 1C1C20 AAAAB2 000000 F8F8FA C0C0C6 8C8C94", "0.34 0.6 0.55 0.88 0.94 0.72 0.55", Clear = 0.1 },
 }
 for name, given in pairs(Themes) do
     local THEME_KEYS = {
         "PaneTop PaneMid PaneBottom Rim EdgeMid EdgeLow LensTint Field Accent AccentDeep Knob Glyph Shadow TextPrimary TextSecondary TextMuted",
         "PaneTransparency EdgeTransparency BorderTransparency SheenTransparency CardTransparency FieldTransparency ShadowTransparency",
     }
-    local theme = { Deep = given.Deep and Color3.fromHex(given.Deep), CardFill = given.CardFill, Calm = given.Calm }
+    local theme = { Deep = given.Deep and Color3.fromHex(given.Deep), CardFill = given.CardFill, Calm = given.Calm, Clear = given.Clear }
     for i, keys in ipairs(THEME_KEYS) do
         local value = given[i]:gmatch("%S+")
         for key in keys:gmatch("%S+") do theme[key] = if i == 1 then Color3.fromHex(value()) else tonumber(value()) end
@@ -52,7 +52,8 @@ end
 -- Grey text has to stay readable over a sharp game, so both greys move toward the main text colour. The calm
 -- themes let next to nothing of it through, so theirs can stay apart: titles, then text, then small print.
 -- The window has nothing blurred behind it either, so it lets less of the game through than
--- PaneTransparency asks for, and the cards and the sidebar hold a quiet fill behind their words.
+-- PaneTransparency asks for, and the cards and the sidebar hold a quiet fill behind their words. Clear: how much it
+-- lets through, where a white game would still wash out the small text.
 for _, theme in pairs(Themes) do
     local dark = theme.PaneMid.G < 0.5
     local secondary, muted = theme.TextSecondary, theme.TextMuted
@@ -61,7 +62,8 @@ for _, theme in pairs(Themes) do
     theme.Warning, theme.Danger, theme.Success = Color3.fromRGB(255, 198, 112), Color3.fromRGB(255, 112, 132), Color3.fromRGB(110, 232, 160)
     theme.Deep = theme.Deep or dark and theme.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1, 1)
     theme.Ink = theme.PaneBottom:Lerp(Color3.new(), dark and 0.3 or 0.8)
-    theme.WindowClear = math.min(theme.PaneTransparency * 0.5, 0.16)
+    theme.WindowClear = theme.Clear or math.min(theme.PaneTransparency * 0.5, 0.16)
+    theme.Clear = nil
     theme.CardFill = theme.CardFill or (dark and 0.5 or 0.64)
     theme.Calm = theme.Calm or 0 -- how much quieter the pixels, the line on top and the light in popups are
     theme.PopupClear = 0 -- the menu's words are right behind a popup

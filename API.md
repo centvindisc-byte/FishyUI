@@ -61,7 +61,7 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 - `SetAccentGradient(ColorSequence?)`, `ApplyScheme({ BackgroundColor?, MainColor?, AccentColor?, OutlineColor?, FontColor?, RedColor?, DarkColor? })` (Color3s), `GetScheme()`
 - `SetFontFamily(name)`: Gotham Builder Roboto Nunito Ubuntu Source Titillium Josefin Oswald Merriweather Fredoka Mono
 - `SetFont(Font or Enum.Font)`: any other family. `SetBackgroundImage(image)`: behind the window's content.
-- `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right"|"TopLeft"|"TopRight"|"BottomLeft"|"BottomRight")` (Left and Right are at the bottom; phones keep them at the top), `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)`, `FactoryReset()`
+- `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right"|"TopLeft"|"TopRight"|"BottomLeft"|"BottomRight")` (Left and Right are at the bottom; phones keep them at the top), `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)` (Hover Tick End Press ToggleOn ToggleOff Tab Open Close Lift Drop Deploy Ask Notify Success Warning Error), `FactoryReset()`
 - `OpenCustomize(page?, part?)` (page "Paint" "Glass" "Shape" "Fonts" "Looks"), `CloseCustomize()`: the player's look editor
 - `CreateLoading(info)`: a loading screen, also before CreateWindow; the menu stays shut until it is done. See Loading screen.
 - `GiveSignal(connection)`: disconnected on Unload. `SafeCallback(fn, ...)`: runs fn in its own thread, errors become warnings
@@ -103,7 +103,7 @@ All of it works before CreateWindow too and goes on Unload.
   AutoDismiss=true, OutsideClickDismiss=true, FooterButtons={ [key]={ Title, Variant="Primary", Order=0, WaitTime=0, Callback=function(dialog) end } } })`,
   Variant "Primary" "Secondary" "Destructive" "Ghost". Both have `SetTitle(s)`, `SetDescription(s)`, `AddFooterButton(key, o)`, `RemoveFooterButton(key)`,
   `SetButtonDisabled(key, bool)`, `SetButtonOrder(key, n)`. `Library.Dialogues[idx]` while open.
-- Tab: `AddLeftGroupbox(name, icon?, collapsed=false)`, `AddRightGroupbox(...)` or `AddGroupbox({ Side=1, Name, IconName?, Description?, Visible=true, Collapsed=false, DisableCollapsing=false, MaxHeight? })`
+- Tab: `AddLeftGroupbox(name, icon?, visible=true, collapsed=false, fixed=false)` (`fixed`: the player can't fold it), `AddRightGroupbox(...)` or `AddGroupbox({ Side=1, Name, IconName?, Description?, Visible=true, Collapsed=false, DisableCollapsing=false, MaxHeight? })`
   (Side 1 "Left", 2 "Right") return a Box. `AddLeftTabbox(name?)`, `AddRightTabbox(name?)` or `AddTabbox({ Side=1, Name?, MaxHeight? })` return a
   Tabbox; `Tabbox:AddTab(name, icon?, maxHeight?)` returns a Box. `Show()`, `SetVisible(bool)` (hidden, it is not in the sidebar, and the first tab opens in its place), `SetOrder(n)`, `SetTooltip(s)`, `Destroy()`,
   `SelectSection(groupboxName)`, `UpdateWarningBox({ Visible=true, Title="Notice", Text="", IsNormal=false })` (a banner on top of the page).
@@ -180,9 +180,11 @@ Loading:Continue() -- closes it (Destroy does the same) and opens the menu
 
 - SaveManager: `SetLibrary(Library)`, `SetFolder("Hub/Game")`, `SetSubFolder(s)`, `SetIgnoreIndexes({ idx })`, `IgnoreThemeSettings()`, `BuildConfigSection(tab)`,
   `Save(name)`, `Load(name)`, `Delete(name)` (these three return ok, error), `RefreshConfigList()` (names), `SetAutoloadConfig(name)`, `GetAutoloadConfig()`, `LoadAutoloadConfig()`,
+  `SaveJSON()` and `LoadJSON(text)` (a config as text), `SetLoadingOrder(true, { "Dropdown", "Toggle" })`, `SaveAutoloadConfig(name)`, `DeleteAutoLoadConfig()`,
   `SetAutosave(bool)` (every change goes into the config in use), `GetAutosave()`. In its card the player picks a config to load it
 - ThemeManager: `SetLibrary(Library)`, `SetFolder(s)`, `ApplyToTab(tab)`, `ApplyToGroupbox(box)`, `ApplyTheme(name or scheme)`, `SaveCustomTheme(name)`,
-  `GetCustomTheme(name)`, `GetCustomThemeList()`, `Delete(name)`, `SaveDefault(name)`, `LoadDefault()`
+  `GetCustomTheme(name)`, `GetCustomThemeList()`, `Delete(name)`, `SaveDefault(name)`, `LoadDefault()`,
+  `SetDefaultTheme(scheme)` (the start, until the player has a look), `GetDefaultTheme()`, `DeleteDefaultTheme()`, `SaveJSON()`, `LoadJSON(text)`, `CreateGroupBox(tab)`
 - Without file functions both save nothing and raise no error.
 
 ## Mistakes to avoid
