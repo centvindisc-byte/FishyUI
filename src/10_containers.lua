@@ -205,7 +205,10 @@ end
 function Container:Mount(build) self.Host:Mount(build) end
 
 -- The object a script gets back for a control.
-function Container:Control(state) return setmetatable(state, self.Host.Meta) end
+function Container:Control(state)
+    if self.W.Found and state.Type ~= "Label" and state.Type ~= "Stats" then table.insert(self.W.Found, { state, self }) end
+    return setmetatable(state, self.Host.Meta)
+end
 
 function Container:NextOrder()
     self.Order += 1
@@ -396,10 +399,10 @@ function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
     groupbox.Collapsed = collapsed == true
     if Prefs.Folds[key] ~= nil then groupbox.Collapsed = Prefs.Folds[key] end
     -- Folds the card to its header, or opens it. What the player did with a click is kept for next time.
-    function groupbox:SetCollapsed(value)
+    function groupbox:SetCollapsed(value, instant)
         if self.Collapsed == (value == true) then return end
         self.Collapsed = value == true
-        if fold then fold(not host:Seen()) end
+        if fold then fold(instant == true or not host:Seen()) end
     end
     host:Mount(function()
         local card, body = newCard(nil, "Groupbox_" .. title, order)
@@ -514,7 +517,7 @@ function newTabbox(W, host, getColumn, order)
 
     function tabbox:AddTab(name)
         local tab = newContainer(W, host)
-        tab.Name = name
+        tab.Name, tab.Tabbox = name, tabbox
 
         function tab:Show()
             if tabbox.ActiveTab == tab then return end
@@ -572,7 +575,7 @@ end
 function Container:AddDependencyBox()
     local parent, order = self, self:NextOrder()
     local box = newContainer(self.W, self.Host)
-    box.Dependencies = {}
+    box.Dependencies, box.Within = {}, self
 
     -- Every control change re-checks every box (a slider does it on each step of a drag), so the frame is
     -- only touched when the answer actually flips.
@@ -608,7 +611,7 @@ function Container:AddDependencyBox()
             end
         end
         if visible ~= shown then
-            shown = visible
+            shown, box.Hidden = visible, not visible
             if frame then frame.Visible = visible end
         end
     end
@@ -1068,6 +1071,9 @@ function Container:AddButton(first, second)
                     return
                 end
                 if armedToken then disarm() end
+                if buttonInfo.Confirm then
+                    return W:Ask({ Title = Button.Text, Text = buttonInfo.Confirm, Buttons = { "Cancel", { Text = Button.Text, Risky = Button.Risky, Primary = true, Func = Button.Func } } }, holder)
+                end
                 Library:SafeCallback(Button.Func)
             end)
             Button.Holder = holder
@@ -1086,7 +1092,7 @@ function Container:AddButton(first, second)
         function Button:SetVisible(visible)
             -- Buttons share one horizontal strip, so hiding a sub-button must not take its siblings
             -- with it; the strip itself only disappears once every button in it is hidden.
-            hidden[Button] = not visible or nil
+            hidden[Button], Button.Visible = not visible or nil, visible
             if label then
                 Button.Holder.Visible = visible
                 relayout()

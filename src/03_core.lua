@@ -26,7 +26,7 @@ local L = {
     FooterHeight = 28,
     ResizeGrip = 18,
     HeaderButton = 32,
-    HeaderButtons = 2, -- minimise and customize
+    HeaderButtons = 3, -- search, customize and minimise
     SliceBaseRadius = 18, -- GlassEdge / GlassGlow textures are authored for an 18px corner
     GlowRingInset = 28, -- GlassGlow's hollow centre starts this far in (at SliceScale 1)
 

@@ -19,6 +19,7 @@ function Container:AddInput(idx, info)
         Changed = nil,
     })
     local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
+    Input.Visible = visible
     local text0 = Input.Value -- what the box holds; the same as Value except while something is being typed
 
     local holder, label, counter, field, box, refit -- the view, once it is built
@@ -138,7 +139,7 @@ function Container:AddInput(idx, info)
                 return math.max(110, textWidth(info.Placeholder or "", 13, Enum.Font.GothamMedium) + 28)
             end)
         end
-        holder.Parent = self.Frame
+        holder.Parent, Input.Holder = self.Frame, holder
     end)
 
     function Input:SetValue(text)
@@ -169,7 +170,7 @@ function Container:AddInput(idx, info)
     end
 
     function Input:SetVisible(value)
-        visible = value
+        visible, Input.Visible = value, value
         if holder then holder.Visible = value end
     end
 

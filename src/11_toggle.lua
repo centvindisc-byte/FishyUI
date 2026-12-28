@@ -198,6 +198,7 @@ function Container:AddToggle(idx, info)
     })
     local checkbox = info.Checkbox == true or Library.ForceCheckbox
     local order, visible = self:NextOrder(), info.Visible ~= false
+    Toggle.Visible = visible
 
     local row, view -- the row, and what draws the switch or the checkbox in it
     local function labelColor()
@@ -268,7 +269,7 @@ function Container:AddToggle(idx, info)
         paintDisabled()
         if not visible then row.Row.Visible = false end
         Toggle.Container = row.Row
-        row.Row.Parent = self.Frame
+        row.Row.Parent, Toggle.Holder = self.Frame, row.Row
     end)
 
     function Toggle:SetValue(value)
@@ -303,7 +304,7 @@ function Container:AddToggle(idx, info)
     end
 
     function Toggle:SetVisible(value)
-        visible = value
+        visible, Toggle.Visible = value, value
         if row then row.Row.Visible = value end
     end
 

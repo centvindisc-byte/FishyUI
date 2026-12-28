@@ -4,8 +4,8 @@
 -- CreateWindow builds the glass shell and the shared context `W`, then hands W to BuildTabs (sidebar,
 -- pages, magnetic tabs) and BuildPill (what it minimises into), which are defined in the next files.
 -------------------------------------------------------------------------------------------------------
--- assigned in 21_tabs.lua, 22_pill.lua
-local BuildTabs, BuildPill
+-- assigned in 21_tabs.lua, 22_pill.lua, 23_search.lua, 24_dialog.lua
+local BuildTabs, BuildPill, BuildSearch, BuildDialog
 
 local WindowDefaults = {
     Title = "",
@@ -66,7 +66,7 @@ function Library:CreateWindow(info)
         OnTabOrderChanged = nil,
         OnThemeChanged = nil,
     }
-    local W = { Info = info, Window = Window }
+    local W = { Info = info, Window = Window, Found = {} } -- Found: what the search looks through
     self.Window = Window
 
     -- On a phone the window has the size the screen gives it, at a scale a thumb and an eye can use, and its
@@ -625,7 +625,7 @@ function Library:CreateWindow(info)
         end
         W.TitleIndent = indent
         if Grabber then Grabber.Visible = up end
-        for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton }) do
+        for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton, W.SearchButton }) do
             button.Position = UDim2.new(1, button.Position.X.Offset, 0, up and 14 or 6)
         end
         W.HeaderKey.Position = UDim2.new(1, -10, 0, up and 17 or 9)
@@ -635,7 +635,7 @@ function Library:CreateWindow(info)
     ---------------------------------------------------------------------------------------------------
     -- Header buttons: minimise, and customize next to it
     ---------------------------------------------------------------------------------------------------
-    -- The two share one piece of glass, split by a hairline.
+    -- They share one piece of glass, split by hairlines.
     local HeaderKey = Themed(New("Frame", {
         Name = "HeaderKey",
         AnchorPoint = Vector2.new(1, 0),
@@ -647,14 +647,16 @@ function Library:CreateWindow(info)
     }, Main), { BackgroundColor3 = "LensTint" })
     Corner(HeaderKey, 10)
     Themed(New("UIStroke", { Transparency = 0.7 }, HeaderKey), { Color = "Rim" })
-    Themed(New("Frame", {
-        Name = "Split",
-        Position = UDim2.new(0.5, 0, 0, 8),
-        Size = UDim2.new(0, 1, 1, -16),
-        BackgroundTransparency = 0.8,
-        BorderSizePixel = 0,
-        ZIndex = 20,
-    }, HeaderKey), { BackgroundColor3 = "Rim" })
+    for i = 1, L.HeaderButtons - 1 do
+        Themed(New("Frame", {
+            Name = "Split",
+            Position = UDim2.new(i / L.HeaderButtons, 0, 0, 8),
+            Size = UDim2.new(0, 1, 1, -16),
+            BackgroundTransparency = 0.8,
+            BorderSizePixel = 0,
+            ZIndex = 20,
+        }, HeaderKey), { BackgroundColor3 = "Rim" })
+    end
     W.HeaderKey = HeaderKey
     local MinimizeButton = HeaderButton(Main, "Minimize", phone and -8 or -14)
     local MinimizeBar = Themed(New("Frame", {
@@ -674,7 +676,13 @@ function Library:CreateWindow(info)
     local CustomizeButton = HeaderButton(Main, "Customize", (phone and -8 or -14) - L.HeaderButton)
     CustomizeGlyph(CustomizeButton, 21)
     CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
-    W.MinimizeButton, W.CustomizeButton = MinimizeButton, CustomizeButton
+    local SearchButton = HeaderButton(Main, "Search", (phone and -8 or -14) - L.HeaderButton * 2)
+    local lens = Symbol(SearchButton, "search", nil, 15, 21)
+    if lens then
+        lens.Position = UDim2.fromScale(0.5, 0.5)
+        Themed(lens, { ImageColor3 = "TextPrimary" })
+    end
+    W.MinimizeButton, W.CustomizeButton, W.SearchButton = MinimizeButton, CustomizeButton, SearchButton
 
     function W:OnThemeChanged() end
 
@@ -706,6 +714,8 @@ function Library:CreateWindow(info)
     Telemetry.Start()
     BuildTabs(W)
     BuildPill(W)
+    BuildSearch(W, SearchButton)
+    BuildDialog(W)
     -- The floating info pods and pinned controls are gone. A script that reached for them finds an empty list.
     W.Pods = {}
     W.OpenAttachments = function() end
@@ -741,6 +751,7 @@ function Library:CreateWindow(info)
             Library.PlayerActed = at.X >= topLeft.X and at.Y >= topLeft.Y and at.X <= topLeft.X + extent.X and at.Y <= topLeft.Y + extent.Y
         end
         if UserInputService:GetFocusedTextBox() then return end
+        if input.KeyCode == Enum.KeyCode.F and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then W:OpenSearch() end
         local key = resolveKeyCode(Library.ToggleKeybind)
         if key and input.KeyCode == key and not W.Listening then Library:Toggle() end
     end))

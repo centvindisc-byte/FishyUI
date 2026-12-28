@@ -432,6 +432,7 @@ function Container:AddSlider(idx, info)
         Changed = nil,
     })
     local order, visible = self:NextOrder(), info.Visible ~= false
+    Slider.Visible = visible
     local view
 
     local function format(value)
@@ -503,7 +504,7 @@ function Container:AddSlider(idx, info)
     end
 
     function Slider:SetVisible(value)
-        visible = value
+        visible, Slider.Visible = value, value
         if view then view.Holder.Visible = value end
     end
 
@@ -513,7 +514,7 @@ function Container:AddSlider(idx, info)
         view.show(false)
         if Slider.Disabled then view.disable(true) end
         if not visible then view.Holder.Visible = false end
-        view.Holder.Parent = self.Frame
+        view.Holder.Parent, Slider.Holder = self.Frame, view.Holder
     end)
 
     if idx then Library.Options[idx] = Slider end

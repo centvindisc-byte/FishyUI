@@ -595,6 +595,139 @@ check("the pill goes around a corner, comes off, floats and docks again", functi
 	same(#t.C.errors, 0, "errors")
 end)
 
+------------------------------------------------------------------------------------------------------- cards, search, dialogs, notifications
+check("a card folds with a click on its title, and stays folded next time", function(t)
+	local box = t.window()
+	for i = 1, 6 do box:AddToggle("T" .. i, { Text = "T" .. i }) end
+	t.settle(1)
+	local tall = box.Card.AbsoluteSize.Y
+	t.click(named(box.Card, "Fold")) t.settle(1.5)
+	local small = box.Card.AbsoluteSize.Y
+	same(small < 60, true, "folded: " .. small)
+	same(box.Collapsed, true, "Collapsed")
+	same(table.concat(t.C.live().steppers, ", "), "", "still running at rest")
+	t.Library:Unload()
+	t.Library = t.chunk(t.sources.library, "Library")()
+	box = t.window()
+	for i = 1, 6 do box:AddToggle("T" .. i, { Text = "T" .. i }) end
+	t.settle(1)
+	same(box.Card.AbsoluteSize.Y, small, "folded the next time")
+	box:SetCollapsed(false) t.settle(1.5)
+	same(box.Card.AbsoluteSize.Y, tall, "open again")
+	same(#t.C.errors, 0, "errors")
+end)
+check("a fold turned around half-way comes back without a jump", function(t)
+	local box = t.window()
+	for i = 1, 6 do box:AddToggle("T" .. i, { Text = "T" .. i }) end
+	t.settle(1)
+	local tall = box.Card.AbsoluteSize.Y
+	box:SetCollapsed(true)
+	for _ = 1, 4 do t.C.step(1 / 60) end
+	box:SetCollapsed(false)
+	local last, most = box.Card.AbsoluteSize.Y, 0
+	for _ = 1, 60 do t.C.step(1 / 60) most = math.max(most, math.abs(box.Card.AbsoluteSize.Y - last)) last = box.Card.AbsoluteSize.Y end
+	same(last, tall, "height")
+	same(most < tall / 3, true, "largest step " .. most)
+end)
+for _, shape in { "desk", "up", "side" } do
+	check("the search finds a control in a closed tab and goes there, " .. shape, function(t)
+		t.window()
+		local other = t.Window:AddTab("Combat")
+		local card = other:AddRightGroupbox("Aim", nil, true)
+		for i = 1, 14 do card:AddToggle("A" .. i, { Text = "Filler " .. i }) end
+		card:AddSlider("Fov", { Text = "Field of view", Min = 1, Max = 10 })
+		card:AddToggle("Gone", { Text = "Field hidden", Visible = false })
+		t.settle(1)
+		t.click(named(t.Window.Main, "Search")) t.settle(0.6)
+		local panel = named(t.Library.ScreenGui, "SearchPanel")
+		same(panel ~= nil, true, "the panel")
+		t.C.type("view field") t.settle(0.2)
+		local results = {}
+		for _, d in panel:GetDescendants() do if d.Name == "Result" and d.Visible then table.insert(results, d) end end
+		same(#results, 1, "results")
+		t.click(results[1]) t.settle(1)
+		same(t.Window.ActiveTab.Name, "Combat", "tab")
+		same(card.Collapsed, false, "Collapsed")
+		local holder, view = t.Library.Options.Fov.Holder, other.Scroller
+		local at = holder.AbsolutePosition.Y - view.AbsolutePosition.Y
+		same(at >= 0 and at + holder.AbsoluteSize.Y <= view.AbsoluteSize.Y + 1, true, `in view, at {at} of {view.AbsoluteSize.Y}`)
+		t.settle(3)
+		same(named(holder, "Mark"), nil, "the ring")
+		same(#t.C.errors, 0, "errors")
+	end, Screens[shape])
+end
+check("a dialog runs the answer that was picked", function(t)
+	t.window() t.settle(1)
+	local ran = 0
+	t.Window:AddDialog({ Title = "Delete it?", Description = "This can't be undone.", Buttons = { { Text = "Keep" }, { Text = "Delete", Risky = true, Func = function() ran += 1 end } } })
+	t.settle(0.6)
+	same(t.find("Delete it?") ~= nil, true, "it shows")
+	t.click(t.find("Keep")) t.settle(0.6)
+	same(ran, 0, "after Keep")
+	same(t.find("Delete it?"), nil, "it closed")
+	local dialog = t.Window:AddDialog({ Title = "Again?", Dismissable = false, Func = function() ran += 1 end })
+	t.settle(0.6)
+	t.C.move(30, 30) t.C.down(400, 300) t.C.up(400, 300) t.settle(0.3)
+	t.click(t.find("OK")) t.settle(0.6)
+	same(ran, 1, "after OK")
+	dialog:Dismiss()
+	t.settle(1)
+	same(table.concat(t.C.live().steppers, ", "), "", "still running at rest")
+	same(#t.C.errors, 0, "errors")
+end)
+check("a button with Confirm asks first", function(t)
+	local box = t.window()
+	local ran = 0
+	box:AddButton({ Text = "Reset all", Risky = true, Confirm = "Everything goes back.", Func = function() ran += 1 end })
+	t.settle(1)
+	t.click(t.find("Reset all")) t.settle(0.6)
+	same(ran, 0, "before the answer")
+	t.click(t.find("Cancel")) t.settle(0.6)
+	same(ran, 0, "after Cancel")
+	t.click(t.find("Reset all")) t.settle(0.6)
+	local panel = named(t.Library.ScreenGui, "Dialog")
+	local answers = {}
+	for _, d in panel:GetDescendants() do if d.Name == "Answer" then table.insert(answers, d) end end
+	t.click(answers[2]) t.settle(0.6)
+	same(ran, 1, "after the yes")
+end)
+check("a notification changes, counts its steps and goes after the last one", function(t)
+	t.window() t.settle(1)
+	local n = t.Library:Notify({ Title = "Loading", Description = "0 of 3", Steps = 3, Time = 1 })
+	t.settle(8)
+	same(t.find("Loading") ~= nil, true, "it stays until it is done")
+	n:ChangeStep(2) n:ChangeDescription("2 of 3")
+	t.settle(0.5)
+	same(t.find("2 of 3") ~= nil, true, "the new text")
+	n:ChangeTitle("Loaded") n:ChangeStep(3)
+	t.settle(3)
+	same(t.find("Loaded"), nil, "gone")
+	same(#t.C.errors, 0, "errors")
+end)
+check("a notification can be swiped away, and stays when it was only nudged", function(t)
+	t.window() t.settle(1)
+	t.Library:Notify({ Title = "Hello", Time = 60 })
+	t.settle(1)
+	local toast = t.find("Hello").Parent.Parent
+	drag(t, toast, 30, 0, 6, { wait = 0.2 })
+	same(t.find("Hello") ~= nil, true, "after a nudge")
+	drag(t, toast, 160, 0, 6)
+	t.settle(1)
+	same(t.find("Hello"), nil, "after a swipe")
+	same(#t.C.errors, 0, "errors")
+end)
+check("a dropdown's disabled value can't be picked, and values can be added", function(t)
+	local box = t.window()
+	local drop = box:AddDropdown("D", { Values = { "One", "Two" }, DisabledValues = { "Two" } })
+	drop:AddValues({ "Three" })
+	t.settle(1)
+	t.click(named(t.Window.Main, "Field")) t.settle(0.6)
+	t.click(t.find("Two")) t.settle(0.2)
+	same(drop.Value, nil, "value after the disabled one")
+	t.click(t.find("Three")) t.settle(0.6)
+	same(drop.Value, "Three", "value")
+end)
+
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}
 	for i, c in checks do

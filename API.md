@@ -52,6 +52,7 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 
 - `Notify(text, seconds=4)` or `Notify({ Title?, Description?, Time=4, Type?, Icon? })`, Type "Success" "Warning" "Error" "Info". Returns an object with `:Destroy()`, `:ChangeTitle(s)`, `:ChangeDescription(s)`.
   With `Steps=10, Step=0` it shows progress and stays until `:ChangeStep(n)` reaches Steps.
+- The player finds any control with the search in the menu's header (Ctrl+F). Nothing to set up.
 - `Toggle(bool?)` shows or hides the menu. `Unload()` removes everything. `OnUnload(fn)`.
 - `SetTheme(name)`: Dusk (default) Slate Sand Amethyst Glacier Sakura Aurora Onyx Frost Neon Ember Midnight Smoke. A look the player made wins over it.
 - `SetAccentGradient(ColorSequence?)`, `ApplyScheme({ BackgroundColor?, MainColor?, AccentColor?, OutlineColor?, FontColor?, RedColor?, DarkColor? })` (Color3s), `GetScheme()`
@@ -65,7 +66,9 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 ## Window, tabs, cards
 
 - Window: `AddTab(name, icon?, description?)` returns Tab. `SetTitle(s)`, `SetFooter(s)`, `SetCornerRadius(n)`, `SetAlwaysOnTop(bool)`,
-  `GetTabOrder()`, `SetTabOrder({ names })`. Fields you may set: `OnTabOrderChanged = function(names)`, `OnThemeChanged = function(name)`.
+  `GetTabOrder()`, `SetTabOrder({ names })`,
+  `AddDialog({ Title="Are you sure?", Description="", Dismissable=true, Buttons={ { Text="Cancel" }, { Text="Delete", Risky=true, Func=fn } } })`: a question
+  over the menu (`Primary=true` for the main answer); returns an object with `:Dismiss()`. Fields you may set: `OnTabOrderChanged = function(names)`, `OnThemeChanged = function(name)`.
 - Tab: `AddLeftGroupbox(name, icon?, collapsed=false)`, `AddRightGroupbox(...)` return a Box (`Box:SetCollapsed(bool)`; the player folds one by its title). `AddLeftTabbox(name?)`, `AddRightTabbox(name?)` return a
   Tabbox; `Tabbox:AddTab(name)` returns a Box. `Show()`, `SelectSection(groupboxName)`,
   `UpdateWarningBox({ Visible=true, Title="Notice", Text="", IsNormal=false })` (a banner on top of the page).
@@ -84,9 +87,9 @@ Shared by Toggle, Slider, Dropdown and Input: options `Text? Tooltip? Disabled=f
 | `AddToggle(idx, o)` | `Default=false Risky=false` (red) | bool; in `Toggles`. `AddKeyPicker`, `AddColorPicker` |
 | `AddCheckbox(idx, o)` | same | same, drawn as a check box |
 | `AddSlider(idx, o)` | `Min=0 Max=100 Default=Min Rounding=0` (decimals) `Prefix="" Suffix="" Compact=false` (one line) | number. `SetMin(n)`, `SetMax(n)`, `SetPrefix(s)`, `SetSuffix(s)`; the player can click the number to type one |
-| `AddDropdown(idx, o)` | `Values={} Default? Multi=false AllowNull=false` (a second click clears) `Searchable=false` (always over 8 values) `SpecialType?` "Player" or "Team" `ExcludeLocalPlayer=true` | the picked value or nil; Multi: a set `{ [value] = true }`. `SetValues(list)`, `GetActiveValues()` (Multi: a list) |
+| `AddDropdown(idx, o)` | `Values={} Default? Multi=false AllowNull=false` (a second click clears) `Searchable=false` (always over 8 values) `DisabledValues={}` (shown, not pickable) `SpecialType?` "Player" or "Team" `ExcludeLocalPlayer=true` | the picked value or nil; Multi: a set `{ [value] = true }`. `SetValues(list)`, `AddValues(list)`, `SetDisabledValues(list)`, `GetActiveValues()` (Multi: a list) |
 | `AddInput(idx, o)` | `Default="" Placeholder="" Numeric=false MaxLength? Finished=false` (true: only on Enter) `ClearTextOnFocus=false` | always a string: `tonumber(x.Value)` |
-| `AddButton(o)` or `(text, fn)` | `Text="Button" Func? DoubleClick=false` (asks again) `Risky=false Disabled=false Tooltip? DisabledTooltip?` | no idx, no Value. `SetText SetDisabled SetVisible`; `:AddButton(o)` puts another beside it |
+| `AddButton(o)` or `(text, fn)` | `Text="Button" Func? DoubleClick=false` (asks again) `Confirm?` (a question; Func runs only after a yes) `Risky=false Disabled=false Tooltip? DisabledTooltip?` | no idx, no Value. `SetText SetDisabled SetVisible`; `:AddButton(o)` puts another beside it |
 | `AddLabel(text, wrap=false)` or `(idx, { Text, DoesWrap })` | rich text; wrap for more than one line | in `Labels` with an idx. `SetText SetVisible`; `AddKeyPicker`, `AddColorPicker` unless wrapped |
 | `AddDivider()` | | returns nothing |
 | `AddStats(o)` or `(idx, o)` | `Text?` (title) `Suffix="" Max?` (a full bar) `Bars=true Sort=true` (highest first; off with Max) | live numbers: `Set(name, number or text, shown?)`, `Remove(name)`, `Clear()`, `SetText SetVisible` |

@@ -25,6 +25,7 @@ function Container:AddDropdown(idx, info)
         Changed = nil,
     })
     local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
+    Dropdown.Visible = visible
 
     -- Values may be an array, or a dictionary (key -> display text). Special types list live players/teams.
     local function entries()
@@ -209,6 +210,7 @@ function Container:AddDropdown(idx, info)
                 ZIndex = 3,
             }, scroller)
             table.insert(rows, item)
+            local blocked = Dropdown.DisabledValues[entry.Key]
             local itemLabel = Text(item, {
                 Text = entry.Label,
                 FontFace = FONT_MEDIUM,
@@ -216,6 +218,7 @@ function Container:AddDropdown(idx, info)
                 Position = UDim2.fromOffset(10, 0),
                 Size = UDim2.new(0, width - 52, 1, 0), -- its full width at once: the list is narrower while it pours
                 TextColor3 = isSelected(entry.Key) and Glass.TextPrimary or Glass.TextSecondary,
+                TextTransparency = blocked and 0.55 or 0,
                 ZIndex = 4,
             })
 
@@ -267,6 +270,7 @@ function Container:AddDropdown(idx, info)
                 end
             end)
             item.MouseButton1Click:Connect(function()
+                if blocked then return end
                 if Dropdown.Multi then
                     Dropdown.Value[entry.Key] = (not Dropdown.Value[entry.Key]) or nil
                     fire()
@@ -286,7 +290,7 @@ function Container:AddDropdown(idx, info)
             local maxTop = math.max(0, #shown * DROPDOWN_ITEM_HEIGHT - VIEW_HEIGHT)
             -- Clamped here too: after a filter shrinks the list the scroller may not have pulled its own
             -- position back in yet, and the rows that will be in view must exist before that happens.
-            local top = math.clamp(scroller.CanvasPosition.Y, 0, maxTop)
+            local top = math.clamp(scroller.CanvasPosition.Y / W.Scale.Scale, 0, maxTop)
             local first = math.max(1, math.floor(top / DROPDOWN_ITEM_HEIGHT) - 1)
             local last = math.min(#shown, math.ceil((top + VIEW_HEIGHT) / DROPDOWN_ITEM_HEIGHT) + 2)
             for index = first, last do
@@ -344,7 +348,7 @@ function Container:AddDropdown(idx, info)
             local function set(on)
                 local changed = false
                 for _, entry in ipairs(shown) do
-                    if isSelected(entry.Key) ~= on then Dropdown.Value[entry.Key], changed = on or nil, true end
+                    if isSelected(entry.Key) ~= on and not Dropdown.DisabledValues[entry.Key] then Dropdown.Value[entry.Key], changed = on or nil, true end
                 end
                 if changed then fire() end
             end
@@ -399,6 +403,19 @@ function Container:AddDropdown(idx, info)
         refreshDisplay()
     end
 
+    function Dropdown:AddValues(values)
+        local list = table.clone(Dropdown.Values)
+        for key, value in pairs(typeof(values) == "table" and values or { values }) do
+            if typeof(key) == "number" then table.insert(list, value) else list[key] = value end
+        end
+        Dropdown:SetValues(list)
+    end
+    -- Values the player sees but can't pick. A script still can.
+    function Dropdown:SetDisabledValues(values)
+        Dropdown.DisabledValues = picks(values)
+        if open then W:ClosePopup() end
+    end
+
     function Dropdown:GetActiveValues()
         if not Dropdown.Multi then return Dropdown.Value ~= nil and 1 or 0 end
         local active = {}
@@ -422,7 +439,7 @@ function Container:AddDropdown(idx, info)
     end
 
     function Dropdown:SetVisible(value)
-        visible = value
+        visible, Dropdown.Visible = value, value
         if holder then holder.Visible = value end
     end
 
@@ -430,6 +447,7 @@ function Container:AddDropdown(idx, info)
     local default = info.Default
     if typeof(default) == "number" and #Dropdown.Values > 0 and Dropdown.Values[default] ~= nil then default = Dropdown.Values[default] end
     Dropdown.Value = if Dropdown.Multi then picks(default) else default
+    Dropdown.DisabledValues = picks(info.DisabledValues or {})
 
     if Dropdown.SpecialType then
         Library:GiveSignal(Players.PlayerAdded:Connect(refreshDisplay))
@@ -523,7 +541,7 @@ function Container:AddDropdown(idx, info)
             if mark:IsA("ImageLabel") then mark.ImageTransparency = Dropdown.Disabled and 0.5 or 0 end
         end
         if Dropdown.Disabled then lock() end
-        holder.Parent = parent.Frame
+        holder.Parent, Dropdown.Holder = parent.Frame, holder
     end)
 
     if idx then Library.Options[idx] = Dropdown end

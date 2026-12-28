@@ -703,10 +703,27 @@ BuildTabs = function(W)
         host.Attach = function() Page.Parent = Content end
 
         local function scrollToSection(section)
-            local offset = (section.Box.Card.AbsolutePosition.Y - Scroller.AbsolutePosition.Y) / Scale.Scale + Scroller.CanvasPosition.Y - 2
-            local maxScroll = math.max(0, Scroller.AbsoluteCanvasSize.Y / Scale.Scale - Scroller.AbsoluteSize.Y / Scale.Scale)
+            local offset = section.Box.Card.AbsolutePosition.Y - Scroller.AbsolutePosition.Y + Scroller.CanvasPosition.Y - 2 * Scale.Scale
+            local maxScroll = math.max(0, Scroller.AbsoluteCanvasSize.Y - Scroller.AbsoluteSize.Y)
             programmaticScroll = os.clock() + Motion.Move.Time + 0.05
             Tween(Scroller, Motion.Move, { CanvasPosition = Vector2.new(0, math.clamp(offset, 0, maxScroll)) })
+        end
+
+        -- Brings a card or a control into view, and rings it once so the eye finds it.
+        function Tab:_reveal(inst, ring)
+            if not inst or not Scroller then return end
+            local at, room = inst.AbsolutePosition.Y - Scroller.AbsolutePosition.Y, Scroller.AbsoluteSize.Y
+            local maxScroll = math.max(0, Scroller.AbsoluteCanvasSize.Y - room)
+            if at < 0 or at + inst.AbsoluteSize.Y > room then
+                Tween(Scroller, Motion.Move, { CanvasPosition = Vector2.new(0, math.clamp(Scroller.CanvasPosition.Y + at - room * 0.3, 0, maxScroll)) })
+            end
+            if not ring then return end
+            local mark = New("Frame", { Name = "Mark", BackgroundTransparency = 1, Position = UDim2.fromOffset(-6, -3), Size = UDim2.new(1, 12, 1, 6), ZIndex = 9 }, inst)
+            Corner(mark, 8)
+            local line = Themed(New("UIStroke", { Thickness = 1.5, Transparency = 1 }, mark), { Color = "Accent" })
+            Tween(line, Motion.Enter, { Transparency = 0.1 })
+            task.delay(1.2, function() Tween(line, Motion.Move, { Transparency = 1 }) end)
+            task.delay(1.2 + Motion.Move.Time, function() mark:Destroy() end)
         end
 
         -----------------------------------------------------------------------------------------------
