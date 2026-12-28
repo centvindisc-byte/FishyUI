@@ -2655,12 +2655,15 @@ E:Set(L and 1 or 0)
 if u then
 ac(u,g.Hover,{BackgroundTransparency=H()})end
 ac(t,g.Hover,{BackgroundColor3=M})
+t.BackgroundTransparency=N
 if L then
 w:Wake(1.2)end end end
 function I.dim()
-if u then
-v.Color=x()end
-I.render(true)end
+I.render(true)
+if not u then
+return end
+v.Color=x()
+ac(u,g.Now,{BackgroundTransparency=H()})end
 function I.press(K)
 if not F then
 if K==0 then
@@ -2727,7 +2730,8 @@ ac(u,B and g.Enter or g.Exit,{Size=x()})end
 y(B,A)end
 function z.dim()
 v.Color=t()
-z.render(true)end
+z.render(true)
+ac(u,g.Now,{BackgroundTransparency=w()})end
 q.SetControl(s,20)
 return z end
 function aB:AddToggle(q,r)

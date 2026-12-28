@@ -95,12 +95,15 @@ local function buildSwitch(row, Toggle)
             travelSpring:Set(on and 1 or 0)
             if fill then Tween(fill, Motion.Hover, { BackgroundTransparency = fillClear() }) end
             Tween(knob, Motion.Hover, { BackgroundColor3 = color })
+            knob.BackgroundTransparency = clear
             if on then pixels:Wake(1.2) end
         end
     end
     function view.dim()
-        if fill then shade.Color = lit() end
         view.render(true)
+        if not fill then return end
+        shade.Color = lit()
+        Tween(fill, Motion.Now, { BackgroundTransparency = fillClear() }) -- over the light of a switch that has just been flipped
     end
     function view.press(amount)
         if not pressSpring then
@@ -178,6 +181,7 @@ local function buildCheckbox(row, Toggle)
     function view.dim()
         shade.Color = lit()
         view.render(true)
+        Tween(fill, Motion.Now, { BackgroundTransparency = clear() })
     end
     row.SetControl(box, 20)
     return view

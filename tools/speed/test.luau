@@ -767,6 +767,22 @@ check("a switch locked while it is slid stays as it is", function(t)
 	t.C.up(x + 14, y) t.settle(1)
 	same(toggle.Value, false, "value")
 end)
+check("a toggle locked as it is flipped looks locked", function(t)
+	local box = t.window()
+	for _, kind in { "Switch", "Checkbox" } do
+		local toggle
+		toggle = box:AddToggle(kind, { Checkbox = kind == "Checkbox", Callback = function() toggle:SetDisabled(true) end })
+		local locked = box:AddToggle(kind .. "2", { Checkbox = kind == "Checkbox", Default = true, Disabled = true })
+		t.settle(1)
+		t.click(toggle.Holder) t.C.move(5, 5) t.settle(1)
+		same(toggle.Value, true, "value")
+		same(named(toggle.Holder, "Fill").BackgroundTransparency, named(locked.Holder, "Fill").BackgroundTransparency, kind .. ": how clear the light is")
+		if kind == "Switch" then
+			toggle:SetValue(false) t.settle(1)
+			same(named(toggle.Holder, "Knob").BackgroundTransparency, 0.5, "how clear the knob is, off")
+		end
+	end
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 
