@@ -6,38 +6,31 @@ do
 -- What the four share. `fill` puts the content in the holder once the tab is built, and may return what to do
 -- before it is hidden or gone. `carried` names the field with the script's own instance, which goes with the element.
 local function Block(container, idx, Media, fill, carried)
-    Media.Connections, Media.Destroyed, Media.Visible = {}, false, Media.Visible ~= false
-    local order = container:NextOrder()
-    local holder, leave
-    container:Control(Media)
+    Media.Connections, Media.Destroyed = {}, false
+    container:Control(Media, idx, Media, Library.Options)
+    local order, leave = container:NextOrder(), nil
     container:Mount(function()
-        if Media.Destroyed then return end
-        holder = New("Frame", { Name = Media.Type, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, Media.Height), LayoutOrder = order, Visible = Media.Visible })
+        local holder = New("Frame", { Name = Media.Type, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, Media.Height), LayoutOrder = order, Visible = Media.Visible })
         leave = fill(holder)
         holder.Parent, Media.Holder = container.Frame, holder
-    end)
+    end, Media)
 
     function Media:SetHeight(value)
         Media.Height = value
+        local holder = rawget(Media, "Holder")
         if holder then holder.Size = UDim2.new(1, 0, 0, value) end
     end
 
+    local show = Media.SetVisible
     function Media:SetVisible(value)
-        Media.Visible = value
         if leave then leave() end
-        if holder then holder.Visible = value end
+        show(Media, value)
     end
 
-    function Media:Destroy()
-        if Media.Destroyed then return end
-        Media.Destroyed = true
+    function Media._gone()
         if leave then leave() end
         if carried then Media[carried]:Destroy() end
-        if holder then holder:Destroy() end
-        if Library.Options[idx] == Media then Library.Options[idx] = nil end
     end
-
-    if idx then Library.Options[idx] = Media end
     return Media
 end
 

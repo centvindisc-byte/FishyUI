@@ -263,7 +263,7 @@ do
             Themed(New("UIGradient", { Rotation = 90 }, Sheen), { Transparency = sheenTransparency })
 
             -- Controls on the pane are the library's own. They get the window's context with the pane's scale.
-            local context = setmetatable({ Scale = PaneScale, Holder = Pane, PinControl = false }, { __index = W })
+            local context = setmetatable({ Scale = PaneScale, Holder = Pane, PinControl = false, Found = false }, { __index = W })
             function context:ShowTooltip() end
             function context:HideTooltip() end
 
@@ -1511,16 +1511,17 @@ end
 -------------------------------------------------------------------------------------------------------
 function Container:AddPalette(idx, info)
     info = info or {}
-    local W, order, visible, holder = self.W, self:NextOrder(), true, nil
-    local Palette = self:Control({ Type = "Palette", Text = info.Text or "Accent Gradient" })
+    local order = self:NextOrder()
+    local Palette = self:Control({ Type = "Palette", Text = info.Text or "Accent Gradient" }, idx, info, Library.Options)
+    Palette.Tooltip = info.Tooltip or "Change the accent"
 
     self:Mount(function()
-        holder = New("Frame", {
+        local holder = New("Frame", {
             Name = "Palette",
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 46),
             LayoutOrder = order,
-            Visible = visible,
+            Visible = Palette.Visible,
         })
         Themed(Text(holder, {
             Name = "Label",
@@ -1549,15 +1550,10 @@ function Container:AddPalette(idx, info)
         end)
         ramp.MouseLeave:Connect(function() Tween(rim, Motion.Leave, { Transparency = 0.6 }) end)
         ramp.MouseButton1Click:Connect(function() Palette:Open() end)
-        bindTooltip(W, ramp, function() return info.Tooltip or "Change the accent" end)
-        holder.Parent = self.Frame
-    end)
+        bindTooltip(ramp, function() return Palette:_says() end, self.W)
+        holder.Parent, Palette.Holder = self.Frame, holder
+    end, Palette)
 
     function Palette:Open() Library:OpenCustomize("Paint", "Accent") end
-    function Palette:SetVisible(value)
-        visible = value
-        if holder then holder.Visible = value end
-    end
-    if idx then Library.Options[idx] = Palette end
     return Palette
 end

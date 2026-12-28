@@ -172,7 +172,7 @@ end
 -- Shows like the menu's own tooltips and, as Obsidian's, only while the menu is open.
 function Library:AddTooltip(text, disabledText, target)
     local tip = { Disabled = false }
-    local enter, leave = bindTooltip(nil, target, function() return tip.Disabled and disabledText or not tip.Disabled and text end)
+    local enter, leave = bindTooltip(target, function() return tip.Disabled and disabledText or not tip.Disabled and text end)
     tip.Signals = { self:GiveSignal(enter), self:GiveSignal(leave) }
     function tip:Destroy()
         enter:Disconnect()

@@ -103,11 +103,11 @@ SaveManager.Parser = {
     },
     KeyPicker = {
         Save = function(idx, object)
-            return { type = "KeyPicker", idx = idx, key = tostring(object.Value), mode = tostring(object.Mode) }
+            return { type = "KeyPicker", idx = idx, key = tostring(object.Value), mode = tostring(object.Mode), modifiers = object.Modifiers }
         end,
         Load = function(idx, data, library)
             local object = library.Options[idx]
-            if object then object:SetValue({ data.key, data.mode }) end
+            if object then object:SetValue({ data.key, data.mode, data.modifiers }) end
         end,
     },
 }

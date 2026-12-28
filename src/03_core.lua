@@ -549,7 +549,7 @@ end
 local function resolveKeyCode(bind)
     if typeof(bind) == "EnumItem" then return bind end
     local name = bind
-    if typeof(bind) == "table" then name = bind.Value end
+    if typeof(bind) == "table" then name = (not bind._held or bind._held()) and bind.Value end
     if typeof(name) == "string" then
         local ok, key = pcall(function() return Enum.KeyCode[name] end)
         if ok then return key end

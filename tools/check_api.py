@@ -9,12 +9,12 @@ src = {f.name: f.read_text() for f in sorted((root / "src").glob("*.lua"))}
 addons = {f.stem: f.read_text() for f in sorted((root / "addons").glob("*.lua"))}
 
 # Kept so that older scripts run, or for the library itself; nothing a new script should use.
-SKIP_CALLS = set("""SetLanguage T SetCursor Log ShowSetup UpdateDependencyBoxes UpdateKeybindFrame Update Mount Control NextOrder BuildDrawer
+SKIP_CALLS = set("""SetLanguage T SetCursor Log ShowSetup UpdateDependencyBoxes UpdateKeybindFrame Update Resize Mount Control NextOrder BuildDrawer
 ConfigFolder BuildFolderTree CheckFolderTree Flush UpdateLayout RecalculateLoadingHeight RecalculateErrorHeight ThemeUpdate CreateThemeManager
 Allows Arrange Dress Hold View Relist SetAnimations SetSnapping""".split())
-SKIP_OPTIONS = set("ShowCustomCursor ThemeSelect Blur Satellites Icon OwnCornerRadius Checkbox SidebarCompacted".split())
+SKIP_OPTIONS = set("ShowCustomCursor ThemeSelect Blur Satellites Icon IconName OwnCornerRadius Checkbox SidebarCompacted".split())
 
-PUBLIC = "Library Window Tab tabbox tab box Container element Toggle Slider Dropdown Input Button Label Stats Palette KeyPicker ColorPicker notification groupbox SaveManager ThemeManager Extras Dialog Loading Watermark Sub Image Viewport Video Media Passthrough Piece tip".split()
+PUBLIC = "Library Window Tab tabbox tab box Container element Toggle Slider Dropdown Input Button Label Stats Palette KeyPicker ColorPicker Controls Settings notification groupbox SaveManager ThemeManager Extras Dialog Loading Watermark Sub Image Viewport Video Media Passthrough Piece tip".split()
 calls = {}
 for name, text in {**src, **addons}.items():
     for owner, call in re.findall(r"^\s*function (\w+)[:.]([A-Z]\w*)\(", text, re.M):
@@ -39,7 +39,7 @@ for option in defaults("20_window.lua", "WindowDefaults") + re.findall(r"\binfo\
 words = set(re.findall(r"\w+", api))
 bad = [f"{' '.join(sorted(where))} is not in API.md" for call, where in sorted(calls.items()) if call not in words | SKIP_CALLS]
 bad += [f"option {o} ({where}) is not in API.md" for o, where in sorted(options.items()) if o not in words | SKIP_OPTIONS]
-OTHER = set("Callback ChangedCallback HttpGet".split())  # options written like a call, and the engine's own
+OTHER = set("Callback ChangedCallback HttpGet Clicked FormatDisplayValue FormatListValue FormatValue VerifyValue".split())  # options written like a call, and the engine's own
 bad += [f"API.md names {c}(), which doesn't exist" for c in sorted(set(re.findall(r"(?<![\w.])([A-Z]\w+)\(", api))) if c not in calls.keys() | OTHER]
 if bad:
     print("\n".join(bad))

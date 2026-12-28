@@ -3,6 +3,9 @@
 -- item to item; what is picked lies on the same tinted plate as the open tab, with a check on a lit tile. Long
 -- lists get a search line, and lists that take several picks "Pick all" and "Clear".
 -------------------------------------------------------------------------------------------------------
+-- A line in a dropdown's list, with a title or without: it stands in Values where the line goes.
+function Library:DropdownDivider(title) return { DropdownDivider = true, Title = title } end
+
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local DROPDOWN_ITEM_HEIGHT = Library.IsMobile and 37 or 32
 local DROPDOWN_FOOT = 38
@@ -19,38 +22,45 @@ function Container:AddDropdown(idx, info)
         AllowNull = info.AllowNull == true,
         SpecialType = info.SpecialType,
         Text = info.Text,
-        Disabled = info.Disabled == true,
-        Tooltip = info.Tooltip,
-        Callback = info.Callback,
-        Changed = nil,
-    })
-    local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
-    Dropdown.Visible = visible
+        DragSelect = info.DragSelect == true,
+        ValueImages = info.ValueImages or {},
+        FormatValue = info.FormatValue,
+        FormatListValue = info.FormatListValue,
+        FormatDisplayValue = info.FormatDisplayValue,
+        DefaultValues = info.Values,
+    }, idx, info, Library.Options)
+    local order, titled = self:NextOrder(), info.Text ~= nil
 
     -- Values may be an array, or a dictionary (key -> display text). Special types list live players/teams.
+    -- An entry: what is picked by it, the words for it, what a script's own words are made of, and its picture.
     local function entries()
-        local list = {}
+        local list, words = {}, Dropdown.FormatListValue or Dropdown.FormatValue
+        local function add(key, raw, label, image)
+            label = tostring(if words then words(raw) else label)
+            local plain = if words then label:gsub("<.->", "") else label
+            table.insert(list, { Key = key, Raw = raw, Label = label, Plain = plain, Image = Dropdown.ValueImages[key] or Dropdown.ValueImages[raw] or image or nil })
+        end
         if Dropdown.SpecialType == "Player" then
             for _, player in ipairs(Players:GetPlayers()) do
                 if player ~= Players.LocalPlayer or info.ExcludeLocalPlayer == false then
-                    table.insert(list, { Key = player.Name, Label = player.DisplayName })
+                    add(player.Name, player, player.DisplayName, info.EnablePlayerImages and "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=48&h=48")
                 end
             end
         elseif Dropdown.SpecialType == "Team" then
-            for _, team in ipairs(service("Teams"):GetTeams()) do
-                table.insert(list, { Key = team.Name, Label = team.Name })
-            end
+            for _, team in ipairs(service("Teams"):GetTeams()) do add(team.Name, team, team.Name) end
         elseif #Dropdown.Values > 0 then
             for _, value in ipairs(Dropdown.Values) do
-                table.insert(list, { Key = value, Label = tostring(value) })
+                if typeof(value) == "table" and value.DropdownDivider then
+                    table.insert(list, { Divider = true, Title = value.Title and tostring(value.Title), Plain = "" })
+                else
+                    add(value, value, value)
+                end
             end
         else
             local keys = {}
             for key in pairs(Dropdown.Values) do table.insert(keys, key) end
             table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-            for _, key in ipairs(keys) do
-                table.insert(list, { Key = key, Label = tostring(Dropdown.Values[key]) })
-            end
+            for _, key in ipairs(keys) do add(key, Dropdown.Values[key], Dropdown.Values[key]) end
         end
         return list
     end
@@ -60,14 +70,18 @@ function Container:AddDropdown(idx, info)
         return Dropdown.Value == key
     end
 
-    -- The words for what is selected, in the list's order.
+    -- The words for what is selected, in the list's order, and the first picture among it.
     local function selectedLabels()
-        if Dropdown.Multi or Dropdown.SpecialType or #Dropdown.Values == 0 then
-            local names = {}
+        local own = Dropdown.FormatDisplayValue or Dropdown.FormatValue
+        if own or Dropdown.Multi or Dropdown.SpecialType or #Dropdown.Values == 0 or next(Dropdown.ValueImages) then
+            local names, image = {}, nil
             for _, entry in ipairs(entries()) do
-                if isSelected(entry.Key) then table.insert(names, entry.Label) end
+                if not entry.Divider and isSelected(entry.Key) then
+                    table.insert(names, own and tostring(own(if Dropdown.Multi then entry.Raw else tostring(entry.Raw))) or entry.Label)
+                    image = image or entry.Image
+                end
             end
-            return names
+            return names, image
         end
         -- One pick from a plain list, by far the most common: no need to walk through it.
         local value = Dropdown.Value
@@ -75,9 +89,18 @@ function Container:AddDropdown(idx, info)
         return { tostring(value) }
     end
 
+    -- The picture beside a name. A drawn icon takes the color of the words, any other keeps its own.
+    local function picture(parent, image, x)
+        local icon = Symbol(parent, image, nil, 18, 4)
+        if not icon then return nil end
+        icon.Position = UDim2.new(0, x, 0.5, 0)
+        if icon.ImageRectSize.X > 0 then icon.ImageColor3 = Glass.TextSecondary else Corner(icon, 5) end
+        return icon
+    end
+
     -- The view, once it is built
     local holder, label, field, fieldStroke, display, fold, refit, lock
-    local fieldWidth = 0
+    local fieldWidth, shownImage, shownIcon = 0, nil, nil
 
     local function showDisplay(text, color)
         if display.Text ~= text then display.Text = text end
@@ -85,12 +108,18 @@ function Container:AddDropdown(idx, info)
     end
     local function refreshDisplay()
         if not display then return end
-        local names = selectedLabels()
+        local names, image = selectedLabels()
+        if image ~= shownImage then
+            if shownIcon then shownIcon:Destroy() end
+            shownImage, shownIcon = image, picture(field, image, 20)
+            display.Position = UDim2.fromOffset(shownIcon and 36 or 12, 0)
+            Dropdown._fit()
+        end
         if #names == 0 then
             showDisplay(info.Placeholder or "Select...", Glass.TextMuted)
         else
             local text = table.concat(names, ", ")
-            if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth - 44 then text = #names .. " picked" end
+            if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth + display.Size.X.Offset - 4 then text = #names .. " picked" end
             showDisplay(text, Glass.TextPrimary)
         end
     end
@@ -99,9 +128,7 @@ function Container:AddDropdown(idx, info)
     local function fire()
         refreshDisplay()
         if remark then remark() end
-        Library:SafeCallback(Dropdown.Callback, Dropdown.Value)
-        Library:SafeCallback(Dropdown.Changed, Dropdown.Value)
-        Library:UpdateDependencyBoxes()
+        changed(Dropdown)
     end
 
     -------------------------------------------------------------------------------------------------
@@ -117,14 +144,20 @@ function Container:AddDropdown(idx, info)
         local searchHeight = searchable and 38 or 0
         -- As wide as its longest name, so none is cut off, and never narrower than the field.
         local longest = 0
-        for _, entry in ipairs(list) do longest = math.max(longest, #entry.Label) end
+        local pictures = 0 -- the room they need
+        for _, entry in ipairs(list) do
+            longest = math.max(longest, #entry.Plain)
+            if entry.Image then pictures = 26 end
+        end
         local width = field.AbsoluteSize.X / W.Scale.Scale
         for _, entry in ipairs(list) do
-            if #entry.Label > longest - 3 then width = math.max(width, math.min(320, textWidth(entry.Label, 13, Enum.Font.GothamMedium) * 1.05 + 62)) end
+            if #entry.Plain > longest - 3 then width = math.max(width, math.min(320, textWidth(entry.Plain, 13, Enum.Font.GothamMedium) * 1.05 + 62 + pictures)) end
         end
         width = math.ceil(width)
         local footHeight = Dropdown.Multi and #list > 1 and DROPDOWN_FOOT or 0
-        local listHeight = math.min(#list, DROPDOWN_MAX_VISIBLE) * DROPDOWN_ITEM_HEIGHT
+        local most = info.MaxVisibleDropdownItems
+        most = if most then math.clamp(most, 1, math.max(3, (W.Holder.Size.Y.Offset - 120) // DROPDOWN_ITEM_HEIGHT)) else DROPDOWN_MAX_VISIBLE
+        local listHeight = math.min(#list, most) * DROPDOWN_ITEM_HEIGHT
         local height = 12 + searchHeight + math.max(listHeight, DROPDOWN_ITEM_HEIGHT) + footHeight
 
         local panel = New("Frame", {
@@ -197,9 +230,29 @@ function Container:AddDropdown(idx, info)
             for _, reveal in pairs(reveals) do reveal() end
         end
 
+        -- Pulled over with the button down, every row up to the pointer turns to what it was not.
+        local dragging = Dropdown.Multi and Dropdown.DragSelect and not Library.IsMobile
+        local function drag(from, input)
+            local before = Dropdown.Value
+            local function reach(position)
+                local at = math.clamp((position.Y - scroller.AbsolutePosition.Y + scroller.CanvasPosition.Y) // (DROPDOWN_ITEM_HEIGHT * W.Scale.Scale) + 1, 1, #shown)
+                Dropdown.Value = table.clone(before)
+                for i = math.min(from, at), math.max(from, at) do
+                    local key = shown[i].Key
+                    if key ~= nil and not Dropdown.DisabledValues[key] then Dropdown.Value[key] = not before[key] or nil end
+                end
+                refreshDisplay()
+                if remark then remark() end
+            end
+            reach(input.Position)
+            follow(input, reach, fire)
+        end
         local function buildRow(index)
             local entry = shown[index]
             local rowY = (index - 1) * DROPDOWN_ITEM_HEIGHT
+            if entry.Divider then
+                return table.insert(rows, (Looks.Divider(scroller, entry.Title, { Position = UDim2.fromOffset(12, rowY), Size = UDim2.new(1, -24, 0, DROPDOWN_ITEM_HEIGHT), ZIndex = 3 })))
+            end
             local item = New("TextButton", {
                 Name = entry.Label,
                 Text = "",
@@ -211,12 +264,15 @@ function Container:AddDropdown(idx, info)
             }, scroller)
             table.insert(rows, item)
             local blocked = Dropdown.DisabledValues[entry.Key]
+            local icon = entry.Image and picture(item, entry.Image, 19)
+            if icon and blocked then icon.ImageTransparency = 0.55 end
             local itemLabel = Text(item, {
                 Text = entry.Label,
                 FontFace = FONT_MEDIUM,
                 TextSize = 13,
-                Position = UDim2.fromOffset(10, 0),
-                Size = UDim2.new(0, width - 52, 1, 0), -- its full width at once: the list is narrower while it pours
+                RichText = entry.Label ~= entry.Plain or nil,
+                Position = UDim2.fromOffset(10 + pictures, 0),
+                Size = UDim2.new(0, width - 52 - pictures, 1, 0), -- its full width at once: the list is narrower while it pours
                 TextColor3 = isSelected(entry.Key) and Glass.TextPrimary or Glass.TextSecondary,
                 TextTransparency = blocked and 0.55 or 0,
                 ZIndex = 4,
@@ -269,6 +325,11 @@ function Container:AddDropdown(idx, info)
                     Tween(itemLabel, Motion.Leave, { TextColor3 = Glass.TextSecondary })
                 end
             end)
+            if dragging then
+                return item.InputBegan:Connect(function(input)
+                    if not blocked and input.UserInputType == Enum.UserInputType.MouseButton1 then drag(index, input) end
+                end)
+            end
             item.MouseButton1Click:Connect(function()
                 if blocked then return end
                 if Dropdown.Multi then
@@ -309,8 +370,13 @@ function Container:AddDropdown(idx, info)
             table.clear(built)
             table.clear(reveals)
             local needle = filter and filter ~= "" and filter:lower() or nil
+            local divider -- shows once something under it does
             for _, entry in ipairs(list) do
-                if not needle or entry.Label:lower():find(needle, 1, true) then
+                if needle and entry.Divider then
+                    divider = entry
+                elseif not needle or entry.Plain:lower():find(needle, 1, true) then
+                    if divider then table.insert(shown, divider) end
+                    divider = nil
                     table.insert(shown, entry)
                 end
             end
@@ -348,7 +414,7 @@ function Container:AddDropdown(idx, info)
             local function set(on)
                 local changed = false
                 for _, entry in ipairs(shown) do
-                    if isSelected(entry.Key) ~= on and not Dropdown.DisabledValues[entry.Key] then Dropdown.Value[entry.Key], changed = on or nil, true end
+                    if not entry.Divider and isSelected(entry.Key) ~= on and not Dropdown.DisabledValues[entry.Key] then Dropdown.Value[entry.Key], changed = on or nil, true end
                 end
                 if changed then fire() end
             end
@@ -373,6 +439,7 @@ function Container:AddDropdown(idx, info)
     -- What a list of several may be given: a set, a list, or one value.
     local function picks(value)
         local set = {}
+        if value == "" then return set end
         for key, flag in pairs(typeof(value) == "table" and value or { value }) do
             if typeof(key) == "number" and typeof(flag) ~= "boolean" then set[flag] = true elseif flag then set[key] = true end
         end
@@ -390,7 +457,7 @@ function Container:AddDropdown(idx, info)
         -- and GetActiveValues keeps reporting them. An open drawer is closed because its rows were
         -- built from the old list.
         local valid = {}
-        for _, entry in ipairs(entries()) do valid[entry.Key] = true end
+        for _, entry in ipairs(entries()) do if not entry.Divider then valid[entry.Key] = true end end
         if Dropdown.Multi then
             for key in pairs(Dropdown.Value) do
                 if not valid[key] then Dropdown.Value[key] = nil end
@@ -406,7 +473,7 @@ function Container:AddDropdown(idx, info)
     function Dropdown:AddValues(values)
         local list = table.clone(Dropdown.Values)
         for key, value in pairs(typeof(values) == "table" and values or { values }) do
-            if typeof(key) == "number" then table.insert(list, value) else list[key] = value end
+            if typeof(key) ~= "number" then list[key] = value elseif #list == 0 and next(list) then list[value] = value else table.insert(list, value) end
         end
         Dropdown:SetValues(list)
     end
@@ -415,16 +482,26 @@ function Container:AddDropdown(idx, info)
         Dropdown.DisabledValues = picks(values)
         if open then W:ClosePopup() end
     end
+    function Dropdown:AddDisabledValues(values) Dropdown:SetDisabledValues(merge(Dropdown.DisabledValues, picks(values))) end
 
-    function Dropdown:GetActiveValues()
+    -- Pictures by value: asset ids or icon names.
+    function Dropdown:SetValueImages(images)
+        Dropdown.ValueImages = images or {}
+        if open then W:ClosePopup() end
+        refreshDisplay()
+    end
+    function Dropdown:AddValueImages(images) Dropdown:SetValueImages(merge(Dropdown.ValueImages, images)) end
+
+    function Dropdown:SetDragSelect(on)
+        Dropdown.DragSelect = on == true
+        if open then W:ClosePopup() end
+    end
+
+    function Dropdown:GetActiveValues(count)
         if not Dropdown.Multi then return Dropdown.Value ~= nil and 1 or 0 end
         local active = {}
         for key in pairs(Dropdown.Value) do table.insert(active, key) end
-        return active
-    end
-
-    function Dropdown:OnChanged(callback)
-        Dropdown.Changed = callback
+        return if count == true then #active else active
     end
 
     function Dropdown:SetText(text)
@@ -433,25 +510,22 @@ function Container:AddDropdown(idx, info)
         if refit then refit() end
     end
 
-    function Dropdown:SetDisabled(disabled)
-        Dropdown.Disabled = disabled
-        if lock then lock() end
-    end
-
-    function Dropdown:SetVisible(value)
-        visible, Dropdown.Visible = value, value
-        if holder then holder.Visible = value end
-    end
-
     -- Defaults: an index into an array, a value, or for multi a set / array of values.
     local default = info.Default
     if typeof(default) == "number" and #Dropdown.Values > 0 and Dropdown.Values[default] ~= nil then default = Dropdown.Values[default] end
     Dropdown.Value = if Dropdown.Multi then picks(default) else default
-    Dropdown.DisabledValues = picks(info.DisabledValues or {})
+    Dropdown.DisabledValues, Dropdown.Default = picks(info.DisabledValues or {}), default
 
+    local listening = {}
     if Dropdown.SpecialType then
-        Library:GiveSignal(Players.PlayerAdded:Connect(refreshDisplay))
-        Library:GiveSignal(Players.PlayerRemoving:Connect(refreshDisplay))
+        for i, signal in ipairs({ Players.PlayerAdded, Players.PlayerRemoving }) do listening[i] = Library:GiveSignal(signal:Connect(refreshDisplay)) end
+    end
+    function Dropdown._gone()
+        if open then W:ClosePopup() end
+        for _, connection in ipairs(listening) do
+            connection:Disconnect()
+            drop(Library.Signals, connection)
+        end
     end
 
     -------------------------------------------------------------------------------------------------
@@ -464,7 +538,7 @@ function Container:AddDropdown(idx, info)
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, titled and 54 or 32),
             LayoutOrder = order,
-            Visible = visible,
+            Visible = Dropdown.Visible,
         })
         if titled then
             label = Themed(Text(holder, {
@@ -493,14 +567,15 @@ function Container:AddDropdown(idx, info)
         })
         local mark
         fold, mark = FoldMark(field, 3)
+        Dropdown._field, Dropdown._words, Dropdown._inset, Dropdown._taken = field, display, 28, 28
+        function Dropdown._fit() display.Size = UDim2.new(1, -display.Position.X.Offset - Dropdown._taken, 1, 0) end
 
         field.MouseButton1Click:Connect(function()
             if open then W:ClosePopup() else openDrawer() end
         end)
         field.MouseEnter:Connect(function()
             if not open and not Dropdown.Disabled then Tween(fieldStroke, Motion.Hover, { Transparency = 0.6 }) end
-            local tip = Dropdown.Disabled and info.DisabledTooltip or Dropdown.Tooltip
-            if tip and tip ~= "" then W:ShowTooltip(field, tip) end
+            Dropdown:_tip(field)
         end)
         field.MouseLeave:Connect(function()
             if not open and not Dropdown.Disabled then Tween(fieldStroke, Motion.Leave, { Transparency = 0.78 }) end
@@ -511,10 +586,10 @@ function Container:AddDropdown(idx, info)
         local function need()
             local length, long = 0, "Nothing yet"
             for _, entry in ipairs(entries()) do
-                if #entry.Label > length then length, long = #entry.Label, entry.Label end
+                if #entry.Plain > length then length, long = #entry.Plain, entry.Plain end
             end
             if Dropdown.Multi then long = "10 picked" end
-            return textWidth(long, 13, Enum.Font.GothamMedium) * 1.06 + 46
+            return textWidth(long, 13, Enum.Font.GothamMedium) * 1.06 + 6 - display.Size.X.Offset
         end
         if titled then
             local fit = FieldRow(parent, holder, label, field, 32, need)
@@ -542,9 +617,12 @@ function Container:AddDropdown(idx, info)
         end
         if Dropdown.Disabled then lock() end
         holder.Parent, Dropdown.Holder = parent.Frame, holder
-    end)
-
-    if idx then Library.Options[idx] = Dropdown end
+        function Dropdown._paint()
+            lock()
+            refreshDisplay()
+            if remark then remark() end
+        end
+    end, Dropdown)
     return Dropdown
 end
 end

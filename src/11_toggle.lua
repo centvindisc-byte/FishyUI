@@ -191,14 +191,9 @@ function Container:AddToggle(idx, info)
         Value = info.Default == true,
         Text = info.Text or tostring(idx),
         Risky = info.Risky == true,
-        Disabled = info.Disabled == true,
-        Tooltip = info.Tooltip,
-        Callback = info.Callback,
-        Changed = nil,
-    })
+    }, idx, info, Library.Toggles)
     local checkbox = info.Checkbox == true or Library.ForceCheckbox
-    local order, visible = self:NextOrder(), info.Visible ~= false
-    Toggle.Visible = visible
+    local order = self:NextOrder()
 
     local row, view -- the row, and what draws the switch or the checkbox in it
     local function labelColor()
@@ -237,8 +232,7 @@ function Container:AddToggle(idx, info)
                 if view.hover then view.hover(true) end
                 playSound("Hover")
             end
-            local tip = Toggle.Disabled and info.DisabledTooltip or Toggle.Tooltip
-            if tip and tip ~= "" then W:ShowTooltip(hit, tip) end
+            Toggle:_tip(hit)
         end)
         hit.MouseLeave:Connect(function()
             Tween(hit, Motion.Leave, { BackgroundTransparency = 1 })
@@ -267,10 +261,14 @@ function Container:AddToggle(idx, info)
         end)
 
         paintDisabled()
-        if not visible then row.Row.Visible = false end
-        Toggle.Container = row.Row
+        if not Toggle.Visible then row.Row.Visible = false end
+        Toggle.Container, Toggle.TextLabel, Toggle._strip = row.Row, row.Label, row.Strip
         row.Row.Parent, Toggle.Holder = self.Frame, row.Row
-    end)
+        function Toggle._paint()
+            row.Label.TextColor3 = labelColor()
+            paintDisabled()
+        end
+    end, Toggle)
 
     function Toggle:SetValue(value)
         Toggle.Value = value == true
@@ -283,14 +281,9 @@ function Container:AddToggle(idx, info)
                 row.Label.TextColor3 = labelColor()
             end
         end
-        Library:SafeCallback(Toggle.Callback, Toggle.Value)
-        Library:SafeCallback(Toggle.Changed, Toggle.Value)
-        Library:UpdateDependencyBoxes()
+        for _, addon in ipairs(Toggle.Addons) do if addon.SyncToggleState then addon.Toggled = Toggle.Value end end
+        changed(Toggle)
         if Toggle._synced then Library:UpdateKeybindFrame() end
-    end
-
-    function Toggle:OnChanged(callback)
-        Toggle.Changed = callback
     end
 
     function Toggle:SetText(text)
@@ -298,18 +291,6 @@ function Container:AddToggle(idx, info)
         if row then row.Label.Text = text end
     end
 
-    function Toggle:SetDisabled(disabled)
-        Toggle.Disabled = disabled
-        if row then paintDisabled() end
-    end
-
-    function Toggle:SetVisible(value)
-        visible, Toggle.Visible = value, value
-        if row then row.Row.Visible = value end
-    end
-
-    attachAccessories(Toggle, self, function() return row end)
-    if idx then Library.Toggles[idx] = Toggle end
     return Toggle
 end
 

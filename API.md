@@ -52,21 +52,22 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 `Icon?` (beside the title) `BackgroundImage?` (asset id) `Font?` `Compact=false` (slim sidebar) `Resizable=true DisableSearch=false`
 `UnlockMouseWhileOpen=false` (frees the mouse in first person) `MobileButtonsSide="Right"` (the pill's first place on a phone)
 
-- `Notify(text, seconds=4)` or `Notify({ Title?, Description?, Time=4, Type?, Icon? })`, Type "Success" "Warning" "Error" "Info". Returns an object with `:Destroy()`, `:ChangeTitle(s)`, `:ChangeDescription(s)`.
-  With `Steps=10, Step=0` it shows progress and stays until `:ChangeStep(n)` reaches Steps.
+- `Notify(text, seconds=4, soundId?)` or `Notify({ Title?, Description?, Time=4, Type?, Icon? })`, Type "Success" "Warning" "Error" "Info". Returns an object with `:Destroy(reason?)`, `:ChangeTitle(s)`, `:ChangeDescription(s)`, `Destroyed`.
+  With `Steps=10, Step=0` it shows progress and stays until `:ChangeStep(n)` reaches Steps. `Persist=true` stays until destroyed, and so does `Time=instance`, until that is destroyed.
+  Also `SoundId? Volume=3 BigIcon?` (Icon's place) `IconColor? TitleColor? DescriptionColor?` (Color3) `Callback(reason)` once it goes: "user", "timer" or "script".
 - The player finds any control with the search in the menu's header (Ctrl+F). Nothing to set up.
 - `Toggle(bool?)` shows or hides the menu. `Unload()` removes everything. `OnUnload(fn)`.
 - `SetTheme(name)`: Dusk (default) Slate Sand Amethyst Glacier Sakura Aurora Onyx Frost Neon Ember Midnight Smoke. A look the player made wins over it.
 - `SetAccentGradient(ColorSequence?)`, `ApplyScheme({ BackgroundColor?, MainColor?, AccentColor?, OutlineColor?, FontColor?, RedColor?, DarkColor? })` (Color3s), `GetScheme()`
 - `SetFontFamily(name)`: Gotham Builder Roboto Nunito Ubuntu Source Titillium Josefin Oswald Merriweather Fredoka Mono
 - `SetFont(Font or Enum.Font)`: any other family. `SetBackgroundImage(image)`: behind the window's content.
-- `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right")`, `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)`, `FactoryReset()`
+- `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right"|"TopLeft"|"TopRight"|"BottomLeft"|"BottomRight")` (Left and Right are at the bottom; phones keep them at the top), `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)`, `FactoryReset()`
 - `OpenCustomize(page?, part?)` (page "Paint" "Glass" "Shape" "Fonts" "Looks"), `CloseCustomize()`: the player's look editor
 - `CreateLoading(info)`: a loading screen, also before CreateWindow; the menu stays shut until it is done. See Loading screen.
 - `GiveSignal(connection)`: disconnected on Unload. `SafeCallback(fn, ...)`: runs fn in its own thread, errors become warnings
   (notifications too with `NotifyOnError=true`); returns what fn returned unless it waited.
 - `SetIconModule({ GetAsset = function(name) })`: every icon name goes to it first (tabs, cards, notifications, pieces), so call it before them. No set comes with FishyUI.
-- Fields: `Toggles Options Labels` (by idx), `Tabs` (by name), `ActiveTab`, `Unloaded`, `Toggled` (menu open), `IsMobile`, `Theme`, `ThemeOrder` (the player's looks), `ToggleKeybind`
+- Fields: `Toggles Options Labels Buttons` (by idx; labels and buttons without one stand in the list part), `Tabs` (by name), `ActiveTab`, `Unloaded`, `Toggled` (menu open), `IsMobile`, `Theme`, `ThemeOrder` (the player's looks), `ToggleKeybind`
   (KeyCode, key name or KeyPicker), `KeybindFrame` (the list of keybinds; set `.Visible`, only after CreateWindow), `KeybindMenu` (`SetCollapsed(bool)`, `ToggleCollapsed()`), `ForceCheckbox=false`
 
 ## Outside the menu
@@ -116,19 +117,22 @@ All of it works before CreateWindow too and goes on Unload.
 
 Every Box and dependency box has these. `AddX` returns the element.
 
-Shared by Toggle, Slider, Dropdown and Input: options `Text? Tooltip? Disabled=false DisabledTooltip? Visible=true Callback?`, field
+Shared by Toggle, Slider, Dropdown and Input: options `Text? Tooltip? Disabled=false DisabledTooltip? Visible=true Callback? Changed?` (the function OnChanged sets), field
 `Value`, methods `SetValue(v)`, `OnChanged(fn)`, `SetText(s)`, `SetDisabled(bool)`, `SetVisible(bool)`. Callback and OnChanged get the new Value.
+
+Everything AddX returns, pickers and buttons too, has `Destroy()` (it leaves the tables, lists, search and dependencies as well) and the fields `Idx Type Visible Disabled Destroyed`.
+After setting a field yourself, `Display()` draws it and `RunChanged()` runs the callbacks.
 
 | Call | Options | Value and extras |
 |---|---|---|
 | `AddToggle(idx, o)` | `Default=false Risky=false` (red) | bool; in `Toggles`. `AddKeyPicker`, `AddColorPicker` |
 | `AddCheckbox(idx, o)` | same | same, drawn as a check box |
-| `AddSlider(idx, o)` | `Min=0 Max=100 Default=Min Rounding=0` (decimals) `Prefix="" Suffix="" Compact=false` (one line) | number. `SetMin(n)`, `SetMax(n)`, `SetPrefix(s)`, `SetSuffix(s)`; the player can click the number to type one |
-| `AddDropdown(idx, o)` | `Values={} Default? Multi=false AllowNull=false` (a second click clears) `Searchable=false` (always over 8 values) `DisabledValues={}` (shown, not pickable) `SpecialType?` "Player" or "Team" `ExcludeLocalPlayer=true` | the picked value or nil; Multi: a set `{ [value] = true }`. `SetValues(list)`, `AddValues(list)`, `SetDisabledValues(list)`, `GetActiveValues()` (Multi: a list) |
-| `AddInput(idx, o)` | `Default="" Placeholder="" Numeric=false MaxLength? Finished=false` (true: only on Enter) `ClearTextOnFocus=false` | always a string: `tonumber(x.Value)` |
-| `AddButton(o)` or `(text, fn)` | `Text="Button" Func? DoubleClick=false` (asks again) `Confirm?` (a question; Func runs only after a yes) `Risky=false Disabled=false Tooltip? DisabledTooltip?` | no idx, no Value. `SetText SetDisabled SetVisible`; `:AddButton(o)` puts another beside it |
-| `AddLabel(text, wrap=false)` or `(idx, { Text, DoesWrap })` | rich text; wrap for more than one line | in `Labels` with an idx. `SetText SetVisible`; `AddKeyPicker`, `AddColorPicker` unless wrapped |
-| `AddDivider()` | | returns nothing |
+| `AddSlider(idx, o)` | `Min=0 Max=100 Default=Min Rounding=0` (decimals) `Prefix="" Suffix="" Compact=false` (one line) `HideMax=true` (false: "5/100") `FormatDisplayValue(slider, n)` (returns the text to show) `AllowRightClickInput=true` (false: no typing) | number. `SetMin(n)`, `SetMax(n)`, `SetPrefix(s)`, `SetSuffix(s)`; the player can click the number to type one |
+| `AddDropdown(idx, o)` | `Values={} Default? Multi=false AllowNull=false` (a second click clears) `Searchable=false` (always over 8 values) `DisabledValues={}` (shown, not pickable) `SpecialType?` "Player" or "Team" `ExcludeLocalPlayer=true EnablePlayerImages=false` `MaxVisibleDropdownItems=7` `DragSelect=false` (Multi: pull over rows) `ValueImages={ [value] = icon }` `FormatValue(v)` or `FormatListValue(v)` and `FormatDisplayValue(v)` (return the text for the list, for the field) | the picked value or nil; Multi: a set `{ [value] = true }`. `SetValues(list)`, `AddValues(list)`, `SetDisabledValues(list)`, `AddDisabledValues(list)`, `SetValueImages(map)`, `AddValueImages(map)`, `SetDragSelect(bool)`, `GetActiveValues()` (Multi: a list; `true` as argument: how many) |
+| `AddInput(idx, o)` | `Default="" Placeholder="" Numeric=false MaxLength? Finished=false` (true: only on Enter) `ClearTextOnFocus=false ClearTextOnBlur=false` (Finished: back to Value without Enter) `VerifyValue(s)` (makes it Finished; returns true to accept) `AllowEmpty=true EmptyReset="---"` (what an empty or refused text becomes) | always a string: `tonumber(x.Value)` |
+| `AddButton(o)`, `(idx, o)` or `(text, fn, idx?)` | `Text="Button" Func? DoubleClick=false` (asks again) `Confirm?` (a question; Func runs only after a yes) `Icon? Risky=false Disabled=false Visible=true Tooltip? DisabledTooltip?` | in `Buttons`, no Value. `SetText SetIcon SetDisabled SetVisible`, `AddKeyPicker` (a key that runs Func); `:AddButton(o)` puts another beside it |
+| `AddLabel(text, wrap=false, idx?)`, `(o)` or `(idx, o)` | `Text DoesWrap=false Size=13 Visible=true`; rich text; wrap for more than one line | in `Labels`. `SetText SetVisible`, field `TextLabel`; `AddKeyPicker`, `AddColorPicker` unless wrapped |
+| `AddDivider(text?)` or `(o)` | `Text? Margin=0 MarginTop? MarginBottom?` | `SetVisible` |
 | `AddStats(o)` or `(idx, o)` | `Text?` (title) `Suffix="" Max?` (a full bar) `Bars=true Sort=true` (highest first; off with Max) | live numbers: `Set(name, number or text, shown?)`, `Remove(name)`, `Clear()`, `SetText SetVisible` |
 | `AddPalette(idx, o)` | `Text="Accent Gradient" Tooltip?` | the accent as a bar that opens Customize. `Open()`, `SetVisible(bool)` |
 | `AddImage(idx, o)` | `Image` (asset id, address, or an icon name) `Color=white Transparency=0 BackgroundTransparency=0` (of the field behind it) `ScaleType=Enum.ScaleType.Fit RectOffset? RectSize? Height=200` | `SetImage SetColor SetTransparency SetScaleType SetRectOffset SetRectSize` |
@@ -138,20 +142,23 @@ Shared by Toggle, Slider, Dropdown and Input: options `Text? Tooltip? Disabled=f
 | `AddDependencyBox()` | | a Box shown only while all match: `SetupDependencies({ { Toggles.A, true }, { Options.Mode, "Fast" } })` |
 | `AddDependencyGroupbox()` | | the same as a card of its own, under the groupbox it is called on |
 
-A Dropdown's `Values` is a list, or a map `{ [value] = "shown text" }`. "Player" and "Team" lists keep themselves up to date and give names (strings).
+`AddSettings({ Width=250 })` on a Toggle, Label, Input, Dropdown or Button puts a gear there and returns a Box that opens under it, for any elements; also `Open()`, `Close()`, `Toggle()`, `SetWidth(n)`.
 
 Image, Video, Viewport and UIPassthrough also have `Visible=true`, `SetHeight(n)`, `SetVisible(bool)` and `Destroy()`; they are in `Options`, never in configs.
 
-### Attached to a Toggle or a Label
+A Dropdown's `Values` is a list, in which `Library:DropdownDivider(title?)` draws a line, or a map `{ [value] = "shown text" }`. "Player" and "Team" lists keep themselves up to date and give names (strings).
+
+### Attached to a Toggle or a Label (KeyPicker: or a Button)
 
 `parent:AddKeyPicker(idx, o)` and `parent:AddColorPicker(idx, o)` return the **parent**. Get the picker from `Options[idx]`.
 
-- KeyPicker: `Default="None"` (KeyCode name such as "F", or "MB1" "MB2" "MB3") `Mode="Toggle"` ("Hold", "Always") `Modes={"Always","Toggle","Hold"}`
+- KeyPicker: `Default="None"` (KeyCode name such as "F", or "MB1" "MB2" "MB3") `Mode="Toggle"` ("Hold", "Always", "Press": runs on each press; always so on a Button) `Modes={"Always","Toggle","Hold"}`
   (what the player may pick) `Text?` (parent's) `SyncToggleState=false` (the key flips the parent Toggle) `NoUI=false` (true: not in the keybind list)
-  `Callback(active)` `ChangedCallback(keyName)`. Value: key name; also `Mode`. `GetState()` returns whether it is active, `SetValue("F")` or
-  `SetValue({ "F", "Hold" })`, `OnClick(fn(active))`, `OnChanged(fn(keyName))`.
-- ColorPicker: `Default=white Transparency?` (a number adds an alpha rail) `Title?` (parent's) `Callback(color)`. Value: Color3; also `Transparency`.
-  `SetValueRGB(Color3, transparency?)`, `SetValue({ h, s, v }, transparency?)`, `OnChanged(fn(color))`, `Open()`.
+  `DefaultModifiers={}` (held with it: "LAlt" "RAlt" "LCtrl" "RCtrl" "LShift" "RShift" "Tab" "CapsLock") `Blacklisted Whitelisted BlacklistedModifiers WhitelistedModifiers={}` (what the player may pick)
+  `WaitForCallback=false` (Press: ignores presses until the functions are done) `Callback(active)` `Clicked(active)` `ChangedCallback(keyName, modifierKeyCodes)`. Value: key name; also `Mode Modifiers DisplayValue` ("LCtrl + F").
+  `GetState()` returns whether it is active, `SetValue("F")` or `SetValue({ "F", "Hold", { "LCtrl" } })`, `OnClick(fn(active))`, `OnChanged(fn(keyName))`, `DoClick()`, `SetText(s)`, `SetMenuVisibility(bool)` (in the keybind list).
+- ColorPicker: `Default=white Transparency?` (a number adds an alpha rail) `Title?` (parent's) `Callback(color)`. Value: Color3; also `Transparency=0 Hue Sat Vib`.
+  `SetValueRGB(Color3, transparency?)`, `SetValue({ h, s, v } or Color3, transparency?)`, `SetHSVFromRGB(Color3)` (the fields only), `OnChanged(fn(color))`, `Open()`.
 
 ## Loading screen
 
@@ -184,6 +191,6 @@ Loading:Continue() -- closes it (Destroy does the same) and opens the menu
 2. `SetValue` runs the Callback too, even when nothing changed (a Slider only when it did). Don't call it for the same element inside its own Callback.
 3. `OnChanged` keeps one function: a second call replaces the first. It runs besides Callback.
 4. A number as a Dropdown's `Default` is a position in `Values`. For Multi pass a list: `Default = { "Red", "Blue" }`.
-5. `Toggles.X` for toggles and checkboxes, `Options.X` for all the rest, pickers included. Buttons are in neither.
+5. `Toggles.X` for toggles and checkboxes, `Options.X` for all the rest, pickers included. `Buttons.X` for a button with an idx.
 6. Reusing an idx replaces the earlier element in the table and in configs.
 7. Stop your loops and undo your changes in `Library:OnUnload(fn)`.

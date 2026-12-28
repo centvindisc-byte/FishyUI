@@ -28,6 +28,7 @@ BuildDialog = function(W)
     -- `anchor`: what asks, or nil for the middle of the menu. `idx`: the name a script gave the question.
     function W:Ask(info, anchor, idx)
         local answers, open, height, pour = {}, true, 0, nil
+        local level = self.Level -- asked in a popup, it lies on that
         local panel = New("Frame", { Name = "Dialog", Size = UDim2.fromOffset(WIDTH, 0), ClipsDescendants = true })
         PopupMaterial(panel, 14, 40)
         local function titleColor() return info.TitleColor or Glass.TextPrimary end
@@ -56,7 +57,7 @@ BuildDialog = function(W)
                 answer.Button.Position, answer.Button.Size = UDim2.fromOffset(PAD + (i - 1) * (wide + 8), y + 16), UDim2.fromOffset(wide, 32)
             end
             height = y + (#answers > 0 and 48 or 0) + PAD
-            if pour then pour.Fit(math.floor(math.max(8, (W.Holder.Size.Y.Offset - height) / 2)), height) end
+            if pour then pour.Fit(height, math.floor(math.max(8, (W.Holder.Size.Y.Offset - height) / 2))) end
         end
 
         local Dialog = {}
@@ -65,7 +66,7 @@ BuildDialog = function(W)
                 if answer.Key == key then return change(answer) end
             end
         end
-        function Dialog:Dismiss() if open then W:ClosePopup() end end
+        function Dialog:Dismiss() if open then W:ClosePopup(level) end end
         function Dialog:SetTitle(text) title.Text = text end
         function Dialog:SetDescription(text)
             words.Text = text
@@ -74,7 +75,7 @@ BuildDialog = function(W)
         function Dialog:RemoveFooterButton(key)
             with(key, function(answer)
                 answer.Button:Destroy()
-                Container.Strike(answers, answer)
+                drop(answers, answer)
                 arrange()
             end)
         end
@@ -151,7 +152,7 @@ BuildDialog = function(W)
             if spot ~= anchor then task.delay(Motion.Move.Time, function() spot:Destroy() end) end
             Tween(shade, Motion.Exit, { BackgroundTransparency = 1 })
             pour.Close()
-        end, stays)
+        end, stays, level)
         Library.ActiveDialog = Dialog
         if idx then Library.Dialogues[idx] = Dialog end
         return Dialog

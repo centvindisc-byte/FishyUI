@@ -9,7 +9,6 @@
 -------------------------------------------------------------------------------------------------------
 BuildTabs = function(W)
     local Window, Sidebar, Content, DragLayer, Scale = W.Window, W.Sidebar, W.Content, W.DragLayer, W.Scale
-    local strike = Container.Strike
     local TabDrag -- the lifted tab, if any
     local All = {} -- every tab in its order; Window.Tabs has those that aren't hidden
     local function shownTabs()
@@ -19,7 +18,7 @@ BuildTabs = function(W)
     end
     -- Puts something before the first whose number is higher.
     local function place(list, item, order)
-        strike(list, item)
+        drop(list, item)
         item.Rank = order
         local at = #list + 1
         for i = #list, 1, -1 do if list[i].Rank > order then at = i end end
@@ -365,7 +364,7 @@ BuildTabs = function(W)
         -- Well away from the list it isn't being put anywhere, and the list closes again as it was.
         local away = up and math.abs(drag.dy) > 90 or not up and self.x - place.X.Offset > 138
         local others = table.clone(drag.first)
-        strike(others, tab)
+        drop(others, tab)
         local slot = away and drag.slot0 or slotFor(at + now, others)
         if slot ~= drag.slot then
             drag.slot = slot
@@ -957,7 +956,7 @@ BuildTabs = function(W)
                 pager:Finish()
             end
             if Tab.Destroyed then
-                strike(All, Tab)
+                drop(All, Tab)
                 Library.Tabs[name] = nil
             end
             reorder()
@@ -1120,7 +1119,7 @@ BuildTabs = function(W)
             table.insert(every, Section)
             Tab:Hold(box)
             function box.Relist()
-                if box.Destroyed then strike(every, Section) end
+                if box.Destroyed then drop(every, Section) end
                 relist()
             end
             if not box.Visible then return Section end
@@ -1185,7 +1184,7 @@ BuildTabs = function(W)
                     box.Within = sub
                     sub:Hold(box)
                     table.insert(sub.Sections, section)
-                    function box.Relist() if box.Destroyed then strike(sub.Sections, section) end end
+                    function box.Relist() if box.Destroyed then drop(sub.Sections, section) end end
                     return section
                 end)
                 function sub:_select(section)
@@ -1331,7 +1330,7 @@ BuildTabs = function(W)
         for i = #names, 1, -1 do
             for _, tab in ipairs(All) do
                 if tab.Name == names[i] then
-                    strike(All, tab)
+                    drop(All, tab)
                     table.insert(All, 1, tab)
                     break
                 end

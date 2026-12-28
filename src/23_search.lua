@@ -8,10 +8,13 @@ BuildSearch = function(W, button)
     local Window = W.Window
 
     -- Where a control is, from the inside out: boxes that only show at times, a card's segment, the card, the tab.
+    -- Second, the control that has it under its gear.
     local function around(box)
+        local gear
         while true do
             if not box.Visible or box.Tabbox and not box.Tabbox.Visible then return nil end
-            if not box.Within then return box end
+            if box.Type == "Settings" then gear = box.Parent end
+            if not box.Within then return box, gear end
             box = box.Within
         end
     end
@@ -58,10 +61,10 @@ BuildSearch = function(W, button)
             end
         end
         for _, entry in ipairs(W.Found) do
-            local control, box = entry[1], around(entry[2])
+            local control, box, gear = entry[1], around(entry[2])
             local tab, inner = box and tabOf(box), entry[2]
             if tab and control.Text and control.Text ~= "" and control.Visible ~= false then
-                add(control.Text, tab.Name .. (box.Name and box ~= tab and "  /  " .. box.Name or ""), 2, function() show(tab, inner, function() return control.Holder end) end)
+                add(control.Text, tab.Name .. (box.Name and box ~= tab and "  /  " .. box.Name or ""), 2, function() show(tab, inner, function() return (gear or control).Holder end) end)
             end
         end
         table.sort(found, function(a, b) return if a.Rank == b.Rank then a.Index < b.Index else a.Rank < b.Rank end)
