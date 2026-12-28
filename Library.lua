@@ -2234,16 +2234,35 @@ end
 for _, change in ipairs(changes) do change() end
 end
 end
+local resized = {}
+local function answerResized()
+local tracks = resized
+resized = {}
+if Library.Unloaded then return end
+for _, early in ipairs({ true, false }) do
+local changes = {}
+for track in pairs(tracks) do
+local width = track.Early == early and track.Inst.AbsoluteSize.X
+if width and width ~= track.Width then
+track.Width = width
+table.insert(changes, track.Read(width))
+end
+end
+for _, change in ipairs(changes) do change() end
+end
+end
 function Host:Track(inst, read, early)
 local track = { Inst = inst, Read = read, Early = early == true }
-local function follow()
-local width = inst.AbsoluteSize.X
-if width == track.Width then return end
-track.Width = width
-read(width)()
+inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+if next(resized) == nil then task.defer(answerResized) end
+resized[track] = true
+end)
+if self.Building then
+table.insert(self.Tracks, track)
+else
+track.Width = inst.AbsoluteSize.X
+read(track.Width)()
 end
-inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(follow)
-if self.Building then table.insert(self.Tracks, track) else follow() end
 end
 function Host:Seen()
 return self.Built and not self.Scope.hidden and self.W.Holder.Visible
@@ -7094,7 +7113,7 @@ end
 local canvasHeight = nil
 local dots -- under the open tab, in the bar of an upright phone
 local function layoutBar(animate)
-local wide = Sidebar.AbsoluteSize.X / Scale.Scale
+local wide = W.Holder.Size.X.Offset + Sidebar.Size.X.Offset -- as W.Arrange set it: reading it back would lay the window out again
 local count = #Window.Tabs
 local step = count <= 5 and wide / math.max(1, count) or math.max(58, wide / 5.35)
 for i, tab in ipairs(Window.Tabs) do
@@ -7789,7 +7808,7 @@ Tab.BeadBody.BackgroundTransparency = 0
 Tab.BeadGlow.ImageTransparency = 0.5
 for _, s in ipairs(Tab.Sections) do s.Label.TextTransparency = 0 end
 end
-layout(false)
+if W.Shape ~= "up" then layout(false) end -- the bar of an upright phone doesn't show cards
 return Section
 end
 local function nextCardOrder()

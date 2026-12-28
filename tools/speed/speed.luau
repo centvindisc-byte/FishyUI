@@ -3,13 +3,16 @@
 -- of what the library asks the engine to do, so the same build always gives the same numbers on any machine.
 local Roblox = require("./roblox")
 local Hub = require("./hub")
+local Screens = require("./screens")
 
-return function(sources, part)
+return function(sources, part, screen)
 	math.randomseed(7)
 	local out = {} -- { key, value }, in the order they are shown
 	local function put(key, value) table.insert(out, { key, value }) end
 	local sent = {} -- what the bench would print; only errors matter here
-	local C = Roblox.new({ images = "ok" })
+	local options = screen and table.clone(Screens[screen]) or {}
+	options.images = "ok"
+	local C = Roblox.new(options)
 	C.out = function(line) if line:find('"t":"error"', 1, true) then table.insert(sent, line) end end
 	local function chunk(source, name) return assert(C.env.loadstring(source, "=" .. name)) end
 
@@ -172,6 +175,29 @@ return function(sources, part)
 		put("unload.objects_left", left.parented)
 		put("unload.connections_left", #left.connections)
 		detail.mini, detail.bubble = mini, bubble
+	end
+	-- Phones only: turned over with every tab built, scrolled, and turned often enough to see what stays behind.
+	function parts.phone()
+		for _, tab in tabs do tab:Show() settle(0.6) end
+		tabs[1]:Show() settle(6)
+		local w, h = options.viewport[1], options.viewport[2]
+		local had = C.live()
+		local turn = stretch(1.5, function() C.resize(h, w) end)
+		put("turn.writes", turn.writes)
+		put("turn.created", turn.created)
+		put("turn.forced_layouts", turn.forced)
+		put("turned.idle_writes", stretch(3).writes)
+		C.resize(w, h) settle(1)
+		for _ = 1, 10 do C.resize(h, w) settle(0.4) C.resize(w, h) settle(0.4) end
+		settle(3)
+		local has = C.live()
+		put("turned_20.objects_left", has.parented - had.parented)
+		put("turned_20.connections_left", #has.connections - #had.connections)
+		local scroller = tabs[1].Scroller
+		local scroll = stretch(1, nil, function(n) scroller.CanvasPosition = C.env.Vector2.new(0, n * 3) end)
+		put("scroll.writes_per_frame", perFrame(scroll.writes, scroll))
+		put("scroll.forced_per_frame", perFrame(scroll.forced, scroll))
+		detail.turn, detail.scroll = turn, scroll
 	end
 	parts[part]()
 

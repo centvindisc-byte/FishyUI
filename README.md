@@ -153,7 +153,8 @@ callbacks, configs and keybinds all work, and reading a field that holds an inst
 
 `bash tools/speed/run.sh` counts what a version asks of the engine, next to `main` and the limits in
 `tools/speed/limits.txt`, and fails when one is passed. `bash tools/speed/run.sh look` compares what is on screen
-through about 200 moments. Both run outside Roblox, so neither says anything about frame rate.
+through about 200 moments. `run.sh phone` and `run.sh look-phone` do
+the same on a phone, both ways up. All run outside Roblox, so none says anything about frame rate.
 
 ## Layout
 

@@ -95,17 +95,39 @@ function Host:Build()
     end
 end
 
+-- Widths that changed since the last look, answered together: a phone that is turned changes every one of
+-- them, and a read right after a write lays the whole window out again.
+local resized = {}
+local function answerResized()
+    local tracks = resized
+    resized = {}
+    if Library.Unloaded then return end
+    for _, early in ipairs({ true, false }) do
+        local changes = {}
+        for track in pairs(tracks) do
+            local width = track.Early == early and track.Inst.AbsoluteSize.X
+            if width and width ~= track.Width then
+                track.Width = width
+                table.insert(changes, track.Read(width))
+            end
+        end
+        for _, change in ipairs(changes) do change() end
+    end
+end
+
 -- Follows the width of `inst`, in screen pixels: `read` is given it and returns what to do about it.
 function Host:Track(inst, read, early)
     local track = { Inst = inst, Read = read, Early = early == true }
-    local function follow()
-        local width = inst.AbsoluteSize.X
-        if width == track.Width then return end
-        track.Width = width
-        read(width)()
+    inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if next(resized) == nil then task.defer(answerResized) end
+        resized[track] = true
+    end)
+    if self.Building then
+        table.insert(self.Tracks, track)
+    else
+        track.Width = inst.AbsoluteSize.X
+        read(track.Width)()
     end
-    inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(follow)
-    if self.Building then table.insert(self.Tracks, track) else follow() end
 end
 
 -- Can anybody see this tab right now? Changes made out of sight need no animation.

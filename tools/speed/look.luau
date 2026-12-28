@@ -3,14 +3,17 @@
 -- what is on screen is compared. For work that must not change the look; a design update is meant to differ.
 local Roblox = require("./roblox")
 local Hub = require("./hub")
+local Screens = require("./screens")
 local Color3, ColorSequence = Roblox.Types.Color3, nil
 
 local function Instance_(C, class) return C.env.Instance.new(class) end
 
-local function play(sources, part)
+local function play(sources, part, screen)
 	math.randomseed(7)
 	-- the demo asks nothing on its first run when the setup was already done
-	local C = Roblox.new({ images = "ok", files = part == "demo" and { ["FishyUI/setup.json"] = '{"SkipLanguage":true,"SkipTheme":true,"SkipFont":true}' } or {} })
+	local options = screen and table.clone(Screens[screen]) or {}
+	options.images, options.files = "ok", part == "demo" and { ["FishyUI/setup.json"] = '{"SkipLanguage":true,"SkipTheme":true,"SkipFont":true}' } or {}
+	local C = Roblox.new(options)
 	C.out = function() end
 	local moments = {}
 	local function shot(name) table.insert(moments, { name = name, list = C.paint() }) end
@@ -139,7 +142,19 @@ local function play(sources, part)
 		if tabs[1].Page.Parent.Parent:FindFirstChild("Attachments") then Window._W.PinControl({ Kind = "Slider", Key = "x", Title = "Range", Object = Options.Farming1Range }) after("pinned", 0.1, 1) Options.Farming1Range:SetValue(12) after("pinned value", 0.5) end
 		Library:Unload() settle(1) shot("unloaded")
 	end
-	if part == "demo" then
+	if part == "phone" then -- the same both ways up, and turned over in between
+		local w, h = options.viewport[1], options.viewport[2]
+		for turn = 1, 3 do
+			for _, i in { 1, 2, 9 } do tabs[i]:Show() after(`{turn} {tabs[i].Name}`, 0.05, 0.3) settle(6) shot(`{turn} {tabs[i].Name} at rest`) end
+			tabs[1]:Show() settle(6)
+			drag(tabs[1].Page:FindFirstChild("Tube", true), 60, 0, 12) after("slider held", 0, 0.2) C.up() after("slider let go", 0.3, 2)
+			for _, y in { 40, 200, 400 } do tabs[1].Scroller.CanvasPosition = C.env.Vector2.new(0, y) after(`scrolled {y}`, 0, 0.3) end
+			Library:Toggle(false) after("minimise", 0.1, 0.4, 2, 6) Library:Toggle(true) after("restore", 0.1, 0.4, 2) settle(6)
+			if turn % 2 == 1 then C.resize(h, w) else C.resize(w, h) end after("turned", 0, 0.05, 0.3, 2)
+		end
+		local tab = Window:AddTab("Late") tab:AddLeftGroupbox("Late box") after("a tab added while open", 0, 0.3) tab:Show() after("and shown", 0.1, 1)
+		Window:SetTabOrder({ "Shop", "Main" }) after("tabs reordered", 0.1, 1)
+	elseif part == "demo" then
 		for _, tab in tabs do tab:Show() settle(7) shot(tab.Name) end
 		for name, option in Options do if option.Type == "Slider" then option:SetValue(option.Max) elseif option.Type == "Input" then option:SetValue("12") end end
 		for _, toggle in Toggles do toggle:SetValue(not toggle.Value) end
@@ -209,8 +224,9 @@ local function play(sources, part)
 	return moments
 end
 
-return function(a, b, part)
-	local A, B = play(a, part), play(b, part)
+return function(a, b, part, screen)
+	local A, B = play(a, part, screen), play(b, part, screen)
+	if screen then part = `{screen} {part}` end
 	local bad = 0
 	for i = 1, math.max(#A, #B) do
 		local p, q = A[i], B[i]

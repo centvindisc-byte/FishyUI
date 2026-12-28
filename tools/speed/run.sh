@@ -4,8 +4,10 @@
 #
 #   tools/speed/run.sh [ref]          this checkout next to `ref` (default origin/main), and next to limits.txt.
 #                                     Fails when a number is over its limit. This is the check a design update passes.
+#   tools/speed/run.sh phone [ref]    the same numbers and limits on a phone, upright and then sideways, and turning it.
 #   tools/speed/run.sh look [ref]     do both look and act the same, moment by moment? For changes that must not
 #                                     be seen. A design update is meant to differ here; read it to see where.
+#   tools/speed/run.sh look-phone [ref]   the same on a phone, both ways up.
 #
 # Needs the `luau` command (github.com/luau-lang/luau/releases) on the PATH, or LUAU=/path/to/luau.
 set -euo pipefail
@@ -15,7 +17,7 @@ luau=${LUAU:-$(command -v luau || true)}
 [ -n "$luau" ] || { echo "luau not found: get it from github.com/luau-lang/luau/releases, or set LUAU"; exit 2; }
 
 mode=numbers
-if [ "${1:-}" = look ]; then mode=look; shift; fi
+case ${1:-} in look | look-phone | phone) mode=$1; shift ;; esac
 ref=${1:-origin/main}
 git -C "$root" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "no such version: $ref"; exit 2; }
 
@@ -33,27 +35,37 @@ for v in was now; do
 done
 
 # Each part is a run of its own, so they go side by side.
-if [ $mode = look ]; then
-  parts="load controls values theme window demo rare"
-  for p in $parts; do
-    echo "require(\"../look\")(require(\"./was/all\"), require(\"./now/all\"), \"$p\")" > "$run/$p.luau"
-    "$luau" -O2 "$run/$p.luau" > "$run/$p.txt" 2>&1 &
+one() { # name, what to run: at most a few at a time, so they don't starve each other
+  while [ "$(jobs -rp | wc -l)" -ge "$(nproc 2>/dev/null || echo 4)" ]; do wait -n || true; done
+  echo "$2" > "$run/$1.luau"
+  "$luau" -O2 "$run/$1.luau" > "$run/$1.txt" 2>&1 &
+}
+
+if [[ $mode = look* ]]; then
+  todo="load controls values theme window demo rare"
+  if [ $mode = look-phone ]; then todo="up-phone side-phone up-values side-values up-theme side-theme up-demo side-demo"; fi
+  for p in $todo; do
+    screen=nil; case $p in up-* | side-*) screen="\"${p%-*}\"" ;; esac
+    one "$p" "require(\"../look\")(require(\"./was/all\"), require(\"./now/all\"), \"${p#*-}\", $screen)"
   done
   wait
-  for p in $parts; do cat "$run/$p.txt"; done
+  for p in $todo; do cat "$run/$p.txt"; done
   exit
 fi
 
-for v in was now; do for p in tabs change use rest; do
-  cat > "$run/$v-$p.luau" <<LUA
-local r = require("../speed")(require("./$v/all"), "$p")
+screens=desk; parts="tabs change use rest"
+if [ $mode = phone ]; then screens="up side"; parts="$parts phone"; fi
+for s in $screens; do for v in was now; do for p in $parts; do
+  screen=nil; [ $s = desk ] || screen="\"$s\""
+  one "$s-$v-$p" "local r = require(\"../speed\")(require(\"./$v/all\"), \"$p\", $screen)
 for _, n in r.numbers do print(n[1], n[2]) end
-for _, e in r.errors do print("ERROR", (e.error:gsub("%s", " "))) end
-LUA
-  "$luau" -O2 "$run/$v-$p.luau" > "$run/$v-$p.txt" 2>&1 &
-done; done
+for _, e in r.errors do print(\"ERROR\", (e.error:gsub(\"%s\", \" \"))) end"
+done; done; done
 wait
-for v in was now; do cat "$run/$v"-{tabs,change,use,rest}.txt > "$run/$v.txt"; done
+failed=0
+for s in $screens; do
+[ $s = desk ] || echo "== phone, $s"
+for v in was now; do : > "$run/$v.txt"; for p in $parts; do cat "$run/$s-$v-$p.txt" >> "$run/$v.txt"; done; done
 printf 'file.bytes\t%s\n' "$(git -C "$root" show "$ref:Library.lua" | wc -c)" >> "$run/was.txt"
 printf 'file.bytes\t%s\n' "$(wc -c < "$root/Library.lua")" >> "$run/now.txt"
 
@@ -67,6 +79,8 @@ awk -F'\t' -v ref="$ref" '
     if (over) bad++
     done[$1] = 1
     printf "%-34s %9s %9s %9s %s\n", $1, ($1 in was) ? was[$1] : "-", $2, ($1 in limit) ? limit[$1] : "-", over ? "OVER: " about[$1] : "" }
-  END { for (k in limit) if (!(k in done)) print "not measured: " k " (gone from this version, or the run broke off)"
+  END { for (k in limit) if (!(k in done) && k !~ /^(turn|scroll)/) print "not measured: " k " (gone from this version, or the run broke off)"
         print bad ? bad " over the limit" : "within every limit"; exit bad ? 1 : 0 }
-' limits.txt "$run/was.txt" "$run/now.txt"
+' limits.txt "$run/was.txt" "$run/now.txt" || failed=1
+done
+exit $failed
