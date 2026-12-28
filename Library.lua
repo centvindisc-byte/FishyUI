@@ -2166,7 +2166,7 @@ self:Mount(function()
 if self.Fit then
 return self.Fit()end
 local p=self.Frame
-local q=f(a("ScrollingFrame",{BackgroundTransparency=1,LayoutOrder=3,CanvasSize=d(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=3},p.Parent),{ScrollBarImageColor3="Glyph"})
+local q=f(a("ScrollingFrame",{BackgroundTransparency=1,LayoutOrder=3,CanvasSize=d(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=3,ScrollingDirection=Enum.ScrollingDirection.Y},p.Parent),{ScrollBarImageColor3="Glyph"})
 a("UIPadding",{PaddingLeft=am(0,5),PaddingRight=am(0,5),PaddingTop=am(0,1)},q)
 p.Parent=q
 function self.Fit()
@@ -2448,7 +2448,7 @@ K.Position=b(L,0)
 K.Size=d(0,G,1,0)
 if J.Sign then
 local M=J.Label.Text
-local N=M==""and-5 or ai(az(M,12,Enum.Font.GothamBold)+2,G-30)
+local N=M==""and-5 or ai(az(M,12,Enum.Font.GothamBold)+2,G-24)
 J.Sign.Position=d(.5,-(N+5)/2,.5,0)
 J.Label.Position,J.Label.Size=d(.5,(19-N)/2,0,0),d(0,ad(0,N),1,0)end end
 if J==x.ActiveTab then
@@ -2474,7 +2474,8 @@ x.Track=y
 F.Parent=t()
 s:Track(y,function(G)
 C=G
-return E end)end)
+return E end)
+ao.Bind(y,E)end)
 local function F(G)
 local H=x.ActiveTab
 x.ActiveTab=G

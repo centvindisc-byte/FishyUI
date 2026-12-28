@@ -285,7 +285,7 @@ function Container:SetMaxHeight(height)
         local frame = self.Frame
         local scroll = Themed(New("ScrollingFrame", {
             BackgroundTransparency = 1, LayoutOrder = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            ScrollBarThickness = 3,
+            ScrollBarThickness = 3, ScrollingDirection = Enum.ScrollingDirection.Y,
         }, frame.Parent), { ScrollBarImageColor3 = "Glyph" })
         -- It cuts off what is outside it: the outlines get room, and its bar stands in the card's own padding.
         New("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5), PaddingTop = UDim.new(0, 1) }, scroll)
@@ -681,7 +681,7 @@ function newTabbox(W, host, getColumn, order, info, plain)
                 button.Size = UDim2.new(0, width, 1, 0)
                 if tab.Sign then -- side by side in the middle, the name cut short where there is no room
                     local name = tab.Label.Text
-                    local room = name == "" and -5 or math.min(textWidth(name, 12, Enum.Font.GothamBold) + 2, width - 30)
+                    local room = name == "" and -5 or math.min(textWidth(name, 12, Enum.Font.GothamBold) + 2, width - 24)
                     tab.Sign.Position = UDim2.new(0.5, -(room + 5) / 2, 0.5, 0)
                     tab.Label.Position, tab.Label.Size = UDim2.new(0.5, (19 - room) / 2, 0, 0), UDim2.new(0, math.max(0, room), 1, 0)
                 end
@@ -723,6 +723,7 @@ function newTabbox(W, host, getColumn, order, info, plain)
             trackWidth = width
             return snapLayout
         end)
+        Shape.Bind(track, snapLayout) -- another text size needs another width
     end)
 
     local function open(tab) -- or none

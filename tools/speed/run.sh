@@ -10,7 +10,7 @@
 #   tools/speed/run.sh look-phone [ref]   the same on a phone, both ways up.
 #   tools/speed/run.sh test [ref]     does it do what it says? The checks in test.luau, on both versions. Fails when
 #                                     one doesn't hold in this checkout. ONLY=words runs those whose name has them.
-#   tools/speed/run.sh fit            does everything fit? Every control, page and popup on 19 setups (screens, sizes, scales,
+#   tools/speed/run.sh fit            does everything fit? Every control, page and popup on 20 setups (screens, sizes, scales,
 #                                     looks, long words), measured by fit.luau: words cut off or on other words, buttons on
 #                                     top of each other, uneven rows, edges that don't line up, what leaves the screen.
 #                                     Fails when there is any. ONLY=long runs the setups whose name has that.
@@ -82,6 +82,7 @@ s75|{scale=75}
 s125|{scale=125}
 s200|{scale=200,viewport={2560,1440}}
 narrow|{size={600,400}}
+slim|{slim=true}
 narrowlong|{size={600,400},long=true}
 wide|{size={1100,700},viewport={1920,1080}}
 small|{viewport={800,600}}

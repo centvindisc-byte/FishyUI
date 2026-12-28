@@ -10,7 +10,7 @@ local Screens = require("./screens")
 local LONG = "A name that goes on for a good while longer than anybody would expect"
 
 -- One of everything. `long` gives every name more words than there is room for.
-local function menu(L, long)
+local function menu(L, long, E)
 	local function say(text) return long and text .. ", " .. LONG:lower() or text end
 	local W = L:CreateWindow({ Title = say("Fit"), Footer = say("Footer") })
 	local A = W:AddTab(say("Controls"), "house", say("What this page is for"))
@@ -99,6 +99,43 @@ local function menu(L, long)
 	lengthy:AddDependencyBox():AddToggle("Within", { Text = say("Within") })
 	lengthy:AddStats({ Bars = false }):Set(say("No bars"), "text")
 	lengthy:AddToggle("Last", { Text = say("Last") })
+
+	-- Media, gears, cards in cards, and the other kinds of pages.
+	local M = W:AddTab({ Name = say("Media"), Icon = "eye", Description = say("Pictures"), Tooltip = say("Media") })
+	local media = M:AddGroupbox({ Side = 1, Name = say("Pictures"), Description = say("What is under it") })
+	media:AddImage("Image", { Image = 5, Height = 80 })
+	media:AddLabel(say("Two")):AddKeyPicker("TwoKey", { Default = "H", DefaultModifiers = { "LCtrl" } })
+	media:AddVideo("Video", { Video = 5, Height = 60 })
+	media:AddViewport("View", { Object = E.Instance.new("Part"), Height = 90, Interactive = true })
+	local own = E.Instance.new("Frame")
+	own.Name = "Own"
+	media:AddUIPassthrough("Own", { Instance = own, Height = 30 })
+	media:AddDivider(say("A line"))
+	media:AddLabel({ Text = say("Geared") }):AddSettings():AddToggle("Geared", { Text = say("Geared") })
+	local gears = M:AddGroupbox({ Side = 2, Name = say("Gears"), MaxHeight = 260 })
+	gears:AddToggle("Gear", { Text = say("Gear") }):AddKeyPicker("GearKey", { Default = "G" }):AddSettings()
+	local under = L.Toggles.Gear:AddSettings({ Width = 280 })
+	under:AddSlider("GearS", { Text = say("Deep"), Default = 5 }) under:AddDropdown("GearD", { Text = say("Deep"), Values = { "A", "B" }, Default = 1 })
+	under:AddInput("GearI", { Text = say("Deep") }) under:AddButton({ Text = say("Deep") })
+	gears:AddInput("Gear2", { Text = say("Gear") }):AddSettings():AddLabel("In it")
+	gears:AddDropdown("Gear3", { Text = say("Gear"), Values = { "One", L:DropdownDivider("Rest"), "Two" }, ValueImages = { One = "zap" }, Default = 1 }):AddSettings():AddLabel("In it")
+	gears:AddButton({ Text = say("Gear"), Icon = "zap" }):AddSettings():AddLabel("In it")
+	gears:AddButton({ Text = say("Keyed") }):AddKeyPicker("ButtonKey", { Default = "B" })
+	local inner = gears:AddTabbox()
+	inner:AddTab(say("In")):AddToggle("Inner", { Text = say("Inner") })
+	inner:AddTab(say("Card"), "zap"):AddLabel("More")
+	local whole = M:AddRightGroupbox(say("Condition")):AddDependencyGroupbox()
+	whole:AddToggle("Whole2", { Text = say("Whole") })
+	whole:SetupDependencies({ { L.Toggles.Show, true } })
+
+	local S = W:AddTab({ Name = say("Parts"), SubTabs = true, Description = say("In parts") })
+	for i, title in { "Near", "Far", "Rest" } do
+		local part = S:AddSubTab(say(title), i == 1 and "zap" or nil, say("About it"))
+		part:AddLeftGroupbox(say("Card")):AddToggle("Part" .. i, { Text = say("In a part") })
+		part:AddRightGroupbox(say("Other")):AddSlider("PartS" .. i, { Text = say("In a part") })
+	end
+	local K = W:AddKeyTab(say("Key"), "shield")
+	K:AddLabel(say("Enter the key")) K:AddKeyBox(function() end)
 	return W
 end
 
@@ -331,7 +368,7 @@ local function run(sources, case)
 	end
 	local L = assert(E.loadstring(sources.library, "=Library"))()
 	local function settle(s) local stop = C.time + s while C.time < stop do C.step(1 / 30) end end
-	local W = menu(L, case.long)
+	local W = menu(L, case.long, E)
 	local Theme, Save = assert(E.loadstring(sources.theme, "=ThemeManager"))(), assert(E.loadstring(sources.save, "=SaveManager"))()
 	local setup = W:AddTab("Setup", "settings")
 	Theme:SetLibrary(L) Theme:SetFolder("Fit") Theme:ApplyToTab(setup)
@@ -340,6 +377,7 @@ local function run(sources, case)
 	if case.scale then L:SetDPIScale(case.scale) end
 	if case.theme then L:SetTheme(case.theme) end
 	if case.font then L:SetFontFamily(case.font) end
+	if case.slim then W:SetCompact(true) end
 	settle(1)
 	if case.code then
 		for _, tab in W.Tabs do tab:Show() settle(0.2) end
@@ -396,6 +434,12 @@ local function run(sources, case)
 		if full - list(key, ", nothing found", holder) < 60 then table.insert(out, `list {key}, nothing found  too tall: the list keeps its height`) end
 		W._W:ClosePopup() settle(0.6)
 	end
+	tabs[5]:Show() settle(1)
+	for _, key in { "Gear", "Gear2", "Gear3" } do
+		local box = (L.Toggles[key] or L.Options[key]):AddSettings()
+		box:Open() settle(1) check("gear " .. key) box:Close() settle(0.6)
+	end
+	for i, part in tabs[6].SubTabs do part:Show() settle(1) check("part " .. i) end
 	tabs[1]:Show() settle(1)
 	for _, key in { "Tint", "Tint2", "Key" } do
 		local o = L.Options[key]
@@ -425,6 +469,19 @@ local function run(sources, case)
 	C.move(x, y) settle(0.5) C.down(x, y) settle(0.8) check("pill list") C.up(x, y) C.move(5, 5) settle(1)
 	C.key("Escape") C.down(20, 60) C.up(20, 60) settle(1.5)
 	L:Toggle(true) settle(1.5) check("back")
+	L:SetWatermark(case.long and LONG or "Watermark") L:SetWatermarkVisibility(true)
+	L:AddDraggableLabel(case.long and LONG or "Label", "zap") L:AddDraggableButton(case.long and LONG or "Button", function() end) L:AddDraggableImageButton("zap", 24, function() end)
+	settle(1) check("pieces")
+	local function say(text) return case.long and text .. ", " .. LONG or text end
+	local Loading = L:CreateLoading({ Title = say("Hub"), TotalSteps = 3, AutoResizeHeight = true })
+	Loading:SetMessage(say("Loading")) Loading:SetDescription(say("Finding the game")) Loading:SetCurrentStep(1)
+	local side = Loading.Sidebar
+	side:AddToggle("Skip", { Text = say("Skip") }) side:AddSlider("Wait", { Text = say("Wait") }) side:AddInput("Key5", { Text = say("Key") })
+	settle(1.5) check("loading")
+	Loading:ShowSidebarPage(true) settle(1.5) check("loading, side page")
+	Loading:SetErrorMessage(say("It didn't load")) Loading:SetErrorButtons({ Retry = { Title = say("Retry") }, Leave = { Title = say("Leave"), Variant = "Destructive" }, Later = { Variant = "Ghost" } })
+	Loading:ShowErrorPage(true) settle(1.5) check("loading, error")
+	Loading:Destroy() settle(1.5)
 	for _, e in C.errors do table.insert(out, "ERROR " .. tostring(e.error):gsub("%s+", " ")) end
 	return out
 end
