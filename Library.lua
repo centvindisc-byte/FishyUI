@@ -588,7 +588,7 @@ ViewportFill=0.94,
 MinWindow=Vector2.new(600,400),
 FooterHeight=28,
 ResizeGrip=18,
-HeaderButton=28,
+HeaderButton=32,
 HeaderButtons=2,
 SliceBaseRadius=18,
 GlowRingInset=28,-- GlassGlow's hollow centre starts this far in (at SliceScale 1)
@@ -603,8 +603,7 @@ IconSize=16,
 SubHeight=28,
 DrawerPadTop=2,
 DrawerPadBottom=6,
-BeadWidth=4,
-BeadHeight=14,
+BeadHeight=24,
 DragHold=0.22,
 DragSlop=8,
 LiftScale=1.05,
@@ -620,9 +619,9 @@ TapSlop=6,
 PingGood=100,
 PingFair=200,
 }
-L.RailX=L.IconX+L.IconSize/2 -- the sub-tab rail runs straight down from the tab icon's centre
+L.RailX=L.IconX+L.IconSize/2 -- the middle of a tab's icon
 L.SubLabelX=L.RailX+14
-L.HeaderReserve=14+L.HeaderButtons*L.HeaderButton+(L.HeaderButtons - 1)*6+14
+L.HeaderReserve=14+L.HeaderButtons*L.HeaderButton+14
 local Springs={
 TabLens={Height=L.TabHeight,Stiffness=170,Damping=0.8,MaxStretch=22,StretchPerSpeed=0.045,Squash=5,PressX=4,PressY=2,FlareRest=0.62,FlarePeak=0.24},
 Bead={Height=L.BeadHeight,Stiffness=210,Damping=0.75,MaxStretch=9,StretchPerSpeed=0.035,Squash=1,PressX=0,PressY=0},
@@ -1355,9 +1354,6 @@ ZIndex=zIndex,
 BackgroundColor3=function()return(Looks.Current.paint.Knobs or Glass.Knob.G>0.5)and Glass.Knob or Color3.new(1,1,1)end,
 })
 if radius then Corner(knob,radius)end
-Themed(New("UIGradient",{Rotation=90},knob),{
-Color=function()return ColorSequence.new(Color3.new(1,1,1),Color3.new(1,1,1):Lerp(Glass.AccentDeep,0.14))end,
-})
 Themed(New("UIStroke",{Thickness=1,Transparency=0.65},knob),{
 Color=function()return Looks.Current.paint.Knobs and Looks.Luminance(Glass.Knob)<0.2 and Color3.new(1,1,1)or Glass.Ink end,
 })
@@ -1418,37 +1414,41 @@ BackgroundTransparency=1,
 })
 task.delay(0.6,function()ring:Destroy()end)
 end
-local function HeaderButton(parent,name,rightOffset,bare)
-local plateRest,rimRest=bare and 1 or 0.9,bare and 1 or 0.7
+local function HeaderButton(parent,name,rightOffset)
 local button=New("TextButton",{
 Name=name,
 Text="",
 AutoButtonColor=false,
 BackgroundTransparency=1,
 AnchorPoint=Vector2.new(1,0),
-Position=UDim2.new(1,rightOffset,0,14),
+Position=UDim2.new(1,rightOffset,0,13),
 Size=UDim2.fromOffset(L.HeaderButton,L.HeaderButton),
 ZIndex=20,
 },parent)
-local plate=Themed(New("Frame",{
+local plate
+local function light(on)
+if not plate then
+plate=Themed(New("Frame",{
 Name="Plate",
-Size=UDim2.fromScale(1,1),
-BackgroundTransparency=plateRest,
+AnchorPoint=Vector2.new(0.5,0.5),
+Position=UDim2.fromScale(0.5,0.5),
+Size=UDim2.new(1,-6,0,24),
+BackgroundTransparency=1,
 BorderSizePixel=0,
 ZIndex=20,
 },button),{BackgroundColor3="LensTint"})
-Corner(plate,9)
-local rim=Themed(New("UIStroke",{Thickness=1,Transparency=rimRest},plate),{Color="Rim"})
+Corner(plate,7)
+end
+Tween(plate,Motion.Hover,{BackgroundTransparency=on and 0.8 or 1})
+end
 local scale=New("UIScale",{Scale=1},button)
 button.MouseEnter:Connect(function()
-Tween(plate,Motion.Hover,{BackgroundTransparency=0.8})
-Tween(rim,Motion.Hover,{Transparency=0.4})
+light(true)
 Tween(scale,Motion.Pop,{Scale=1.08})
 playSound("Hover")
 end)
 button.MouseLeave:Connect(function()
-Tween(plate,Motion.Hover,{BackgroundTransparency=plateRest})
-Tween(rim,Motion.Hover,{Transparency=rimRest})
+light(false)
 Tween(scale,Motion.Pop,{Scale=1})
 end)
 button.MouseButton1Down:Connect(function()Tween(scale,Motion.Press,{Scale=0.9})end)
@@ -2067,6 +2067,41 @@ if FieldDriver.connection then FieldDriver.connection:Disconnect()end
 FieldDriver.connection=nil
 table.clear(FieldDriver.live)
 end
+function Looks.Grain(parent,zIndex,width,height,from,fade,props)
+local image=sheet()
+if not image then return nil end
+local label=Themed(New("ImageLabel",{
+Name="Pixels",
+BackgroundTransparency=1,
+Image=image,
+ImageRectOffset=Vector2.new(from,0),
+ImageRectSize=Vector2.new(width*FIELD_ROW/height,FIELD_ROW),
+Size=UDim2.fromOffset(width,height),
+ZIndex=zIndex,
+},parent),props)
+New("UIGradient",{Transparency=fade},label)
+return label
+end
+Looks.ENDS=NumberSequence.new({
+NumberSequenceKeypoint.new(0,0),
+NumberSequenceKeypoint.new(0.28,1),
+NumberSequenceKeypoint.new(0.72,1),
+NumberSequenceKeypoint.new(1,0),
+})
+function Looks.Faint(amount)return amount+(1 - amount)*0.4*(Glass.Calm or 0)end
+function Looks.Lit(control,color)
+return function()
+if control.Disabled then return ColorSequence.new(Glass.Glyph:Lerp(Glass.Deep,0.35))end
+if control.Risky then return ColorSequence.new(Glass.Danger:Lerp(Color3.new(),0.28),Glass.Danger)end
+return color()
+end
+end
+function Looks.RiskyText()return Glass.Danger:Lerp(Glass.TextPrimary,0.3)end
+local GATHER=NumberSequence.new({
+NumberSequenceKeypoint.new(0,0.75),
+NumberSequenceKeypoint.new(0.5,0.3),
+NumberSequenceKeypoint.new(1,0),
+})
 function PixelField(parent,zIndex,color,rest)
 local image=sheet()
 local label=Themed(New(image and "ImageLabel" or "Frame",{
@@ -2082,15 +2117,16 @@ local gradient
 if image then
 label.Image=image
 label.ImageTransparency=rest
+New("UIGradient",{Transparency=GATHER},label)
 else
 local points={}
 for i=0,8 do points[i+1]=NumberSequenceKeypoint.new(i/8,i%2==0 and 1 or 0.55+rest*0.45)end
 gradient=New("UIGradient",{Transparency=NumberSequence.new(points)},label)
 end
-local field={Label=label,width=0,height=FIELD_ROW/2,restAt=0,held=false,rest=rest}
+local field={Label=label,width=0,height=FIELD_ROW/2,from=0,restAt=0,held=false,rest=rest}
 function field:Draw()
 if image then
-label.ImageRectOffset=Vector2.new(0,FieldDriver.frame*FIELD_ROW)
+label.ImageRectOffset=Vector2.new(self.from,FieldDriver.frame*FIELD_ROW)
 else
 gradient.Offset=Vector2.new(FieldDriver.frame/FIELD_FRAMES*0.25,0)
 end
@@ -2208,30 +2244,26 @@ return function(on,instant)
 if instant then mark.ImageTransparency=on and 0 or 1 else Tween(mark,Motion.Hover,{ImageTransparency=on and 0 or 1})end
 end
 end
-function PixelTimer(parent,color,zIndex)
+Looks.BAR_CELLS=TIMER_CELLS
+function Looks.Bar(parent,zIndex,color,put)
 local image=symbols()
-local holder=New("Frame",{Name="Fuse",BackgroundTransparency=1,Size=UDim2.fromOffset(TIMER_CELLS*TIMER_CELL,4),ZIndex=zIndex},parent)
-local function strip(tint,transparency)
-return New(image and "ImageLabel" or "Frame",{
-BorderSizePixel=0,
-BackgroundColor3=tint,
-BackgroundTransparency=image and 1 or transparency,
-Size=UDim2.fromScale(1,1),
-ZIndex=zIndex,
-},holder)
+local bar=New(image and "ImageLabel" or "Frame",{Name="Bar",BackgroundTransparency=1,BorderSizePixel=0,ZIndex=zIndex},parent)
+if image then bar.Image,bar.ImageRectOffset=image,Vector2.new(0,ICON_CELL)end
+Themed(bar,{[image and "ImageColor3" or "BackgroundColor3"]=color})
+return function(y,lit,cells,width,faint)
+put(bar,"Visible",lit>0)
+put(bar,"Position",UDim2.fromOffset(0,y))
+put(bar,"Size",UDim2.fromOffset(lit*width/cells,4))
+if image then put(bar,"ImageRectSize",Vector2.new(lit*TIMER_CELL*2,8))end
+put(bar,image and "ImageTransparency" or "BackgroundTransparency",faint)
 end
-local empty,lit=strip(Glass.TextMuted,0.78),strip(color,0)
-if image then
-for _,label in ipairs({empty,lit})do
-label.Image,label.ImageRectOffset=image,Vector2.new(0,ICON_CELL)
-label.ImageRectSize=Vector2.new(TIMER_CELLS*TIMER_CELL*2,8)
 end
-empty.ImageColor3,empty.ImageTransparency,lit.ImageColor3=Glass.TextMuted,0.78,color
-end
-return holder,function(count)
-lit.Size=UDim2.new(0,count*TIMER_CELL,1,0)
-if image then lit.ImageRectSize=Vector2.new(count*TIMER_CELL*2,8)end
-end
+function PixelTimer(parent,color,zIndex)
+local wide,put=TIMER_CELLS*TIMER_CELL,PropertyCache()
+local holder=New("Frame",{Name="Fuse",BackgroundTransparency=1,Size=UDim2.fromOffset(wide,4),ZIndex=zIndex},parent)
+local empty,lit=Looks.Bar(holder,zIndex,"TextMuted",put),Looks.Bar(holder,zIndex,function()return color end,put)
+empty(0,TIMER_CELLS,TIMER_CELLS,wide,0.78)
+return holder,function(count)lit(0,count,TIMER_CELLS,wide,0)end
 end
 end
 
@@ -2360,12 +2392,22 @@ read(track.Width)()
 end
 end
 function Host:CatchUp()
-local late=self.Late
+local waiting,late=self.Waiting,self.Late
+self.Waiting=nil
+for _,draw in ipairs(waiting or{})do draw()end
 if not late then return end
 self.Late=nil
 for _=1,2 do -- twice, because a field gets its width from its row's
 for track in pairs(late)do resized[track]=true end
 answerResized(true)
+end
+end
+function Host:Shown(draw)
+if self.Scope.hidden then
+self.Waiting=self.Waiting or{}
+table.insert(self.Waiting,draw)
+else
+task.defer(draw)
 end
 end
 function Host:Seen()
@@ -2761,6 +2803,137 @@ end
 if idx then Library.Labels[idx]=Label end
 return Label
 end
+function Container:AddStats(first,second)
+local idx,info=nil,first
+if typeof(first)~="table" then idx,info=first,second end
+info=info or{}
+local host,W=self.Host,self.W
+local Stats=self:Control({Type="Stats",Text=info.Text,Values={}})
+local rows,added,lines={},0,{}
+local order,visible,queued,wide=self:NextOrder(),true,false,0
+local put=PropertyCache()
+local frame,title
+local function line(i)-- the row's labels and bars, made as they are needed
+local made=lines[i]
+if made then return made end
+made={
+Name=Themed(Text(frame,{Name="Name",FontFace=FONT_MEDIUM,TextSize=13}),{TextColor3="TextSecondary"}),
+Value=Themed(Text(frame,{Name="Value",TextSize=13,TextXAlignment=Enum.TextXAlignment.Right,TextTruncate=Enum.TextTruncate.None}),{TextColor3="TextPrimary"}),
+}
+lines[i]=made
+return made
+end
+local function dark(made)
+if made.Rest then made.Rest(0,0,1,0,0)end
+if made.Bar then made.Bar(0,0,1,0,0)end
+end
+local function draw()
+queued=false
+if not frame or not frame.Parent or Library.Unloaded then return end
+local y,best=0,info.Max or 0
+if Stats.Text then
+title=title or Themed(Text(frame,{Name="Title",FontFace=FONT_MEDIUM,TextSize=12,Size=UDim2.new(1,0,0,16)}),{TextColor3="TextMuted"})
+y=24
+end
+if title then
+put(title,"Text",Stats.Text or "")
+put(title,"Visible",Stats.Text~=nil)
+end
+for _,row in ipairs(rows)do best=math.max(best,row.Amount or 0)end
+if info.Sort~=false and not info.Max then
+table.sort(rows,function(a,b)
+local x,z=a.Amount or -math.huge,b.Amount or -math.huge
+if x==z then return a.Added<b.Added end
+return x>z
+end)
+end
+local cells=math.clamp(math.floor(wide/10),1,Looks.BAR_CELLS)
+for i,row in ipairs(rows)do
+local made=line(i)
+local number,unit=row.Shown:match("^([%d%.,%-]+)([^%d<>&]+)$")
+local room=textWidth(row.Shown,13,Enum.Font.GothamBold)+6
+put(made.Name,"Text",row.Name)
+put(made.Name,"Position",UDim2.fromOffset(0,y))
+put(made.Name,"Size",UDim2.new(1,-room - 8,0,17))
+put(made.Value,"RichText",number~=nil)
+put(made.Value,"Text",if number then number .. '<font transparency="0.35">' .. unit .. "</font>" else row.Shown)
+put(made.Value,"Position",UDim2.new(1,-room,0,y))
+put(made.Value,"Size",UDim2.fromOffset(room,17))
+local bar=row.Amount and info.Bars~=false
+if bar then
+local lit=best>0 and row.Amount>0 and math.clamp(math.floor(cells*row.Amount/best+0.5),1,cells)or 0
+if info.Max then
+made.Rest=made.Rest or Looks.Bar(frame,2,"TextMuted",put)
+made.Rest(y+21,cells,cells,wide,0.78)
+end
+made.Bar=made.Bar or Looks.Bar(frame,3,solidAccent,put)
+made.Bar(y+21,lit,cells,wide,info.Max and 0 or math.min(0.6,(i - 1)*0.2))
+else
+dark(made)
+end
+y+=bar and 33 or 25
+end
+for i,made in ipairs(lines)do
+put(made.Name,"Visible",i<=#rows)
+put(made.Value,"Visible",i<=#rows)
+if i>#rows then dark(made)end
+end
+put(frame,"Size",UDim2.new(1,0,0,math.max(0,y - 8)))
+put(frame,"Visible",visible and y>0)
+end
+local function changed()
+if queued or not frame then return end
+queued=true
+host:Shown(draw)
+end
+self:Mount(function()
+frame=New("Frame",{Name="Stats",BackgroundTransparency=1,Size=UDim2.new(1,0,0,0),LayoutOrder=order},self.Frame)
+Stats.Instance=frame
+host:Track(frame,function(width)
+wide=width
+return draw
+end)
+Shape.Bind(frame,changed)
+end)
+function Stats:Set(name,amount,shown)
+name=tostring(name)
+local at
+for i,row in ipairs(rows)do if row.Name==name then at=i end end
+Stats.Values[name]=amount
+if amount==nil then
+if at then table.remove(rows,at)end
+return changed()
+end
+local number=typeof(amount)=="number" and amount==amount and math.abs(amount)<math.huge and amount or nil
+shown=tostring(shown or(number and math.floor(number*100+0.5)/100 ..(info.Suffix or ""))or amount)
+local row=rows[at]
+if not row then
+added+=1
+row={Name=name,Added=added}
+table.insert(rows,row)
+elseif row.Amount==number and row.Shown==shown then
+return
+end
+row.Amount,row.Shown=number,shown
+changed()
+end
+function Stats:Remove(name)Stats:Set(name)end
+function Stats:Clear()
+rows={}
+table.clear(Stats.Values)
+changed()
+end
+function Stats:SetText(text)
+Stats.Text=text
+changed()
+end
+function Stats:SetVisible(value)
+visible=value
+changed()
+end
+if idx then Library.Labels[idx]=Stats end
+return Stats
+end
 local function buildDivider(parent,order)
 local row=New("Frame",{
 Name="Divider",
@@ -2798,7 +2971,18 @@ local order=self:NextOrder()
 self:Mount(function()buildDivider(self.Frame,order)end)
 end
 local CONFIRM_WINDOW=1.6
-local function buttonRest()return Looks.Painted.Buttons and 0.15 or 0.88 end
+local ButtonLook={}
+function ButtonLook.Color(button)
+if Looks.Painted.Buttons then return Color3.new(1,1,1)end
+return button.Risky and not button.Disabled and Glass.Danger or Glass.LensTint
+end
+function ButtonLook.Clear(button)
+if button.Disabled then return 0.95 end
+return Looks.Painted.Buttons and 0.15 or button.Risky and 0.78 or 0.84
+end
+function ButtonLook.Rim(button)return button.Disabled and 0.9 or button.Risky and 0.45 or 0.6 end
+function ButtonLook.Light(button)return button.Risky and Glass.Danger or Glass.Accent end
+function ButtonLook.Text(button)return button.Risky and Looks.RiskyText()or Glass.TextPrimary end
 function Container:AddButton(first,second)
 local info
 if typeof(first)=="table" then
@@ -2847,11 +3031,7 @@ DoubleClick=buttonInfo.DoubleClick==true,
 Tooltip=buttonInfo.Tooltip,
 })
 local place=#buttons+1
-local label,rim,armedToken
-local function paintDisabled()
-label.TextTransparency=Button.Disabled and 0.55 or 0
-rim.Transparency=Button.Disabled and 0.85 or 0.68
-end
+local label,rim,armedToken,paintDisabled
 local function build()
 local holder=Themed(New("TextButton",{
 Name="Button",
@@ -2862,17 +3042,17 @@ LayoutOrder=place,
 ClipsDescendants=true,
 Visible=not hidden[Button],
 }),{
-BackgroundColor3=function()return Looks.Painted.Buttons and Color3.new(1,1,1)or Glass.LensTint end,
-BackgroundTransparency=buttonRest,
+BackgroundColor3=function()return ButtonLook.Color(Button)end,
+BackgroundTransparency=function()return ButtonLook.Clear(Button)end,
 })
 Shape.Corner(holder,9,"ButtonCorner",9)
 Themed(New("UIGradient",{
 Transparency=NumberSequence.new({
 NumberSequenceKeypoint.new(0,0),
-NumberSequenceKeypoint.new(1,0.5),
+NumberSequenceKeypoint.new(1,0.6),
 }),
 },holder),paintBinding("Buttons",90))
-rim=Themed(Shape.Border(holder,0.68),{Color=Button.Risky and "Danger" or "Rim"})
+rim=Themed(Shape.Border(holder),{Color=Button.Risky and "Danger" or "Rim"})
 label=Themed(Text(holder,{
 Text=Button.Text,
 TextSize=13,
@@ -2880,8 +3060,34 @@ TextXAlignment=Enum.TextXAlignment.Center,
 Size=UDim2.new(1,-12,1,0),
 Position=UDim2.fromOffset(6,0),
 ZIndex=4,
-}),{TextColor3=Button.Risky and "Danger" or "TextPrimary"})
+}),{TextColor3=function()return ButtonLook.Text(Button)end})
+function paintDisabled()
+label.TextTransparency=Button.Disabled and 0.55 or 0
+rim.Transparency=ButtonLook.Rim(Button)
+holder.BackgroundColor3,holder.BackgroundTransparency=ButtonLook.Color(Button),ButtonLook.Clear(Button)
+end
 paintDisabled()
+local grain
+local function light(on)
+if not grain and on then
+grain=Looks.Grain(holder,3,holder.AbsoluteSize.X/W.Scale.Scale - 8,25,328,Looks.ENDS,{ImageColor3=function()return ButtonLook.Light(Button)end})
+if not grain then return end
+grain.AnchorPoint,grain.Position,grain.Size=Vector2.new(0.5,0.5),UDim2.fromScale(0.5,0.5),UDim2.new(1,-8,0,25)
+grain.ImageTransparency=1
+end
+if grain then Tween(grain,Motion.Hover,{ImageTransparency=on and Looks.Faint(0.1)or 1})end
+end
+local pointedAt,held=false,false
+local function hold(on)
+if on==held or(on and Looks.Painted.Buttons)then return end
+held=on
+Tween(holder,Motion.Hover,{
+BackgroundColor3=on and ButtonLook.Light(Button)or ButtonLook.Color(Button),
+BackgroundTransparency=on and 0 or ButtonLook.Clear(Button)-(pointedAt and 0.1 or 0),
+})
+Tween(label,Motion.Hover,{TextColor3=on and onAccent()or ButtonLook.Text(Button)})
+if grain then grain.ImageColor3=on and onAccent()or ButtonLook.Light(Button)end
+end
 local scale,fuse
 local function press(info,value)
 if not scale then
@@ -2893,29 +3099,38 @@ end
 local function disarm()
 armedToken=nil
 label.Text=Button.Text
-Tween(label,Motion.Hover,{TextColor3=Button.Risky and Glass.Danger or Glass.TextPrimary})
+Tween(label,Motion.Hover,{TextColor3=ButtonLook.Text(Button)})
 Tween(fuse,Motion.FadeOut,{Size=UDim2.new(0,0,0,2)})
 end
 holder.MouseEnter:Connect(function()
 local tip=Button.Disabled and buttonInfo.DisabledTooltip or Button.Tooltip
 if not Button.Disabled then
-Tween(holder,Motion.Hover,{BackgroundTransparency=buttonRest()- 0.1})
-Tween(rim,Motion.Hover,{Transparency=0.3})
+pointedAt=true
+Tween(holder,Motion.Hover,{BackgroundTransparency=ButtonLook.Clear(Button)- 0.1})
+Tween(rim,Motion.Hover,{Transparency=0.15,Color=ButtonLook.Light(Button)})
+light(true)
 playSound("Hover")
 end
 if tip and tip~="" then W:ShowTooltip(holder,tip)end
 end)
 holder.MouseLeave:Connect(function()
-Tween(holder,Motion.Hover,{BackgroundTransparency=buttonRest()})
-Tween(rim,Motion.Hover,{Transparency=Button.Disabled and 0.85 or 0.68})
+pointedAt=false
+hold(false)
+Tween(holder,Motion.Hover,{BackgroundTransparency=ButtonLook.Clear(Button)})
+Tween(rim,Motion.Hover,{Transparency=ButtonLook.Rim(Button),Color=Button.Risky and Glass.Danger or Glass.Rim})
+light(false)
 press(Motion.Pop,1)
 W:HideTooltip(holder)
 end)
 holder.MouseButton1Down:Connect(function()
 if Button.Disabled then return end
 press(Motion.Press,0.965)
+hold(true)
 end)
-holder.MouseButton1Up:Connect(function()press(Motion.Pop,1)end)
+holder.MouseButton1Up:Connect(function()
+press(Motion.Pop,1)
+hold(false)
+end)
 holder.MouseButton1Click:Connect(function()
 if Button.Disabled then return end
 Pulse(holder,3)
@@ -2976,7 +3191,8 @@ end
 -- ===== 11_toggle.lua =====
 do
 local SWITCH_WIDTH,SWITCH_HEIGHT,SWITCH_KNOB=44,24,18
-local SWITCH_RADIUS,SWITCH_KNOB_RADIUS=8,6
+local SWITCH_OFF=14
+local SWITCH_RADIUS,SWITCH_KNOB_RADIUS=8,5
 local function buildSwitch(row,Toggle)
 local track=Themed(New("Frame",{
 Name="Switch",
@@ -2989,24 +3205,30 @@ Shape.Corner(track,SWITCH_RADIUS,"SwitchCorner",SWITCH_RADIUS)
 local rim=Themed(New("UIStroke",{Thickness=1},track),{Color=trackRim})
 local knob=GlassKnob(track,SWITCH_KNOB,nil,6)
 Shape.Corner(knob,SWITCH_KNOB_RADIUS,"SwitchCorner",SWITCH_RADIUS)
-local fill,pixels
+local fill,shade,pixels
+local lit=Looks.Lit(Toggle,toggleSequence)
 local function light()
-fill=AccentFill(track,4,toggleSequence,"Toggles")
+fill=AccentFill(track,4,lit,"Toggles")
+shade=fill:FindFirstChildOfClass("UIGradient")
 Shape.Corner(fill,SWITCH_RADIUS,"SwitchCorner",SWITCH_RADIUS)
 fill.Size=UDim2.fromScale(1,1)
 fill.BackgroundTransparency=1
-pixels=PixelField(fill,5,togglePixels,0.25)
-pixels:Fit(SWITCH_WIDTH)
+pixels=PixelField(fill,5,togglePixels,0.1)
+pixels.from=64
+pixels.Label.Size=UDim2.fromOffset(20,20)
+pixels:Fit(26)
+pixels:Draw()
 end
 local travel,travelVelocity,press=Toggle.Value and 1 or 0,0,0
 local put=PropertyCache()
 local function drawKnob()
 local stretch=math.min(8,math.abs(travelVelocity)*1.6)+press*5
-local width=SWITCH_KNOB+stretch
-local height=SWITCH_KNOB - math.min(3,stretch*0.3)
+local size=SWITCH_OFF+(SWITCH_KNOB - SWITCH_OFF)*travel
+local width=size - 2*travel+stretch -- on, a little taller than wide, like a slider's
+local height=size - math.min(3,stretch*0.3)
 local left=SWITCH_HEIGHT/2
 local center=left+(SWITCH_WIDTH - SWITCH_HEIGHT)*travel
-center+=(travel>0.5 and -1 or 1)*(width - SWITCH_KNOB)/2*(press>0.01 and 1 or 0)
+center+=(travel>0.5 and -1 or 1)*stretch/2*(press>0.01 and 1 or 0)
 put(knob,"Position",UDim2.fromOffset(center,SWITCH_HEIGHT/2))
 put(knob,"Size",UDim2.fromOffset(width,height))
 end
@@ -3015,25 +3237,41 @@ travel,travelVelocity=value,velocity
 drawKnob()
 end,0.002)
 local pressSpring
+local function knobLook()
+local on,color=Toggle.Value,Glass.Knob
+if not on then
+color=Glass.Glyph:Lerp(Glass.Deep,0.4)
+elseif not Looks.Current.paint.Knobs and Glass.Knob.G<=0.5 then
+color=Color3.new(1,1,1)
+end
+return color,Toggle.Disabled and(on and 0.3 or 0.5)or 0
+end
+Themed(knob,{
+BackgroundColor3=function()return(knobLook())end,
+BackgroundTransparency=function()return(select(2,knobLook()))end,
+})
+local function fillClear()return Toggle.Value and(Toggle.Disabled and 0.6 or 0)or 1 end
 local view={}
 function view.render(instant)
 local on=Toggle.Value
 if on and not fill then light()end
-if fill then pixels.Label.Visible=on end
+if fill then pixels.Label.Visible=on and not Toggle.Disabled end
+local color,clear=knobLook()
+rim.Transparency=on and 0.55 or 0.78
 if instant then
 travelSpring:Snap(on and 1 or 0)
-if fill then fill.BackgroundTransparency=on and 0 or 1 end
-rim.Transparency=on and 0.55 or 0.78
+if fill then fill.BackgroundTransparency=fillClear()end
+knob.BackgroundColor3,knob.BackgroundTransparency=color,clear
 else
 travelSpring:Set(on and 1 or 0)
-if fill then Tween(fill,Motion.Hover,{BackgroundTransparency=on and 0 or 1})end
-Tween(rim,Motion.Hover,{Transparency=on and 0.55 or 0.78})
+if fill then Tween(fill,Motion.Hover,{BackgroundTransparency=fillClear()})end
+Tween(knob,Motion.Hover,{BackgroundColor3=color})
 if on then pixels:Wake(1.5)end
 end
 end
-function view.dim(dimmed)
-if fill then fill.BackgroundTransparency=Toggle.Value and(dimmed and 0.5 or 0)or 1 end
-knob.BackgroundTransparency=dimmed and 0.45 or 0
+function view.dim()
+if fill then shade.Color=lit()end
+view.render(true)
 end
 function view.press(amount)
 if not pressSpring then
@@ -3059,29 +3297,29 @@ Size=UDim2.fromOffset(20,20),
 LayoutOrder=1000,
 ZIndex=3,
 })
-FieldMaterial(box,6,true)
-local fill=Themed(New("Frame",{
-AnchorPoint=Vector2.new(0.5,0.5),
-Position=UDim2.fromScale(0.5,0.5),
-Size=UDim2.fromScale(1,1),
-BackgroundTransparency=1,
-BorderSizePixel=0,
-ZIndex=4,
-},box),{BackgroundColor3=function()return Looks.Painted.Toggles and Looks.Painted.Toggles.Color or Glass.Accent end})
-Corner(fill,6)
-local fillScale=New("UIScale",{Scale=0.6},fill)
+FieldMaterial(box,7,true)
+local lit=Looks.Lit(Toggle,toggleSequence)
+local fill=AccentFill(box,4,lit,"Toggles")
+fill.AnchorPoint,fill.Position=Vector2.new(0.5,0.5),UDim2.fromScale(0.5,0.5)
+Shape.Corner(fill,7,"ButtonCorner",9)
+local shade=fill:FindFirstChildOfClass("UIGradient")
+local function clear()return Toggle.Value and(Toggle.Disabled and 0.6 or 0)or 1 end
+local function size()return UDim2.fromScale(Toggle.Value and 1 or 0.6,Toggle.Value and 1 or 0.6)end
 local reveal=CheckMark(box,5)
 local view={}
 function view.render(instant)
 local on=Toggle.Value
 if instant then
-fill.BackgroundTransparency=on and 0 or 1
-fillScale.Scale=on and 1 or 0.6
+fill.BackgroundTransparency,fill.Size=clear(),size()
 else
-Tween(fill,Motion.Hover,{BackgroundTransparency=on and 0 or 1})
-Tween(fillScale,on and Motion.Pop or Motion.FadeOut,{Scale=on and 1 or 0.6})
+Tween(fill,Motion.Hover,{BackgroundTransparency=clear()})
+Tween(fill,on and Motion.Pop or Motion.FadeOut,{Size=size()})
 end
 reveal(on,instant)
+end
+function view.dim()
+shade.Color=lit()
+view.render(true)
 end
 row.SetControl(box,20)
 return view
@@ -3103,12 +3341,12 @@ local checkbox=info.Checkbox==true or Library.ForceCheckbox
 local order,visible=self:NextOrder(),info.Visible~=false
 local row,view
 local function labelColor()
-if Toggle.Risky then return Glass.Danger end
+if Toggle.Risky then return Looks.RiskyText()end
 return Toggle.Value and Glass.TextPrimary or Glass.TextSecondary
 end
 local function paintDisabled()
 row.Label.TextTransparency=Toggle.Disabled and 0.5 or 0
-if view.dim then view.dim(Toggle.Disabled)end
+view.dim()
 end
 self:Mount(function()
 row=AccessoryRow(self,30,order)
@@ -3152,7 +3390,6 @@ if Toggle.Disabled then return end
 Toggle:SetValue(not Toggle.Value)
 playSound(Toggle.Value and "ToggleOn" or "ToggleOff")
 end)
-view.render(true)
 paintDisabled()
 if not visible then row.Row.Visible=false end
 Toggle.Container=row.Row
@@ -3203,8 +3440,9 @@ end
 local sliderCorner
 do
 local function sliderHeight()return Shape.Get("SliderHeight",20)end
+local function sliderGrip()return math.floor(sliderHeight()/2)end
 function sliderCorner(corner)corner.CornerRadius=UDim.new(0,math.floor(sliderHeight()*0.35+0.5))end
-local function sliderKnobCorner(corner)corner.CornerRadius=UDim.new(0,math.floor(sliderHeight()*0.27+0.5))end
+local function sliderKnobCorner(corner)corner.CornerRadius=UDim.new(0,math.floor(sliderHeight()*0.2+0.5))end
 local function buildSlider(container,Slider,info,idx,order,format)
 local W,host=container.W,container.Host
 local compact=Slider.Compact
@@ -3214,7 +3452,7 @@ Name="Slider",
 BackgroundTransparency=1,
 LayoutOrder=order,
 })
-local thick=sliderHeight()
+local thick,grip=sliderHeight(),sliderGrip()
 local trackLeft,trackRight=0,0
 local function measure()
 if not compact then return end
@@ -3251,9 +3489,10 @@ ZIndex=2,
 },holder),{BackgroundColor3="Field",BackgroundTransparency=trackTransparency})
 Shape.Bind(New("UICorner",{},tube),sliderCorner)
 Themed(New("UIStroke",{Thickness=1,Transparency=0.78},tube),{Color=trackRim})
-local fill=AccentFill(tube,3,sliderSequence,"Sliders")
+local lit=Looks.Lit(Slider,sliderSequence)
+local fill=AccentFill(tube,3,lit,"Sliders")
 Shape.Bind(New("UICorner",{},fill),sliderCorner)
-local pixels=PixelField(fill,4,sliderPixels,0.25)
+local pixels=PixelField(fill,4,sliderPixels,0.1)
 local knob=GlassKnob(tube,thick - 4,nil,6)
 Shape.Bind(New("UICorner",{},knob),sliderKnobCorner)
 local bubble,bubbleScale
@@ -3264,7 +3503,7 @@ for i=1,steps - 1 do
 local pct=i/steps
 local tick=New("Frame",{
 AnchorPoint=Vector2.new(0.5,0.5),
-Position=UDim2.new(pct,thick*(0.5 - pct),0.5,0),
+Position=UDim2.new(pct,(grip+4)*(0.5 - pct),0.5,0),
 Size=UDim2.fromOffset(2,6),
 BorderSizePixel=0,
 ZIndex=5,
@@ -3281,7 +3520,9 @@ local function showValue(text)
 if text==shownText then return end
 shownText=text
 chipWidth=textWidth(text,12,Enum.Font.GothamBold)+4
-chip.Text=text
+local number,unit=text:match("^([%d%.,%-]+)([^%d<>&]+)$")
+put(chip,"RichText",number~=nil)
+chip.Text=if number then number .. '<font transparency="0.35">' .. unit .. "</font>" else text
 put(chip,"Size",UDim2.fromOffset(chipWidth,18))
 if bubble then
 bubble.Text=text
@@ -3324,17 +3565,18 @@ local tubeWidth=0
 local function draw()
 local stretch=math.min(7,math.abs(levelVelocity)*3)
 local size=thick - 4+(dragging and 3 or(hovered and 1 or 0))
-local inset=math.floor(thick*(1 - level)+0.5)
+local across=grip+4
+local inset=math.floor(across*(1 - level)+0.5)
 put(fill,"Size",UDim2.new(level,inset,1,0))
 pixels:Fit(level*tubeWidth+inset,thick)
-put(knob,"Position",UDim2.new(level,inset - thick/2,0.5,0))
-put(knob,"Size",UDim2.fromOffset(size+stretch,size - math.min(3,stretch*0.35)))
-if bubble then bubble.Position=UDim2.new(level,inset - thick/2,0,-5)end
+put(knob,"Position",UDim2.new(level,inset - across/2,0.5,0))
+put(knob,"Size",UDim2.fromOffset(grip+size - thick+4+stretch,size - math.min(3,stretch*0.35)))
+if bubble then bubble.Position=UDim2.new(level,inset - across/2,0,-5)end
 for _,tick in ipairs(ticks)do
 local lit=tick.Pct<=level+0.001
 tick.Lit=lit
 paintTick(tick.Frame,"BackgroundColor3",lit and Glass.Knob or Glass.Rim)
-paintTick(tick.Frame,"BackgroundTransparency",lit and 0.35 or 0.7)
+paintTick(tick.Frame,"BackgroundTransparency",lit and 1 or 0.6)
 end
 end
 host:Track(tube,function(width)
@@ -3356,7 +3598,7 @@ end
 local drawn=thick
 local measured=Fonts.Room*textScale()
 Shape.Bind(holder,function()
-thick=sliderHeight()
+thick,grip=sliderHeight(),sliderGrip()
 holder.Size=UDim2.new(1,0,0,compact and math.max(26,thick)or 26+thick)
 if measured~=Fonts.Room*textScale()then -- the look's text has grown or shrunk
 measured=Fonts.Room*textScale()
@@ -3371,7 +3613,7 @@ end
 if thick==drawn then return end
 drawn=thick
 tube.Size=UDim2.new(1,tube.Size.X.Offset,0,thick)
-for _,tick in ipairs(ticks)do tick.Frame.Position=UDim2.new(tick.Pct,thick*(0.5 - tick.Pct),0.5,0)end
+for _,tick in ipairs(ticks)do tick.Frame.Position=UDim2.new(tick.Pct,(grip+4)*(0.5 - tick.Pct),0.5,0)end
 draw()
 end)
 local function percentOf(value)
@@ -3386,7 +3628,7 @@ end,0.0005)
 local function setFromScreenX(x)
 local left,width=tube.AbsolutePosition.X,tube.AbsoluteSize.X
 if width<=0 then return end
-local edge=thick/2*W.Scale.Scale
+local edge=(grip+4)/2*W.Scale.Scale
 local pct=math.clamp((x - left - edge)/math.max(1,width - edge*2),0,1)
 Slider:SetValue(Slider.Min+(Slider.Max - Slider.Min)*pct)
 end
@@ -3442,8 +3684,10 @@ end
 function view.disable(disabled)
 label.TextTransparency=disabled and 0.5 or 0
 chip.TextTransparency=disabled and 0.5 or 0
-fill.BackgroundTransparency=disabled and 0.5 or 0
-knob.BackgroundTransparency=disabled and 0.45 or 0
+fill:FindFirstChildOfClass("UIGradient").Color=lit()
+fill.BackgroundTransparency=disabled and 0.6 or 0
+pixels.Label.Visible=not disabled
+knob.BackgroundTransparency=disabled and 0.3 or 0
 end
 return view
 end
@@ -4009,6 +4253,7 @@ local order,visible,titled=self:NextOrder(),info.Visible~=false,info.Text~=nil
 local text0=Input.Value
 local holder,label,counter,field,box,refit
 local sanitizing=false
+local lock
 local function updateCounter()
 if counter then counter.Text=string.format("%d/%d",#box.Text,Input.MaxLength)end
 end
@@ -4053,6 +4298,16 @@ ClipsDescendants=true,
 ZIndex=2,
 },holder)
 local fieldStroke=FieldMaterial(field,9)
+local rest=Library.Registry[field].BackgroundTransparency
+local function clear()
+local usual=rest()
+return Input.Disabled and usual+(1 - usual)*0.5 or usual
+end
+Themed(field,{BackgroundTransparency=clear})
+function lock()
+box.TextEditable,box.TextTransparency=not Input.Disabled,Input.Disabled and 0.5 or 0
+field.BackgroundTransparency,fieldStroke.Transparency=clear(),Input.Disabled and 0.9 or 0.78
+end
 box=Themed(New("TextBox",{
 BackgroundTransparency=1,
 Position=UDim2.fromOffset(12,0),
@@ -4067,34 +4322,6 @@ ClearTextOnFocus=info.ClearTextOnFocus==true,
 ZIndex=3,
 },field),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=FONT_BOUND.Medium.FontFace})
 sized(box)
-local focusLine,focusGlow
-local function light()
-focusLine=Themed(New("Frame",{
-Name="FocusLine",
-AnchorPoint=Vector2.new(0.5,1),
-Position=UDim2.new(0.5,0,1,0),
-Size=UDim2.new(0,0,0,2),
-BorderSizePixel=0,
-ZIndex=4,
-},field),{BackgroundColor3="Accent"})
-New("UIGradient",{
-Transparency=NumberSequence.new({
-NumberSequenceKeypoint.new(0,1),
-NumberSequenceKeypoint.new(0.2,0),
-NumberSequenceKeypoint.new(0.8,0),
-NumberSequenceKeypoint.new(1,1),
-}),
-},focusLine)
-focusGlow=Themed(New("ImageLabel",{
-AnchorPoint=Vector2.new(0.5,0.5),
-Position=UDim2.new(0.5,0,1,0),
-Size=UDim2.new(0.8,0,0,22),
-BackgroundTransparency=1,
-Image=Assets.Spark,
-ImageTransparency=1,
-ZIndex=3,
-},field),{ImageColor3="Accent"})
-end
 local shakeToken=0
 local function shake()
 shakeToken+=1
@@ -4126,17 +4353,10 @@ updateCounter()
 if not Input.Finished and clean~=Input.Value then commit(clean)end
 end)
 box.Focused:Connect(function()
-if not focusLine then light()end
-Tween(focusLine,Motion.Settle,{Size=UDim2.new(1,0,0,2)})
-Tween(focusGlow,Motion.Settle,{ImageTransparency=0.7})
-Tween(fieldStroke,Motion.Hover,{Transparency=0.4})
+Tween(fieldStroke,Motion.Hover,{Transparency=0.1,Color=Glass.Accent})
 end)
 box.FocusLost:Connect(function(enterPressed)
-if focusLine then
-Tween(focusLine,Motion.FadeOut,{Size=UDim2.new(0,0,0,2)})
-Tween(focusGlow,Motion.FadeOut,{ImageTransparency=1})
-end
-Tween(fieldStroke,Motion.Hover,{Transparency=0.78})
+Tween(fieldStroke,Motion.Hover,{Transparency=0.78,Color=trackRim()})
 if Input.Finished and enterPressed and box.Text~=Input.Value then commit(box.Text)end
 end)
 bindTooltip(W,field,function()
@@ -4144,10 +4364,7 @@ if Input.Disabled and info.DisabledTooltip then return info.DisabledTooltip end
 return Input.Tooltip
 end)
 updateCounter()
-if Input.Disabled then
-box.TextEditable=false
-box.TextTransparency=0.5
-end
+if Input.Disabled then lock()end
 if titled and not Input.MaxLength then
 refit=FieldRow(self,holder,label,field,32,function()
 return math.max(110,textWidth(info.Placeholder or "",13,Enum.Font.GothamMedium)+28)
@@ -4176,10 +4393,7 @@ if refit then refit()end
 end
 function Input:SetDisabled(disabled)
 Input.Disabled=disabled
-if box then
-box.TextEditable=not disabled
-box.TextTransparency=disabled and 0.5 or 0
-end
+if box then lock()end
 end
 function Input:SetVisible(value)
 visible=value
@@ -4460,122 +4674,123 @@ Toggled=false,
 Changed=nil,
 Clicked=nil,
 })
-local cap,face,faceStroke,capLabel
-local listening,listenStart=false,0
-local breathe,shownKey
-local function showKey(text)
-if not cap or text==shownKey then return end
-shownKey=text
-capLabel.Text=text
-cap.Size=UDim2.fromOffset(math.max(34,textWidth(text,11,Enum.Font.GothamBold)+16),22)
+local cap,rim
+local card,paintCard
+local listening=false
+local put=PropertyCache()
+local function paint()
+if not cap then return end
+local text=listening and "..." or keyDisplayName(KeyPicker.Value)
+local mode=not listening and KeyPicker.Value~="None" and KeyPicker.Mode~="Toggle" and " " .. tostring(KeyPicker.Mode):lower()or ""
+put(cap,"Text",(text:gsub("[<>&]",{["<"]="&lt;",[">"]="&gt;",["&"]="&amp;"}))..(mode~="" and '<font transparency="0.4">' .. mode .. "</font>" or ""))
+put(cap,"Size",UDim2.fromOffset(math.max(32,textWidth(text .. mode,11,Enum.Font.GothamBold)+16),24))
+rim.Color,rim.Transparency=listening and Glass.Accent or Glass.Rim,listening and 0.05 or 0.55
+if card then paintCard()end
 end
 local function tap()
 if not cap or not host:Seen()then return end
-Tween(face,Motion.Press,{Position=UDim2.fromOffset(0,2)})
-task.delay(0.1,function()Tween(face,Motion.Pop,{Position=UDim2.fromOffset(0,0)})end)
+Tween(cap,Motion.Press,{BackgroundTransparency=0.5})
+task.delay(0.1,function()Tween(cap,Motion.Pop,{BackgroundTransparency=0.84})end)
 end
-local function stopListening()
-listening=false
-if breathe then breathe:Cancel()end
-faceStroke.Transparency=0.55
-faceStroke.Color=Glass.Rim
-showKey(keyDisplayName(KeyPicker.Value))
+local function listen(on)
+listening=on
+if on then W.Listening=true elseif W.Listening then task.defer(function()W.Listening=listening end)end
+paint()
 end
-local function build(accessories)
-cap=New("TextButton",{
-Name="Keycap",
-Text="",
-AutoButtonColor=false,
-BackgroundTransparency=1,
-Size=UDim2.fromOffset(34,22),
-Visible=not(Library.IsMobile and parent and parent.Type=="Toggle"),
-LayoutOrder=500,
-ZIndex=4,
-},accessories)
-local base=Themed(New("Frame",{
-Name="Depth",
-Size=UDim2.fromScale(1,1),
-BorderSizePixel=0,
-ZIndex=4,
-},cap),{BackgroundColor3="Ink",BackgroundTransparency=function()return 0.45+0.4*paleness()end})
-Corner(base,6)
-face=Themed(New("Frame",{
-Name="Face",
-Size=UDim2.new(1,0,1,-3),
-BackgroundTransparency=0.84,
-BorderSizePixel=0,
-ZIndex=5,
-},cap),{BackgroundColor3="LensTint"})
-Corner(face,6)
-New("UIGradient",{
-Rotation=90,
-Transparency=NumberSequence.new({
-NumberSequenceKeypoint.new(0,0),
-NumberSequenceKeypoint.new(1,0.5),
-}),
-},face)
-faceStroke=Themed(New("UIStroke",{Thickness=1,Transparency=0.55},face),{Color="Rim"})
-capLabel=Themed(Text(face,{
-TextSize=11,
-TextXAlignment=Enum.TextXAlignment.Center,
-TextTruncate=Enum.TextTruncate.None,
-Size=UDim2.fromScale(1,1),
-ZIndex=6,
-}),{TextColor3="TextPrimary"})
-Shape.Bind(capLabel,function()
-local text=shownKey
-shownKey=nil
-if text then showKey(text)end
-end)
-cap.MouseButton1Click:Connect(function()
-if listening then return end
-listening=true
-listenStart=os.clock()
-showKey("...")
-faceStroke.Color=Glass.Accent
-breathe=TweenService:Create(faceStroke,TweenInfo.new(0.6,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Transparency=0.05})
-breathe:Play()
-end)
-cap.MouseButton2Click:Connect(function()
-local width,rowHeight=110,26
-local height=8+#KeyPicker.Modes*rowHeight
-local panel=New("Frame",{Name="ModeMenu",Size=UDim2.fromOffset(width,0),ClipsDescendants=true},nil)
-PopupMaterial(panel,9,30)
-W:PlacePopup(panel,cap,6,height)
-for i,mode in ipairs(KeyPicker.Modes)do
-local item=New("TextButton",{
-Text="",
-AutoButtonColor=false,
-BackgroundColor3=Glass.LensTint,
-BackgroundTransparency=mode==KeyPicker.Mode and 0.86 or 1,
-Position=UDim2.fromOffset(4,4+(i - 1)*rowHeight),
-Size=UDim2.new(1,-8,0,rowHeight),
-ZIndex=2,
-},panel)
-Corner(item,6)
-Text(item,{
-Text=mode,
-FontFace=FONT_MEDIUM,
-TextSize=12,
-TextColor3=mode==KeyPicker.Mode and Glass.TextPrimary or Glass.TextSecondary,
-Position=UDim2.fromOffset(10,0),
-Size=UDim2.new(1,-20,1,0),
-ZIndex=3,
-})
-item.MouseButton1Click:Connect(function()
-KeyPicker.Mode=mode
-KeyPicker.Toggled=false
-Library:UpdateKeybindFrame()
+local SAYS={Toggle="Each press turns it on or off",Hold="On only while you hold the key",Always="Always on, no key needed"}
+local function openCard(wait)
 W:ClosePopup()
+local modes={}
+for _,mode in ipairs({"Toggle","Hold","Always"})do if table.find(KeyPicker.Modes,mode)then table.insert(modes,mode)end end
+for _,mode in ipairs(KeyPicker.Modes)do if not table.find(modes,mode)then table.insert(modes,mode)end end
+local pick=#modes>1
+local width,height=236,pick and 206 or 164
+local panel=New("Frame",{Name="KeyCard",Size=UDim2.fromOffset(width,0),ClipsDescendants=true})
+PopupMaterial(panel,12,30)
+local function line(y,size,color,align)
+return Themed(Text(panel,{FontFace=FONT_MEDIUM,TextSize=size,TextXAlignment=align or Enum.TextXAlignment.Center,Position=UDim2.fromOffset(14,y),Size=UDim2.new(1,-28,0,16),ZIndex=3}),{TextColor3=color})
+end
+local function well(name,class,y,tall,radius)
+local frame=Themed(New(class,{Name=name,BorderSizePixel=0,Position=UDim2.fromOffset(12,y),Size=UDim2.new(1,-24,0,tall),ZIndex=2},panel),{BackgroundColor3="Field",BackgroundTransparency=trackTransparency})
+Corner(frame,radius)
+return frame
+end
+line(13,13,"TextPrimary",Enum.TextXAlignment.Left).Text=KeyPicker.Text
+local field=well("Well","TextButton",40,56,10)
+field.Text,field.AutoButtonColor="",false
+local edge=New("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Thickness=1},field)
+local grain=Looks.Grain(field,3,198,45,328,Looks.ENDS,{ImageColor3="Accent"})
+if grain then grain.AnchorPoint,grain.Position=Vector2.new(0.5,0.5),UDim2.fromScale(0.5,0.5)end
+local key=Themed(Text(field,{Name="Key",TextSize=16,TextXAlignment=Enum.TextXAlignment.Center,AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),ZIndex=4}),{BackgroundColor3="Accent"})
+Corner(key,9)
+field.MouseButton1Click:Connect(function()listen(not listening)end)
+local hint=line(102,11,"TextMuted")
+local lens,buttons=nil,{}
+if pick then
+local track=well("Modes","Frame",130,32,9)
+lens=Themed(New("Frame",{Name="Lens",BorderSizePixel=0,BackgroundTransparency=0.72,Size=UDim2.new(1/#modes,-6,1,-6),ZIndex=3},track),{BackgroundColor3="Accent"})
+Corner(lens,7)
+for i,mode in ipairs(modes)do
+local button=Themed(New("TextButton",{Text=tostring(mode),AutoButtonColor=false,BackgroundTransparency=1,TextSize=12,TextTruncate=Enum.TextTruncate.AtEnd,Position=UDim2.fromScale((i - 1)/#modes,0),Size=UDim2.fromScale(1/#modes,1),ZIndex=4},track),FONT_BOUND.Bold)
+sized(button)
+buttons[mode]=button
+button.MouseButton1Click:Connect(function()
+KeyPicker.Mode,KeyPicker.Toggled=mode,false
+paint()
+Library:UpdateKeybindFrame()
 end)
 end
+end
+local says=line(pick and 172 or 130,11,"TextMuted")
+card=panel
+function paintCard()
+local text=listening and "Press a key" or keyDisplayName(KeyPicker.Value)
+put(key,"Text",text)
+key.TextColor3=listening and Glass.TextPrimary or onAccent()
+key.BackgroundTransparency=listening and 1 or 0
+put(key,"Size",UDim2.fromOffset(math.clamp(textWidth(text,16,Enum.Font.GothamBold)+22,38,width - 40),36))
+edge.Color,edge.Transparency=listening and Glass.Accent or trackRim(),listening and 0.1 or 0.78
+if grain then grain.ImageTransparency=listening and Looks.Faint(0.1)or 0.75 end
+hint.Text=if not listening then(Library.IsMobile and "Tap" or "Click").. " the key to change it"
+elseif Library.IsMobile then "Needs a keyboard" else "Esc cancels, Backspace clears it"
+local at=table.find(modes,KeyPicker.Mode)
+if lens then
+lens.Visible=at~=nil
+lens.Position=UDim2.new(((at or 1)- 1)/#modes,3,0,3)
+end
+for mode,button in pairs(buttons)do button.TextColor3=mode==KeyPicker.Mode and Glass.TextPrimary or Glass.TextMuted end
+says.Text=SAYS[KeyPicker.Mode]or lens and "" or tostring(KeyPicker.Mode)
+end
+listen(wait)
+W:PlacePopup(panel,cap,8,height,true)
 W:OpenPopup(panel,function()
+card=nil
+listen(false)
 Tween(panel,Motion.FadeOut,{Size=UDim2.fromOffset(width,0)})
 task.delay(Motion.FadeOut.Time,function()panel:Destroy()end)
 end)
 Tween(panel,Motion.Reveal,{Size=UDim2.fromOffset(width,height)})
-end)
-showKey(keyDisplayName(KeyPicker.Value))
+end
+local function build(accessories)
+cap=Themed(New("TextButton",{
+Name="Keycap",
+Text="",
+RichText=true,
+AutoButtonColor=false,
+BackgroundTransparency=0.84,
+BorderSizePixel=0,
+TextSize=11,
+Visible=not(Library.IsMobile and parent and parent.Type=="Toggle"),
+LayoutOrder=500,
+ZIndex=4,
+},accessories),{BackgroundColor3="LensTint",TextColor3="TextPrimary",FontFace=FONT_BOUND.Bold.FontFace})
+sized(cap)
+Corner(cap,7)
+rim=Themed(New("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Thickness=1,Transparency=0.55},cap),{Color="Rim"})
+Shape.Bind(cap,paint)
+cap.MouseButton1Click:Connect(function()openCard(true)end)
+cap.MouseButton2Click:Connect(function()openCard(false)end)
+paint()
 end
 function KeyPicker:GetState()
 if KeyPicker.Mode=="Always" then return true end
@@ -4598,27 +4813,23 @@ if typeof(data)=="table" then key,mode=data[1],data[2]end
 if typeof(key)=="EnumItem" then key=key.Name end
 KeyPicker.Value=key or "None"
 if mode and table.find(KeyPicker.Modes,mode)then KeyPicker.Mode=mode end
-showKey(keyDisplayName(KeyPicker.Value))
+paint()
 Library:SafeCallback(KeyPicker.ChangedCallback,KeyPicker.Value)
 Library:SafeCallback(KeyPicker.Changed,KeyPicker.Value)
 Library:UpdateKeybindFrame()
 end
 function KeyPicker:OnClick(callback)KeyPicker.Clicked=callback end
 function KeyPicker:OnChanged(callback)KeyPicker.Changed=callback end
-function KeyPicker._began(name)
+function KeyPicker._began(name,input)
 if listening then
 if name=="MB1" then
-if os.clock()- listenStart>0.25 then stopListening()end
-return
-end
-if name=="Escape" then
-stopListening()
-elseif name=="Backspace" then
-stopListening()
-KeyPicker:SetValue({"None",KeyPicker.Mode})
+local at,topLeft,size=input.Position,card.AbsolutePosition,card.AbsoluteSize
+if at.X<topLeft.X or at.Y<topLeft.Y or at.X>topLeft.X+size.X or at.Y>topLeft.Y+size.Y then W:ClosePopup()end
+elseif name=="Escape" then
+W:ClosePopup()
 else
-stopListening()
-KeyPicker:SetValue({name,KeyPicker.Mode})
+listen(false)
+KeyPicker:SetValue({name=="Backspace" and "None" or name,KeyPicker.Mode})
 end
 return
 end
@@ -4639,7 +4850,7 @@ Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
 local name=inputBindName(input)
 if not name then return end
 for _,picker in ipairs(table.clone(KeybindEntries))do
-if picker.Value==name or picker._listening()then task.spawn(picker._began,name)end
+if picker.Value==name or picker._listening()then task.spawn(picker._began,name,input)end
 end
 end))
 Library:GiveSignal(UserInputService.InputEnded:Connect(function(input)
@@ -6755,11 +6966,12 @@ local from=W:ToLocal(ScreenGui.AbsolutePosition)
 local to=from+screenArea()/Scale.Scale
 return math.max(0,from.X),math.max(0,from.Y),math.min(Holder.Size.X.Offset,to.X),math.min(Holder.Size.Y.Offset,to.Y)
 end
-function W:PlacePopup(frame,anchor,gap,height)
+function W:PlacePopup(frame,anchor,gap,height,clear)
 local topLeft=W:ToLocal(anchor.AbsolutePosition)
 local anchorSize=anchor.AbsoluteSize/Scale.Scale
 local width=frame.Size.X.Offset
 local left,top,right,bottom=inView()
+if clear and bottom - math.max(top,L.PageHeaderHeight)>=height+16 then top=math.max(top,L.PageHeaderHeight)end
 local x=width>=anchorSize.X - 1 and topLeft.X or(topLeft.X+anchorSize.X - width)
 x=math.min(math.clamp(x,left+8,math.max(left+8,right - width - 8)),math.max(right,width+16)- width - 8)
 local below=topLeft.Y+anchorSize.Y+gap
@@ -6898,14 +7110,21 @@ local FooterLabel=Themed(Text(Main,{
 Name="Footer",
 Text=info.Footer,
 FontFace=FONT_MEDIUM,
-TextSize=12,
-TextXAlignment=Enum.TextXAlignment.Center,
-AnchorPoint=Vector2.new(0.5,1),
-Position=UDim2.new(0.5,0,1,0),
-Size=UDim2.new(1,-160,0,L.FooterHeight),
+TextSize=11,
+AnchorPoint=Vector2.new(0,1),
 Visible=not phone,
 ZIndex=15,
 }),{TextColor3="TextMuted"})
+local function placeFooter()
+if phone then return end
+local room=L.SidebarWidth - L.SidebarInset*2 - 12
+local short=textWidth(FooterLabel.Text,11,Enum.Font.GothamMedium)<=room
+FooterLabel.TextXAlignment=short and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+FooterLabel.Position=short and UDim2.new(0,L.SidebarInset+8,1,-14)or UDim2.new(0,L.SidebarWidth,1,0)
+FooterLabel.Size=short and UDim2.fromOffset(room,18)or UDim2.new(1,-L.SidebarWidth - 30,0,L.FooterHeight)
+Content.Size=UDim2.new(1,-L.SidebarWidth,1,short and -8 or -L.FooterHeight)
+end
+placeFooter()
 local ResizeGrip=New("TextButton",{
 Name="ResizeGrip",
 Text="",
@@ -7098,9 +7317,30 @@ if Grabber then Grabber.Visible=up end
 for _,button in ipairs({W.MinimizeButton,W.CustomizeButton})do
 button.Position=UDim2.new(1,button.Position.X.Offset,0,up and 14 or 6)
 end
+W.HeaderKey.Position=UDim2.new(1,-10,0,up and 17 or 9)
 if W.ArrangeTabs then W.ArrangeTabs()end
 end
-local MinimizeButton=HeaderButton(Main,"Minimize",phone and -8 or -14,true)
+local HeaderKey=Themed(New("Frame",{
+Name="HeaderKey",
+AnchorPoint=Vector2.new(1,0),
+Position=UDim2.new(1,phone and -10 or -14,0,14),
+Size=UDim2.fromOffset(L.HeaderButtons*L.HeaderButton -(phone and 4 or 0),30),
+BackgroundTransparency=0.88,
+BorderSizePixel=0,
+ZIndex=19,
+},Main),{BackgroundColor3="LensTint"})
+Corner(HeaderKey,10)
+Themed(New("UIStroke",{Thickness=1,Transparency=0.7},HeaderKey),{Color="Rim"})
+Themed(New("Frame",{
+Name="Split",
+Position=UDim2.new(0.5,0,0,8),
+Size=UDim2.new(0,1,1,-16),
+BackgroundTransparency=0.8,
+BorderSizePixel=0,
+ZIndex=20,
+},HeaderKey),{BackgroundColor3="Rim"})
+W.HeaderKey=HeaderKey
+local MinimizeButton=HeaderButton(Main,"Minimize",phone and -8 or -14)
 local MinimizeBar=Themed(New("Frame",{
 Name="Bar",
 AnchorPoint=Vector2.new(0.5,0.5),
@@ -7113,7 +7353,7 @@ Corner(MinimizeBar,1)
 MinimizeButton.MouseEnter:Connect(function()Tween(MinimizeBar,Motion.Hover,{Size=UDim2.fromOffset(13,2)})end)
 MinimizeButton.MouseLeave:Connect(function()Tween(MinimizeBar,Motion.Hover,{Size=UDim2.fromOffset(11,2)})end)
 MinimizeButton.MouseButton1Click:Connect(function()Library:Toggle(false)end)
-local CustomizeButton=HeaderButton(Main,"Customize",phone and -8 - L.HeaderButton or -14 - L.HeaderButton - 6,phone)
+local CustomizeButton=HeaderButton(Main,"Customize",(phone and -8 or -14)- L.HeaderButton)
 CustomizeGlyph(CustomizeButton,21)
 CustomizeButton.MouseButton1Click:Connect(function()Library:OpenCustomize()end)
 W.MinimizeButton,W.CustomizeButton=MinimizeButton,CustomizeButton
@@ -7164,7 +7404,7 @@ Library.PlayerActed=at.X>=topLeft.X and at.Y>=topLeft.Y and at.X<=topLeft.X+exte
 end
 if UserInputService:GetFocusedTextBox()then return end
 local key=resolveKeyCode(Library.ToggleKeybind)
-if key and input.KeyCode==key then Library:Toggle()end
+if key and input.KeyCode==key and not W.Listening then Library:Toggle()end
 end))
 function Window:SetCornerRadius(radius)
 Library.CornerRadius=radius
@@ -7176,6 +7416,7 @@ if W.Customizing then W.Customizing.Corner(radius)end
 end
 function Window:SetFooter(text)
 FooterLabel.Text=text
+placeFooter()
 end
 function Window:SetTitle(text)
 TitleLabel.Text=text
@@ -7207,8 +7448,53 @@ Size=UDim2.new(1,0,0,L.TabHeight),
 Visible=false,
 ZIndex=6,
 },Sidebar)
-local IndicatorLens,IndicatorEdge=GlassLens(IndicatorTrack,L.TabRadius,6)
-local Indicator=LiquidMover(IndicatorTrack,IndicatorLens,Springs.TabLens,IndicatorEdge)
+local function litTile(parent,zIndex,width,height)
+local tile=New("Frame",{
+Name="Tile",
+AnchorPoint=Vector2.new(0.5,0.5),
+Size=UDim2.fromOffset(width,height),
+BackgroundColor3=Color3.new(1,1,1),
+BorderSizePixel=0,
+ZIndex=zIndex,
+},parent)
+Corner(tile,8)
+Themed(New("UIGradient",{Rotation=45},tile),{Color=accentSequence})
+return tile
+end
+local function tintedPlate(parent,radius,zIndex)
+local plate=New("Frame",{
+Name="Lens",
+AnchorPoint=Vector2.new(0.5,0.5),
+Position=UDim2.fromScale(0.5,0.5),
+Size=UDim2.fromScale(1,1),
+BackgroundColor3=Color3.new(1,1,1),
+BorderSizePixel=0,
+ZIndex=zIndex,
+},parent)
+Corner(plate,radius)
+Themed(New("UIGradient",{
+Transparency=NumberSequence.new({
+NumberSequenceKeypoint.new(0,0),
+NumberSequenceKeypoint.new(1,0.63),
+}),
+},plate),paintBinding("Tabs",0,accentSequence))
+return plate
+end
+local function plateClear()return Looks.Painted.Tabs and 0.25 or 0.62 end
+local IndicatorLens=tintedPlate(IndicatorTrack,11,6)
+Themed(IndicatorLens,{BackgroundTransparency=plateClear})
+Themed(New("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Thickness=1,Transparency=0.6},IndicatorLens),{Color="Accent"})
+litTile(IndicatorLens,7,28,28).Position=UDim2.new(0,L.RailX,0.5,0)
+local grain=Looks.Grain(IndicatorLens,7,78,30,424,NumberSequence.new({
+NumberSequenceKeypoint.new(0,1),
+NumberSequenceKeypoint.new(0.3,0.9),
+NumberSequenceKeypoint.new(1,0.3),
+}),{ImageColor3="Accent",ImageTransparency=function()return Looks.Faint(0.25)end})
+if grain then
+grain.AnchorPoint=Vector2.new(1,0.5)
+grain.Position=UDim2.new(1,W.Phone and -6 or -30,0.5,0)-- clear of the arrow, which phones don't have
+end
+local Indicator=LiquidMover(IndicatorTrack,IndicatorLens,Springs.TabLens)
 Indicator:SetTarget(function()
 local tab=Window.ActiveTab
 if not tab then return 0 end
@@ -7245,7 +7531,7 @@ local function beadY(index)
 return L.DrawerPadTop+(index - 1)*L.SubHeight+(L.SubHeight - L.BeadHeight)/2
 end
 local canvasHeight=nil
-local dots
+local barTile -- under the open tab's icon, in the bar of an upright phone
 local function layoutBar(animate)
 local wide=W.Holder.Size.X.Offset+Sidebar.Size.X.Offset
 local count=#Window.Tabs
@@ -7259,22 +7545,15 @@ Sidebar.CanvasSize=UDim2.fromOffset(math.floor(count*step),0)
 canvasHeight=nil
 local at=table.find(Window.Tabs,Window.ActiveTab)
 if not at then return end
-if not dots then
-dots=New("Frame",{Name="Dots",BackgroundTransparency=1,AnchorPoint=Vector2.new(0.5,1),Size=UDim2.fromOffset(23,3),ZIndex=11},Sidebar)
-for i=0,4 do
-Themed(New("Frame",{BorderSizePixel=0,Position=UDim2.fromOffset(i*5,0),Size=UDim2.fromOffset(3,3),ZIndex=11},dots),{
-BackgroundColor3=function()return Glass.AccentDeep:Lerp(Glass.Accent,i/4)end,
-})
-end
-end
-dots.Visible=true
-local spot={Position=UDim2.new(0,math.floor((at - 0.5)*step),1,-3)}
+if not barTile then barTile=litTile(Sidebar,5,44,27)end
+barTile.Visible=true
+local spot={Position=UDim2.fromOffset(math.floor((at - 0.5)*step),18)}
 local scroll={CanvasPosition=Vector2.new(math.clamp((at - 0.5)*step - wide/2,0,math.max(0,count*step - wide))*Scale.Scale,0)}
 if animate then
-Tween(dots,Motion.Settle,spot)
+Tween(barTile,Motion.Settle,spot)
 Tween(Sidebar,Motion.Settle,scroll)
 else
-dots.Position,Sidebar.CanvasPosition=spot.Position,scroll.CanvasPosition
+barTile.Position,Sidebar.CanvasPosition=spot.Position,scroll.CanvasPosition
 end
 end
 local function layout(animate,order,floating,tweenInfo)
@@ -7322,7 +7601,7 @@ local function ease(inst,property,value)
 if not new or inst[property]~=value then Tween(inst,Motion.Hover,{[property]=value})end
 end
 ease(tab.Label,"TextColor3",on and Glass.TextPrimary or Glass.TextSecondary)
-if tab.IconImage then ease(tab.IconImage,"ImageColor3",on and Glass.Accent or Glass.Glyph)end
+ease(tab.Mark,tab.MarkColor,on and onAccent()or Glass.Glyph)
 for _,part in ipairs(tab.ChevronParts)do
 ease(part,tab.ChevronColor,on and Glass.TextSecondary or Glass.TextMuted)
 end
@@ -7336,7 +7615,6 @@ tab.EffectToken+=1
 local token=tab.EffectToken
 tab.Fold(true)
 tab.BuildDrawer()
-Tween(tab.Rail,Motion.FadeIn,{BackgroundTransparency=0.8})
 for i,section in ipairs(tab.Sections)do
 local label=section.Label
 label.TextTransparency=1
@@ -7347,20 +7625,16 @@ Tween(label,Motion.FadeIn,{TextTransparency=0,Position=UDim2.fromOffset(L.SubLab
 end)
 end
 tab.BeadBody.BackgroundTransparency=1
-tab.BeadGlow.ImageTransparency=1
 task.delay(0.14,function()
 if tab.EffectToken~=token then return end
-Tween(tab.BeadBody,Motion.FadeIn,{BackgroundTransparency=0})
-Tween(tab.BeadGlow,Motion.FadeIn,{ImageTransparency=0.5})
+Tween(tab.BeadBody,Motion.FadeIn,{BackgroundTransparency=plateClear()})
 end)
 end
 local function closeDrawerEffects(tab)
 tab.EffectToken+=1
 tab.Fold(false)
-if not tab.Rail then return end
-Tween(tab.Rail,Motion.FadeOut,{BackgroundTransparency=1})
+if not tab.Bead then return end
 Tween(tab.BeadBody,Motion.FadeOut,{BackgroundTransparency=1})
-Tween(tab.BeadGlow,Motion.FadeOut,{ImageTransparency=1})
 for _,section in ipairs(tab.Sections)do
 Tween(section.Label,Motion.FadeOut,{TextTransparency=1,Position=UDim2.fromOffset(L.SubLabelX,0)})
 end
@@ -7462,10 +7736,8 @@ tab.Open=false
 tab.EffectToken+=1
 tab.Fold(false)
 end
-if tab.Rail then
-tab.Rail.BackgroundTransparency=1
+if tab.Bead then
 tab.BeadBody.BackgroundTransparency=1
-tab.BeadGlow.ImageTransparency=1
 for _,section in ipairs(tab.Sections)do section.Label.TextTransparency=1 end
 end
 buildDropSlot()
@@ -7490,6 +7762,7 @@ ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Thickness=1,Transparency=1,
 },tab.Button),{Color="Rim"})
 Tween(tab.LiftRim,Motion.Pop,{Transparency=0.35})
 Tween(tab.Label,Motion.Hover,{TextColor3=Glass.TextPrimary})
+Tween(tab.Mark,Motion.Hover,{[tab.MarkColor]=Glass.Accent})
 tab.Button.BackgroundColor3=glassAt(0.3)
 Tween(tab.Button,Motion.Press,{BackgroundTransparency=0.04})
 Indicator:SetPressed(false)
@@ -7601,6 +7874,7 @@ ZIndex=10,
 },Entry),{BackgroundColor3="LensTint"})
 Corner(Button,L.TabRadius)
 local Hover=Button
+local function markColor()return isActive()and onAccent()or Glass.Glyph end
 local image,spot=resolveIcon(icon),nil
 if not image then
 spot=sheetIcon(icon,name)
@@ -7618,7 +7892,8 @@ ImageRectOffset=spot or Vector2.zero,
 ImageRectSize=spot and Vector2.new(ICON_CELL,ICON_CELL)or Vector2.zero,
 ScaleType=Enum.ScaleType.Fit,
 ZIndex=11,
-},Button),{ImageColor3=function()return isActive()and Glass.Accent or Glass.Glyph end})
+},Button),{ImageColor3=markColor})
+Tab.Mark,Tab.MarkColor=Tab.IconImage,"ImageColor3"
 else
 local ring=New("Frame",{
 Name="Icon",
@@ -7629,7 +7904,7 @@ BackgroundTransparency=1,
 ZIndex=11,
 },Button)
 Corner(ring,3)
-Themed(New("UIStroke",{Thickness=1.2,Transparency=0.2},ring),{Color="Glyph"})
+Tab.Mark,Tab.MarkColor=Themed(New("UIStroke",{Thickness=1.5,Transparency=0.1},ring),{Color=markColor}),"Color"
 end
 Tab.Label=Themed(Text(Button,{
 Name="Label",
@@ -7886,44 +8161,22 @@ selectSection(Tab,section,false)
 scrollToSection(section)
 end)
 end
-function Tab.BuildDrawer()
-if Tab.Rail then return end
-Tab.Rail=Themed(New("Frame",{
-Name="Rail",
-AnchorPoint=Vector2.new(0.5,0),
-Position=UDim2.fromOffset(L.RailX,0),
-Size=UDim2.fromOffset(1,L.DrawerPadTop+(#Tab.Sections - 0.5)*L.SubHeight),
-BackgroundTransparency=1,
-BorderSizePixel=0,
-ZIndex=10,
-},Drawer),{BackgroundColor3="Rim"})
-local BeadTrack=New("Frame",{
+local function buildMarker()
+local track=New("Frame",{
 Name="Bead",
 BackgroundTransparency=1,
-Position=UDim2.fromOffset(L.RailX - L.BeadWidth/2,0),
-Size=UDim2.fromOffset(L.BeadWidth,L.BeadHeight),
+Position=UDim2.fromOffset(L.SubLabelX - 12,0),
+Size=UDim2.new(1,12 - L.SubLabelX,0,L.BeadHeight),
 ZIndex=11,
 },Drawer)
-Tab.BeadGlow=Themed(New("ImageLabel",{
-Name="Glow",
-AnchorPoint=Vector2.new(0.5,0.5),
-Position=UDim2.fromScale(0.5,0.5),
-Size=UDim2.new(1,18,1,16),
-BackgroundTransparency=1,
-Image=Assets.Spark,
-ImageTransparency=1,
-ZIndex=11,
-},BeadTrack),{ImageColor3="Accent"})
-Tab.BeadBody=Themed(New("Frame",{
-Name="Body",
-AnchorPoint=Vector2.new(0.5,0.5),
-Position=UDim2.fromScale(0.5,0.5),
-Size=UDim2.fromScale(1,1),
-BackgroundTransparency=1,
-BorderSizePixel=0,
-ZIndex=12,
-},BeadTrack),{BackgroundColor3="Accent"})
-Corner(Tab.BeadBody,2)
+local plate=tintedPlate(track,8,11)
+Themed(plate,{BackgroundTransparency=function()return Tab.Open and plateClear()or 1 end})
+return track,plate
+end
+function Tab.BuildDrawer()
+if Tab.Bead then return end
+local BeadTrack,body=buildMarker()
+Tab.BeadBody=body
 Tab.Bead=LiquidMover(BeadTrack,Tab.BeadBody,Springs.Bead)
 for _,section in ipairs(Tab.Sections)do buildSubTab(section)end
 if Tab.ActiveSection then
@@ -7937,17 +8190,12 @@ local Section={Name=sectionName,Title=sectionName,Index=index,Box=box}
 table.insert(Tab.Sections,Section)
 Tab.Chevron.Visible=not W.Phone
 if not Tab.ActiveSection then Tab.ActiveSection=Section end
-if Tab.Rail then
-buildSubTab(Section)
-Tab.Rail.Size=UDim2.fromOffset(1,L.DrawerPadTop+(index - 0.5)*L.SubHeight)
-end
+if Tab.Bead then buildSubTab(Section)end
 if Window.ActiveTab==Tab and not Tab.Open and not W.Phone then
 Tab.Open=true
 Tab.BuildDrawer()
 Tab.Fold(true)
-Tab.Rail.BackgroundTransparency=0.8
-Tab.BeadBody.BackgroundTransparency=0
-Tab.BeadGlow.ImageTransparency=0.5
+Tab.BeadBody.BackgroundTransparency=plateClear()
 for _,s in ipairs(Tab.Sections)do s.Label.TextTransparency=0 end
 end
 if W.Shape~="up" then layout(false)end -- the bar of an upright phone doesn't show cards
@@ -8080,11 +8328,11 @@ function W.DressTab(tab)
 local up=W.Shape=="up"
 local icon,label=tab.Button:FindFirstChild("Icon"),tab.Label
 tab.Button.Size=up and UDim2.fromScale(1,1)or UDim2.new(1,0,0,L.TabHeight)
-if icon then icon.Position=up and UDim2.new(0.5,0,0,17)or UDim2.new(0,L.RailX,0.5,0)end
+if icon then icon.Position=up and UDim2.new(0.5,0,0,18)or UDim2.new(0,L.RailX,0.5,0)end
 Sized[label],label.TextSize=nil,up and 11 or 14
 if not up then sized(label)end
 label.TextXAlignment=up and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
-label.Position=up and UDim2.fromOffset(1,29)or UDim2.fromOffset(L.IconX+L.IconSize+12,0)
+label.Position=up and UDim2.fromOffset(1,34)or UDim2.fromOffset(L.IconX+L.IconSize+12,0)
 label.Size=up and UDim2.new(1,-2,0,15)or UDim2.new(1,-(L.IconX+L.IconSize+12+20),1,0)
 if not up then tab.Entry.AnchorPoint=Vector2.new(0.5,0)end
 tab.RestY=nil
@@ -8114,7 +8362,7 @@ function W.ArrangeTabs()
 if TabDrag then W.EndTabDrag()end
 local up=W.Shape=="up"
 IndicatorTrack.Visible=not up and Window.ActiveTab~=nil
-if dots then dots.Visible=up end
+if barTile then barTile.Visible=up end
 for _,tab in ipairs(Window.Tabs)do
 W.DressTab(tab)
 if rawget(tab,"Columns")then W.ArrangeColumns(tab)end

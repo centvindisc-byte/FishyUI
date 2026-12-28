@@ -122,6 +122,51 @@ function FieldDriver.Stop()
     table.clear(FieldDriver.live)
 end
 
+-- A patch of the same pixels that never moves, for a surface to fade into. `fade` is its transparency from left
+-- to right. nil where pictures can't be loaded: the surface does without.
+function Looks.Grain(parent, zIndex, width, height, from, fade, props)
+    local image = sheet()
+    if not image then return nil end
+    local label = Themed(New("ImageLabel", {
+        Name = "Pixels",
+        BackgroundTransparency = 1,
+        Image = image,
+        ImageRectOffset = Vector2.new(from, 0),
+        ImageRectSize = Vector2.new(width * FIELD_ROW / height, FIELD_ROW),
+        Size = UDim2.fromOffset(width, height),
+        ZIndex = zIndex,
+    }, parent), props)
+    New("UIGradient", { Transparency = fade }, label)
+    return label
+end
+-- Pixels at both ends, clear in the middle where the words are.
+Looks.ENDS = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0),
+    NumberSequenceKeypoint.new(0.28, 1),
+    NumberSequenceKeypoint.new(0.72, 1),
+    NumberSequenceKeypoint.new(1, 0),
+})
+-- How faint it is: fainter still on a look that asks for calm.
+function Looks.Faint(amount) return amount + (1 - amount) * 0.4 * (Glass.Calm or 0) end
+
+-- The color of a control that is on: gray while it is locked, red where it is risky, else `color`.
+function Looks.Lit(control, color)
+    return function()
+        if control.Disabled then return ColorSequence.new(Glass.Glyph:Lerp(Glass.Deep, 0.35)) end
+        if control.Risky then return ColorSequence.new(Glass.Danger:Lerp(Color3.new(), 0.28), Glass.Danger) end
+        return color()
+    end
+end
+-- Red as words, a little toward the text's own color so it can be read on the red of a button.
+function Looks.RiskyText() return Glass.Danger:Lerp(Glass.TextPrimary, 0.3) end
+
+-- The pixels gather where the knob is: few at the start of a fill, all of them at its end.
+local GATHER = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.75),
+    NumberSequenceKeypoint.new(0.5, 0.3),
+    NumberSequenceKeypoint.new(1, 0),
+})
+
 -- The field across the whole width of `parent`. :Fit(width) keeps the cells square when that width
 -- changes, :Wake(seconds) lets it run for a moment, :Hold(true) keeps it running until let go.
 function PixelField(parent, zIndex, color, rest)
@@ -139,6 +184,7 @@ function PixelField(parent, zIndex, color, rest)
     if image then
         label.Image = image
         label.ImageTransparency = rest
+        New("UIGradient", { Transparency = GATHER }, label)
     else
         -- No picture: soft bands of light drift along instead, cut from one gradient.
         local points = {}
@@ -146,11 +192,11 @@ function PixelField(parent, zIndex, color, rest)
         gradient = New("UIGradient", { Transparency = NumberSequence.new(points) }, label)
     end
 
-    local field = { Label = label, width = 0, height = FIELD_ROW / 2, restAt = 0, held = false, rest = rest }
+    local field = { Label = label, width = 0, height = FIELD_ROW / 2, from = 0, restAt = 0, held = false, rest = rest }
 
     function field:Draw()
         if image then
-            label.ImageRectOffset = Vector2.new(0, FieldDriver.frame * FIELD_ROW)
+            label.ImageRectOffset = Vector2.new(self.from, FieldDriver.frame * FIELD_ROW)
         else
             gradient.Offset = Vector2.new(FieldDriver.frame / FIELD_FRAMES * 0.25, 0)
         end

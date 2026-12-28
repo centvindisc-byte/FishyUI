@@ -5,12 +5,13 @@
 -- end throws a few pixels. Small step counts get tick marks.
 -------------------------------------------------------------------------------------------------------
 -- The track's height is one of the shape settings. Everything else follows it: at the usual 20 px the
--- corner is 7, the knob 16 and the knob's corner 5.
+-- corner is 7, the knob 10 by 16 and the knob's corner 4.
 local sliderCorner
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local function sliderHeight() return Shape.Get("SliderHeight", 20) end
+local function sliderGrip() return math.floor(sliderHeight() / 2) end -- how wide the knob is
 function sliderCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(sliderHeight() * 0.35 + 0.5)) end
-local function sliderKnobCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(sliderHeight() * 0.27 + 0.5)) end
+local function sliderKnobCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(sliderHeight() * 0.2 + 0.5)) end
 
 -- Builds the view of `Slider` and returns what its methods need to draw with.
 local function buildSlider(container, Slider, info, idx, order, format)
@@ -22,7 +23,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
         BackgroundTransparency = 1,
         LayoutOrder = order,
     })
-    local thick = sliderHeight()
+    local thick, grip = sliderHeight(), sliderGrip()
 
     -- A compact slider is one line: name, track, value. The name and the value keep the room their
     -- longest text needs, so the value never sits on the track and the track doesn't move while dragged.
@@ -65,9 +66,10 @@ local function buildSlider(container, Slider, info, idx, order, format)
     }, holder), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
     Shape.Bind(New("UICorner", {}, tube), sliderCorner)
     Themed(New("UIStroke", { Thickness = 1, Transparency = 0.78 }, tube), { Color = trackRim })
-    local fill = AccentFill(tube, 3, sliderSequence, "Sliders")
+    local lit = Looks.Lit(Slider, sliderSequence)
+    local fill = AccentFill(tube, 3, lit, "Sliders")
     Shape.Bind(New("UICorner", {}, fill), sliderCorner)
-    local pixels = PixelField(fill, 4, sliderPixels, 0.25)
+    local pixels = PixelField(fill, 4, sliderPixels, 0.1)
     local knob = GlassKnob(tube, thick - 4, nil, 6)
     Shape.Bind(New("UICorner", {}, knob), sliderKnobCorner)
 
@@ -81,7 +83,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
             local pct = i / steps
             local tick = New("Frame", {
                 AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(pct, thick * (0.5 - pct), 0.5, 0),
+                Position = UDim2.new(pct, (grip + 4) * (0.5 - pct), 0.5, 0),
                 Size = UDim2.fromOffset(2, 6),
                 BorderSizePixel = 0,
                 ZIndex = 5,
@@ -99,7 +101,10 @@ local function buildSlider(container, Slider, info, idx, order, format)
         if text == shownText then return end
         shownText = text
         chipWidth = textWidth(text, 12, Enum.Font.GothamBold) + 4
-        chip.Text = text
+        -- The number stands out and its unit steps back. A text with marks of its own is left as it is.
+        local number, unit = text:match("^([%d%.,%-]+)([^%d<>&]+)$")
+        put(chip, "RichText", number ~= nil)
+        chip.Text = if number then number .. '<font transparency="0.35">' .. unit .. "</font>" else text
         put(chip, "Size", UDim2.fromOffset(chipWidth, 18))
         if bubble then
             bubble.Text = text
@@ -150,19 +155,20 @@ local function buildSlider(container, Slider, info, idx, order, format)
     local function draw()
         local stretch = math.min(7, math.abs(levelVelocity) * 3)
         local size = thick - 4 + (dragging and 3 or (hovered and 1 or 0))
+        local across = grip + 4
         -- The knob keeps 2 px inside the track at both ends, and the fill ends 2 px past the knob.
         -- Whole pixels, because UDim2 cuts offsets down and the pixels would come out up to 1 px off.
-        local inset = math.floor(thick * (1 - level) + 0.5)
+        local inset = math.floor(across * (1 - level) + 0.5)
         put(fill, "Size", UDim2.new(level, inset, 1, 0))
         pixels:Fit(level * tubeWidth + inset, thick)
-        put(knob, "Position", UDim2.new(level, inset - thick / 2, 0.5, 0))
-        put(knob, "Size", UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35)))
-        if bubble then bubble.Position = UDim2.new(level, inset - thick / 2, 0, -5) end
+        put(knob, "Position", UDim2.new(level, inset - across / 2, 0.5, 0))
+        put(knob, "Size", UDim2.fromOffset(grip + size - thick + 4 + stretch, size - math.min(3, stretch * 0.35)))
+        if bubble then bubble.Position = UDim2.new(level, inset - across / 2, 0, -5) end
         for _, tick in ipairs(ticks) do
             local lit = tick.Pct <= level + 0.001
             tick.Lit = lit
             paintTick(tick.Frame, "BackgroundColor3", lit and Glass.Knob or Glass.Rim)
-            paintTick(tick.Frame, "BackgroundTransparency", lit and 0.35 or 0.7)
+            paintTick(tick.Frame, "BackgroundTransparency", lit and 1 or 0.6) -- they would get lost among the pixels
         end
     end
     host:Track(tube, function(width)
@@ -186,7 +192,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
     local drawn = thick
     local measured = Fonts.Room * textScale()
     Shape.Bind(holder, function()
-        thick = sliderHeight()
+        thick, grip = sliderHeight(), sliderGrip()
         holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 26 + thick)
         if measured ~= Fonts.Room * textScale() then -- the look's text has grown or shrunk
             measured = Fonts.Room * textScale()
@@ -201,7 +207,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
         if thick == drawn then return end
         drawn = thick
         tube.Size = UDim2.new(1, tube.Size.X.Offset, 0, thick)
-        for _, tick in ipairs(ticks) do tick.Frame.Position = UDim2.new(tick.Pct, thick * (0.5 - tick.Pct), 0.5, 0) end
+        for _, tick in ipairs(ticks) do tick.Frame.Position = UDim2.new(tick.Pct, (grip + 4) * (0.5 - tick.Pct), 0.5, 0) end
         draw()
     end)
 
@@ -218,7 +224,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
     local function setFromScreenX(x)
         local left, width = tube.AbsolutePosition.X, tube.AbsoluteSize.X
         if width <= 0 then return end
-        local edge = thick / 2 * W.Scale.Scale
+        local edge = (grip + 4) / 2 * W.Scale.Scale
         local pct = math.clamp((x - left - edge) / math.max(1, width - edge * 2), 0, 1)
         Slider:SetValue(Slider.Min + (Slider.Max - Slider.Min) * pct)
     end
@@ -278,8 +284,10 @@ local function buildSlider(container, Slider, info, idx, order, format)
     function view.disable(disabled)
         label.TextTransparency = disabled and 0.5 or 0
         chip.TextTransparency = disabled and 0.5 or 0
-        fill.BackgroundTransparency = disabled and 0.5 or 0
-        knob.BackgroundTransparency = disabled and 0.45 or 0
+        fill:FindFirstChildOfClass("UIGradient").Color = lit()
+        fill.BackgroundTransparency = disabled and 0.6 or 0
+        pixels.Label.Visible = not disabled
+        knob.BackgroundTransparency = disabled and 0.3 or 0
     end
     return view
 end

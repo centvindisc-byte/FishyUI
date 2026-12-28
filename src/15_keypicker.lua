@@ -1,6 +1,7 @@
 -------------------------------------------------------------------------------------------------------
--- KeyPicker: a glass keycap that sits on a label or toggle. It dips when the bind fires, breathes
--- accent light while it's listening for a new key, and right-click opens its mode (Toggle/Hold/Always).
+-- KeyPicker: a glass keycap that sits on a label or toggle, and lights up when the bind fires. A click opens a
+-- card that waits for the new key and has the mode (Toggle/Hold/Always) under it; a right click opens the same
+-- card without waiting for one.
 -- Active binds are listed in Library.KeybindFrame.
 -------------------------------------------------------------------------------------------------------
 local BuildKeybindFrame
@@ -301,131 +302,134 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         Clicked = nil,
     })
 
-    local cap, face, faceStroke, capLabel -- the view, once it is built
-    local listening, listenStart = false, 0
-    local breathe, shownKey
-    local function showKey(text)
-        if not cap or text == shownKey then return end
-        shownKey = text
-        capLabel.Text = text
-        cap.Size = UDim2.fromOffset(math.max(34, textWidth(text, 11, Enum.Font.GothamBold) + 16), 22)
+    local cap, rim -- the view, once it is built
+    local card, paintCard -- while it is open
+    local listening = false
+    local put = PropertyCache()
+    -- The cap: the key, and its mode where that isn't the usual one.
+    local function paint()
+        if not cap then return end
+        local text = listening and "..." or keyDisplayName(KeyPicker.Value)
+        local mode = not listening and KeyPicker.Value ~= "None" and KeyPicker.Mode ~= "Toggle" and " " .. tostring(KeyPicker.Mode):lower() or ""
+        put(cap, "Text", (text:gsub("[<>&]", { ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;" })) .. (mode ~= "" and '<font transparency="0.4">' .. mode .. "</font>" or ""))
+        put(cap, "Size", UDim2.fromOffset(math.max(32, textWidth(text .. mode, 11, Enum.Font.GothamBold) + 16), 24))
+        rim.Color, rim.Transparency = listening and Glass.Accent or Glass.Rim, listening and 0.05 or 0.55
+        if card then paintCard() end
     end
 
     local function tap()
         if not cap or not host:Seen() then return end
-        Tween(face, Motion.Press, { Position = UDim2.fromOffset(0, 2) })
-        task.delay(0.1, function() Tween(face, Motion.Pop, { Position = UDim2.fromOffset(0, 0) }) end)
+        Tween(cap, Motion.Press, { BackgroundTransparency = 0.5 })
+        task.delay(0.1, function() Tween(cap, Motion.Pop, { BackgroundTransparency = 0.84 }) end)
     end
 
-    local function stopListening()
-        listening = false
-        if breathe then breathe:Cancel() end
-        faceStroke.Transparency = 0.55
-        faceStroke.Color = Glass.Rim
-        showKey(keyDisplayName(KeyPicker.Value))
+    -- While a card waits, the key that opens and closes the menu is a key like any other. Not until the press that
+    -- ends it is over: this file and the window hear of it in either order.
+    local function listen(on)
+        listening = on
+        if on then W.Listening = true elseif W.Listening then task.defer(function() W.Listening = listening end) end
+        paint()
     end
 
-    -- A glass keycap, and the menu a right click opens on it.
-    local function build(accessories)
-    cap = New("TextButton", {
-        Name = "Keycap",
-        Text = "",
-        AutoButtonColor = false,
-        BackgroundTransparency = 1,
-        Size = UDim2.fromOffset(34, 22),
-        Visible = not (Library.IsMobile and parent and parent.Type == "Toggle"), -- no keys there, and the name needs the room
-        LayoutOrder = 500,
-        ZIndex = 4,
-    }, accessories)
-    local base = Themed(New("Frame", {
-        Name = "Depth",
-        Size = UDim2.fromScale(1, 1),
-        BorderSizePixel = 0,
-        ZIndex = 4,
-    }, cap), { BackgroundColor3 = "Ink", BackgroundTransparency = function() return 0.45 + 0.4 * paleness() end })
-    Corner(base, 6)
-    face = Themed(New("Frame", {
-        Name = "Face",
-        Size = UDim2.new(1, 0, 1, -3),
-        BackgroundTransparency = 0.84,
-        BorderSizePixel = 0,
-        ZIndex = 5,
-    }, cap), { BackgroundColor3 = "LensTint" })
-    Corner(face, 6)
-    New("UIGradient", {
-        Rotation = 90,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0),
-            NumberSequenceKeypoint.new(1, 0.5),
-        }),
-    }, face)
-    faceStroke = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.55 }, face), { Color = "Rim" })
-    capLabel = Themed(Text(face, {
-        TextSize = 11,
-        TextXAlignment = Enum.TextXAlignment.Center,
-        TextTruncate = Enum.TextTruncate.None,
-        Size = UDim2.fromScale(1, 1),
-        ZIndex = 6,
-    }), { TextColor3 = "TextPrimary" })
-    Shape.Bind(capLabel, function()
-        local text = shownKey
-        shownKey = nil
-        if text then showKey(text) end
-    end)
-
-    -- Listening: the rim breathes until a key or mouse button arrives. Escape cancels, Backspace clears.
-    cap.MouseButton1Click:Connect(function()
-        if listening then return end
-        listening = true
-        listenStart = os.clock()
-        showKey("...")
-        faceStroke.Color = Glass.Accent
-        breathe = TweenService:Create(faceStroke, TweenInfo.new(0.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Transparency = 0.05 })
-        breathe:Play()
-    end)
-
-    -- Mode menu
-    cap.MouseButton2Click:Connect(function()
-        local width, rowHeight = 110, 26
-        local height = 8 + #KeyPicker.Modes * rowHeight
-        local panel = New("Frame", { Name = "ModeMenu", Size = UDim2.fromOffset(width, 0), ClipsDescendants = true }, nil)
-        PopupMaterial(panel, 9, 30)
-        W:PlacePopup(panel, cap, 6, height)
-        for i, mode in ipairs(KeyPicker.Modes) do
-            local item = New("TextButton", {
-                Text = "",
-                AutoButtonColor = false,
-                BackgroundColor3 = Glass.LensTint,
-                BackgroundTransparency = mode == KeyPicker.Mode and 0.86 or 1,
-                Position = UDim2.fromOffset(4, 4 + (i - 1) * rowHeight),
-                Size = UDim2.new(1, -8, 0, rowHeight),
-                ZIndex = 2,
-            }, panel)
-            Corner(item, 6)
-            Text(item, {
-                Text = mode,
-                FontFace = FONT_MEDIUM,
-                TextSize = 12,
-                TextColor3 = mode == KeyPicker.Mode and Glass.TextPrimary or Glass.TextSecondary,
-                Position = UDim2.fromOffset(10, 0),
-                Size = UDim2.new(1, -20, 1, 0),
-                ZIndex = 3,
-            })
-            item.MouseButton1Click:Connect(function()
-                KeyPicker.Mode = mode
-                KeyPicker.Toggled = false
-                Library:UpdateKeybindFrame()
-                W:ClosePopup()
-            end)
+    -- What a card can say about the modes it knows. A script may have others, or allow only some.
+    local SAYS = { Toggle = "Each press turns it on or off", Hold = "On only while you hold the key", Always = "Always on, no key needed" }
+    local function openCard(wait)
+        W:ClosePopup()
+        local modes = {}
+        for _, mode in ipairs({ "Toggle", "Hold", "Always" }) do if table.find(KeyPicker.Modes, mode) then table.insert(modes, mode) end end
+        for _, mode in ipairs(KeyPicker.Modes) do if not table.find(modes, mode) then table.insert(modes, mode) end end
+        local pick = #modes > 1
+        local width, height = 236, pick and 206 or 164
+        local panel = New("Frame", { Name = "KeyCard", Size = UDim2.fromOffset(width, 0), ClipsDescendants = true })
+        PopupMaterial(panel, 12, 30)
+        local function line(y, size, color, align)
+            return Themed(Text(panel, { FontFace = FONT_MEDIUM, TextSize = size, TextXAlignment = align or Enum.TextXAlignment.Center, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 16), ZIndex = 3 }), { TextColor3 = color })
         end
+        local function well(name, class, y, tall, radius)
+            local frame = Themed(New(class, { Name = name, BorderSizePixel = 0, Position = UDim2.fromOffset(12, y), Size = UDim2.new(1, -24, 0, tall), ZIndex = 2 }, panel), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
+            Corner(frame, radius)
+            return frame
+        end
+        line(13, 13, "TextPrimary", Enum.TextXAlignment.Left).Text = KeyPicker.Text
+
+        local field = well("Well", "TextButton", 40, 56, 10)
+        field.Text, field.AutoButtonColor = "", false
+        local edge = New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1 }, field)
+        local grain = Looks.Grain(field, 3, 198, 45, 328, Looks.ENDS, { ImageColor3 = "Accent" })
+        if grain then grain.AnchorPoint, grain.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5) end
+        local key = Themed(Text(field, { Name = "Key", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 4 }), { BackgroundColor3 = "Accent" })
+        Corner(key, 9)
+        field.MouseButton1Click:Connect(function() listen(not listening) end)
+        local hint = line(102, 11, "TextMuted")
+
+        local lens, buttons = nil, {}
+        if pick then
+            local track = well("Modes", "Frame", 130, 32, 9)
+            lens = Themed(New("Frame", { Name = "Lens", BorderSizePixel = 0, BackgroundTransparency = 0.72, Size = UDim2.new(1 / #modes, -6, 1, -6), ZIndex = 3 }, track), { BackgroundColor3 = "Accent" })
+            Corner(lens, 7)
+            for i, mode in ipairs(modes) do
+                local button = Themed(New("TextButton", { Text = tostring(mode), AutoButtonColor = false, BackgroundTransparency = 1, TextSize = 12, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromScale((i - 1) / #modes, 0), Size = UDim2.fromScale(1 / #modes, 1), ZIndex = 4 }, track), FONT_BOUND.Bold)
+                sized(button)
+                buttons[mode] = button
+                button.MouseButton1Click:Connect(function()
+                    KeyPicker.Mode, KeyPicker.Toggled = mode, false
+                    paint()
+                    Library:UpdateKeybindFrame()
+                end)
+            end
+        end
+        local says = line(pick and 172 or 130, 11, "TextMuted")
+
+        card = panel
+        function paintCard()
+            local text = listening and "Press a key" or keyDisplayName(KeyPicker.Value)
+            put(key, "Text", text)
+            key.TextColor3 = listening and Glass.TextPrimary or onAccent()
+            key.BackgroundTransparency = listening and 1 or 0
+            put(key, "Size", UDim2.fromOffset(math.clamp(textWidth(text, 16, Enum.Font.GothamBold) + 22, 38, width - 40), 36))
+            edge.Color, edge.Transparency = listening and Glass.Accent or trackRim(), listening and 0.1 or 0.78
+            if grain then grain.ImageTransparency = listening and Looks.Faint(0.1) or 0.75 end
+            hint.Text = if not listening then (Library.IsMobile and "Tap" or "Click") .. " the key to change it"
+                elseif Library.IsMobile then "Needs a keyboard" else "Esc cancels, Backspace clears it"
+            local at = table.find(modes, KeyPicker.Mode)
+            if lens then
+                lens.Visible = at ~= nil
+                lens.Position = UDim2.new(((at or 1) - 1) / #modes, 3, 0, 3)
+            end
+            for mode, button in pairs(buttons) do button.TextColor3 = mode == KeyPicker.Mode and Glass.TextPrimary or Glass.TextMuted end
+            says.Text = SAYS[KeyPicker.Mode] or lens and "" or tostring(KeyPicker.Mode)
+        end
+        listen(wait)
+        W:PlacePopup(panel, cap, 8, height, true)
         W:OpenPopup(panel, function()
+            card = nil
+            listen(false)
             Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(width, 0) })
             task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
         end)
         Tween(panel, Motion.Reveal, { Size = UDim2.fromOffset(width, height) })
-    end)
+    end
 
-    showKey(keyDisplayName(KeyPicker.Value))
+    local function build(accessories)
+        cap = Themed(New("TextButton", {
+            Name = "Keycap",
+            Text = "",
+            RichText = true,
+            AutoButtonColor = false,
+            BackgroundTransparency = 0.84,
+            BorderSizePixel = 0,
+            TextSize = 11,
+            Visible = not (Library.IsMobile and parent and parent.Type == "Toggle"), -- no keys there, and the name needs the room
+            LayoutOrder = 500,
+            ZIndex = 4,
+        }, accessories), { BackgroundColor3 = "LensTint", TextColor3 = "TextPrimary", FontFace = FONT_BOUND.Bold.FontFace })
+        sized(cap)
+        Corner(cap, 7)
+        rim = Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = 0.55 }, cap), { Color = "Rim" })
+        Shape.Bind(cap, paint)
+        cap.MouseButton1Click:Connect(function() openCard(true) end)
+        cap.MouseButton2Click:Connect(function() openCard(false) end)
+        paint()
     end
 
     function KeyPicker:GetState()
@@ -451,7 +455,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         if typeof(key) == "EnumItem" then key = key.Name end
         KeyPicker.Value = key or "None"
         if mode and table.find(KeyPicker.Modes, mode) then KeyPicker.Mode = mode end
-        showKey(keyDisplayName(KeyPicker.Value))
+        paint()
         Library:SafeCallback(KeyPicker.ChangedCallback, KeyPicker.Value)
         Library:SafeCallback(KeyPicker.Changed, KeyPicker.Value)
         Library:UpdateKeybindFrame()
@@ -461,23 +465,18 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
     function KeyPicker:OnChanged(callback) KeyPicker.Changed = callback end
 
     -- What a key or mouse button does here. Called by the shared listener for the pickers it concerns.
-    function KeyPicker._began(name)
+    function KeyPicker._began(name, input)
         if listening then
-            -- Left click is how the keycap was opened, so the opening click itself must be ignored, or
-            -- every click in the UI would fire this keybind. A later left click means the user clicked
-            -- away, which cancels instead of leaving the cap stuck on "..." forever. MB2/MB3 still bind.
+            -- A left click can't be a key here: on the card it works the card, anywhere else it means the player
+            -- went on to something else, which cancels instead of waiting for a key forever. MB2 and MB3 still bind.
             if name == "MB1" then
-                if os.clock() - listenStart > 0.25 then stopListening() end
-                return
-            end
-            if name == "Escape" then
-                stopListening()
-            elseif name == "Backspace" then
-                stopListening()
-                KeyPicker:SetValue({ "None", KeyPicker.Mode })
+                local at, topLeft, size = input.Position, card.AbsolutePosition, card.AbsoluteSize
+                if at.X < topLeft.X or at.Y < topLeft.Y or at.X > topLeft.X + size.X or at.Y > topLeft.Y + size.Y then W:ClosePopup() end
+            elseif name == "Escape" then
+                W:ClosePopup()
             else
-                stopListening()
-                KeyPicker:SetValue({ name, KeyPicker.Mode })
+                listen(false)
+                KeyPicker:SetValue({ name == "Backspace" and "None" or name, KeyPicker.Mode })
             end
             return
         end
@@ -500,7 +499,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
             local name = inputBindName(input)
             if not name then return end
             for _, picker in ipairs(table.clone(KeybindEntries)) do
-                if picker.Value == name or picker._listening() then task.spawn(picker._began, name) end
+                if picker.Value == name or picker._listening() then task.spawn(picker._began, name, input) end
             end
         end))
         Library:GiveSignal(UserInputService.InputEnded:Connect(function(input)

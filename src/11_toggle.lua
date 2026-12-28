@@ -1,11 +1,13 @@
 -------------------------------------------------------------------------------------------------------
 -- Toggle: a squircle switch. The knob stretches as it slides across and lands with a small bounce; on,
--- the track fills with accent light and the same moving pixels as a slider. Checkbox mode draws a check
+-- the track fills with accent light and the same moving pixels as a slider, off it is quiet, and one that is
+-- risky fills with red. Checkbox mode draws a check
 -- mark stroke by stroke inside an etched well.
 -------------------------------------------------------------------------------------------------------
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_KNOB = 44, 24, 18
-local SWITCH_RADIUS, SWITCH_KNOB_RADIUS = 8, 6 -- plain arcs this size are within 0.2 px of a true squircle
+local SWITCH_OFF = 14 -- the knob of a switch that is off
+local SWITCH_RADIUS, SWITCH_KNOB_RADIUS = 8, 5 -- plain arcs this size are within 0.2 px of a true squircle
 
 -- Draws a switch and returns `render(instant)`, `dim(dimmed)`, `press(amount)` and `wake()`.
 local function buildSwitch(row, Toggle)
@@ -22,14 +24,20 @@ local function buildSwitch(row, Toggle)
     Shape.Corner(knob, SWITCH_KNOB_RADIUS, "SwitchCorner", SWITCH_RADIUS)
 
     -- A switch that has never been on has no light and no pixels to show yet.
-    local fill, pixels
+    local fill, shade, pixels
+    local lit = Looks.Lit(Toggle, toggleSequence)
     local function light()
-        fill = AccentFill(track, 4, toggleSequence, "Toggles")
+        fill = AccentFill(track, 4, lit, "Toggles")
+        shade = fill:FindFirstChildOfClass("UIGradient")
         Shape.Corner(fill, SWITCH_RADIUS, "SwitchCorner", SWITCH_RADIUS)
         fill.Size = UDim2.fromScale(1, 1)
         fill.BackgroundTransparency = 1
-        pixels = PixelField(fill, 5, togglePixels, 0.25)
-        pixels:Fit(SWITCH_WIDTH)
+        pixels = PixelField(fill, 5, togglePixels, 0.1)
+        -- Only in the part the knob leaves free, and from a crowded spot of the picture.
+        pixels.from = 64
+        pixels.Label.Size = UDim2.fromOffset(20, 20)
+        pixels:Fit(26)
+        pixels:Draw()
     end
 
     -- The knob's shape comes from two springs: travel (0 = off, 1 = on) and press.
@@ -37,12 +45,13 @@ local function buildSwitch(row, Toggle)
     local put = PropertyCache()
     local function drawKnob()
         local stretch = math.min(8, math.abs(travelVelocity) * 1.6) + press * 5
-        local width = SWITCH_KNOB + stretch
-        local height = SWITCH_KNOB - math.min(3, stretch * 0.3)
+        local size = SWITCH_OFF + (SWITCH_KNOB - SWITCH_OFF) * travel
+        local width = size - 2 * travel + stretch -- on, a little taller than wide, like a slider's
+        local height = size - math.min(3, stretch * 0.3)
         local left = SWITCH_HEIGHT / 2
         local center = left + (SWITCH_WIDTH - SWITCH_HEIGHT) * travel
         -- stretch toward the side the knob is heading, so it reads as being pulled across
-        center += (travel > 0.5 and -1 or 1) * (width - SWITCH_KNOB) / 2 * (press > 0.01 and 1 or 0)
+        center += (travel > 0.5 and -1 or 1) * stretch / 2 * (press > 0.01 and 1 or 0)
         put(knob, "Position", UDim2.fromOffset(center, SWITCH_HEIGHT / 2))
         put(knob, "Size", UDim2.fromOffset(width, height))
     end
@@ -52,25 +61,43 @@ local function buildSwitch(row, Toggle)
     end, 0.002)
     local pressSpring -- made by the first press
 
+    -- Off it is quiet glass, on it is the bright thing in the row; locked it is dimmer either way.
+    local function knobLook()
+        local on, color = Toggle.Value, Glass.Knob
+        if not on then
+            color = Glass.Glyph:Lerp(Glass.Deep, 0.4)
+        elseif not Looks.Current.paint.Knobs and Glass.Knob.G <= 0.5 then
+            color = Color3.new(1, 1, 1)
+        end
+        return color, Toggle.Disabled and (on and 0.3 or 0.5) or 0
+    end
+    Themed(knob, {
+        BackgroundColor3 = function() return (knobLook()) end,
+        BackgroundTransparency = function() return (select(2, knobLook())) end,
+    })
+    local function fillClear() return Toggle.Value and (Toggle.Disabled and 0.6 or 0) or 1 end
+
     local view = {}
     function view.render(instant)
         local on = Toggle.Value
         if on and not fill then light() end
-        if fill then pixels.Label.Visible = on end
+        if fill then pixels.Label.Visible = on and not Toggle.Disabled end
+        local color, clear = knobLook()
+        rim.Transparency = on and 0.55 or 0.78
         if instant then
             travelSpring:Snap(on and 1 or 0)
-            if fill then fill.BackgroundTransparency = on and 0 or 1 end
-            rim.Transparency = on and 0.55 or 0.78
+            if fill then fill.BackgroundTransparency = fillClear() end
+            knob.BackgroundColor3, knob.BackgroundTransparency = color, clear
         else
             travelSpring:Set(on and 1 or 0)
-            if fill then Tween(fill, Motion.Hover, { BackgroundTransparency = on and 0 or 1 }) end
-            Tween(rim, Motion.Hover, { Transparency = on and 0.55 or 0.78 })
+            if fill then Tween(fill, Motion.Hover, { BackgroundTransparency = fillClear() }) end
+            Tween(knob, Motion.Hover, { BackgroundColor3 = color })
             if on then pixels:Wake(1.5) end
         end
     end
-    function view.dim(dimmed)
-        if fill then fill.BackgroundTransparency = Toggle.Value and (dimmed and 0.5 or 0) or 1 end
-        knob.BackgroundTransparency = dimmed and 0.45 or 0
+    function view.dim()
+        if fill then shade.Color = lit() end
+        view.render(true)
     end
     function view.press(amount)
         if not pressSpring then
@@ -97,30 +124,30 @@ local function buildCheckbox(row, Toggle)
         LayoutOrder = 1000,
         ZIndex = 3,
     })
-    FieldMaterial(box, 6, true)
-    local fill = Themed(New("Frame", {
-        AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 1,
-        BorderSizePixel = 0,
-        ZIndex = 4,
-    }, box), { BackgroundColor3 = function() return Looks.Painted.Toggles and Looks.Painted.Toggles.Color or Glass.Accent end })
-    Corner(fill, 6)
-    local fillScale = New("UIScale", { Scale = 0.6 }, fill)
+    FieldMaterial(box, 7, true)
+    local lit = Looks.Lit(Toggle, toggleSequence)
+    local fill = AccentFill(box, 4, lit, "Toggles")
+    fill.AnchorPoint, fill.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+    Shape.Corner(fill, 7, "ButtonCorner", 9)
+    local shade = fill:FindFirstChildOfClass("UIGradient")
+    local function clear() return Toggle.Value and (Toggle.Disabled and 0.6 or 0) or 1 end
+    local function size() return UDim2.fromScale(Toggle.Value and 1 or 0.6, Toggle.Value and 1 or 0.6) end
     local reveal = CheckMark(box, 5)
 
     local view = {}
     function view.render(instant)
         local on = Toggle.Value
         if instant then
-            fill.BackgroundTransparency = on and 0 or 1
-            fillScale.Scale = on and 1 or 0.6
+            fill.BackgroundTransparency, fill.Size = clear(), size()
         else
-            Tween(fill, Motion.Hover, { BackgroundTransparency = on and 0 or 1 })
-            Tween(fillScale, on and Motion.Pop or Motion.FadeOut, { Scale = on and 1 or 0.6 })
+            Tween(fill, Motion.Hover, { BackgroundTransparency = clear() })
+            Tween(fill, on and Motion.Pop or Motion.FadeOut, { Size = size() })
         end
         reveal(on, instant)
+    end
+    function view.dim()
+        shade.Color = lit()
+        view.render(true)
     end
     row.SetControl(box, 20)
     return view
@@ -144,12 +171,12 @@ function Container:AddToggle(idx, info)
 
     local row, view -- the row, and what draws the switch or the checkbox in it
     local function labelColor()
-        if Toggle.Risky then return Glass.Danger end
+        if Toggle.Risky then return Looks.RiskyText() end
         return Toggle.Value and Glass.TextPrimary or Glass.TextSecondary
     end
     local function paintDisabled()
         row.Label.TextTransparency = Toggle.Disabled and 0.5 or 0
-        if view.dim then view.dim(Toggle.Disabled) end
+        view.dim()
     end
 
     self:Mount(function()
@@ -199,7 +226,6 @@ function Container:AddToggle(idx, info)
             playSound(Toggle.Value and "ToggleOn" or "ToggleOff")
         end)
 
-        view.render(true)
         paintDisabled()
         if not visible then row.Row.Visible = false end
         Toggle.Container = row.Row

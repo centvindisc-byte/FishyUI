@@ -287,9 +287,6 @@ local function GlassKnob(parent, size, radius, zIndex)
         BackgroundColor3 = function() return (Looks.Current.paint.Knobs or Glass.Knob.G > 0.5) and Glass.Knob or Color3.new(1, 1, 1) end,
     })
     if radius then Corner(knob, radius) end
-    Themed(New("UIGradient", { Rotation = 90 }, knob), {
-        Color = function() return ColorSequence.new(Color3.new(1, 1, 1), Color3.new(1, 1, 1):Lerp(Glass.AccentDeep, 0.14)) end,
-    })
     -- A dark knob is ringed in light, or it would be a hole in the track.
     Themed(New("UIStroke", { Thickness = 1, Transparency = 0.65 }, knob), {
         Color = function() return Looks.Current.paint.Knobs and Looks.Luminance(Glass.Knob) < 0.2 and Color3.new(1, 1, 1) or Glass.Ink end,
@@ -356,38 +353,43 @@ local function Pulse(parent, zIndex)
     task.delay(0.6, function() ring:Destroy() end)
 end
 
--- Small squircle button for the window's top-right corner. A `bare` one shows its plate only when hovered.
-local function HeaderButton(parent, name, rightOffset, bare)
-    local plateRest, rimRest = bare and 1 or 0.9, bare and 1 or 0.7
+-- One of the buttons in the window's top-right corner. They lie on one key, so each lights up its own part of it
+-- when it is pointed at; that plate is made the first time.
+local function HeaderButton(parent, name, rightOffset)
     local button = New("TextButton", {
         Name = name,
         Text = "",
         AutoButtonColor = false,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, rightOffset, 0, 14),
+        Position = UDim2.new(1, rightOffset, 0, 13),
         Size = UDim2.fromOffset(L.HeaderButton, L.HeaderButton),
         ZIndex = 20,
     }, parent)
-    local plate = Themed(New("Frame", {
-        Name = "Plate",
-        Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = plateRest,
-        BorderSizePixel = 0,
-        ZIndex = 20,
-    }, button), { BackgroundColor3 = "LensTint" })
-    Corner(plate, 9)
-    local rim = Themed(New("UIStroke", { Thickness = 1, Transparency = rimRest }, plate), { Color = "Rim" })
+    local plate
+    local function light(on)
+        if not plate then
+            plate = Themed(New("Frame", {
+                Name = "Plate",
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.new(1, -6, 0, 24),
+                BackgroundTransparency = 1,
+                BorderSizePixel = 0,
+                ZIndex = 20,
+            }, button), { BackgroundColor3 = "LensTint" })
+            Corner(plate, 7)
+        end
+        Tween(plate, Motion.Hover, { BackgroundTransparency = on and 0.8 or 1 })
+    end
     local scale = New("UIScale", { Scale = 1 }, button)
     button.MouseEnter:Connect(function()
-        Tween(plate, Motion.Hover, { BackgroundTransparency = 0.8 })
-        Tween(rim, Motion.Hover, { Transparency = 0.4 })
+        light(true)
         Tween(scale, Motion.Pop, { Scale = 1.08 })
         playSound("Hover")
     end)
     button.MouseLeave:Connect(function()
-        Tween(plate, Motion.Hover, { BackgroundTransparency = plateRest })
-        Tween(rim, Motion.Hover, { Transparency = rimRest })
+        light(false)
         Tween(scale, Motion.Pop, { Scale = 1 })
     end)
     button.MouseButton1Down:Connect(function() Tween(scale, Motion.Press, { Scale = 0.9 }) end)

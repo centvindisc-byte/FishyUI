@@ -21,8 +21,58 @@ BuildTabs = function(W)
         Visible = false,
         ZIndex = 6,
     }, Sidebar)
-    local IndicatorLens, IndicatorEdge = GlassLens(IndicatorTrack, L.TabRadius, 6)
-    local Indicator = LiquidMover(IndicatorTrack, IndicatorLens, Springs.TabLens, IndicatorEdge)
+    -- The accent as a tile under the open tab's icon: on the plate in the sidebar, by itself in the bar of an
+    -- upright phone.
+    local function litTile(parent, zIndex, width, height)
+        local tile = New("Frame", {
+            Name = "Tile",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Size = UDim2.fromOffset(width, height),
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0,
+            ZIndex = zIndex,
+        }, parent)
+        Corner(tile, 8)
+        Themed(New("UIGradient", { Rotation = 45 }, tile), { Color = accentSequence })
+        return tile
+    end
+    -- A plate tinted with the accent, or with what the player painted the tabs, thinning out to the right. The open
+    -- tab has one and so has the open card in its list, which is how the two read as one thing.
+    local function tintedPlate(parent, radius, zIndex)
+        local plate = New("Frame", {
+            Name = "Lens",
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BorderSizePixel = 0,
+            ZIndex = zIndex,
+        }, parent)
+        Corner(plate, radius)
+        Themed(New("UIGradient", {
+            Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 0),
+                NumberSequenceKeypoint.new(1, 0.63),
+            }),
+        }, plate), paintBinding("Tabs", 0, accentSequence))
+        return plate
+    end
+    local function plateClear() return Looks.Painted.Tabs and 0.25 or 0.62 end
+
+    local IndicatorLens = tintedPlate(IndicatorTrack, 11, 6)
+    Themed(IndicatorLens, { BackgroundTransparency = plateClear })
+    Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = 0.6 }, IndicatorLens), { Color = "Accent" })
+    litTile(IndicatorLens, 7, 28, 28).Position = UDim2.new(0, L.RailX, 0.5, 0)
+    local grain = Looks.Grain(IndicatorLens, 7, 78, 30, 424, NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.3, 0.9),
+        NumberSequenceKeypoint.new(1, 0.3),
+    }), { ImageColor3 = "Accent", ImageTransparency = function() return Looks.Faint(0.25) end })
+    if grain then
+        grain.AnchorPoint = Vector2.new(1, 0.5)
+        grain.Position = UDim2.new(1, W.Phone and -6 or -30, 0.5, 0) -- clear of the arrow, which phones don't have
+    end
+    local Indicator = LiquidMover(IndicatorTrack, IndicatorLens, Springs.TabLens)
     Indicator:SetTarget(function()
         local tab = Window.ActiveTab
         if not tab then return 0 end
@@ -70,7 +120,7 @@ BuildTabs = function(W)
     -- Stacks tabs with each open drawer pushing the rest down. A `floating` tab (being carried) keeps a
     -- tab-height gap reserved but its entry is left where it is.
     local canvasHeight = nil
-    local dots -- under the open tab, in the bar of an upright phone
+    local barTile -- under the open tab's icon, in the bar of an upright phone
     local function layoutBar(animate)
         local wide = W.Holder.Size.X.Offset + Sidebar.Size.X.Offset -- as W.Arrange set it: reading it back would lay the window out again
         local count = #Window.Tabs
@@ -84,23 +134,16 @@ BuildTabs = function(W)
         canvasHeight = nil
         local at = table.find(Window.Tabs, Window.ActiveTab)
         if not at then return end
-        if not dots then
-            dots = New("Frame", { Name = "Dots", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(23, 3), ZIndex = 11 }, Sidebar)
-            for i = 0, 4 do
-                Themed(New("Frame", { BorderSizePixel = 0, Position = UDim2.fromOffset(i * 5, 0), Size = UDim2.fromOffset(3, 3), ZIndex = 11 }, dots), {
-                    BackgroundColor3 = function() return Glass.AccentDeep:Lerp(Glass.Accent, i / 4) end,
-                })
-            end
-        end
-        dots.Visible = true
-        local spot = { Position = UDim2.new(0, math.floor((at - 0.5) * step), 1, -3) }
+        if not barTile then barTile = litTile(Sidebar, 5, 44, 27) end
+        barTile.Visible = true
+        local spot = { Position = UDim2.fromOffset(math.floor((at - 0.5) * step), 18) }
         -- The open tab is kept in sight.
         local scroll = { CanvasPosition = Vector2.new(math.clamp((at - 0.5) * step - wide / 2, 0, math.max(0, count * step - wide)) * Scale.Scale, 0) }
         if animate then
-            Tween(dots, Motion.Settle, spot)
+            Tween(barTile, Motion.Settle, spot)
             Tween(Sidebar, Motion.Settle, scroll)
         else
-            dots.Position, Sidebar.CanvasPosition = spot.Position, scroll.CanvasPosition
+            barTile.Position, Sidebar.CanvasPosition = spot.Position, scroll.CanvasPosition
         end
     end
 
@@ -152,7 +195,7 @@ BuildTabs = function(W)
             if not new or inst[property] ~= value then Tween(inst, Motion.Hover, { [property] = value }) end
         end
         ease(tab.Label, "TextColor3", on and Glass.TextPrimary or Glass.TextSecondary)
-        if tab.IconImage then ease(tab.IconImage, "ImageColor3", on and Glass.Accent or Glass.Glyph) end
+        ease(tab.Mark, tab.MarkColor, on and onAccent() or Glass.Glyph)
         for _, part in ipairs(tab.ChevronParts) do
             ease(part, tab.ChevronColor, on and Glass.TextSecondary or Glass.TextMuted)
         end
@@ -170,7 +213,6 @@ BuildTabs = function(W)
         local token = tab.EffectToken
         tab.Fold(true)
         tab.BuildDrawer()
-        Tween(tab.Rail, Motion.FadeIn, { BackgroundTransparency = 0.8 })
         for i, section in ipairs(tab.Sections) do
             local label = section.Label
             label.TextTransparency = 1
@@ -181,21 +223,17 @@ BuildTabs = function(W)
             end)
         end
         tab.BeadBody.BackgroundTransparency = 1
-        tab.BeadGlow.ImageTransparency = 1
         task.delay(0.14, function()
             if tab.EffectToken ~= token then return end
-            Tween(tab.BeadBody, Motion.FadeIn, { BackgroundTransparency = 0 })
-            Tween(tab.BeadGlow, Motion.FadeIn, { ImageTransparency = 0.5 })
+            Tween(tab.BeadBody, Motion.FadeIn, { BackgroundTransparency = plateClear() })
         end)
     end
 
     local function closeDrawerEffects(tab)
         tab.EffectToken += 1
         tab.Fold(false)
-        if not tab.Rail then return end
-        Tween(tab.Rail, Motion.FadeOut, { BackgroundTransparency = 1 })
+        if not tab.Bead then return end
         Tween(tab.BeadBody, Motion.FadeOut, { BackgroundTransparency = 1 })
-        Tween(tab.BeadGlow, Motion.FadeOut, { ImageTransparency = 1 })
         for _, section in ipairs(tab.Sections) do
             Tween(section.Label, Motion.FadeOut, { TextTransparency = 1, Position = UDim2.fromOffset(L.SubLabelX, 0) })
         end
@@ -324,10 +362,8 @@ BuildTabs = function(W)
             tab.Fold(false)
         end
         -- A rotated frame stops clipping its children, so the drawer's contents are hidden outright.
-        if tab.Rail then
-            tab.Rail.BackgroundTransparency = 1
+        if tab.Bead then
             tab.BeadBody.BackgroundTransparency = 1
-            tab.BeadGlow.ImageTransparency = 1
             for _, section in ipairs(tab.Sections) do section.Label.TextTransparency = 1 end
         end
         buildDropSlot()
@@ -355,6 +391,7 @@ BuildTabs = function(W)
         }, tab.Button), { Color = "Rim" })
         Tween(tab.LiftRim, Motion.Pop, { Transparency = 0.35 })
         Tween(tab.Label, Motion.Hover, { TextColor3 = Glass.TextPrimary })
+        Tween(tab.Mark, Motion.Hover, { [tab.MarkColor] = Glass.Accent }) -- its tile stays behind
         -- Solid while it is carried, or the names it passes over show through its own.
         tab.Button.BackgroundColor3 = glassAt(0.3)
         Tween(tab.Button, Motion.Press, { BackgroundTransparency = 0.04 })
@@ -494,6 +531,7 @@ BuildTabs = function(W)
         Corner(Button, L.TabRadius)
         local Hover = Button
 
+        local function markColor() return isActive() and onAccent() or Glass.Glyph end
         local image, spot = resolveIcon(icon), nil
         if not image then
             spot = sheetIcon(icon, name)
@@ -511,7 +549,8 @@ BuildTabs = function(W)
                 ImageRectSize = spot and Vector2.new(ICON_CELL, ICON_CELL) or Vector2.zero,
                 ScaleType = Enum.ScaleType.Fit,
                 ZIndex = 11,
-            }, Button), { ImageColor3 = function() return isActive() and Glass.Accent or Glass.Glyph end })
+            }, Button), { ImageColor3 = markColor })
+            Tab.Mark, Tab.MarkColor = Tab.IconImage, "ImageColor3"
         else
             local ring = New("Frame", {
                 Name = "Icon",
@@ -522,7 +561,7 @@ BuildTabs = function(W)
                 ZIndex = 11,
             }, Button)
             Corner(ring, 3)
-            Themed(New("UIStroke", { Thickness = 1.2, Transparency = 0.2 }, ring), { Color = "Glyph" })
+            Tab.Mark, Tab.MarkColor = Themed(New("UIStroke", { Thickness = 1.5, Transparency = 0.1 }, ring), { Color = markColor }), "Color"
         end
 
         Tab.Label = Themed(Text(Button, {
@@ -808,46 +847,26 @@ BuildTabs = function(W)
             end)
         end
 
-        -- The rail, the bead and the sub-tabs, built the first time the drawer opens.
-        function Tab.BuildDrawer()
-            if Tab.Rail then return end
-            Tab.Rail = Themed(New("Frame", {
-                Name = "Rail",
-                AnchorPoint = Vector2.new(0.5, 0),
-                Position = UDim2.fromOffset(L.RailX, 0),
-                Size = UDim2.fromOffset(1, L.DrawerPadTop + (#Tab.Sections - 0.5) * L.SubHeight),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                ZIndex = 10,
-            }, Drawer), { BackgroundColor3 = "Rim" })
-
-            local BeadTrack = New("Frame", {
+        -- What marks the open card in the list, moved along by `Tab.Bead`: a plate behind its name. Another marker
+        -- only has to be drawn here, and its height given as L.BeadHeight.
+        local function buildMarker()
+            local track = New("Frame", {
                 Name = "Bead",
                 BackgroundTransparency = 1,
-                Position = UDim2.fromOffset(L.RailX - L.BeadWidth / 2, 0),
-                Size = UDim2.fromOffset(L.BeadWidth, L.BeadHeight),
+                Position = UDim2.fromOffset(L.SubLabelX - 12, 0),
+                Size = UDim2.new(1, 12 - L.SubLabelX, 0, L.BeadHeight),
                 ZIndex = 11,
             }, Drawer)
-            Tab.BeadGlow = Themed(New("ImageLabel", {
-                Name = "Glow",
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.fromScale(0.5, 0.5),
-                Size = UDim2.new(1, 18, 1, 16),
-                BackgroundTransparency = 1,
-                Image = Assets.Spark,
-                ImageTransparency = 1,
-                ZIndex = 11,
-            }, BeadTrack), { ImageColor3 = "Accent" })
-            Tab.BeadBody = Themed(New("Frame", {
-                Name = "Body",
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.fromScale(0.5, 0.5),
-                Size = UDim2.fromScale(1, 1),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0,
-                ZIndex = 12,
-            }, BeadTrack), { BackgroundColor3 = "Accent" })
-            Corner(Tab.BeadBody, 2)
+            local plate = tintedPlate(track, 8, 11)
+            Themed(plate, { BackgroundTransparency = function() return Tab.Open and plateClear() or 1 end })
+            return track, plate
+        end
+
+        -- The marker and the sub-tabs, built the first time the drawer opens.
+        function Tab.BuildDrawer()
+            if Tab.Bead then return end
+            local BeadTrack, body = buildMarker()
+            Tab.BeadBody = body
             Tab.Bead = LiquidMover(BeadTrack, Tab.BeadBody, Springs.Bead)
             for _, section in ipairs(Tab.Sections) do buildSubTab(section) end
             if Tab.ActiveSection then
@@ -863,17 +882,12 @@ BuildTabs = function(W)
             Tab.Chevron.Visible = not W.Phone -- a phone has no room for the list of cards under a tab
             if not Tab.ActiveSection then Tab.ActiveSection = Section end
 
-            if Tab.Rail then
-                buildSubTab(Section)
-                Tab.Rail.Size = UDim2.fromOffset(1, L.DrawerPadTop + (index - 0.5) * L.SubHeight)
-            end
+            if Tab.Bead then buildSubTab(Section) end
             if Window.ActiveTab == Tab and not Tab.Open and not W.Phone then
                 Tab.Open = true
                 Tab.BuildDrawer()
                 Tab.Fold(true)
-                Tab.Rail.BackgroundTransparency = 0.8
-                Tab.BeadBody.BackgroundTransparency = 0
-                Tab.BeadGlow.ImageTransparency = 0.5
+                Tab.BeadBody.BackgroundTransparency = plateClear()
                 for _, s in ipairs(Tab.Sections) do s.Label.TextTransparency = 0 end
             end
             if W.Shape ~= "up" then layout(false) end -- the bar of an upright phone doesn't show cards
@@ -1020,11 +1034,11 @@ BuildTabs = function(W)
         local up = W.Shape == "up"
         local icon, label = tab.Button:FindFirstChild("Icon"), tab.Label
         tab.Button.Size = up and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, L.TabHeight)
-        if icon then icon.Position = up and UDim2.new(0.5, 0, 0, 17) or UDim2.new(0, L.RailX, 0.5, 0) end
+        if icon then icon.Position = up and UDim2.new(0.5, 0, 0, 18) or UDim2.new(0, L.RailX, 0.5, 0) end
         Sized[label], label.TextSize = nil, up and 11 or 14
         if not up then sized(label) end
         label.TextXAlignment = up and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
-        label.Position = up and UDim2.fromOffset(1, 29) or UDim2.fromOffset(L.IconX + L.IconSize + 12, 0)
+        label.Position = up and UDim2.fromOffset(1, 34) or UDim2.fromOffset(L.IconX + L.IconSize + 12, 0)
         label.Size = up and UDim2.new(1, -2, 0, 15) or UDim2.new(1, -(L.IconX + L.IconSize + 12 + 20), 1, 0)
         if not up then tab.Entry.AnchorPoint = Vector2.new(0.5, 0) end
         tab.RestY = nil
@@ -1056,7 +1070,7 @@ BuildTabs = function(W)
         if TabDrag then W.EndTabDrag() end
         local up = W.Shape == "up"
         IndicatorTrack.Visible = not up and Window.ActiveTab ~= nil
-        if dots then dots.Visible = up end
+        if barTile then barTile.Visible = up end
         for _, tab in ipairs(Window.Tabs) do
             W.DressTab(tab)
             if rawget(tab, "Columns") then W.ArrangeColumns(tab) end

@@ -1,6 +1,6 @@
 -------------------------------------------------------------------------------------------------------
--- Input: an etched glass field. Focusing it draws a line of accent light out from the centre along the
--- bottom lip and brightens the rim; a numeric field that's handed a letter shakes it off.
+-- Input: an etched glass field. Focusing it lights its rim in the accent; a numeric field that's handed a
+-- letter shakes it off. A locked one sinks back into its card.
 -------------------------------------------------------------------------------------------------------
 function Container:AddInput(idx, info)
     info = info or {}
@@ -22,6 +22,7 @@ function Container:AddInput(idx, info)
 
     local holder, label, counter, field, box, refit -- the view, once it is built
     local sanitizing = false
+    local lock -- paints it locked or not
 
     local function updateCounter()
         if counter then counter.Text = string.format("%d/%d", #box.Text, Input.MaxLength) end
@@ -70,6 +71,16 @@ function Container:AddInput(idx, info)
             ZIndex = 2,
         }, holder)
         local fieldStroke = FieldMaterial(field, 9)
+        local rest = Library.Registry[field].BackgroundTransparency
+        local function clear()
+            local usual = rest()
+            return Input.Disabled and usual + (1 - usual) * 0.5 or usual
+        end
+        Themed(field, { BackgroundTransparency = clear })
+        function lock()
+            box.TextEditable, box.TextTransparency = not Input.Disabled, Input.Disabled and 0.5 or 0
+            field.BackgroundTransparency, fieldStroke.Transparency = clear(), Input.Disabled and 0.9 or 0.78
+        end
 
         box = Themed(New("TextBox", {
             BackgroundTransparency = 1,
@@ -85,36 +96,6 @@ function Container:AddInput(idx, info)
             ZIndex = 3,
         }, field), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
         sized(box)
-
-        -- The light along the bottom lip, made the first time the field is focused.
-        local focusLine, focusGlow
-        local function light()
-            focusLine = Themed(New("Frame", {
-                Name = "FocusLine",
-                AnchorPoint = Vector2.new(0.5, 1),
-                Position = UDim2.new(0.5, 0, 1, 0),
-                Size = UDim2.new(0, 0, 0, 2),
-                BorderSizePixel = 0,
-                ZIndex = 4,
-            }, field), { BackgroundColor3 = "Accent" })
-            New("UIGradient", {
-                Transparency = NumberSequence.new({
-                    NumberSequenceKeypoint.new(0, 1),
-                    NumberSequenceKeypoint.new(0.2, 0),
-                    NumberSequenceKeypoint.new(0.8, 0),
-                    NumberSequenceKeypoint.new(1, 1),
-                }),
-            }, focusLine)
-            focusGlow = Themed(New("ImageLabel", {
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(0.5, 0, 1, 0),
-                Size = UDim2.new(0.8, 0, 0, 22),
-                BackgroundTransparency = 1,
-                Image = Assets.Spark,
-                ImageTransparency = 1,
-                ZIndex = 3,
-            }, field), { ImageColor3 = "Accent" })
-        end
 
         local shakeToken = 0
         local function shake()
@@ -151,17 +132,10 @@ function Container:AddInput(idx, info)
         end)
 
         box.Focused:Connect(function()
-            if not focusLine then light() end
-            Tween(focusLine, Motion.Settle, { Size = UDim2.new(1, 0, 0, 2) })
-            Tween(focusGlow, Motion.Settle, { ImageTransparency = 0.7 })
-            Tween(fieldStroke, Motion.Hover, { Transparency = 0.4 })
+            Tween(fieldStroke, Motion.Hover, { Transparency = 0.1, Color = Glass.Accent })
         end)
         box.FocusLost:Connect(function(enterPressed)
-            if focusLine then
-                Tween(focusLine, Motion.FadeOut, { Size = UDim2.new(0, 0, 0, 2) })
-                Tween(focusGlow, Motion.FadeOut, { ImageTransparency = 1 })
-            end
-            Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 })
+            Tween(fieldStroke, Motion.Hover, { Transparency = 0.78, Color = trackRim() })
             if Input.Finished and enterPressed and box.Text ~= Input.Value then commit(box.Text) end
         end)
         bindTooltip(W, field, function()
@@ -169,10 +143,7 @@ function Container:AddInput(idx, info)
             return Input.Tooltip
         end)
         updateCounter()
-        if Input.Disabled then
-            box.TextEditable = false
-            box.TextTransparency = 0.5
-        end
+        if Input.Disabled then lock() end
         if titled and not Input.MaxLength then
             refit = FieldRow(self, holder, label, field, 32, function()
                 return math.max(110, textWidth(info.Placeholder or "", 13, Enum.Font.GothamMedium) + 28)
@@ -205,10 +176,7 @@ function Container:AddInput(idx, info)
 
     function Input:SetDisabled(disabled)
         Input.Disabled = disabled
-        if box then
-            box.TextEditable = not disabled
-            box.TextTransparency = disabled and 0.5 or 0
-        end
+        if box then lock() end
     end
 
     function Input:SetVisible(value)

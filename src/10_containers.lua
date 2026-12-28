@@ -162,12 +162,24 @@ end
 
 -- The tab opened: what changed its width while it was closed is answered before it is seen.
 function Host:CatchUp()
-    local late = self.Late
+    local waiting, late = self.Waiting, self.Late
+    self.Waiting = nil
+    for _, draw in ipairs(waiting or {}) do draw() end
     if not late then return end
     self.Late = nil
     for _ = 1, 2 do -- twice, because a field gets its width from its row's
         for track in pairs(late) do resized[track] = true end
         answerResized(true)
+    end
+end
+
+-- Runs `draw` before the next frame, or when the tab opens if nobody can see it now.
+function Host:Shown(draw)
+    if self.Scope.hidden then
+        self.Waiting = self.Waiting or {}
+        table.insert(self.Waiting, draw)
+    else
+        task.defer(draw)
     end
 end
 
@@ -624,6 +636,151 @@ function Container:AddLabel(first, second)
 end
 
 -------------------------------------------------------------------------------------------------------
+-- Stats: names on the left, their numbers on the right, and a row of pixels under each number. The longest
+-- row is the best one, or a full one where the script says what full is. Several changes in one go are drawn
+-- once, only what is different is written, and nothing is while nobody can see it.
+-------------------------------------------------------------------------------------------------------
+function Container:AddStats(first, second)
+    local idx, info = nil, first
+    if typeof(first) ~= "table" then idx, info = first, second end
+    info = info or {}
+    local host, W = self.Host, self.W
+    local Stats = self:Control({ Type = "Stats", Text = info.Text, Values = {} })
+    local rows, added, lines = {}, 0, {}
+    local order, visible, queued, wide = self:NextOrder(), true, false, 0
+    local put = PropertyCache()
+    local frame, title
+
+    local function line(i) -- the row's labels and bars, made as they are needed
+        local made = lines[i]
+        if made then return made end
+        made = {
+            Name = Themed(Text(frame, { Name = "Name", FontFace = FONT_MEDIUM, TextSize = 13 }), { TextColor3 = "TextSecondary" }),
+            Value = Themed(Text(frame, { Name = "Value", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Right, TextTruncate = Enum.TextTruncate.None }), { TextColor3 = "TextPrimary" }),
+        }
+        lines[i] = made
+        return made
+    end
+    local function dark(made) -- no bar
+        if made.Rest then made.Rest(0, 0, 1, 0, 0) end
+        if made.Bar then made.Bar(0, 0, 1, 0, 0) end
+    end
+
+    local function draw()
+        queued = false
+        if not frame or not frame.Parent or Library.Unloaded then return end
+        local y, best = 0, info.Max or 0
+        if Stats.Text then
+            title = title or Themed(Text(frame, { Name = "Title", FontFace = FONT_MEDIUM, TextSize = 12, Size = UDim2.new(1, 0, 0, 16) }), { TextColor3 = "TextMuted" })
+            y = 24
+        end
+        if title then
+            put(title, "Text", Stats.Text or "")
+            put(title, "Visible", Stats.Text ~= nil)
+        end
+        for _, row in ipairs(rows) do best = math.max(best, row.Amount or 0) end
+        if info.Sort ~= false and not info.Max then
+            table.sort(rows, function(a, b)
+                local x, z = a.Amount or -math.huge, b.Amount or -math.huge
+                if x == z then return a.Added < b.Added end
+                return x > z
+            end)
+        end
+        local cells = math.clamp(math.floor(wide / 10), 1, Looks.BAR_CELLS)
+        for i, row in ipairs(rows) do
+            local made = line(i)
+            local number, unit = row.Shown:match("^([%d%.,%-]+)([^%d<>&]+)$")
+            local room = textWidth(row.Shown, 13, Enum.Font.GothamBold) + 6
+            put(made.Name, "Text", row.Name)
+            put(made.Name, "Position", UDim2.fromOffset(0, y))
+            put(made.Name, "Size", UDim2.new(1, -room - 8, 0, 17))
+            put(made.Value, "RichText", number ~= nil)
+            put(made.Value, "Text", if number then number .. '<font transparency="0.35">' .. unit .. "</font>" else row.Shown)
+            put(made.Value, "Position", UDim2.new(1, -room, 0, y))
+            put(made.Value, "Size", UDim2.fromOffset(room, 17))
+            local bar = row.Amount and info.Bars ~= false
+            if bar then
+                local lit = best > 0 and row.Amount > 0 and math.clamp(math.floor(cells * row.Amount / best + 0.5), 1, cells) or 0
+                if info.Max then
+                    made.Rest = made.Rest or Looks.Bar(frame, 2, "TextMuted", put)
+                    made.Rest(y + 21, cells, cells, wide, 0.78)
+                end
+                made.Bar = made.Bar or Looks.Bar(frame, 3, solidAccent, put)
+                made.Bar(y + 21, lit, cells, wide, info.Max and 0 or math.min(0.6, (i - 1) * 0.2))
+            else
+                dark(made)
+            end
+            y += bar and 33 or 25
+        end
+        for i, made in ipairs(lines) do
+            put(made.Name, "Visible", i <= #rows)
+            put(made.Value, "Visible", i <= #rows)
+            if i > #rows then dark(made) end
+        end
+        put(frame, "Size", UDim2.new(1, 0, 0, math.max(0, y - 8)))
+        put(frame, "Visible", visible and y > 0)
+    end
+
+    local function changed()
+        if queued or not frame then return end
+        queued = true
+        host:Shown(draw)
+    end
+
+    self:Mount(function()
+        frame = New("Frame", { Name = "Stats", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), LayoutOrder = order }, self.Frame)
+        Stats.Instance = frame
+        host:Track(frame, function(width)
+            wide = width
+            return draw
+        end)
+        Shape.Bind(frame, changed) -- another text size needs other widths
+    end)
+
+    -- Sets one row, and adds it the first time. A number gets a bar and the suffix; a text is shown as it is.
+    -- `shown` is what to write in place of the number, and no amount takes the row away.
+    function Stats:Set(name, amount, shown)
+        name = tostring(name)
+        local at
+        for i, row in ipairs(rows) do if row.Name == name then at = i end end
+        Stats.Values[name] = amount
+        if amount == nil then
+            if at then table.remove(rows, at) end
+            return changed()
+        end
+        local number = typeof(amount) == "number" and amount == amount and math.abs(amount) < math.huge and amount or nil
+        shown = tostring(shown or (number and math.floor(number * 100 + 0.5) / 100 .. (info.Suffix or "")) or amount)
+        local row = rows[at]
+        if not row then
+            added += 1
+            row = { Name = name, Added = added }
+            table.insert(rows, row)
+        elseif row.Amount == number and row.Shown == shown then
+            return
+        end
+        row.Amount, row.Shown = number, shown
+        changed()
+    end
+    function Stats:Remove(name) Stats:Set(name) end
+    function Stats:Clear()
+        rows = {}
+        table.clear(Stats.Values)
+        changed()
+    end
+    function Stats:SetText(text)
+        Stats.Text = text
+        changed()
+    end
+    function Stats:SetVisible(value)
+        visible = value
+        changed()
+    end
+
+    if idx then Library.Labels[idx] = Stats end
+    return Stats
+end
+
+-------------------------------------------------------------------------------------------------------
 -- Divider: two hairlines drawing in toward a small glass diamond.
 -------------------------------------------------------------------------------------------------------
 local function buildDivider(parent, order)
@@ -665,11 +822,24 @@ function Container:AddDivider()
 end
 
 -------------------------------------------------------------------------------------------------------
--- Button: a glass key. It dips under the finger, sends a pulse of light through itself, and a
+-- Button: a glass key. Pixels come up at its ends when it is pointed at, it fills with the accent while it is
+-- held, dips under the finger, sends a pulse of light through itself, and a
 -- DoubleClick button asks for a second press while a fuse burns down underneath.
 -------------------------------------------------------------------------------------------------------
 local CONFIRM_WINDOW = 1.6
-local function buttonRest() return Looks.Painted.Buttons and 0.15 or 0.88 end
+-- What each state of a button looks like. One the player painted keeps its paint in all of them.
+local ButtonLook = {}
+function ButtonLook.Color(button)
+    if Looks.Painted.Buttons then return Color3.new(1, 1, 1) end
+    return button.Risky and not button.Disabled and Glass.Danger or Glass.LensTint
+end
+function ButtonLook.Clear(button)
+    if button.Disabled then return 0.95 end
+    return Looks.Painted.Buttons and 0.15 or button.Risky and 0.78 or 0.84
+end
+function ButtonLook.Rim(button) return button.Disabled and 0.9 or button.Risky and 0.45 or 0.6 end
+function ButtonLook.Light(button) return button.Risky and Glass.Danger or Glass.Accent end
+function ButtonLook.Text(button) return button.Risky and Looks.RiskyText() or Glass.TextPrimary end
 
 function Container:AddButton(first, second)
     local info
@@ -724,12 +894,7 @@ function Container:AddButton(first, second)
             Tooltip = buttonInfo.Tooltip,
         })
         local place = #buttons + 1
-        local label, rim, armedToken
-
-        local function paintDisabled()
-            label.TextTransparency = Button.Disabled and 0.55 or 0
-            rim.Transparency = Button.Disabled and 0.85 or 0.68
-        end
+        local label, rim, armedToken, paintDisabled
 
         local function build()
             local holder = Themed(New("TextButton", {
@@ -741,17 +906,17 @@ function Container:AddButton(first, second)
                 ClipsDescendants = true,
                 Visible = not hidden[Button],
             }), {
-                BackgroundColor3 = function() return Looks.Painted.Buttons and Color3.new(1, 1, 1) or Glass.LensTint end,
-                BackgroundTransparency = buttonRest,
+                BackgroundColor3 = function() return ButtonLook.Color(Button) end,
+                BackgroundTransparency = function() return ButtonLook.Clear(Button) end,
             })
             Shape.Corner(holder, 9, "ButtonCorner", 9)
             Themed(New("UIGradient", {
                 Transparency = NumberSequence.new({
                     NumberSequenceKeypoint.new(0, 0),
-                    NumberSequenceKeypoint.new(1, 0.5),
+                    NumberSequenceKeypoint.new(1, 0.6),
                 }),
             }, holder), paintBinding("Buttons", 90))
-            rim = Themed(Shape.Border(holder, 0.68), { Color = Button.Risky and "Danger" or "Rim" })
+            rim = Themed(Shape.Border(holder), { Color = Button.Risky and "Danger" or "Rim" })
 
             label = Themed(Text(holder, {
                 Text = Button.Text,
@@ -760,8 +925,36 @@ function Container:AddButton(first, second)
                 Size = UDim2.new(1, -12, 1, 0),
                 Position = UDim2.fromOffset(6, 0),
                 ZIndex = 4,
-            }), { TextColor3 = Button.Risky and "Danger" or "TextPrimary" })
+            }), { TextColor3 = function() return ButtonLook.Text(Button) end })
+            function paintDisabled()
+                label.TextTransparency = Button.Disabled and 0.55 or 0
+                rim.Transparency = ButtonLook.Rim(Button)
+                holder.BackgroundColor3, holder.BackgroundTransparency = ButtonLook.Color(Button), ButtonLook.Clear(Button)
+            end
             paintDisabled()
+
+            -- The pixels at both ends, made the first time it is pointed at.
+            local grain
+            local function light(on)
+                if not grain and on then
+                    grain = Looks.Grain(holder, 3, holder.AbsoluteSize.X / W.Scale.Scale - 8, 25, 328, Looks.ENDS, { ImageColor3 = function() return ButtonLook.Light(Button) end })
+                    if not grain then return end
+                    grain.AnchorPoint, grain.Position, grain.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.new(1, -8, 0, 25)
+                    grain.ImageTransparency = 1
+                end
+                if grain then Tween(grain, Motion.Hover, { ImageTransparency = on and Looks.Faint(0.1) or 1 }) end
+            end
+            local pointedAt, held = false, false
+            local function hold(on)
+                if on == held or (on and Looks.Painted.Buttons) then return end
+                held = on
+                Tween(holder, Motion.Hover, {
+                    BackgroundColor3 = on and ButtonLook.Light(Button) or ButtonLook.Color(Button),
+                    BackgroundTransparency = on and 0 or ButtonLook.Clear(Button) - (pointedAt and 0.1 or 0),
+                })
+                Tween(label, Motion.Hover, { TextColor3 = on and onAccent() or ButtonLook.Text(Button) })
+                if grain then grain.ImageColor3 = on and onAccent() or ButtonLook.Light(Button) end
+            end
 
             -- Only a pressed button needs a scale, and only a waiting DoubleClick one a fuse: the strip that
             -- burns down until its second press.
@@ -777,30 +970,39 @@ function Container:AddButton(first, second)
             local function disarm()
                 armedToken = nil
                 label.Text = Button.Text
-                Tween(label, Motion.Hover, { TextColor3 = Button.Risky and Glass.Danger or Glass.TextPrimary })
+                Tween(label, Motion.Hover, { TextColor3 = ButtonLook.Text(Button) })
                 Tween(fuse, Motion.FadeOut, { Size = UDim2.new(0, 0, 0, 2) })
             end
 
             holder.MouseEnter:Connect(function()
                 local tip = Button.Disabled and buttonInfo.DisabledTooltip or Button.Tooltip
                 if not Button.Disabled then
-                    Tween(holder, Motion.Hover, { BackgroundTransparency = buttonRest() - 0.1 })
-                    Tween(rim, Motion.Hover, { Transparency = 0.3 })
+                    pointedAt = true
+                    Tween(holder, Motion.Hover, { BackgroundTransparency = ButtonLook.Clear(Button) - 0.1 })
+                    Tween(rim, Motion.Hover, { Transparency = 0.15, Color = ButtonLook.Light(Button) })
+                    light(true)
                     playSound("Hover")
                 end
                 if tip and tip ~= "" then W:ShowTooltip(holder, tip) end
             end)
             holder.MouseLeave:Connect(function()
-                Tween(holder, Motion.Hover, { BackgroundTransparency = buttonRest() })
-                Tween(rim, Motion.Hover, { Transparency = Button.Disabled and 0.85 or 0.68 })
+                pointedAt = false
+                hold(false)
+                Tween(holder, Motion.Hover, { BackgroundTransparency = ButtonLook.Clear(Button) })
+                Tween(rim, Motion.Hover, { Transparency = ButtonLook.Rim(Button), Color = Button.Risky and Glass.Danger or Glass.Rim })
+                light(false)
                 press(Motion.Pop, 1)
                 W:HideTooltip(holder)
             end)
             holder.MouseButton1Down:Connect(function()
                 if Button.Disabled then return end
                 press(Motion.Press, 0.965)
+                hold(true)
             end)
-            holder.MouseButton1Up:Connect(function() press(Motion.Pop, 1) end)
+            holder.MouseButton1Up:Connect(function()
+                press(Motion.Pop, 1)
+                hold(false)
+            end)
             holder.MouseButton1Click:Connect(function()
                 if Button.Disabled then return end
                 Pulse(holder, 3)

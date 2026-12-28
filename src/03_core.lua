@@ -32,7 +32,7 @@ local L = {
     MinWindow = Vector2.new(600, 400),
     FooterHeight = 28,
     ResizeGrip = 18,
-    HeaderButton = 28,
+    HeaderButton = 32,
     HeaderButtons = 2, -- minimise and customize
     SliceBaseRadius = 18, -- GlassEdge / GlassGlow textures are authored for an 18px corner
     GlowRingInset = 28, -- GlassGlow's hollow centre starts this far in (at SliceScale 1)
@@ -48,8 +48,7 @@ local L = {
     SubHeight = 28,
     DrawerPadTop = 2,
     DrawerPadBottom = 6,
-    BeadWidth = 4,
-    BeadHeight = 14,
+    BeadHeight = 24,
 
     DragHold = 0.22, -- a tab held this long can be picked up; pulled any sooner it stays, so a hasty click never moves it
     DragSlop = 8, -- how far a held tab has to be pulled
@@ -68,10 +67,10 @@ local L = {
     PingGood = 100,
     PingFair = 200,
 }
-L.RailX = L.IconX + L.IconSize / 2 -- the sub-tab rail runs straight down from the tab icon's centre
+L.RailX = L.IconX + L.IconSize / 2 -- the middle of a tab's icon
 L.SubLabelX = L.RailX + 14
 -- Width a page header must leave clear on the right so its title never runs under the header buttons.
-L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + (L.HeaderButtons - 1) * 6 + 14
+L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + 14
 
 local Springs = {
     TabLens = { Height = L.TabHeight, Stiffness = 170, Damping = 0.8, MaxStretch = 22, StretchPerSpeed = 0.045, Squash = 5, PressX = 4, PressY = 2, FlareRest = 0.62, FlarePeak = 0.24 },

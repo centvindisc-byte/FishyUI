@@ -192,12 +192,14 @@ function Library:CreateWindow(info)
     end
 
     -- Puts a popup under `anchor` (or above it when there isn't room), aligned to the anchor's left edge
-    -- when the popup is at least as wide, otherwise to its right edge. Popups above grow upward.
-    function W:PlacePopup(frame, anchor, gap, height)
+    -- when the popup is at least as wide, otherwise to its right edge. Popups above grow upward. `clear` keeps
+    -- it off the buttons at the top, where the window is tall enough for that.
+    function W:PlacePopup(frame, anchor, gap, height, clear)
         local topLeft = W:ToLocal(anchor.AbsolutePosition)
         local anchorSize = anchor.AbsoluteSize / Scale.Scale
         local width = frame.Size.X.Offset
         local left, top, right, bottom = inView()
+        if clear and bottom - math.max(top, L.PageHeaderHeight) >= height + 16 then top = math.max(top, L.PageHeaderHeight) end
         local x = width >= anchorSize.X - 1 and topLeft.X or (topLeft.X + anchorSize.X - width)
         x = math.min(math.clamp(x, left + 8, math.max(left + 8, right - width - 8)), math.max(right, width + 16) - width - 8)
         local below = topLeft.Y + anchorSize.Y + gap
@@ -360,14 +362,23 @@ function Library:CreateWindow(info)
         Name = "Footer",
         Text = info.Footer,
         FontFace = FONT_MEDIUM,
-        TextSize = 12,
-        TextXAlignment = Enum.TextXAlignment.Center,
-        AnchorPoint = Vector2.new(0.5, 1),
-        Position = UDim2.new(0.5, 0, 1, 0),
-        Size = UDim2.new(1, -160, 0, L.FooterHeight),
+        TextSize = 11,
+        AnchorPoint = Vector2.new(0, 1),
         Visible = not phone,
         ZIndex = 15,
     }), { TextColor3 = "TextMuted" })
+    -- The footer closes the sidebar, and the cards get its strip along the bottom. One too long for that keeps the
+    -- strip to itself.
+    local function placeFooter()
+        if phone then return end
+        local room = L.SidebarWidth - L.SidebarInset * 2 - 12
+        local short = textWidth(FooterLabel.Text, 11, Enum.Font.GothamMedium) <= room
+        FooterLabel.TextXAlignment = short and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
+        FooterLabel.Position = short and UDim2.new(0, L.SidebarInset + 8, 1, -14) or UDim2.new(0, L.SidebarWidth, 1, 0)
+        FooterLabel.Size = short and UDim2.fromOffset(room, 18) or UDim2.new(1, -L.SidebarWidth - 30, 0, L.FooterHeight)
+        Content.Size = UDim2.new(1, -L.SidebarWidth, 1, short and -8 or -L.FooterHeight)
+    end
+    placeFooter()
 
     local ResizeGrip = New("TextButton", {
         Name = "ResizeGrip",
@@ -585,13 +596,35 @@ function Library:CreateWindow(info)
         for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton }) do
             button.Position = UDim2.new(1, button.Position.X.Offset, 0, up and 14 or 6)
         end
+        W.HeaderKey.Position = UDim2.new(1, -10, 0, up and 17 or 9)
         if W.ArrangeTabs then W.ArrangeTabs() end
     end
 
     ---------------------------------------------------------------------------------------------------
     -- Header buttons: minimise, and customize next to it
     ---------------------------------------------------------------------------------------------------
-    local MinimizeButton = HeaderButton(Main, "Minimize", phone and -8 or -14, true)
+    -- The two share one piece of glass, split by a hairline.
+    local HeaderKey = Themed(New("Frame", {
+        Name = "HeaderKey",
+        AnchorPoint = Vector2.new(1, 0),
+        Position = UDim2.new(1, phone and -10 or -14, 0, 14),
+        Size = UDim2.fromOffset(L.HeaderButtons * L.HeaderButton - (phone and 4 or 0), 30),
+        BackgroundTransparency = 0.88,
+        BorderSizePixel = 0,
+        ZIndex = 19,
+    }, Main), { BackgroundColor3 = "LensTint" })
+    Corner(HeaderKey, 10)
+    Themed(New("UIStroke", { Thickness = 1, Transparency = 0.7 }, HeaderKey), { Color = "Rim" })
+    Themed(New("Frame", {
+        Name = "Split",
+        Position = UDim2.new(0.5, 0, 0, 8),
+        Size = UDim2.new(0, 1, 1, -16),
+        BackgroundTransparency = 0.8,
+        BorderSizePixel = 0,
+        ZIndex = 20,
+    }, HeaderKey), { BackgroundColor3 = "Rim" })
+    W.HeaderKey = HeaderKey
+    local MinimizeButton = HeaderButton(Main, "Minimize", phone and -8 or -14)
     local MinimizeBar = Themed(New("Frame", {
         Name = "Bar",
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -606,7 +639,7 @@ function Library:CreateWindow(info)
     MinimizeButton.MouseButton1Click:Connect(function() Library:Toggle(false) end)
 
     -- Customize: the look editor, which opens beside the window.
-    local CustomizeButton = HeaderButton(Main, "Customize", phone and -8 - L.HeaderButton or -14 - L.HeaderButton - 6, phone)
+    local CustomizeButton = HeaderButton(Main, "Customize", (phone and -8 or -14) - L.HeaderButton)
     CustomizeGlyph(CustomizeButton, 21)
     CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
     W.MinimizeButton, W.CustomizeButton = MinimizeButton, CustomizeButton
@@ -672,7 +705,7 @@ function Library:CreateWindow(info)
         end
         if UserInputService:GetFocusedTextBox() then return end
         local key = resolveKeyCode(Library.ToggleKeybind)
-        if key and input.KeyCode == key then Library:Toggle() end
+        if key and input.KeyCode == key and not W.Listening then Library:Toggle() end
     end))
 
     ---------------------------------------------------------------------------------------------------
@@ -689,6 +722,7 @@ function Library:CreateWindow(info)
 
     function Window:SetFooter(text)
         FooterLabel.Text = text
+        placeFooter()
     end
 
     function Window:SetTitle(text)

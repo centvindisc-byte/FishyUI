@@ -66,30 +66,30 @@ function CheckMark(parent, zIndex)
     end
 end
 
--- The row of pixels: returns the holder and a function that lights the first `count` of them.
-function PixelTimer(parent, color, zIndex)
+-- A row of small pixels as a bar. `put` is the cache its writes go through, so a bar that stays the same
+-- costs nothing. Returns the function that sets it: `lit` of `cells` pixels over `width`, and how faint they are.
+Looks.BAR_CELLS = TIMER_CELLS
+function Looks.Bar(parent, zIndex, color, put)
     local image = symbols()
-    local holder = New("Frame", { Name = "Fuse", BackgroundTransparency = 1, Size = UDim2.fromOffset(TIMER_CELLS * TIMER_CELL, 4), ZIndex = zIndex }, parent)
-    local function strip(tint, transparency)
-        return New(image and "ImageLabel" or "Frame", {
-            BorderSizePixel = 0,
-            BackgroundColor3 = tint,
-            BackgroundTransparency = image and 1 or transparency,
-            Size = UDim2.fromScale(1, 1),
-            ZIndex = zIndex,
-        }, holder)
+    local bar = New(image and "ImageLabel" or "Frame", { Name = "Bar", BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = zIndex }, parent)
+    if image then bar.Image, bar.ImageRectOffset = image, Vector2.new(0, ICON_CELL) end
+    Themed(bar, { [image and "ImageColor3" or "BackgroundColor3"] = color })
+    return function(y, lit, cells, width, faint)
+        put(bar, "Visible", lit > 0)
+        put(bar, "Position", UDim2.fromOffset(0, y))
+        put(bar, "Size", UDim2.fromOffset(lit * width / cells, 4))
+        if image then put(bar, "ImageRectSize", Vector2.new(lit * TIMER_CELL * 2, 8)) end
+        put(bar, image and "ImageTransparency" or "BackgroundTransparency", faint)
     end
-    local empty, lit = strip(Glass.TextMuted, 0.78), strip(color, 0)
-    if image then
-        for _, label in ipairs({ empty, lit }) do
-            label.Image, label.ImageRectOffset = image, Vector2.new(0, ICON_CELL)
-            label.ImageRectSize = Vector2.new(TIMER_CELLS * TIMER_CELL * 2, 8)
-        end
-        empty.ImageColor3, empty.ImageTransparency, lit.ImageColor3 = Glass.TextMuted, 0.78, color
-    end
-    return holder, function(count)
-        lit.Size = UDim2.new(0, count * TIMER_CELL, 1, 0)
-        if image then lit.ImageRectSize = Vector2.new(count * TIMER_CELL * 2, 8) end
-    end
+end
+
+-- The same as what a notification counts down with: returns the holder and a function that lights the first
+-- `count` of them.
+function PixelTimer(parent, color, zIndex)
+    local wide, put = TIMER_CELLS * TIMER_CELL, PropertyCache()
+    local holder = New("Frame", { Name = "Fuse", BackgroundTransparency = 1, Size = UDim2.fromOffset(wide, 4), ZIndex = zIndex }, parent)
+    local empty, lit = Looks.Bar(holder, zIndex, "TextMuted", put), Looks.Bar(holder, zIndex, function() return color end, put)
+    empty(0, TIMER_CELLS, TIMER_CELLS, wide, 0.78)
+    return holder, function(count) lit(0, count, TIMER_CELLS, wide, 0) end
 end
 end

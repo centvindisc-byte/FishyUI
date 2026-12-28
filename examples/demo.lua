@@ -131,6 +131,14 @@ TextBox:AddLabel("Rich text works too: <font color=\"#8be9a0\">success</font>, <
 TextBox:AddDivider()
 TextBox:AddLabel("A wrapping label carries a longer explanation across as many lines as it needs, which is the right place for a sentence or two about what a section actually does.", true)
 
+-- Names, numbers and bars. The highest is on top; Set changes a row or adds it.
+local StatsBox = Elements:AddRightGroupbox("Stats")
+local Speeds = StatsBox:AddStats({ Text = "Measured", Suffix = "k/s" })
+Speeds:Set("First", 40)
+Speeds:Set("Second", 31)
+Speeds:Set("Third", 12)
+StatsBox:AddStats({ Max = 100, Suffix = "%" }):Set("Full", 73)
+
 local Tabbox = Elements:AddRightTabbox()
 local TabOne = Tabbox:AddTab("First")
 TabOne:AddToggle("TabboxToggleA", { Text = "Inside tab one" })
@@ -205,7 +213,7 @@ BindBox:AddLabel("Standalone keybind"):AddKeyPicker("StandaloneKey", {
     Default = "K",
     Mode = "Toggle",
     Text = "Standalone",
-    Tooltip = "Right-click the cap to change Toggle / Hold / Always",
+    Tooltip = "Click the cap to set the key and how it works",
 })
 BindBox:AddToggle("BoundToggle", { Text = "Toggle driven by a key" })
     :AddKeyPicker("BoundKey", { Default = "J", Mode = "Toggle", Text = "Bound toggle", SyncToggleState = true })

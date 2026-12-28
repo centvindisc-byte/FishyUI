@@ -107,11 +107,31 @@ Library:CreateWindow({
 | `AddInput(idx, info)` | `Placeholder`, `Numeric`, `Finished`, `MaxLength`, `ClearTextOnFocus` |
 | `AddButton(info)` | `Text`, `Func`, `DoubleClick`, `Risky`, `Disabled`; chain `:AddButton` for a row |
 | `AddLabel(text, wrap)` | `wrap = true` for a multi-line paragraph |
+| `AddStats(idx, info)` | rows of names and numbers with a bar under each: `Text`, `Suffix`, `Max`, `Bars`, `Sort`; the index is optional |
 | `AddDivider()` | hairline with a glass diamond |
 | `AddPalette(idx, info)` | the accent as a bar; it opens Customize on the accent |
 | `AddDependencyBox()` | `:SetupDependencies({ { Toggles.X, true } })` |
 
 Labels and toggles accept accessories: `:AddKeyPicker(idx, info)` and `:AddColorPicker(idx, info)`.
+
+A click on a key opens a small card: press the new key, and pick Toggle, Hold or Always under it. A right click opens
+it without waiting for a key. `Modes = { "Toggle" }` on a key picker leaves only the modes it lists.
+
+One line fills or changes a row of stats:
+
+```lua
+local Pollen = Box:AddStats({ Text = "Measured pollen", Suffix = "k/s" })
+Pollen:Set("Pine Tree Forest", 40)      -- a number gets a bar; the highest is on top and has the longest one
+Pollen:Set("Time running", "2h 14m")    -- a text is shown as it is
+Pollen:Set("Honey", 1200000, "1.2m")    -- the third value is what to write in place of the number
+
+local Bag = Box:AddStats({ Max = 100, Suffix = "%" }) -- Max says what a full bar is
+Bag:Set("Bag", 73)
+```
+
+`Bars = false` leaves the bars out, `Sort = false` keeps the order the rows were added in. `:Remove(name)`, `:Clear()`,
+`:SetText(title)` and `:SetVisible(bool)` do what they say. Set a row as often as you like: several changes in one go
+are drawn once, and nothing is drawn while its tab is closed.
 
 Every element registers into `Library.Options` / `Library.Toggles` and exposes `SetValue`, `OnChanged`,
 `SetText`, `SetVisible` and `SetDisabled`.
