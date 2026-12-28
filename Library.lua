@@ -145,13 +145,13 @@ theme.PopupClear = math.min(theme.PaneTransparency, 0.04)
 end
 local Glass = table.clone(Themes.Amethyst)
 local THEME_FILE_FOLDER = "FishyUI"
-local THEME_FILE = THEME_FILE_FOLDER .. "/theme.txt" -- the theme a player picked before there were looks
+local THEME_FILE = THEME_FILE_FOLDER .. "/theme.txt"
 local THEME_MORPH_TIME = 0.45
 local Looks = {
 MAX_STOPS = 8,
 FILE = THEME_FILE_FOLDER .. "/looks.json",
 DEFAULT_NAME = "My look",
-READABLE = 3.4, -- the least contrast small text may have with what is behind it
+READABLE = 3.4,
 Parts = {
 { Key = "Window", Fill = true }, { Key = "Sidebar", Fill = true }, { Key = "Cards", Fill = true },
 { Key = "Toggles", Fill = true }, { Key = "Sliders", Fill = true }, { Key = "Accent", Fill = true },
@@ -168,9 +168,9 @@ SwitchCorner = { 0, 12, "j" }, SliderHeight = { 12, 28, "k" }, Border = { 0, 3, 
 Weight = { 100, 900, "m" }, TextSize = { 85, 120, "n" },
 },
 Current = { base = "Amethyst", paint = {}, set = {} },
-Saved = {}, -- { name, look }
-Fonts = {}, -- the font families by name, filled in by 06_prefs
-Painted = {}, -- live: part -> { Sequence, Angle, Color }
+Saved = {},
+Fonts = {},
+Painted = {},
 }
 for i, part in ipairs(Looks.Parts) do
 part.Index, part.Name = i, part.Name or part.Key
@@ -237,7 +237,7 @@ local window = paint.Window and paint.Window.stops
 if window then
 local mean = Looks.Sample(window, 0):Lerp(Looks.Sample(window, 1), 0.5):Lerp(Looks.Sample(window, 0.5), 0.34)
 local hue, sat = mean:ToHSV()
-local grey = math.min(1, sat * 2) -- a grey window gets grey light, not a tint of red
+local grey = math.min(1, sat * 2)
 local function tint(s, v) return Color3.fromHSV(hue, s * grey, v) end
 local dark = 0.3 * mean.R + 0.59 * mean.G + 0.11 * mean.B < 0.6
 if dark then
@@ -340,7 +340,7 @@ end
 function Looks.Setting(key)
 local set = Looks.Current.set[key]
 if set then return set end
-local tokens = Looks.Resolve(Looks.Current) -- not the palette, which may be on its way to another look
+local tokens = Looks.Resolve(Looks.Current)
 local percent = {
 Clear = tokens.WindowClear, Cards = tokens.CardFill, Edge = 1 - tokens.EdgeTransparency,
 Shine = 1 - tokens.SheenTransparency, Shadow = 1 - tokens.ShadowTransparency, Popups = tokens.PopupClear,
@@ -565,8 +565,8 @@ MinWindow = Vector2.new(600, 400),
 FooterHeight = 28,
 ResizeGrip = 18,
 HeaderButton = 28,
-HeaderButtons = 2, -- minimise and customize
-SliceBaseRadius = 18, -- GlassEdge / GlassGlow textures are authored for an 18px corner
+HeaderButtons = 2,
+SliceBaseRadius = 18,
 GlowRingInset = 28, -- GlassGlow's hollow centre starts this far in (at SliceScale 1)
 SidebarWidth = 208,
 SidebarInset = 12,
@@ -581,17 +581,17 @@ DrawerPadTop = 2,
 DrawerPadBottom = 6,
 BeadWidth = 4,
 BeadHeight = 14,
-DragHold = 0.22, -- a tab held this long can be picked up; pulled any sooner it stays, so a hasty click never moves it
-DragSlop = 8, -- how far a held tab has to be pulled
+DragHold = 0.22,
+DragSlop = 8,
 LiftScale = 1.05,
-MagnetRange = 44, -- within this distance of its gap, in any direction, a carried tab is pulled in
+MagnetRange = 44,
 PageHeaderHeight = 60,
 PagePadding = 14,
 ColumnGap = 12,
 CardPadding = 12,
 CardRadius = 12,
 ElementGap = 8,
-WindowEdgeMagnet = 72, -- the same for the window
+WindowEdgeMagnet = 72,
 WindowMargin = 12,
 TapSlop = 6,
 PingGood = 100,
@@ -600,7 +600,7 @@ PingFair = 200,
 L.RailX = L.IconX + L.IconSize / 2 -- the sub-tab rail runs straight down from the tab icon's centre
 L.SubLabelX = L.RailX + 14
 L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + (L.HeaderButtons - 1) * 6 + 14
-L.RailPushDepth = 0.42 -- fraction of the window dragged off-screen that pours it into the pill
+L.RailPushDepth = 0.42
 local Springs = {
 TabLens = { Height = L.TabHeight, Stiffness = 170, Damping = 0.8, MaxStretch = 22, StretchPerSpeed = 0.045, Squash = 5, PressX = 4, PressY = 2, FlareRest = 0.62, FlarePeak = 0.24 },
 Bead = { Height = L.BeadHeight, Stiffness = 210, Damping = 0.75, MaxStretch = 9, StretchPerSpeed = 0.035, Squash = 1, PressX = 0, PressY = 0 },
@@ -626,11 +626,11 @@ Icons = {},
 Themes = Themes,
 ThemeOrder = ThemeOrder,
 Theme = Looks.DEFAULT_NAME,
-Language = "en", -- the interface is in English; scripts may still read this
+Language = "en",
 FontFamily = "Gotham",
-AccentGradient = nil, -- the ColorSequence a script last gave SetAccentGradient
-Registry = {}, -- instance -> { property = token name | function }
-ActivityLog = {}, -- newest-first { time, title }
+AccentGradient = nil,
+Registry = {},
+ActivityLog = {},
 ActivityListeners = {},
 CornerRadius = 14,
 DPIScale = 1,
@@ -714,15 +714,15 @@ if typeof(source) == "function" then return source() end
 return Glass[source]
 end
 local ThemeWritten = {}
-local themeScope = nil -- { hidden = bool, stale = bool }
-local ThemeScopeOf = {} -- instance -> scope
+local themeScope = nil
+local ThemeScopeOf = {}
 local REGISTRY_SWEEP_EVERY = 1000
 local registryAdds, sweepQueued = 0, false
 local function pruneRegistry()
 local registry = Library.Registry
 for inst in pairs(registry) do
 if inst.Parent == nil then
-registry[inst] = nil -- closed popups and destroyed rows
+registry[inst] = nil
 ThemeWritten[inst] = nil
 ThemeScopeOf[inst] = nil
 end
@@ -764,7 +764,7 @@ return inst
 end
 local function repaint(inst, bound, changedOnly)
 if not changedOnly and inst.Parent == nil then
-Library.Registry[inst] = nil -- closed popups and destroyed rows
+Library.Registry[inst] = nil
 ThemeWritten[inst] = nil
 ThemeScopeOf[inst] = nil
 return
@@ -999,7 +999,7 @@ local ANIMATOR_MAX_STEP = 1 / 240
 function Animator.Wake(object)
 if Library.Unloaded then return end
 if Animator.stepping then
-Animator.pending[object] = true -- tables must not grow while they are being iterated
+Animator.pending[object] = true
 else
 Animator.active[object] = true
 end
@@ -1206,7 +1206,7 @@ function join.Place(put, side, last, n, x0, y0, x1, y1, height)
 put(join.Clip, "Visible", n >= 1)
 if n < 1 then return end
 local lap = 3
-local before = if side <= SIDE_RIGHT then not last else last -- lies left of, or above, the body
+local before = if side <= SIDE_RIGHT then not last else last
 local cx, cy, mx, my
 if side % 2 == 1 then
 cx, cy = before and x0 - n or x1 - lap, side == SIDE_TOP and y0 or y1 - n
@@ -1484,7 +1484,7 @@ self.targetFn = value
 else
 self.targetFn, self.target = nil, value
 end
-targetFrame = -1 -- a new target takes effect on the very next step
+targetFrame = -1
 Animator.Wake(self)
 end
 function mover:Wake(holdFor)
@@ -1501,7 +1501,7 @@ Animator.Wake(self)
 end
 return mover
 end
-local Turned = { New = {}, Lists = {} } -- Lists: scrolling frame -> its pieces
+local Turned = { New = {}, Lists = {} }
 function Turned.Clip(scroller, changes)
 local pieces = Turned.Lists[scroller]
 local top = scroller.AbsolutePosition.Y
@@ -1547,7 +1547,7 @@ end
 table.insert(pieces, piece)
 touched[scroller] = true
 elseif piece.Parent and not piece:FindFirstAncestorWhichIsA("ScreenGui") then
-table.insert(waiting, piece) -- not in the window yet
+table.insert(waiting, piece)
 end
 end
 Turned.New = waiting
@@ -1832,7 +1832,7 @@ end
 
 -- ===== 07_sound.lua =====
 local SoundService, voiceSounds, applySoundPrefs
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 SoundService = service("SoundService")
 local CLICK_ASSET = "rbxasset://sounds/electronicpingshort.wav"
 Prefs.SoundEnabled = true
@@ -1840,7 +1840,7 @@ Prefs.SoundVolume = 0.6
 local VOICES = {
 ToggleOn = { Speed = 1.65, Volume = 0.30 },
 ToggleOff = { Speed = 1.12, Volume = 0.24 },
-Tick = { Speed = 2.30, Volume = 0.07, MinGap = 0.035 }, -- slider steps
+Tick = { Speed = 2.30, Volume = 0.07, MinGap = 0.035 },
 Tab = { Speed = 0.72, Volume = 0.26 }, -- the low "whoosh" on page changes
 Open = { Speed = 0.95, Volume = 0.32 },
 Close = { Speed = 0.66, Volume = 0.26 },
@@ -1901,7 +1901,7 @@ end
 
 -- ===== 09_pixels.lua =====
 local ICON_CELL, carriedPicture, sheet, sheetIcon, togglePixels, sliderPixels, FieldDriver, PixelField, PixelBurst
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 local SHEET_PNG = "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"
 local SHEET_FILE = THEME_FILE_FOLDER .. "/sheet1.png"
 local FIELD_WIDTH, FIELD_FRAMES, FIELD_ROW
@@ -2089,7 +2089,7 @@ end
 
 -- ===== 09_symbols.lua =====
 local TIMER_CELLS, TIMER_CELL, Symbol, FoldMark, CheckMark, PixelTimer
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 local SYMBOL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAhwAAAAwAgMAAAAnYUuLAAAADFBMVEX////////////////1pQ5zAAAABHRSTlMAWqr/q1J2EgAABHBJREFUeNrtmLFv20YUxn9HMaJkDWYBB1DaoNKgpV3UApmtC9A/oEMSoJ08ZCjQRf+AIyZTt6p7Bi0BAmXJkG4xdDCQAt1YFOhSDQLaIiqQgYNS0Qql63BHi6I9KJabGKgfIPL4ESS/e+97794JLu3SNrKrt9LRlS9PYu/Milp3zUgMFjKP4f7Hn69N7GCg9cKMKlqP8tiWPjqnDzr9fr/f7wc5uDM3Z08/+lqHBvr723kOE4NjzxS7xe5GE9daa60nOVhrezuGprmppVjkME+/SZ9sTmrxBt6gbgalHH70mfHQ3nfwa9lASn8erGLV2ZXrW+YJH38jrdwzp4P0uiIBCtG2AjAeGEigEMG2WsU6IWJgxNuaNJNNeBys0IFmAFAJvRFAIQZoKsALzS+LLYBmeC5xyVtXAexEyQ5AaQwwrANEkKxizgIY+gAMH74cb8SjEjz72BkdA7sKoB4sXAB3BBD7aaXwDVZQxD6IGIh3AHjdntU34uHe/OKDm34KlKcm2oedFwB15UgR6FKWR13h+ugSlF4Bi5w8ixKETWFHrq+Potwri26qDxvtuRd2AFpGKQmwHYATAS1wAkigosAGa2nbIXiRFf1ofX/MVG+q28fyaAM4b+BpALRIGtUIlX2mBYsAVFrU1eorkwZULY9G9Yw6tfIQMYyMT2flvTbChiS7nIiUglitp9My7PXsrIpvwWNHSCM1eSyP0giSOqDRD+4pFOAr0C6gQcgTbvjk7rVvAFgcStEJ7KzuB+vz+LTYfQzgPIPGEJO2Ng8k9KZmyr4CbekWuwbLyHBZT9vd4iwVfW/vDHEpp/KgHpzMAwlw5ZR3tHLXw0bVVpLGcFxdn8dPs/Yt61ArD1oK9AsjgL2y8cMuwP2lLjUk/vJNEZFNnGn5WB7tWfEMdb0ZVuziOccJ6AD7iHlHsg8iAWhJ2Df1fd+mpTDlfKtb7KUti21OnDl0grfnUZnY6uHE6UqzizephTwHbwJQC2HX8HgOhQn2sGJNu9BUJlBbr4K4QB+4Yxxq5WGmOJIgcIdjHwnuK4BXfpqnSNAlbFFdFYiVhzuEsb8uD3E7FeHi0MqjFIFJ3Egetmc9JwH39W3A8SGSCnASWDhAI8q/dGoDNG3DrLduXITWWst7Zu22TZjCCylMoKZIWw/Tt0VQUxQUhcj0HwwCzsOy/UcltJko8UJEki4QlRF4hkeYxajFeLZ5rnS90dlZrNaIf+wy03rArI0WEFcBGiM4ugPAkyzG2OtfTUyJuHH3++om/sj3hZmL/ZUecLmwLDEx0PoHk6WteLO+sGX8nZzC4wCT/848t6dYYlv6yJaITfvT0/YNHbOnSVb3Ddy9dmIvgWtqyqb9qcsfTwD4LYs+NSnwGhh7j3589IuBv/rwAeSwBMZ1gN8fvnx83pvKZW5k95DH9TqLASLa/IvidPh2mhvw0Z/8dd3W65/tbiuDAUj1bv93EPI9/u9waf9r62g9uQAHtNbJBTg4FyQslzwuKI8AYt7/4aLYv/Gcw74ZhNS5AAAAAElFTkSuQmCC"
 local SYMBOL_FILE = THEME_FILE_FOLDER .. "/symbols2.png"
 local SYMBOLS = { "keyboard", "check", "triangle-alert", "circle-x", "bell", "info", "search", "grip", "chevron-down", "chevron-up" }
@@ -2169,7 +2169,7 @@ end
 
 -- ===== 10_containers.lua =====
 local Elements, Host, newHost, FieldRow, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, attachAccessories, newGroupbox, newTabbox
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 Elements = {}
 Host = {}
 Host.__index = Host
@@ -2179,7 +2179,7 @@ local host = setmetatable({
 W = W,
 Built = false,
 Queue = {},
-Tracks = {}, -- sizes to read once the views are in place
+Tracks = {},
 Scope = { hidden = true, stale = false },
 }, Host)
 host.Meta = { __index = function(object, key)
@@ -2871,9 +2871,9 @@ end
 end
 
 -- ===== 11_toggle.lua =====
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 local SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_KNOB = 44, 24, 18
-local SWITCH_RADIUS, SWITCH_KNOB_RADIUS = 8, 6 -- plain arcs this size are within 0.2 px of a true squircle
+local SWITCH_RADIUS, SWITCH_KNOB_RADIUS = 8, 6
 local function buildSwitch(row, Toggle)
 local track = Themed(New("Frame", {
 Name = "Switch",
@@ -2910,7 +2910,7 @@ local travelSpring = Spring(520, 0.62, travel, function(value, velocity)
 travel, travelVelocity = value, velocity
 drawKnob()
 end, 0.002)
-local pressSpring -- made by the first press
+local pressSpring
 local view = {}
 function view.render(instant)
 local on = Toggle.Value
@@ -2997,7 +2997,7 @@ Changed = nil,
 })
 local checkbox = info.Checkbox == true or Library.ForceCheckbox
 local order, visible = self:NextOrder(), info.Visible ~= false
-local row, view -- the row, and what draws the switch or the checkbox in it
+local row, view
 local function labelColor()
 if Toggle.Risky then return Glass.Danger end
 return Toggle.Value and Glass.TextPrimary or Glass.TextSecondary
@@ -3097,14 +3097,14 @@ end
 
 -- ===== 12_slider.lua =====
 local sliderCorner
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 local function sliderHeight() return Shape.Get("SliderHeight", 20) end
 function sliderCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(sliderHeight() * 0.35 + 0.5)) end
 local function sliderKnobCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(sliderHeight() * 0.27 + 0.5)) end
 local function buildSlider(container, Slider, info, idx, order, format)
 local W, host = container.W, container.Host
 local compact = Slider.Compact
-local first, last = info.Min or 0, info.Max or 100 -- the range it was added with
+local first, last = info.Min or 0, info.Max or 100
 local holder = New("Frame", {
 Name = "Slider",
 BackgroundTransparency = 1,
@@ -3333,7 +3333,7 @@ end
 function view.changed(seen)
 if seen then pixels:Wake(1.5) end
 if dragging and Slider.Value == Slider.Max then PixelBurst(knob, 9) end
-if dragging then playSound("Tick") end -- a fine grain of glass per step while sliding
+if dragging then playSound("Tick") end
 end
 function view.disable(disabled)
 label.TextTransparency = disabled and 0.5 or 0
@@ -3422,7 +3422,7 @@ end
 end
 
 -- ===== 13_dropdown.lua =====
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 local DROPDOWN_ITEM_HEIGHT = Library.IsMobile and 37 or 32
 local DROPDOWN_FOOT = 34
 local DROPDOWN_MAX_VISIBLE = 7
@@ -3501,7 +3501,7 @@ display.Text = text
 display.TextColor3 = Glass.TextPrimary
 end
 end
-local remark -- redraws the marks of an open list after its value changed
+local remark
 local function fire()
 refreshDisplay()
 if remark then remark() end
@@ -3900,8 +3900,8 @@ Callback = info.Callback,
 Changed = nil,
 })
 local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
-local text0 = Input.Value -- what the box holds; the same as Value except while something is being typed
-local holder, label, counter, field, box, refit -- the view, once it is built
+local text0 = Input.Value
+local holder, label, counter, field, box, refit
 local sanitizing = false
 local function updateCounter()
 if counter then counter.Text = string.format("%d/%d", #box.Text, Input.MaxLength) end
@@ -4085,9 +4085,9 @@ end
 
 -- ===== 15_keypicker.lua =====
 local BuildKeybindFrame
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 local KeybindEntries = {}
-local keybindInput = false -- whether the shared listeners are connected
+local keybindInput = false
 local MOUSE_BIND_NAMES = {
 [Enum.UserInputType.MouseButton1] = "MB1",
 [Enum.UserInputType.MouseButton2] = "MB2",
@@ -4098,9 +4098,9 @@ if input.UserInputType == Enum.UserInputType.Keyboard then return input.KeyCode.
 return MOUSE_BIND_NAMES[input.UserInputType]
 end
 local KEYS = { Width = 238, MaxWidth = 330, Head = 40, Row = 34, Foot = 10, Radius = 16, Join = 14, Pad = 14 }
-local keybindRows = {} -- picker -> { Row, Cap, Key, Label, Mode }
+local keybindRows = {}
 local keybindDirty, keybindQueued = false, false
-local keybindPanel -- { Paint, Count, Resize }, once the list is built
+local keybindPanel
 local function keybindRow(rows, picker)
 local existing = keybindRows[picker]
 if existing and existing.Row.Parent == rows then return existing end
@@ -4207,12 +4207,12 @@ Name = "Rows", BackgroundTransparency = 1, Position = UDim2.fromOffset(KEYS.Pad,
 }, frame)
 local screen, size = Vector2.zero, Vector2.new(KEYS.Width, KEYS.Head)
 local at = { x = 0, y = 0, vx = 0, vy = 0, toX = 0, toY = 0, join = KEYS.Join, side = SIDE_LEFT }
-local written -- the position this file last gave the frame, to notice one a script gives it
-local function settle() -- the resting place for where it is now
+local written
+local function settle()
 screen = screenGui.AbsoluteSize
 local side = at.side
 at.toX, at.toY = math.clamp(at.toX, 0, math.max(0, screen.X - size.X)), math.clamp(at.toY, 0, math.max(0, screen.Y - size.Y))
-local low = KEYS.Join + 4 -- room for the joins
+local low = KEYS.Join + 4
 if side == SIDE_LEFT or side == SIDE_RIGHT then
 at.toX = side == SIDE_LEFT and 0 or screen.X - size.X
 at.toY = math.clamp(at.toY, low, math.max(low, screen.Y - size.Y - low))
@@ -4266,7 +4266,7 @@ else
 for _, join in ipairs(joins) do put(join.Clip, "Visible", false) end
 end
 end
-local function rest() -- there at once
+local function rest()
 settle()
 at.x, at.y, at.vx, at.vy = at.toX, at.toY, 0, 0
 at.join = at.side and KEYS.Join or 0
@@ -4296,7 +4296,7 @@ if frame.Position == written then return end
 local p = frame.AbsolutePosition - screenGui.AbsolutePosition
 screen = screenGui.AbsoluteSize
 at.toX, at.toY, at.side = p.X, p.Y, near(p.X, p.Y, 6)
-put = PropertyCache() -- its position is not what was last written
+put = PropertyCache()
 rest()
 end)
 screenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
@@ -4354,7 +4354,7 @@ Toggled = false,
 Changed = nil,
 Clicked = nil,
 })
-local cap, face, faceStroke, capLabel -- the view, once it is built
+local cap, face, faceStroke, capLabel
 local listening, listenStart = false, 0
 local breathe, shownKey
 local function showKey(text)
@@ -4382,7 +4382,7 @@ Text = "",
 AutoButtonColor = false,
 BackgroundTransparency = 1,
 Size = UDim2.fromOffset(34, 22),
-Visible = not (Library.IsMobile and parent and parent.Type == "Toggle"), -- no keys there, and the name needs the room
+Visible = not (Library.IsMobile and parent and parent.Type == "Toggle"),
 LayoutOrder = 500,
 ZIndex = 4,
 }, accessories)
@@ -4555,7 +4555,7 @@ end
 
 -- ===== 16_colorpicker.lua =====
 local hueSequence
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 local PICKER_WIDTH = 232
 local PICKER_INNER = PICKER_WIDTH - 24
 local PICKER_FIELD_HEIGHT = 140
@@ -4613,7 +4613,7 @@ Callback = info.Callback,
 Changed = nil,
 })
 local hue, saturation, brightness = ColorPicker.Value:ToHSV()
-local orbButton, orb, openPanel -- the orb is built with its tab
+local orbButton, orb, openPanel
 container:Mount(function()
 orbButton = New("TextButton", {
 Name = "ColorOrb",
@@ -4641,7 +4641,7 @@ orbButton.MouseLeave:Connect(function() Tween(orbScale, Motion.Pop, { Scale = 1 
 orb.BackgroundTransparency = ColorPicker.Transparency or 0
 orbButton.MouseButton1Click:Connect(function() openPanel() end)
 end)
-local panelRefs -- live widgets while the panel is open
+local panelRefs
 local function render()
 if not orb then return end
 orb.BackgroundColor3 = ColorPicker.Value
@@ -4817,10 +4817,10 @@ end
 
 -- ===== 17_notify.lua =====
 local notifyStack, notifyGui, toastsShown, toastsWaiting
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 local NOTIFY_WIDTH = TIMER_CELLS * TIMER_CELL + 26
 local NOTIFY_MAX = 4
-local NOTIFY_LEAST = 1.2 -- seconds a toast keeps the screen even while others wait
+local NOTIFY_LEAST = 1.2
 local NOTIFY_KINDS = { -- what `Type` picks: an icon and the color of icon and timer
 success = { "check", "Accent" },
 warning = { "triangle-alert", "Warning" },
@@ -4958,7 +4958,7 @@ local fuse, light = PixelTimer(toast, color, 4)
 fuse.AnchorPoint, fuse.Position = Vector2.new(0, 1), UDim2.new(0, 13, 1, slim and -4 or -9)
 local closed = false
 local born, held = os.clock(), false
-local left, pace, tick = TIMER_CELLS, math.clamp(lifetime / TIMER_CELLS, 0, 86400), nil -- pixels still lit, seconds each lasts
+local left, pace, tick = TIMER_CELLS, math.clamp(lifetime / TIMER_CELLS, 0, 86400), nil
 notification._lifetime = lifetime
 table.insert(toastsShown, notification)
 function notification:Destroy()
@@ -5226,7 +5226,7 @@ local pageFrame, pageRender, current, step, saveToken, editing
 local ringTarget
 local closed = false
 local connections = {}
-local place, show -- below
+local place, show
 local function repaint()
 local tokens, painted = Looks.Resolve(Looks.Current)
 Looks.Painted = painted
@@ -5414,12 +5414,12 @@ local title = cardTitle(editor, "")
 local kept = {} -- a part's other colours, while it is switched to solid
 local selected = 1
 local part = Looks.PartNamed[lastPart]
-local put = PropertyCache() -- while a colour is dragged this runs every frame, and little of it moves
-local function stopsOf() -- the stops on show; reading them changes nothing
+local put = PropertyCache()
+local function stopsOf()
 local paint = Looks.Current.paint[part.Key]
 return paint and paint.stops or restingStops(part.Key), paint
 end
-local function own() -- the stops to edit; a part becomes painted the moment it is edited
+local function own()
 local stops, paint = stopsOf()
 if not paint then
 paint = { stops = stops, angle = part.Key == "Window" and 90 or (part.Key == "Accent" or part.Key == "Toggles" or part.Key == "Sliders") and 0 or 90 }
@@ -5592,7 +5592,7 @@ CanvasSize = UDim2.fromOffset(#Looks.Parts * 62 + 12, 0), ScrollBarThickness = 0
 }, strip)
 local pickRing = Themed(New("UIStroke", { Thickness = 2.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }), { Color = "Accent" })
 local swatches, chipStrokes = {}, {}
-local modeShown, picked -- what was drawn last
+local modeShown, picked
 local function pick(key, target)
 part, lastPart, selected = Looks.PartNamed[key], key, 1
 moveRing(target or findTarget(key))
@@ -5718,7 +5718,7 @@ end
 end
 local best, bestPart, bestArea
 visitParts(W.Main, function(inst, of)
-if of == "Knobs" then return end -- too small to mean; the swatch picks it
+if of == "Knobs" then return end
 local left, top, right, bottom = shownArea(inst, W.Main)
 if point.X < left or point.Y < top or point.X > right or point.Y > bottom then return end
 local size = inst.AbsoluteSize
@@ -6138,7 +6138,7 @@ local copy = typeof(setclipboard) == "function" and setclipboard or typeof(tocli
 if copy and pcall(copy, code) then
 answer(button, "Copied")
 else
-input.Text = code -- no clipboard here: the code is there to select
+input.Text = code
 end
 end)
 row(90, "Paste", "Paste a friend's code here", "Use it", function(input, button)
@@ -6350,7 +6350,7 @@ Close = function(instant)
 if closed then return end
 closed = true
 W.Customizing, pageRender = nil, nil
-if step then -- closed in the middle of a drag
+if step then
 step:Disconnect()
 step = nil
 repaint()
@@ -6364,7 +6364,7 @@ end
 Cover:Destroy()
 Ring:Destroy()
 local scale = W:FitScale()
-local back = W:KeepOnScreen(home, scale) -- the phone may have been turned since
+local back = W:KeepOnScreen(home, scale)
 if instant then
 W.CustomizeHome = nil
 Tween(Holder, TweenInfo.new(0), { Position = back })
@@ -6489,11 +6489,11 @@ NotifySide = "Right",
 ShowCustomCursor = true,
 ToggleKeybind = Enum.KeyCode.RightControl,
 Brand = "Fishy Studios", -- subtitle under the window title in the sidebar header; "" hides it
-Theme = nil, -- the theme to start with; a look the player made themselves wins over it
-ThemeSelect = nil, -- false = never show the first-run setup
-Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
-Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
-Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
+Theme = nil,
+ThemeSelect = nil,
+Blur = false,
+Bubble = true,
+Satellites = false,
 BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
 }
 function Library:CreateWindow(info)
@@ -6502,7 +6502,7 @@ self.CornerRadius = info.CornerRadius
 self.NotifySide = info.NotifySide
 self.ShowCustomCursor = info.ShowCustomCursor
 self.ToggleKeybind = info.ToggleKeybind
-loadPrefs() -- the font chosen on a previous run, before anything is built
+loadPrefs()
 applySoundPrefs()
 local look = Looks.Load()
 Looks.Relist()
@@ -6546,7 +6546,7 @@ IgnoreGuiInset = true,
 ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 DisplayOrder = info.AlwaysOnTop and 1000 or 100,
 }, nil)
-self.ScreenGui = ScreenGui -- joins the game further down, in one piece
+self.ScreenGui = ScreenGui
 local Holder = New("Frame", {
 Name = "Window",
 BackgroundTransparency = 1,
@@ -6638,7 +6638,7 @@ frame.AnchorPoint = Vector2.new(0, 0)
 frame.Position = UDim2.fromOffset(x, math.clamp(below, 8, math.max(8, windowSize.Y.Offset - height - 8)))
 end
 end
-local Tooltip, TooltipText, TooltipScale -- built for the first tooltip shown
+local Tooltip, TooltipText, TooltipScale
 local function buildTooltip()
 Tooltip = New("Frame", {
 Name = "Tooltip",
@@ -6999,12 +6999,12 @@ local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFil
 return math.max(0.4, fit) * Library.DPIScale
 end
 function W:KeepOnScreen(position, scale)
-if phone then return position end -- W.Arrange has put it where it belongs
+if phone then return position end
 local area, top = screenArea(), screenTop()
 local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * scale / 2
 local function fit(at, share, low, high, size)
 local center = share * size + at
-if low > high then return at end -- no room to be choosy
+if low > high then return at end
 return at + math.clamp(center, low, high) - center
 end
 return UDim2.new(
@@ -7087,7 +7087,7 @@ end
 BuildTabs = function(W)
 local Window, Sidebar, Content, DragLayer, Scale = W.Window, W.Sidebar, W.Content, W.DragLayer, W.Scale
 local CHIP_WIDTH = L.SidebarWidth - L.SidebarInset * 2
-local TabDrag -- the lifted tab, if any
+local TabDrag
 local IndicatorTrack = New("Frame", {
 Name = "Indicator",
 BackgroundTransparency = 1,
@@ -7133,9 +7133,9 @@ local function beadY(index)
 return L.DrawerPadTop + (index - 1) * L.SubHeight + (L.SubHeight - L.BeadHeight) / 2
 end
 local canvasHeight = nil
-local dots -- under the open tab, in the bar of an upright phone
+local dots
 local function layoutBar(animate)
-local wide = W.Holder.Size.X.Offset + Sidebar.Size.X.Offset -- as W.Arrange set it: reading it back would lay the window out again
+local wide = W.Holder.Size.X.Offset + Sidebar.Size.X.Offset
 local count = #Window.Tabs
 local step = count <= 5 and wide / math.max(1, count) or math.max(58, wide / 5.35)
 for i, tab in ipairs(Window.Tabs) do
@@ -7271,7 +7271,7 @@ local function selectSection(tab, section, instant)
 local previous = tab.ActiveSection
 if previous == section then return end
 tab.ActiveSection = section
-if not tab.Bead then return end -- the drawer is drawn from this when it is built
+if not tab.Bead then return end
 if previous then Tween(previous.Label, Motion.Hover, { TextColor3 = Glass.TextMuted }) end
 tab.Bead:SetTarget(beadY(section.Index))
 if instant then
@@ -7352,7 +7352,7 @@ tab.BeadGlow.ImageTransparency = 1
 for _, section in ipairs(tab.Sections) do section.Label.TextTransparency = 1 end
 end
 buildDropSlot()
-tab.RestY = nil -- it leaves its place
+tab.RestY = nil
 tab.Drawer.Size = UDim2.new(1, 0, 0, 0)
 if tab.EntryTween then
 tab.EntryTween:Cancel()
@@ -7535,7 +7535,7 @@ ZIndex = 10,
 Tab.Entry, Tab.Button, Tab.Hover, Tab.Drawer = Entry, Button, Hover, Drawer
 local Page, Scroller, LeftColumn, RightColumn
 local programmaticScroll = 0
-if W.Phone then description = nil end -- no room to spare for it
+if W.Phone then description = nil end
 host:Mount(function()
 Page = New("Frame", {
 Name = "Page_" .. name,
@@ -7682,7 +7682,7 @@ Tween(Tab.Label, Motion.Hover, { TextColor3 = Glass.TextPrimary })
 end
 end)
 Button.MouseLeave:Connect(function()
-if TabDrag and TabDrag.tab == Tab then return end -- carried, it has a plate of its own
+if TabDrag and TabDrag.tab == Tab then return end
 Tween(Hover, Motion.Hover, { BackgroundTransparency = 1 })
 if Window.ActiveTab ~= Tab then
 Tween(Tab.Label, Motion.Hover, { TextColor3 = Glass.TextSecondary })
@@ -7691,7 +7691,7 @@ Indicator:SetPressed(false)
 end)
 Button.MouseButton1Down:Connect(function()
 if Window.ActiveTab == Tab and not TabDrag then Indicator:SetPressed(true) end
-host:Build() -- a press is a click about to happen: have the page ready for it
+host:Build()
 end)
 Button.MouseButton1Up:Connect(function() Indicator:SetPressed(false) end)
 Button.MouseButton1Click:Connect(function()
@@ -7817,7 +7817,7 @@ local function addSection(sectionName, box)
 local index = #Tab.Sections + 1
 local Section = { Name = sectionName, Title = sectionName, Index = index, Box = box }
 table.insert(Tab.Sections, Section)
-Tab.Chevron.Visible = not W.Phone -- a phone has no room for the list of cards under a tab
+Tab.Chevron.Visible = not W.Phone
 if not Tab.ActiveSection then Tab.ActiveSection = Section end
 if Tab.Rail then
 buildSubTab(Section)
@@ -7867,7 +7867,7 @@ return tabbox
 end
 function Tab:AddLeftTabbox(tabboxName) return addTabbox(function() return LeftColumn end, tabboxName) end
 function Tab:AddRightTabbox(tabboxName) return addTabbox(function() return RightColumn end, tabboxName) end
-local WarningBox, warningStroke, warningGlyph, warningTitle, warningText -- built when first used
+local WarningBox, warningStroke, warningGlyph, warningTitle, warningText
 local function showWarning(warning)
 if not WarningBox then
 if warning.Visible == false then return end
@@ -8029,15 +8029,15 @@ end
 end
 
 -- ===== 22_pill.lua =====
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 local PILL = {
 Tuck = { Length = 62, Depth = 9, Radius = 5, Join = 9 },
 Rest = { Length = 104, Depth = 40, Radius = 15, Join = 13 },
 ListWidth = 188, ListHead = 44, ListFoot = 42, ListRow = 34, ListRadius = 18, ListJoin = 16,
 FloatHeight = 42,
-Magnet = 72, -- let go this close to an edge, it clings to it
-Catch = 30, -- carried this close to an edge, it clings to it straight away
-Pull = 74, -- pulled this far from its edge, it comes off
+Magnet = 72,
+Catch = 30,
+Pull = 74,
 TuckAfter = 4,
 HoverDelay = 0.12,
 LeaveDelay = 0.25,
@@ -8059,7 +8059,7 @@ local titleText = info.BubbleText or ((info.Title ~= "" and info.Title) or "Menu
 local size = if Library.IsMobile then PILL_TOUCH else PILL
 local shownOnce = false
 local token = 0
-local pill -- built the first time the window is minimised
+local pill
 local function build()
 local self = { mode = "Hidden", docked = true, s = 0, sGoal = 0, sSpeed = 0 }
 local Gui = New("ScreenGui", {
@@ -8164,7 +8164,7 @@ else
 put(Letter, "Text", (tab and tab.Name or titleText):sub(1, 1):upper())
 end
 end
-local List -- built the first time it opens
+local List
 local function refresh(repaint)
 local strength = Telemetry.Strength(Telemetry.Ping)
 local ping = Telemetry.Ping and tostring(math.floor(Telemetry.Ping + 0.5)) or "--"
@@ -8249,7 +8249,7 @@ past = u + length / 2
 if past >= length then
 return rectOn(side, u - length / 2, u + length / 2, depth + inset[side])
 end
-side = (side - 2) % 4 + 1 -- still leaving the edge before this one
+side = (side - 2) % 4 + 1
 end
 local t = math.clamp(past / length, 0, 1)
 local here, there = depth + (length - depth) * (1 - t) ^ 1.45, depth + (length - depth) * t ^ 1.45
@@ -8264,7 +8264,7 @@ local function listHeight()
 local rows = math.max(1, #Window.Tabs) * size.ListRow
 return math.min(size.ListHead + rows + size.ListFoot, screen.Y - 2 * size.ListJoin - 16)
 end
-local edge = { 0, 0, 0, 0 } -- left, top, right, bottom
+local edge = { 0, 0, 0, 0 }
 local speed, goal = { 0, 0, 0, 0 }, { 0, 0, 0, 0 }
 local radius, radiusGoal, joinGoal = 0, 0, 0
 local function aim()
@@ -8305,8 +8305,8 @@ local near = math.min(u, sideLength(side) - u)
 local drop = mode == "Drag" and math.clamp(1 - near / (length * 0.55), 0, 1) or 0
 radiusGoal, joinGoal = shape.Radius + (depth * 0.8 - shape.Radius) * drop, shape.Join + 9 * drop
 end
-local press -- a finger or the mouse button, held on the pill
-local arrived -- called once everything has come to rest
+local press
+local arrived
 local frameSeen = -1
 function self:Step(dt)
 local moving = false
@@ -8398,7 +8398,7 @@ join.key = nil
 end
 else
 local a, b = walls[1], walls[2] or walls[1]
-if a == TOP and b == LEFT then a, b = b, a end -- clockwise, the left edge comes before the top one
+if a == TOP and b == LEFT then a, b = b, a end
 placeJoin(joins[1], a, false, x0, y0, x1, y1, r, bx0, by0, by1 - by0)
 placeJoin(joins[2], b, true, x0, y0, x1, y1, r, bx0, by0, by1 - by0)
 end
@@ -8421,7 +8421,7 @@ local mode = self.mode
 local list, tuck, float = mode == "List", mode == "Tuck", not self.docked
 local side = sideAt(self.s)
 local flat = float or side % 2 == 1
-local small = mode == "Drag" and not float -- on the move only the icon stays
+local small = mode == "Drag" and not float
 local full = not list and not tuck and mode ~= "Window"
 if List then put(List.Frame, "Visible", list) end
 put(Sliver, "Visible", tuck)
@@ -8665,7 +8665,7 @@ playSound("Tick")
 end
 end
 save()
-layout() -- still only the icon until it has come to rest
+layout()
 arrived = function()
 if self.mode == "Drag" and not press then setMode("Rest") end
 end
@@ -8696,7 +8696,7 @@ moved:Disconnect()
 ended:Disconnect()
 local was = press
 press, self.press = nil, nil
-if Library.Unloaded or self.mode == "Window" or self.mode == "Hidden" then return end -- a key opened the window meanwhile
+if Library.Unloaded or self.mode == "Window" or self.mode == "Hidden" then return end
 if was.moved then
 letGo()
 elseif not wasList then
@@ -8911,7 +8911,7 @@ W.AfterPour = nil
 p:Shrink()
 end)
 elseif p.mode == "Window" then
-p:Shrink() -- asked to close again before it had finished opening
+p:Shrink()
 end
 end
 function W.EnterPill(sideName, home)
@@ -8937,7 +8937,7 @@ end
 end
 
 -- ===== 24_themeselect.lua =====
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 local SETUP_CARD_W, SETUP_CARD_H, SETUP_GAP = 148, 92, 14
 local SETUP_COLUMNS, SETUP_ROWS = 5, 2
 BuildSetupFlow = function(W, onDone)
@@ -9237,7 +9237,7 @@ end
 end
 
 -- ===== 30_api.lua =====
-do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+do
 function Library:Toggle(value)
 if self.Unloaded or not self.Window then return end
 if value == nil then value = not self.Toggled end

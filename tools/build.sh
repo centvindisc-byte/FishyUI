@@ -9,8 +9,9 @@ out=Library.lua
 # Every script run downloads and compiles this file, so whole-line comments, blank lines and indentation
 # stay behind in src/. A line that only looks like a comment inside a multi-line string would be lost too,
 # so src/ has no such strings.
+# A comment behind code goes too, unless it holds a quote: a "--" inside a string always has one after it.
 slim() {
-  sed -E '/^[[:space:]]*--($|[^[])/d; /^[[:space:]]*$/d; s/^[[:space:]]+//' "$1"
+  sed -E '/^[[:space:]]*--($|[^[])/d; /^[[:space:]]*$/d; s/^[[:space:]]+//; s/[[:space:]]+--[[:space:]][^]"'"'"'`]*$//' "$1"
 }
 
 {
