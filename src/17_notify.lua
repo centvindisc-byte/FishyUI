@@ -186,7 +186,7 @@ local function showToast(self, info, lifetime, notification)
         say()
         task.defer(open)
         if steps then
-            local part = math.clamp((tonumber(info.Step) or 0) / math.max(1, steps), 0, 1)
+            local part = if steps > 0 then math.clamp((tonumber(info.Step) or 0) / steps, 0, 1) else 1
             light(math.floor(TIMER_CELLS * part + 0.5))
             if part == 1 and not notification._done then
                 notification._done = true

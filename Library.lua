@@ -4369,7 +4369,7 @@ return end
 K()
 task.defer(V)
 if T then
-local W=af((tonumber(u.Step)or 0)/ad(1,T),0,1)
+local W=if T>0 then af((tonumber(u.Step)or 0)/T,0,1)else 1
 M(ae(aS*W+.5))
 if W==1 and not w._done then
 w._done=true

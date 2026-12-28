@@ -847,6 +847,12 @@ check("Unload stops the clock of a notification", function(t)
 	t.Library:Unload() t.settle(30)
 	same(#t.C.live().threads, 0, "threads")
 end)
+check("a notification with no steps to take goes by itself", function(t)
+	t.window() t.settle(1)
+	t.Library:Notify({ Title = "Loading", Steps = 0, Time = 1 })
+	t.settle(4)
+	same(t.find("Loading"), nil, "gone")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
