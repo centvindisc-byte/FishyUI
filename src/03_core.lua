@@ -656,6 +656,7 @@ local function readPingMs()
 end
 
 local function mountGui(gui)
+    if Library.Unloaded then return end -- a script started over before it got to its window
     local candidates = {}
     -- Studio edit mode has no executor and no LocalPlayer: under StarterGui it renders in the viewport.
     if RunService:IsStudio() and not RunService:IsRunning() then
@@ -676,7 +677,7 @@ local function mountGui(gui)
 end
 
 function Library:GiveSignal(connection)
-    table.insert(self.Signals, connection)
+    if self.Unloaded then connection:Disconnect() else table.insert(self.Signals, connection) end
     return connection
 end
 

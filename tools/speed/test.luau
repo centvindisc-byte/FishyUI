@@ -831,6 +831,16 @@ check("what autosave kept is still there the next time", function(t)
 	t.Save:Load("default")
 	same(options.B.Value, 42, "B in the first one")
 end)
+check("a script started again before it had its window leaves no second one", function(t)
+	t.Library:Unload() -- what the second run does while the first still waits for its addons
+	local ticks = 0
+	t.window() t.Box:AddToggle("A", { Text = "A" })
+	t.Library:GiveSignal(t.env.game:GetService("RunService").Heartbeat:Connect(function() ticks += 1 end))
+	t.Library:Notify("Loaded") t.Library:Toggle()
+	t.settle(3)
+	same(#t.C.live().roots, 0, "on the screen") same(ticks, 0, "its loop ran")
+	same(#t.C.errors, 0, "errors")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 

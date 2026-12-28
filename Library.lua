@@ -776,6 +776,8 @@ if l and typeof(m)=="number"and m>0 then
 return m*1000 end end
 return nil end
 local function b5(i)
+if h.Unloaded then
+return end
 local j={}
 if a5:IsStudio()and not a5:IsRunning()then
 aj(j,aH"StarterGui")else
@@ -791,7 +793,9 @@ if pcall(function()
 i.Parent=l end)and i.Parent==l then
 return end end end
 function h:GiveSignal(i)
-aj(self.Signals,i)
+if self.Unloaded then
+i:Disconnect()else
+aj(self.Signals,i)end
 return i end
 function h:SafeCallback(i,...)
 if typeof(i)~="function"then
