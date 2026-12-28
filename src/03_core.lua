@@ -501,6 +501,10 @@ local function textWidth(text, size, font)
     local width = TextService:GetTextSize(text, size, font, Vector2.new(4000, 200)).X
     return math.ceil(width * textScale() * Fonts.Room)
 end
+-- And how high, wrapped to `width`.
+local function textHeight(text, size, width)
+    return math.ceil(TextService:GetTextSize(text, size * textScale(), Enum.Font.GothamMedium, Vector2.new(width / Fonts.Room, 4000)).Y)
+end
 
 local function merge(defaults, overrides)
     local out = {}
@@ -629,7 +633,7 @@ local function gesture(region, onStart, onMove, onEnd, edge)
             local topLeft, size = region.AbsolutePosition, region.AbsoluteSize
             local inset = edge * size.Y / math.max(1, region.Size.Y.Offset) -- the menu's own scale
             return math.clamp((position.X - grabX - topLeft.X - inset) / math.max(1, size.X - inset * 2), 0, 1),
-                math.clamp((position.Y - grabY - topLeft.Y) / math.max(1, size.Y), 0, 1)
+                math.clamp((position.Y - grabY - topLeft.Y - inset) / math.max(1, size.Y - inset * 2), 0, 1)
         end
         local x, y = at(input.Position)
         local heldX, heldY = onStart(x, y)

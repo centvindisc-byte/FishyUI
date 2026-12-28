@@ -134,12 +134,11 @@ BuildPill = function(W)
         -- The open tab as it looks in the menu: its icon on a lit tile.
         local Tile = LitTile(Face, 5, 28, 28)
         local Icon = Themed(New("ImageLabel", {
-            Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), ScaleType = Enum.ScaleType.Fit, ZIndex = 6,
-        }, Face), { ImageColor3 = onAccent })
+            Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(18, 18), ScaleType = Enum.ScaleType.Fit, ZIndex = 6,
+        }, Tile), { ImageColor3 = onAccent })
         -- A tab with no icon shows its first letter.
-        local Letter = Themed(Text(Face, {
-            Name = "Letter", Text = "", TextSize = 14, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 20),
-            TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6,
+        local Letter = Themed(Text(Tile, {
+            Name = "Letter", TextSize = 14, Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 6,
         }), { TextColor3 = onAccent })
         local Stats = New("Frame", { Name = "Stats", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 5 }, Face)
         local Signal, paintSignal = signal(Stats)
@@ -165,13 +164,13 @@ BuildPill = function(W)
         addFace("Full", Face, 0)
         addFace("Stats", Stats, 0)
         addFace("Tuck", Sliver, 0)
-        local function showFace(name, on, wait)
+        local function showFace(name, on, wait, now)
             local face = faces[name]
             if not face or on == face.On then return end
             face.On = on
             face.Token += 1
             local mine = face.Token
-            if not Shape.Visible then
+            if now or not Shape.Visible then
                 Tween(face.Scale, Motion.Now, { Scale = on and 1 or face.Small })
                 face.Frame.Visible = on
             elseif not on then
@@ -192,20 +191,6 @@ BuildPill = function(W)
         end
 
         local Hit = New("TextButton", { Name = "Hitbox", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 6 }, Shape)
-
-        local function showIcon()
-            local tab = Window.ActiveTab
-            local image = tab and tab.IconImage
-            put(Icon, "Visible", image ~= nil)
-            put(Letter, "Visible", image == nil)
-            if image then
-                put(Icon, "Image", image.Image)
-                put(Icon, "ImageRectOffset", image.ImageRectOffset)
-                put(Icon, "ImageRectSize", image.ImageRectSize)
-            else
-                put(Letter, "Text", Looks.Initial(tab and tab.Name or titleText))
-            end
-        end
 
         local List -- built the first time it opens
         local function refresh(repaint)
@@ -530,7 +515,7 @@ BuildPill = function(W)
                 end
             elseif full then
                 put(Title, "Visible", float)
-                showIcon()
+                Looks.ShowTab(put, Icon, Letter, Window.ActiveTab, titleText)
                 local icon, bars, ping
                 local out = (size.Rest.Depth - size.Rest.Length) / 2 -- the tile keeps the same distance to three sides
                 if small then
@@ -542,12 +527,12 @@ BuildPill = function(W)
                 else
                     icon, bars, ping = UDim2.new(0.5, 0, 0.5, out), UDim2.new(0.5, 0, 0.5, 5), UDim2.new(0.5, 0, 0.5, 29)
                 end
-                for _, object in ipairs({ Tile, Icon, Letter }) do lead(object, icon, was) end
+                lead(Tile, icon, was)
                 if bars then
                     lead(Signal, bars, was and stats)
                     lead(Ping, ping, was and stats)
                 end
-                showFace("Stats", not small)
+                showFace("Stats", not small, false, not was) -- coming in with the rest, it needs no growing of its own
             end
             showFace("Full", full, taken)
             showFace("Tuck", tuck, taken)
@@ -593,7 +578,7 @@ BuildPill = function(W)
             }, Frame)
             local name = Themed(Text(head, { Text = titleText, TextSize = 14, Position = UDim2.fromOffset(18, 2), Size = UDim2.new(1, -52, 1, 0), ZIndex = 7 }), { TextColor3 = "TextPrimary" })
             local arrow, lines = Chevron(head, 7)
-            arrow.Position = UDim2.new(1, -22, 0.5, 1)
+            arrow.Position = UDim2.new(1, -22, 0.5, 2)
             for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = "TextMuted" }) end
             local rows = New("ScrollingFrame", {
                 Name = "Rows", BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0, ScrollingDirection = Enum.ScrollingDirection.Y,
@@ -633,7 +618,7 @@ BuildPill = function(W)
                             Size = UDim2.new(1, 0, 0, size.ListRow), ZIndex = 6,
                         }, rows)
                         row.Plate = Themed(New("Frame", {
-                            Position = UDim2.fromOffset(9, 1), Size = UDim2.new(1, -18, 1, -3), BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 6,
+                            Position = UDim2.fromOffset(9, 1), Size = UDim2.new(1, -18, 1, -2), BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 6,
                         }, row.Button), { BackgroundColor3 = "LensTint" })
                         Corner(row.Plate, 9)
                         row.Tile = LitTile(row.Button, 6, 24, 24, 7)
@@ -684,6 +669,8 @@ BuildPill = function(W)
                     row.Glyph[tab.IconImage and "ImageColor3" or "TextColor3"] = on and onAccent() or Glass.TextSecondary
                 end
                 rows.CanvasSize = UDim2.fromOffset(0, #Window.Tabs * size.ListRow)
+                -- Where they don't all fit, it opens at the open one.
+                rows.CanvasPosition = Vector2.new(0, math.max(0, (table.find(Window.Tabs, Window.ActiveTab) or 1) - 3) * size.ListRow)
             end
             head.InputBegan:Connect(function(input) beginPress(input) end)
             foot.InputBegan:Connect(function(input) beginPress(input) end)
