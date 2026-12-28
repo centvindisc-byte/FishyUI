@@ -527,6 +527,13 @@ function Library:CreateWindow(info)
         glide(to, speed, Feel.Glide)
     end
 
+    -- The finger that has the window. Another one on it takes it over; a phone that is turned lets go of it.
+    local held
+    local function hold(input, onMove, onEnd)
+        held = input
+        follow(input, function(position) if held == input then onMove(position) end end, function(speed) if held == input then onEnd(speed) end end)
+    end
+
     function W:BindDrag(handle)
         handle.InputBegan:Connect(function(input)
             -- The editor holds the window in place next to itself.
@@ -539,7 +546,7 @@ function Library:CreateWindow(info)
             local _, _, top, bottom = reach(Scale.Scale)
             top, bottom = math.min(top, from) - from, math.max(bottom, from) - from
             local moved = false
-            follow(input, function(position)
+            hold(input, function(position)
                 local delta = position - start
                 moved = moved or delta.Magnitude > 2
                 local y = math.clamp(delta.Y, top, bottom)
@@ -562,7 +569,7 @@ function Library:CreateWindow(info)
         coast.seen = nil
         local rest = W.RestAt or Holder.Position
         local start, pulled = input.Position.Y - Holder.Position.Y.Offset + rest.Y.Offset, 0
-        follow(input, function(position)
+        hold(input, function(position)
             pulled = position.Y - start
             Holder.Position = rest + UDim2.fromOffset(0, pulled > 0 and pulled or -beyond(-pulled, 10))
         end, function(speed)
@@ -578,6 +585,7 @@ function Library:CreateWindow(info)
 
     function W.Arrange()
         if not phone then return end
+        held, W.AfterPour = nil, nil
         local room = screenArea()
         local up = room.Y > room.X
         local shape = up and "up" or "side"

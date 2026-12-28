@@ -779,6 +779,15 @@ check("a tip goes when the list of its field opens", function(t)
 	t.click(t.find("A")) t.settle(1)
 	same(t.find("Pick one"), nil, "the tip after a pick")
 end)
+check("a phone turned while a finger has the menu lets go of it", function(t)
+	t.window() t.settle(1)
+	local W, x, y = t.Window._W, t.middle(named(t.Tab.Page, "Header"))
+	t.C.move(x - 60, y) t.C.down(x - 60, y) t.C.move(x - 60, y + 30) t.C.step()
+	t.C.resize(852, 393) t.C.step()
+	local place = t.Window.Holder.Position
+	t.C.move(x - 40, y + 60) t.C.step() t.C.up(x - 40, y + 60) t.settle(1)
+	same(t.Window.Holder.Position, place, "place, sideways")
+end, Screens.up)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 
