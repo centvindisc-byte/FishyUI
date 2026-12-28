@@ -1404,18 +1404,16 @@ do
                 local reshaped = not box or box.kind ~= spot.kind or box.width ~= spot.width or box.height ~= spot.height
                 box = spot
                 Pane.Size = UDim2.fromOffset(spot.width, spot.height)
-                local goal = { Position = UDim2.fromOffset(menu.X, menu.Y) }
+                local there, at, pace = UDim2.fromOffset(menu.X, menu.Y), UDim2.fromOffset(spot.at.X, spot.at.Y), instant and Motion.Now or Motion.Move
                 if instant then
-                    Holder.Position, Scale.Scale = goal.Position, scale
-                    Pane.Position, PaneScale.Scale = UDim2.fromOffset(spot.at.X, spot.at.Y), spot.scale
+                    Holder.Position, Scale.Scale, Pane.Position, PaneScale.Scale = there, scale, at, spot.scale
                 else
-                    Tween(Holder, Motion.Move, goal)
-                    Tween(Scale, Motion.Move, { Scale = scale })
-                    local from = spot.kind == "tall" and Vector2.new(0, 60) or Vector2.new(60, 0)
-                    Pane.Position, PaneScale.Scale = UDim2.fromOffset(spot.at.X + from.X, spot.at.Y + from.Y), spot.scale * 0.94
-                    Tween(Pane, Motion.Move, { Position = UDim2.fromOffset(spot.at.X, spot.at.Y) })
-                    Tween(PaneScale, Motion.Move, { Scale = spot.scale })
+                    Pane.Position, PaneScale.Scale = at + (spot.kind == "tall" and UDim2.fromOffset(0, 60) or UDim2.fromOffset(60, 0)), spot.scale * 0.94
                 end
+                Tween(Holder, pace, { Position = there })
+                Tween(Scale, pace, { Scale = scale })
+                Tween(Pane, pace, { Position = at })
+                Tween(PaneScale, pace, { Scale = spot.scale })
                 if reshaped then
                     buildFrame()
                     show(current or lastPage, nil, true)
@@ -1466,6 +1464,7 @@ do
                     task.delay(Motion.Move.Time + 0.1, function()
                         if W.Customizing or W.GoingHome ~= going then return end
                         W.CustomizeHome = nil
+                        if W:FitScale() ~= scale or W.Phone and W.RestAt ~= back then Window:_rescale() end -- turned on the way
                     end)
                     Tween(Scale, Motion.Move, { Scale = scale })
                     Tween(PaneScale, Motion.Exit, { Scale = PaneScale.Scale * 0.9 })

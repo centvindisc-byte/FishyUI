@@ -774,6 +774,21 @@ check("the window is back in its place however fast the look editor opens and cl
 	t.Library:CloseCustomize() t.settle(1)
 	same(tostring(t.Window.Holder.Position), home, "position")
 end)
+check("a phone can be turned while the look editor comes or goes", function(t)
+	t.window() t.settle(1)
+	local holder = t.Window.Holder
+	local function place() local p, s = holder.AbsolutePosition, holder.AbsoluteSize return string.format("%.0f %.0f %.0f %.0f", p.X, p.Y, s.X, s.Y) end
+	turn(t) t.settle(1)
+	local alone = place()
+	editor(t, "Glass")
+	local beside = place()
+	t.Library:CloseCustomize() t.settle(1) turn(t) t.settle(1)
+	t.Library:OpenCustomize("Glass") t.settle(0.1) turn(t) t.settle(1)
+	same(place(), beside, "turned while it opened")
+	turn(t) t.settle(1)
+	t.Library:CloseCustomize() t.settle(0.1) turn(t) t.settle(1)
+	same(place(), alone, "turned while it closed")
+end, Screens.up)
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}
