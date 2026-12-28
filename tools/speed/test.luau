@@ -783,6 +783,25 @@ check("a config may have any name a file can have", function(t)
 	t.Library.Options.SaveManager_ConfigName:SetValue("x/..\\y") t.click(t.find("Create")) t.settle(0.2)
 	same(t.Save.Current, "x .. y", "slashes")
 end)
+local FILES = { "writefile", "readfile", "isfile", "isfolder", "makefolder", "listfiles", "delfile" }
+for _, name in FILES do
+	for _, how in { false, "error" } do
+		check(`a script and its config card run where {name} {how and "fails" or "is missing"}`, function(t)
+			local toggles, options = hub(t)
+			t.Theme:LoadDefault() t.Theme:ApplyToTab(t.Tab)
+			local said = {}
+			local notify = t.Library.Notify
+			function t.Library:Notify(info, ...) table.insert(said, info.Description) return notify(self, info, ...) end
+			toggles.SaveManager_Autosave:SetValue(true) toggles.A:SetValue(true)
+			t.Save:Save("one") t.Save:Load("one") t.Theme:SaveCustomTheme("mine") t.Theme:ApplyTheme("mine") t.Theme:SaveDefault("mine") t.Theme:LoadDefault()
+			t.Save:Delete("one") t.Theme:Delete("mine")
+			t.settle(2)
+			if name == "writefile" then same(said[1], "This executor can't save files.", "what it says") same(toggles.SaveManager_Autosave.Value, false, "the switch") end
+			t.Library:Unload() t.settle(1)
+			same(#t.C.errors, 0, "errors")
+		end, { executor = { [name] = how } })
+	end
+end
 check("what a script turns off as it unloads stays on in the config", function(t)
 	local toggles, options = hub(t)
 	t.Library:OnUnload(function() toggles.A:SetValue(false) options.B:SetValue(0) end)

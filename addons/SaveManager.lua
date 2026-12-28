@@ -30,8 +30,15 @@ local SaveManager = {
 
 local fileSupport = typeof(writefile) == "function" and typeof(readfile) == "function" and typeof(isfile) == "function"
 
+-- Some executors throw where they should say no.
+local function safeIsFile(path)
+    local ok, is = pcall(isfile, path)
+    return ok and is
+end
+
 local function safeIsFolder(path)
-    return typeof(isfolder) == "function" and isfolder(path)
+    local ok, is = pcall(isfolder, path)
+    return ok and is
 end
 
 -- One folder at a time, from the top: not every executor makes the ones above it as well.
@@ -214,7 +221,7 @@ function SaveManager:Load(name)
 
     self:Flush() -- what was changed under the config before this one
     local path = string.format("%s/%s.json", self:ConfigFolder(), name)
-    if not isfile(path) then return false, "config does not exist" end
+    if not safeIsFile(path) then return false, "config does not exist" end
 
     local ok, decoded = pcall(function() return HttpService:JSONDecode(readfile(path)) end)
     if not ok or typeof(decoded) ~= "table" or typeof(decoded.objects) ~= "table" then
@@ -236,7 +243,7 @@ end
 function SaveManager:Delete(name)
     if not fileSupport or typeof(delfile) ~= "function" then return false, "no file access" end
     local path = string.format("%s/%s.json", self:ConfigFolder(), name)
-    if not isfile(path) then return false, "config does not exist" end
+    if not safeIsFile(path) then return false, "config does not exist" end
     local ok, err = pcall(delfile, path)
     -- Otherwise every start would try to load a config that is gone.
     if ok and self:GetAutoloadConfig() == name then self:SetAutoloadConfig("") end
@@ -270,7 +277,7 @@ end
 function SaveManager:GetAutoloadConfig()
     if not fileSupport then return nil end
     local path = self:ConfigFolder() .. "/autoload.txt"
-    if not isfile(path) then return nil end
+    if not safeIsFile(path) then return nil end
     local ok, name = pcall(readfile, path)
     if ok and typeof(name) == "string" and name ~= "" then return name end
     return nil
@@ -298,8 +305,8 @@ end
 function SaveManager:GetAutosave()
     if not fileSupport then return false end
     local path = self:ConfigFolder() .. "/autosave.txt"
-    local ok, on = pcall(function() return isfile(path) and readfile(path) == "on" end)
-    return ok and on
+    local ok, text = pcall(readfile, path)
+    return ok and text == "on"
 end
 
 -- Writes what has changed since the last save, if anything has.
@@ -332,7 +339,8 @@ function SaveManager:SetAutosave(on)
     local library = self.Library
     if not fileSupport or not library then return false end
     self:BuildFolderTree()
-    pcall(writefile, self:ConfigFolder() .. "/autosave.txt", on and "on" or "off")
+    local written = pcall(writefile, self:ConfigFolder() .. "/autosave.txt", on and "on" or "off")
+    if on and not written then return false end
     if not on then
         self:Flush()
         library._changed = nil
@@ -341,7 +349,7 @@ function SaveManager:SetAutosave(on)
     -- One that is still to be loaded on this start is the one in use.
     if not self.Current and (self.Started or not self:GetAutoloadConfig()) then
         local name, n = "default", 1
-        while isfile(string.format("%s/%s.json", self:ConfigFolder(), name)) do -- one from before isn't written over
+        while safeIsFile(string.format("%s/%s.json", self:ConfigFolder(), name)) do -- one from before isn't written over
             n += 1
             name = "default " .. n
         end
