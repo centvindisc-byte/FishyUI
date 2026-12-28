@@ -6068,7 +6068,7 @@ cN(l)
 l.OpenCursors=function()end
 br,bs=nil,nil
 b5(q)
-l.Arrange()
+k:_rescale()
 local function dl()
 br,bs=nil,nil
 k:_rescale()end

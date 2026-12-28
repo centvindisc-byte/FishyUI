@@ -748,6 +748,13 @@ check("a phone turned while the menu opens still gets the menu", function(t)
 	same(t.Window.Holder.Visible, true, "the menu shows")
 	same(t.Window.Bubble.Visible, false, "the pill shows")
 end, Screens.side)
+check("a window placed for a larger screen opens within reach", function(t)
+	t.window({ Title = "Test", Center = false, Position = t.env.UDim2.fromOffset(2400, 1300) })
+	t.settle(1)
+	local x, y = t.middle(named(t.Window.Main, "BrandHeader"))
+	local wide, tall = t.C.viewport()
+	same(x - 100 < wide and y < tall, true, `the title is on the screen, at {x}, {y}`)
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 

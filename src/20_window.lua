@@ -726,7 +726,7 @@ function Library:CreateWindow(info)
 
     screenKnown, topKnown = nil, nil
     mountGui(ScreenGui)
-    W.Arrange()
+    Window:_rescale() -- a place given for a larger screen may lie outside this one
 
     local function screenChanged()
         screenKnown, topKnown = nil, nil
