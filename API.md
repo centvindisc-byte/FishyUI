@@ -1,6 +1,6 @@
 # FishyUI API for AI
 
-All you need to write a script with FishyUI, in about 2,600 tokens. Don't open `Library.lua` (over 90,000 tokens, names shortened).
+All you need to write a script with FishyUI, in about 3,200 tokens. Don't open `Library.lua` (over 90,000 tokens, names shortened).
 Close to Obsidian's API but not the same: use only what is listed here.
 
 ## Template
@@ -49,6 +49,8 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 `Title="" Footer="" Brand="Fishy Studios"` (line under the title, "" hides it) `Size=UDim2.fromOffset(760,600)` (at least 600x400)
 `Center=true Position=UDim2.fromOffset(6,6)` (used when Center=false) `AutoShow=true ToggleKeybind=Enum.KeyCode.RightControl`
 `Theme? CornerRadius=14 NotifySide="Right" AlwaysOnTop=false Bubble=true` (minimise into a pill; false hides) `BubbleText?` (Title)
+`Icon?` (beside the title) `BackgroundImage?` (asset id) `Font?` `Compact=false` (slim sidebar) `Resizable=true DisableSearch=false`
+`UnlockMouseWhileOpen=false` (frees the mouse in first person) `MobileButtonsSide="Right"` (the pill's first place on a phone)
 
 - `Notify(text, seconds=4)` or `Notify({ Title?, Description?, Time=4, Type?, Icon? })`, Type "Success" "Warning" "Error" "Info". Returns an object with `:Destroy()`, `:ChangeTitle(s)`, `:ChangeDescription(s)`.
   With `Steps=10, Step=0` it shows progress and stays until `:ChangeStep(n)` reaches Steps.
@@ -65,7 +67,7 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
   (notifications too with `NotifyOnError=true`); returns what fn returned unless it waited.
 - `SetIconModule({ GetAsset = function(name) })`: every icon name goes to it first (tabs, cards, notifications, pieces), so call it before them. No set comes with FishyUI.
 - Fields: `Toggles Options Labels` (by idx), `Tabs` (by name), `ActiveTab`, `Unloaded`, `Toggled` (menu open), `IsMobile`, `Theme`, `ThemeOrder` (the player's looks), `ToggleKeybind`
-  (KeyCode, key name or KeyPicker), `KeybindFrame` (the list of keybinds; set `.Visible`, only after CreateWindow), `ForceCheckbox=false`
+  (KeyCode, key name or KeyPicker), `KeybindFrame` (the list of keybinds; set `.Visible`, only after CreateWindow), `KeybindMenu` (`SetCollapsed(bool)`, `ToggleCollapsed()`), `ForceCheckbox=false`
 
 ## Outside the menu
 
@@ -88,13 +90,25 @@ All of it works before CreateWindow too and goes on Unload.
 
 ## Window, tabs, cards
 
-- Window: `AddTab(name, icon?, description?)` returns Tab. `SetTitle(s)`, `SetFooter(s)`, `SetCornerRadius(n)`, `SetAlwaysOnTop(bool)`,
-  `GetTabOrder()`, `SetTabOrder({ names })`,
-  `AddDialog({ Title="Are you sure?", Description="", Dismissable=true, Buttons={ { Text="Cancel" }, { Text="Delete", Risky=true, Func=fn } } })`: a question
-  over the menu (`Primary=true` for the main answer); returns an object with `:Dismiss()`. Fields you may set: `OnTabOrderChanged = function(names)`, `OnThemeChanged = function(name)`.
-- Tab: `AddLeftGroupbox(name, icon?, collapsed=false)`, `AddRightGroupbox(...)` return a Box (`Box:SetCollapsed(bool)`; the player folds one by its title). `AddLeftTabbox(name?)`, `AddRightTabbox(name?)` return a
-  Tabbox; `Tabbox:AddTab(name)` returns a Box. `Show()`, `SelectSection(groupboxName)`,
-  `UpdateWarningBox({ Visible=true, Title="Notice", Text="", IsNormal=false })` (a banner on top of the page).
+- Window: `AddTab(name, icon?, description?, order?)` or `AddTab({ Name, Icon?, Description?, Tooltip?, Order?, SubTabs=false })` returns Tab.
+  `AddKeyTab(...)` (same arguments) is a page of one card, with every element of a Box and `AddKeyBox(function(key) end)`.
+  `AddCustomTab(...)` returns an empty Frame to fill yourself, and its Tab.
+  `SetTitle(s)` (or `ChangeTitle`), `SetFooter(s)`, `SetCornerRadius(n)`, `SetAlwaysOnTop(bool)`, `SetBackgroundImage(id)` ("" removes it), `Toggle(bool?)`,
+  `GetTabOrder()`, `SetTabOrder({ names })`, `ShowTabInfo(title, description?)` (what the open page's header says), `HideTabInfo()` (back to its own).
+  Sidebar, not on phones: `SetCompact(bool)` (icons alone), `IsSidebarCompacted()`, `GetSidebarWidth()`, `SetSidebarWidth(n)`.
+  Fields you may set: `OnTabOrderChanged = function(names)`, `OnThemeChanged = function(name)`.
+- `Window:AddDialog({ Title="Are you sure?", Description="", Dismissable=true, Buttons={ { Text="Cancel" }, { Text="Delete", Risky=true, Func=fn } } })`: a question
+  over the menu (`Primary=true` for the main answer); returns an object with `:Dismiss()`. Or `AddDialog(idx, { Title, Description, Icon?, TitleColor?, DescriptionColor?,
+  AutoDismiss=true, OutsideClickDismiss=true, FooterButtons={ [key]={ Title, Variant="Primary", Order=0, WaitTime=0, Callback=function(dialog) end } } })`,
+  Variant "Primary" "Secondary" "Destructive" "Ghost". Both have `SetTitle(s)`, `SetDescription(s)`, `AddFooterButton(key, o)`, `RemoveFooterButton(key)`,
+  `SetButtonDisabled(key, bool)`, `SetButtonOrder(key, n)`. `Library.Dialogues[idx]` while open.
+- Tab: `AddLeftGroupbox(name, icon?, collapsed=false)`, `AddRightGroupbox(...)` or `AddGroupbox({ Side=1, Name, IconName?, Description?, Visible=true, Collapsed=false, DisableCollapsing=false, MaxHeight? })`
+  (Side 1 "Left", 2 "Right") return a Box. `AddLeftTabbox(name?)`, `AddRightTabbox(name?)` or `AddTabbox({ Side=1, Name?, MaxHeight? })` return a
+  Tabbox; `Tabbox:AddTab(name, icon?, maxHeight?)` returns a Box. `Show()`, `SetVisible(bool)` (hidden, it is not in the sidebar, and the first tab opens in its place), `SetOrder(n)`, `SetTooltip(s)`, `Destroy()`,
+  `SelectSection(groupboxName)`, `UpdateWarningBox({ Visible=true, Title="Notice", Text="", IsNormal=false })` (a banner on top of the page).
+  With `SubTabs=true` it holds only `AddSubTab(name, icon?, description?, order?)` (or a table), each a Tab of its own with a segment under the header.
+- Box: `SetVisible(bool)`, `Show()`, `Hide()`, `Destroy()`, `SetMaxHeight(n?)` (taller scrolls), `AddTabbox({ MaxHeight? })` (inside the card). A groupbox also `SetCollapsed(bool)`, `ToggleCollapsed()`
+  (the player folds one by its title), `SetDescription(s?)`, and fields `Visible Collapsed`. A tabbox has the first four and `SetMaxHeight` too; `Show()` on one of its tabs opens it.
 - icon: an asset id, or house sprout scroll hexagon globe user settings swords eye crosshair zap coins shopping gift map gauge timer bug
   sparkles activity shield wrench palette gamepad. Without one it is picked from the name.
 
@@ -122,6 +136,7 @@ Shared by Toggle, Slider, Dropdown and Input: options `Text? Tooltip? Disabled=f
 | `AddViewport(idx, o)` | `Object` (a part or model) `Clone=true` (false: takes the object itself) `Camera? AutoFocus=true Interactive=false` (drag turns it, wheel or pinch zooms) `Height=200` | `SetObject(object, clone=false)`, `Focus()`, `Rotate(yaw, pitch)` (degrees), `Zoom(studs)`, `LookAt(position?)`, `SetDistance(n)`, `GetDistance()`, `SetCamera(camera)`, `SetCameraCFrame(cf)`, `GetCameraCFrame()`, `SetFieldOfView(n)`, `SetInteractive(bool)` |
 | `AddUIPassthrough(idx, o)` | `Instance` (your own Frame or other GuiObject) `Height=24` | `SetInstance(frame)` |
 | `AddDependencyBox()` | | a Box shown only while all match: `SetupDependencies({ { Toggles.A, true }, { Options.Mode, "Fast" } })` |
+| `AddDependencyGroupbox()` | | the same as a card of its own, under the groupbox it is called on |
 
 A Dropdown's `Values` is a list, or a map `{ [value] = "shown text" }`. "Player" and "Team" lists keep themselves up to date and give names (strings).
 

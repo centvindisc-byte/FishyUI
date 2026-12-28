@@ -30,15 +30,11 @@ setmetatable(Library, { __index = function(_, key)
     if key == "Floats" or key == "Overlay" then return getFloats() end
     if key == "ActiveTab" then return window and window.ActiveTab end
     if key == "IsLightTheme" then return paleness() > 0.5 end
-    if key == "Tabs" then
-        local tabs = {}
-        for _, tab in ipairs(window and window.Tabs or tabs) do tabs[tab.Name] = tab end
-        return tabs
-    end
     if key:find("%l+Info$") then return Motion.Move end -- TweenInfo, TabTransitionInfo and the rest
     return (key:find("Cursor") or key:find("^Update")) and nothing or nil -- there is no cursor of its own
 end })
 Library.Cursor = setmetatable({}, { __index = function() return nothing end })
+Library.Tabs = {} -- by name
 
 -------------------------------------------------------------------------------------------------------
 -- Colors, texts and icons

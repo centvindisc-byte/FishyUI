@@ -9,20 +9,24 @@ BuildSearch = function(W, button)
 
     -- Where a control is, from the inside out: boxes that only show at times, a card's segment, the card, the tab.
     local function around(box)
-        while box.Within do
-            if box.Hidden then return nil end
+        while true do
+            if not box.Visible or box.Tabbox and not box.Tabbox.Visible then return nil end
+            if not box.Within then return box end
             box = box.Within
         end
-        return box
     end
     local function tabOf(box)
-        for _, tab in ipairs(Window.Tabs) do if tab.Host == box.Host then return tab end end
-        return nil
+        local tab = box.Host.Owner
+        return table.find(Window.Tabs, tab) and tab
     end
     local function show(tab, box, inst)
         if Window.ActiveTab ~= tab then tab:Show() end
-        if box and box.Tabbox then box:Show() end
-        if box and box.SetCollapsed then box:SetCollapsed(false, true) end
+        local at = box
+        while at do
+            if at.Tabbox then at:Show() end
+            if at.SetCollapsed then at:SetCollapsed(false, true) end
+            at = at.Within
+        end
         -- Its place is known once what just opened has been laid out.
         if box then task.defer(function() if not Library.Unloaded then tab:_reveal(inst and inst() or (box.Tabbox or box).Card, inst ~= nil) end end) end
     end
@@ -40,15 +44,24 @@ BuildSearch = function(W, button)
         end
         for _, tab in ipairs(Window.Tabs) do
             add(tab.Name, "Tab", 0, function() show(tab) end)
-            for _, section in ipairs(tab.Sections) do
-                if not section.Box.Tabs then add(section.Title, tab.Name, 1, function() show(tab, section.Box) end) end
+            local function cards(of, path)
+                for _, section in ipairs(of.Sections) do
+                    if not section.Box.Tabs and section.Box.Visible then add(section.Title, path, 1, function() show(tab, section.Box) end) end
+                end
+            end
+            cards(tab, tab.Name)
+            for _, sub in ipairs(tab.SubTabs or {}) do
+                if sub.Visible then
+                    add(sub.Name, tab.Name, 0, function() sub:Show() end)
+                    cards(sub, tab.Name .. "  /  " .. sub.Name)
+                end
             end
         end
         for _, entry in ipairs(W.Found) do
             local control, box = entry[1], around(entry[2])
-            local tab = box and tabOf(box)
+            local tab, inner = box and tabOf(box), entry[2]
             if tab and control.Text and control.Text ~= "" and control.Visible ~= false then
-                add(control.Text, tab.Name .. (box.Name and "  /  " .. box.Name or ""), 2, function() show(tab, box, function() return control.Holder end) end)
+                add(control.Text, tab.Name .. (box.Name and box ~= tab and "  /  " .. box.Name or ""), 2, function() show(tab, inner, function() return control.Holder end) end)
             end
         end
         table.sort(found, function(a, b) return if a.Rank == b.Rank then a.Index < b.Index else a.Rank < b.Rank end)
