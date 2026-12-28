@@ -5,21 +5,29 @@
 do
 function Container:AddInput(idx, info)
     info = info or {}
-    local W = self.W
     local Input = self:Control({
         Type = "Input",
         Value = tostring(info.Default or ""),
         Numeric = info.Numeric == true,
-        Finished = info.Finished == true,
+        Finished = info.Finished == true or info.VerifyValue ~= nil, -- a text half typed can't be judged
         MaxLength = info.MaxLength,
         Text = info.Text,
-        Disabled = info.Disabled == true,
-        Tooltip = info.Tooltip,
-        Callback = info.Callback,
-        Changed = nil,
-    })
-    local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
-    Input.Visible = visible
+        Placeholder = info.Placeholder or "",
+        ClearTextOnFocus = info.ClearTextOnFocus == true,
+        ClearTextOnBlur = info.ClearTextOnBlur == true,
+        AllowEmpty = info.AllowEmpty ~= false,
+        EmptyReset = info.EmptyReset or "---",
+        VerifyValue = info.VerifyValue,
+    }, idx, info, Library.Options)
+    local order, titled = self:NextOrder(), info.Text ~= nil
+
+    -- What stands in for a text that is refused.
+    local function judged(text)
+        local reset = Input.EmptyReset
+        if not Input.AllowEmpty and not text:find("%S") or Input.VerifyValue and text ~= reset and Input.VerifyValue(text) ~= true then return reset end
+        return text
+    end
+    if Input.VerifyValue then Input.Value = judged(Input.Value) end
     local text0 = Input.Value -- what the box holds; the same as Value except while something is being typed
 
     local holder, label, counter, field, box, refit -- the view, once it is built
@@ -32,9 +40,7 @@ function Container:AddInput(idx, info)
 
     local function commit(text)
         Input.Value = text
-        Library:SafeCallback(Input.Callback, text)
-        Library:SafeCallback(Input.Changed, text)
-        Library:UpdateDependencyBoxes()
+        changed(Input)
     end
 
     self:Mount(function()
@@ -43,7 +49,7 @@ function Container:AddInput(idx, info)
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, titled and 56 or 34),
             LayoutOrder = order,
-            Visible = visible,
+            Visible = Input.Visible,
         })
         if titled then
             label = Themed(Text(holder, {
@@ -78,12 +84,12 @@ function Container:AddInput(idx, info)
             Position = UDim2.fromOffset(12, 0),
             Size = UDim2.new(1, -24, 1, 0),
             Text = text0,
-            PlaceholderText = info.Placeholder or "",
+            PlaceholderText = Input.Placeholder,
             TextSize = 13,
             FontFace = FONT_MEDIUM,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextTruncate = Enum.TextTruncate.AtEnd,
-            ClearTextOnFocus = info.ClearTextOnFocus == true,
+            ClearTextOnFocus = Input.ClearTextOnFocus,
             ZIndex = 3,
         }, field), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
         sized(box)
@@ -92,6 +98,7 @@ function Container:AddInput(idx, info)
             box.TextEditable = not Input.Disabled
             sink()
         end
+        Input._paint, Input._field, Input._words, Input._inset = lock, field, box, 5
 
         local wobble -- what a letter in a numeric field runs into; more of them only push it on
         local function shake()
@@ -118,7 +125,9 @@ function Container:AddInput(idx, info)
                 if Input.Numeric then shake() end
             end
             updateCounter()
-            if not Input.Finished and clean ~= Input.Value then commit(clean) end
+            if not Input.Finished and clean ~= Input.Value then
+                if judged(clean) == clean then commit(clean) else Input:SetValue(clean) end
+            end
         end)
 
         box.Focused:Connect(function()
@@ -126,24 +135,22 @@ function Container:AddInput(idx, info)
         end)
         box.FocusLost:Connect(function(enterPressed)
             Tween(fieldStroke, Motion.Leave, { Transparency = 0.78, Color = trackRim() })
-            if Input.Finished and enterPressed and box.Text ~= Input.Value then commit(box.Text) end
+            if not Input.Finished or box.Text == Input.Value then return end
+            if enterPressed then Input:SetValue(box.Text) elseif Input.ClearTextOnBlur then box.Text = Input.Value end
         end)
-        bindTooltip(W, field, function()
-            if Input.Disabled and info.DisabledTooltip then return info.DisabledTooltip end
-            return Input.Tooltip
-        end)
+        bindTooltip(Input, field)
         updateCounter()
         if Input.Disabled then lock() end
         if titled and not Input.MaxLength then
             refit = FieldRow(self, holder, label, field, 32, function()
-                return math.max(110, textWidth(info.Placeholder or "", 13, Enum.Font.GothamMedium) + 28)
+                return math.max(110, textWidth(Input.Placeholder, 13, Enum.Font.GothamMedium) + 28)
             end)
         end
         holder.Parent, Input.Holder = self.Frame, holder
-    end)
+    end, Input)
 
     function Input:SetValue(text)
-        text = tostring(text or "")
+        text = judged(tostring(text or ""))
         text0 = text
         if box then
             sanitizing = true
@@ -154,27 +161,12 @@ function Container:AddInput(idx, info)
         commit(text)
     end
 
-    function Input:OnChanged(callback)
-        Input.Changed = callback
-    end
-
     function Input:SetText(text)
         Input.Text = text
         if label then label.Text = text end
         if refit then refit() end
     end
 
-    function Input:SetDisabled(disabled)
-        Input.Disabled = disabled
-        if box then lock() end
-    end
-
-    function Input:SetVisible(value)
-        visible, Input.Visible = value, value
-        if holder then holder.Visible = value end
-    end
-
-    if idx then Library.Options[idx] = Input end
     return Input
 end
 end

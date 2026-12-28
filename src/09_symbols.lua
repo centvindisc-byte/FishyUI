@@ -15,20 +15,19 @@ local function symbols()
     return symbolImage
 end
 
--- An icon by its Lucide name, from this picture or the tabs' one. `title` finds one by its words instead.
+-- An icon by its Lucide name, from this picture or the tabs' one, or by its asset id. `title` finds one by its words instead.
 -- nil where neither has it or pictures can't be loaded.
 function Symbol(parent, name, title, size, zIndex)
-    local image, spot
-    local place = table.find(SYMBOLS, name)
+    local image, place, spot = resolveIcon(name), table.find(SYMBOLS, name), nil
     if place then
         image, spot = symbols(), Vector2.new((place - 1) * ICON_CELL, 0)
-    else
+    elseif not image then
         spot = sheetIcon(name, title or "")
         image = spot and sheet()
     end
     if not image then return nil end
     return New("ImageLabel", {
-        Name = "Icon", BackgroundTransparency = 1, Image = image, ImageRectOffset = spot, ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL),
+        Name = "Icon", BackgroundTransparency = 1, Image = image, ImageRectOffset = spot, ImageRectSize = spot and Vector2.new(ICON_CELL, ICON_CELL),
         ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), ZIndex = zIndex,
     }, parent)
 end

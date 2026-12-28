@@ -307,8 +307,7 @@ local function buildSlider(container, Slider, info, order, format)
         if not Slider.Disabled then pixels:Hover(true) end
         playSound("Hover")
         Animator.Wake(feel)
-        local tip = Slider.Disabled and info.DisabledTooltip or Slider.Tooltip
-        if tip and tip ~= "" then W:ShowTooltip(hit, tip) end
+        Slider:_tip(hit)
     end)
     hit.MouseLeave:Connect(function()
         hovered = false
@@ -361,7 +360,7 @@ local function buildSlider(container, Slider, info, order, format)
         Position = UDim2.new(1, 4, 0.5, 0), Size = UDim2.new(1, 12, 1, 6), ZIndex = 11,
     }, chip)
     typing.MouseButton1Click:Connect(function()
-        if Slider.Disabled or box then return end
+        if Slider.Disabled or box or info.AllowRightClickInput == false then return end
         box = New("TextBox", {
             Name = "Number", BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Right, TextSize = 12 * textScale(), FontFace = Fonts.Bold,
             TextColor3 = solidAccent(), Text = string.format("%." .. Slider.Rounding .. "f", Slider.Value), ClearTextOnFocus = false,
@@ -426,18 +425,17 @@ function Container:AddSlider(idx, info)
         Prefix = info.Prefix or "",
         Text = info.Text or tostring(idx),
         Compact = info.Compact == true,
-        Disabled = info.Disabled == true,
-        Tooltip = info.Tooltip,
-        Callback = info.Callback,
-        Changed = nil,
-    })
-    local order, visible = self:NextOrder(), info.Visible ~= false
-    Slider.Visible = visible
+        HideMax = info.HideMax,
+    }, idx, info, Library.Options)
+    local order = self:NextOrder()
     local view
 
     local function format(value)
+        local own = info.FormatDisplayValue and info.FormatDisplayValue(Slider, value)
+        if own ~= nil then return tostring(own) end
         local text = Slider.Rounding > 0 and string.format("%." .. Slider.Rounding .. "f", value) or tostring(math.floor(value + 0.5))
-        return Slider.Prefix .. text .. Slider.Suffix
+        text = Slider.Prefix .. text .. Slider.Suffix
+        return if Slider.HideMax == false then text .. "/" .. Slider.Prefix .. Slider.Max .. Slider.Suffix else text
     end
 
     -- The nearest step inside the range. While a script moves its two ends one after the other, Min may be past Max.
@@ -452,20 +450,14 @@ function Container:AddSlider(idx, info)
         value = tonumber(value)
         if not value or value ~= value then return end
         value = fit(value)
-        local changed = value ~= Slider.Value
+        local moved = value ~= Slider.Value
         Slider.Value = value
         local seen = view and host:Seen()
         if view then view.show(seen) end
-        if changed then
+        if moved then
             if view then view.changed(seen) end
-            Library:SafeCallback(Slider.Callback, value)
-            Library:SafeCallback(Slider.Changed, value)
-            Library:UpdateDependencyBoxes()
+            changed(Slider)
         end
-    end
-
-    function Slider:OnChanged(callback)
-        Slider.Changed = callback
     end
 
     function Slider:SetMin(min)
@@ -498,26 +490,18 @@ function Container:AddSlider(idx, info)
         end
     end
 
-    function Slider:SetDisabled(disabled)
-        Slider.Disabled = disabled
-        if view then view.disable(disabled) end
-    end
-
-    function Slider:SetVisible(value)
-        visible, Slider.Visible = value, value
-        if view then view.Holder.Visible = value end
-    end
-
     Slider.Value = fit(tonumber(info.Default) or Slider.Min)
     self:Mount(function()
         view = buildSlider(self, Slider, info, order, format)
         view.show(false)
         if Slider.Disabled then view.disable(true) end
-        if not visible then view.Holder.Visible = false end
+        if not Slider.Visible then view.Holder.Visible = false end
         view.Holder.Parent, Slider.Holder = self.Frame, view.Holder
-    end)
-
-    if idx then Library.Options[idx] = Slider end
+        function Slider._paint()
+            view.disable(Slider.Disabled)
+            view.show(false)
+        end
+    end, Slider)
     return Slider
 end
 end

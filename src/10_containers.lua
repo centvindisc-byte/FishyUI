@@ -16,7 +16,7 @@
 -- yet holds one tab's worth of instances, and a saved config sets values without touching any. So a method
 -- may only touch the view once it is built; the build itself draws the control from its state.
 -------------------------------------------------------------------------------------------------------
-local Elements, Host, newHost, FieldRow, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, attachAccessories, newGroupbox, newTabbox
+local Elements, Host, newHost, FieldRow, Container, newContainer, stackLayout, bindTooltip, AccessoryRow, newGroupbox, newTabbox, changed, drop
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 Elements = {}
 
@@ -25,7 +25,8 @@ Host = {}
 Host.__index = Host
 
 -- Fields scripts may read an instance from. Reading one early builds the tab it is on.
-local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Button = true, Label = true }
+local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Button = true, Label = true, TextLabel = true }
+local Controls = {} -- the methods every control has
 
 function newHost(W)
     local host = setmetatable({
@@ -40,6 +41,7 @@ function newHost(W)
         host:Build()
         return rawget(object, key)
     end }
+    host.Shared = { __index = function(object, key) return Controls[key] or host.Meta.__index(object, key) end }
     return host
 end
 
@@ -199,15 +201,134 @@ Container.__index = function(self, key)
 end
 
 function newContainer(W, host)
-    return setmetatable({ W = W, Host = host, Order = 0 }, Container)
+    return setmetatable({ W = W, Host = host, Order = 0, Elements = {} }, Container)
 end
 
-function Container:Mount(build) self.Host:Mount(build) end
+-- `control`: what `build` is the view of. Destroyed before that is built, it never is.
+function Container:Mount(build, control)
+    self.Host:Mount(control and function() if not control.Destroyed then build() end end or build)
+end
 
--- The object a script gets back for a control.
-function Container:Control(state)
-    if self.W.Found and state.Type ~= "Label" and state.Type ~= "Stats" then table.insert(self.W.Found, { state, self }) end
-    return setmetatable(state, self.Host.Meta)
+-------------------------------------------------------------------------------------------------------
+-- What every control can do. Its own file sets `Holder` (its row, once built), `_paint` (draws it from its state),
+-- `_gone` (what else goes with it) and `_strip`, or `_field`, `_words` and `_inset`, where pickers and a gear go.
+-------------------------------------------------------------------------------------------------------
+function drop(list, item)
+    local at = table.find(list, item)
+    if at then table.remove(list, at) end
+end
+
+function changed(control)
+    Library:SafeCallback(control.Callback, control.Value)
+    Library:SafeCallback(control.Changed, control.Value)
+    Library:UpdateDependencyBoxes()
+end
+
+-- The object a script gets back for a control. `list` is where it is found by `idx`, `owner` the control it sits on.
+function Container:Control(state, idx, info, list, owner)
+    info = info or {}
+    if idx == nil then idx = info.Idx end
+    state.Idx, state.Parent, state.Addons, state.Disabled, state.Visible = idx, owner or self, {}, info.Disabled == true, info.Visible ~= false
+    state.Callback, state.Changed, state.Tooltip, state.DisabledTooltip = info.Callback, info.Changed, info.Tooltip, info.DisabledTooltip
+    state._box, state._list = self, list
+    table.insert(owner and owner.Addons or self.Elements, state)
+    if idx ~= nil and list then list[idx] = state elseif list == Library.Labels or list == Library.Buttons then table.insert(list, state) end
+    if self.W.Found and state.Type ~= "Label" and state.Type ~= "Stats" and state.Type ~= "Divider" then table.insert(self.W.Found, { state, self }) end
+    return setmetatable(state, self.Host.Shared)
+end
+
+function Controls:OnChanged(callback) self.Changed = callback end
+function Controls:RunChanged() if not self.Disabled then changed(self) end end
+
+function Controls:Display() if self._paint then self._paint() end end
+for name in ("UpdateColors Update RefreshPool BuildDropdownList RecalculateListSize"):gmatch("%a+") do Controls[name] = Controls.Display end
+
+function Controls:SetDisabled(disabled)
+    self.Disabled = disabled
+    Controls.Display(self)
+    if self.Settings then self.Settings:Update() end
+end
+
+function Controls:SetVisible(visible)
+    self.Visible = visible
+    local holder = rawget(self, "Holder")
+    if holder then holder.Visible = visible end
+end
+
+function Controls:Destroy()
+    if self.Destroyed then return end
+    self.Destroyed = true
+    local list, idx, W, holder = self._list, self.Idx, self._box.W, rawget(self, "Holder")
+    if self._gone then self._gone() end
+    for _, addon in ipairs(table.clone(self.Addons)) do addon:Destroy() end
+    if holder then
+        W:HideTooltip()
+        holder:Destroy()
+    end
+    drop(self.Parent.Addons or self.Parent.Elements, self)
+    if list and idx == nil then drop(list, self) elseif list and list[idx] == self then list[idx] = nil end
+    for i, entry in ipairs(W.Found or {}) do if entry[1] == self then table.remove(W.Found, i) break end end
+    -- What depended on it goes by the rest of its conditions.
+    for _, box in ipairs(Library.DependencyBoxes) do
+        for i = #box.Dependencies, 1, -1 do if box.Dependencies[i][1] == self then table.remove(box.Dependencies, i) end end
+        box:Update()
+    end
+end
+
+function Controls:_tip(target)
+    local text = self.Disabled and self.DisabledTooltip or self.Tooltip
+    if text and text ~= "" then self._box.W:ShowTooltip(target, text) end
+end
+
+function Controls:AddKeyPicker(idx, info)
+    Elements.KeyPicker(self._box, self, idx, info)
+    return self
+end
+function Controls:AddColorPicker(idx, info)
+    Elements.ColorPicker(self._box, self, idx, info)
+    return self
+end
+function Controls:AddSettings(info) return self.Settings or Elements.Settings(self._box, self, info or {}) end
+
+-- A line of small things at the right of `parent`. `fit` is told how wide it is.
+local function newStrip(container, parent, control, fit, early)
+    local strip = New("Frame", {
+        Name = "Accessories",
+        BackgroundTransparency = 1,
+        AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, 0, 0.5, 0),
+        Size = UDim2.fromScale(0, 1),
+        AutomaticSize = Enum.AutomaticSize.X,
+        ZIndex = 3,
+    })
+    New("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        HorizontalAlignment = Enum.HorizontalAlignment.Right,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Padding = UDim.new(0, 6),
+    }, strip)
+    if control then
+        control.AnchorPoint, control.Position = Vector2.zero, UDim2.new()
+        control.Parent = strip
+    end
+    strip.Parent = parent
+    container.Host:Track(strip, function(width) return function() fit(width) end end, early)
+    return strip
+end
+
+-- In a field or a button that line lies inside, and the words give up width for it.
+function Controls:_strip()
+    local words, inset = self._words, self._inset
+    assert(words, "nothing can be added to a " .. self.Type .. " like this one")
+    local strip = newStrip(self._box, self._field, nil, function(width)
+        self._taken = inset + width + 4
+        self._fit()
+    end, true)
+    strip.Position, strip.ZIndex = UDim2.new(1, -inset, 0.5, 0), 5
+    function self._fit() words.Size = UDim2.new(1, -words.Position.X.Offset - self._taken, 1, 0) end
+    self._strip = function() return strip end
+    return strip
 end
 
 function Container:NextOrder()
@@ -223,12 +344,9 @@ function stackLayout(frame, padding)
     }, frame)
 end
 
-function bindTooltip(W, target, getText)
-    target.MouseEnter:Connect(function()
-        local text = getText()
-        if text and text ~= "" then W:ShowTooltip(target, text) end
-    end)
-    target.MouseLeave:Connect(function() W:HideTooltip(target) end)
+function bindTooltip(control, target)
+    target.MouseEnter:Connect(function() control:_tip(target) end)
+    target.MouseLeave:Connect(function() control._box.W:HideTooltip(target) end)
 end
 
 -- A named field: the name to its left where both fit on one line, above it where they don't. `need` says how
@@ -258,7 +376,7 @@ end
 -- A row with the label on the left and, on the right, the element's own control and whatever keycaps and
 -- colour orbs are added to it. The control sits in the row by itself until something joins it; then the
 -- two share a strip, and the label gives up width as the strip grows.
-function AccessoryRow(container, height, order)
+function AccessoryRow(container, height, order, size)
     local row = New("Frame", {
         Name = "Row",
         BackgroundTransparency = 1,
@@ -268,7 +386,7 @@ function AccessoryRow(container, height, order)
     local label = Themed(Text(row, {
         Name = "Label",
         FontFace = FONT_MEDIUM,
-        TextSize = 13,
+        TextSize = size or 13,
         RichText = true,
         Size = UDim2.new(1, -10, 1, 0),
         ZIndex = 2,
@@ -285,46 +403,10 @@ function AccessoryRow(container, height, order)
 
     function view.Strip()
         if strip then return strip end
-        strip = New("Frame", {
-            Name = "Accessories",
-            BackgroundTransparency = 1,
-            AnchorPoint = Vector2.new(1, 0.5),
-            Position = UDim2.new(1, 0, 0.5, 0),
-            Size = UDim2.fromScale(0, 1),
-            AutomaticSize = Enum.AutomaticSize.X,
-            ZIndex = 3,
-        })
-        New("UIListLayout", {
-            FillDirection = Enum.FillDirection.Horizontal,
-            HorizontalAlignment = Enum.HorizontalAlignment.Right,
-            VerticalAlignment = Enum.VerticalAlignment.Center,
-            SortOrder = Enum.SortOrder.LayoutOrder,
-            Padding = UDim.new(0, 6),
-        }, strip)
-        if control then
-            control.AnchorPoint, control.Position = Vector2.zero, UDim2.new()
-            control.Parent = strip
-        end
-        strip.Parent = row
-        container.Host:Track(strip, function(width)
-            return function() label.Size = UDim2.new(1, -width - 10, 1, 0) end
-        end)
+        strip = newStrip(container, row, control, function(width) label.Size = UDim2.new(1, -width - 10, 1, 0) end)
         return strip
     end
     return view
-end
-
--- `view()` is the element's AccessoryRow once it is built.
-function attachAccessories(element, container, view)
-    local function strip() return view().Strip() end
-    function element:AddKeyPicker(idx, info)
-        Elements.KeyPicker(container, strip, element, idx, info)
-        return element
-    end
-    function element:AddColorPicker(idx, info)
-        Elements.ColorPicker(container, strip, element, idx, info)
-        return element
-    end
 end
 
 -------------------------------------------------------------------------------------------------------
@@ -628,26 +710,24 @@ end
 -------------------------------------------------------------------------------------------------------
 -- Label
 -------------------------------------------------------------------------------------------------------
-function Container:AddLabel(first, second)
-    local idx, info
-    if typeof(first) == "table" then
-        info = first
-    elseif typeof(second) == "table" then
-        idx, info = first, second
-    else
-        info = { Text = first, DoesWrap = second }
-    end
+-- The forms a script may use: (info), (idx, info), or (text, what `key` stands for, idx). Returns info and idx.
+local function described(key, first, second, idx)
+    if typeof(first) == "table" then return first elseif typeof(second) == "table" then return second, first end
+    return { Text = first, [key] = second }, idx
+end
 
-    local Label = self:Control({ Type = "Label", Text = info.Text or "" })
-    local order, visible = self:NextOrder(), true
-    local textInst, row
+function Container:AddLabel(...)
+    local info, idx = described("DoesWrap", ...)
+    local Label = self:Control({ Type = "Label", Text = info.Text or "", DoesWrap = info.DoesWrap == true }, idx, info, Library.Labels)
+    local order, size = self:NextOrder(), info.Size or 13
+    local textInst
     self:Mount(function()
         if info.DoesWrap then
             textInst = Themed(Text(nil, {
                 Name = "Label",
                 Text = Label.Text,
                 FontFace = FONT_MEDIUM,
-                TextSize = 13,
+                TextSize = size,
                 RichText = true,
                 TextWrapped = true,
                 TextTruncate = Enum.TextTruncate.None,
@@ -659,27 +739,20 @@ function Container:AddLabel(first, second)
             }), { TextColor3 = "TextSecondary" })
             Label.Instance = textInst
         else
-            row = AccessoryRow(self, 22, order)
-            textInst = row.Label
+            local row = AccessoryRow(self, math.max(22, size + 9), order, size)
+            textInst, Label._strip = row.Label, row.Strip
             textInst.Text = Label.Text
             Label.Instance = row.Row
         end
-        if not visible then Label.Instance.Visible = false end
+        if not Label.Visible then Label.Instance.Visible = false end
         Label.Instance.Parent = self.Frame
-    end)
-    if not info.DoesWrap then attachAccessories(Label, self, function() return row end) end
+        Label.Holder, Label.TextLabel = Label.Instance, textInst
+    end, Label)
 
     function Label:SetText(text)
         Label.Text = text
         if textInst then textInst.Text = text end
     end
-
-    function Label:SetVisible(value)
-        visible = value
-        if textInst then Label.Instance.Visible = value end
-    end
-
-    if idx then Library.Labels[idx] = Label end
     return Label
 end
 
@@ -693,9 +766,9 @@ function Container:AddStats(first, second)
     if typeof(first) ~= "table" then idx, info = first, second end
     info = info or {}
     local host, W = self.Host, self.W
-    local Stats = self:Control({ Type = "Stats", Text = info.Text, Values = {} })
+    local Stats = self:Control({ Type = "Stats", Text = info.Text, Values = {} }, idx, nil, idx and Library.Labels)
     local rows, added, lines = {}, 0, {}
-    local order, visible, queued, wide = self:NextOrder(), true, false, 0
+    local order, queued, wide = self:NextOrder(), false, 0
     local put = PropertyCache()
     local frame, title
 
@@ -766,10 +839,10 @@ function Container:AddStats(first, second)
             if i > #rows then dark(made) end
         end
         put(frame, "Size", UDim2.new(1, 0, 0, math.max(0, y - 8)))
-        put(frame, "Visible", visible and y > 0)
+        put(frame, "Visible", Stats.Visible and y > 0)
     end
 
-    local function changed()
+    local function redraw()
         if queued or not frame then return end
         queued = true
         host:Shown(draw)
@@ -777,13 +850,13 @@ function Container:AddStats(first, second)
 
     self:Mount(function()
         frame = New("Frame", { Name = "Stats", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), LayoutOrder = order }, self.Frame)
-        Stats.Instance = frame
+        Stats.Instance, Stats.Holder = frame, frame
         host:Track(frame, function(width)
             wide = width
             return draw
         end)
-        Shape.Bind(frame, changed) -- another text size needs other widths
-    end)
+        Shape.Bind(frame, redraw) -- another text size needs other widths
+    end, Stats)
 
     -- Sets one row, and adds it the first time. A number gets a bar and the suffix; a text is shown as it is.
     -- `shown` is what to write in place of the number, and no amount takes the row away.
@@ -794,7 +867,7 @@ function Container:AddStats(first, second)
         Stats.Values[name] = amount
         if amount == nil then
             if at then table.remove(rows, at) end
-            return changed()
+            return redraw()
         end
         local number = typeof(amount) == "number" and amount == amount and math.abs(amount) < math.huge and amount or nil
         shown = tostring(shown or (number and math.floor(number * 100 + 0.5) / 100 .. (info.Suffix or "")) or amount)
@@ -807,42 +880,46 @@ function Container:AddStats(first, second)
             return
         end
         row.Amount, row.Shown = number, shown
-        changed()
+        redraw()
     end
     function Stats:Remove(name) Stats:Set(name) end
     function Stats:Clear()
         rows = {}
         table.clear(Stats.Values)
-        changed()
+        redraw()
     end
     function Stats:SetText(text)
         Stats.Text = text
-        changed()
+        redraw()
     end
     function Stats:SetVisible(value)
-        visible = value
-        changed()
+        Stats.Visible = value
+        redraw()
     end
 
-    if idx then Library.Labels[idx] = Stats end
     return Stats
 end
 
 -------------------------------------------------------------------------------------------------------
--- Divider: two hairlines drawing in toward a small glass diamond.
+-- Divider: two hairlines drawing in toward a small glass diamond, or toward a few words.
 -------------------------------------------------------------------------------------------------------
-local function buildDivider(parent, order)
-    local row = New("Frame", {
+function Looks.Divider(parent, text, props)
+    local row, gap = New("Frame", {
         Name = "Divider",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 10),
-        LayoutOrder = order,
-    }, parent)
+        Size = UDim2.new(1, 0, 0, text and 16 or 10),
+    }), 9
+    for property, value in pairs(props) do row[property] = value end
+    row.Parent = parent
+    if text then
+        gap = textWidth(text, 12, Enum.Font.GothamMedium) / 2 + 9
+        Themed(Text(row, { Text = text, FontFace = FONT_MEDIUM, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 3 }), { TextColor3 = "TextMuted" })
+    end
     for side = 0, 1 do
         local line = Themed(New("Frame", {
             AnchorPoint = Vector2.new(side, 0.5),
             Position = UDim2.new(side, 0, 0.5, 0),
-            Size = UDim2.new(0.5, -9, 0, 1),
+            Size = UDim2.new(0.5, -gap, 0, 1),
             BackgroundTransparency = 0.55,
             BorderSizePixel = 0,
         }, row), { BackgroundColor3 = "Rim" })
@@ -851,6 +928,7 @@ local function buildDivider(parent, order)
             Transparency = Ramp(0, 1, 1, 0.3),
         }, line)
     end
+    if text then return row end
     local dot = Themed(New("Frame", {
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
@@ -859,11 +937,23 @@ local function buildDivider(parent, order)
         BorderSizePixel = 0,
     }, row), { BackgroundColor3 = "Accent" })
     Corner(dot, 1)
+    return row
 end
 
-function Container:AddDivider()
-    local order = self:NextOrder()
-    self:Mount(function() buildDivider(self.Frame, order) end)
+function Container:AddDivider(first)
+    local info = typeof(first) == "table" and first or { Text = first }
+    local top, bottom, order = info.MarginTop or info.Margin or 0, info.MarginBottom or info.Margin or 0, self:NextOrder()
+    local Divider = self:Control({ Type = "Divider", Text = info.Text, MarginTop = top, MarginBottom = bottom }, nil, info)
+    self:Mount(function()
+        local parent = self.Frame
+        if top + bottom > 0 then
+            parent = New("Frame", { Name = "Margins", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, (info.Text and 16 or 10) + top + bottom), LayoutOrder = order }, parent)
+        end
+        local row = Looks.Divider(parent, info.Text, { LayoutOrder = order, Position = top > 0 and UDim2.fromOffset(0, top) or nil })
+        Divider.Holder = parent == self.Frame and row or parent
+        if not Divider.Visible then Divider.Holder.Visible = false end
+    end, Divider)
+    return Divider
 end
 
 -------------------------------------------------------------------------------------------------------
@@ -887,62 +977,62 @@ function ButtonLook.Rim(button) return button.Disabled and 0.9 or button.Risky a
 function ButtonLook.Light(button) return button.Risky and Glass.Danger or Glass.Accent end
 function ButtonLook.Text(button) return button.Risky and Looks.RiskyText() or Glass.TextPrimary end
 
-function Container:AddButton(first, second)
-    local info
-    if typeof(first) == "table" then
-        info = first
-    elseif typeof(second) == "table" then
-        info = second
-    else
-        info = { Text = first, Func = second }
-    end
-
-    local W, host = self.W, self.Host
-    local order = self:NextOrder()
+function Container:AddButton(...)
+    local W, order = self.W, self:NextOrder()
     local strip
-    self:Mount(function()
-        strip = New("Frame", {
-            Name = "Buttons",
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 32),
-            LayoutOrder = order,
-        }, self.Frame)
-        New("UIListLayout", {
-            FillDirection = Enum.FillDirection.Horizontal,
-            SortOrder = Enum.SortOrder.LayoutOrder,
-            Padding = UDim.new(0, 8),
-        }, strip)
-    end)
-
-    local buttons, hidden = {}, {}
+    local buttons = {}
     -- Width is shared between the buttons that are actually showing, so hiding one lets the rest
     -- expand to fill the strip instead of leaving a gap.
     local function relayout()
         local count = 0
         for _, button in ipairs(buttons) do
-            if not hidden[button] then count += 1 end
+            if button.Visible then count += 1 end
         end
         for _, button in ipairs(buttons) do
-            local holder = not hidden[button] and rawget(button, "Holder")
+            local holder = button.Visible and rawget(button, "Holder")
             if holder then holder.Size = UDim2.new(1 / count, -(8 * (count - 1)) / count, 1, 0) end
         end
         strip.Visible = count > 0
     end
 
-    local function makeButton(buttonInfo)
+    local function makeButton(buttonInfo, idx)
         local Button = self:Control({
-            Type = "Button",
+            Type = buttons[1] and "SubButton" or "Button",
             Text = buttonInfo.Text or "Button",
             Func = buttonInfo.Func or buttonInfo.Callback,
-            Disabled = buttonInfo.Disabled == true,
             Risky = buttonInfo.Risky == true,
             DoubleClick = buttonInfo.DoubleClick == true,
-            Tooltip = buttonInfo.Tooltip,
-        })
+            Icon = buttonInfo.Icon or buttonInfo.IconName,
+        }, idx, buttonInfo, Library.Buttons)
         local place = #buttons + 1
-        local label, rim, armedToken, paintDisabled
+        local label, rim, armedToken, icon
+
+        -- The icon stands at the left, and the words have what is left of it.
+        local function paintIcon()
+            if icon then icon:Destroy() end
+            icon = Symbol(Button.Holder, Button.Icon, nil, 15, 4)
+            if icon then
+                icon.Position = UDim2.new(0, 18, 0.5, 0)
+                Themed(icon, { ImageColor3 = function() return ButtonLook.Text(Button) end, ImageTransparency = function() return Button.Disabled and 0.55 or 0 end })
+            end
+            label.Position = UDim2.fromOffset(icon and 30 or 6, 0)
+            Button._fit()
+        end
 
         local function build()
+            if not strip then
+                strip = New("Frame", {
+                    Name = "Buttons",
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 32),
+                    LayoutOrder = order,
+                }, self.Frame)
+                New("UIListLayout", {
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, 8),
+                }, strip)
+            end
             local holder = Themed(New("TextButton", {
                 Name = "Button",
                 Text = "",
@@ -950,7 +1040,7 @@ function Container:AddButton(first, second)
                 BorderSizePixel = 0,
                 LayoutOrder = place,
                 ClipsDescendants = true,
-                Visible = not hidden[Button],
+                Visible = Button.Visible,
             }), {
                 BackgroundColor3 = function() return ButtonLook.Color(Button) end,
                 BackgroundTransparency = function() return ButtonLook.Clear(Button) end,
@@ -969,12 +1059,14 @@ function Container:AddButton(first, second)
                 Position = UDim2.fromOffset(6, 0),
                 ZIndex = 4,
             }), { TextColor3 = function() return ButtonLook.Text(Button) end })
-            function paintDisabled()
+            local function paint()
                 label.TextTransparency = Button.Disabled and 0.55 or 0
+                if icon then icon.ImageTransparency = label.TextTransparency end
                 rim.Transparency = ButtonLook.Rim(Button)
                 holder.BackgroundColor3, holder.BackgroundTransparency = ButtonLook.Color(Button), ButtonLook.Clear(Button)
             end
-            paintDisabled()
+            paint()
+            Button._paint = paint
 
             -- The pixels at both ends, made the first time it is pointed at.
             local grain
@@ -996,6 +1088,7 @@ function Container:AddButton(first, second)
                     BackgroundTransparency = on and 0 or ButtonLook.Clear(Button) - (pointedAt and 0.1 or 0),
                 })
                 Tween(label, Motion.Hover, { TextColor3 = on and onAccent() or ButtonLook.Text(Button) })
+                if icon then Tween(icon, Motion.Hover, { ImageColor3 = on and onAccent() or ButtonLook.Text(Button) }) end
                 if grain then grain.ImageColor3 = on and onAccent() or ButtonLook.Light(Button) end
             end
 
@@ -1020,7 +1113,6 @@ function Container:AddButton(first, second)
             end
 
             holder.MouseEnter:Connect(function()
-                local tip = Button.Disabled and buttonInfo.DisabledTooltip or Button.Tooltip
                 if not Button.Disabled then
                     pointedAt = true
                     Tween(holder, Motion.Hover, { BackgroundTransparency = ButtonLook.Clear(Button) - 0.1 })
@@ -1028,7 +1120,7 @@ function Container:AddButton(first, second)
                     light(true)
                     playSound("Hover")
                 end
-                if tip and tip ~= "" then W:ShowTooltip(holder, tip) end
+                Button:_tip(holder)
             end)
             holder.MouseLeave:Connect(function()
                 pointedAt = false
@@ -1077,7 +1169,9 @@ function Container:AddButton(first, second)
                 end
                 Library:SafeCallback(Button.Func)
             end)
-            Button.Holder = holder
+            Button.Holder, Button._field, Button._words, Button._inset, Button._taken = holder, holder, label, 4, 6
+            function Button._fit() label.Size = UDim2.new(1, -label.Position.X.Offset - Button._taken, 1, 0) end
+            if Button.Icon then paintIcon() end
             holder.Parent = strip
             relayout()
         end
@@ -1086,29 +1180,31 @@ function Container:AddButton(first, second)
             Button.Text = text
             if label and not armedToken then label.Text = text end
         end
-        function Button:SetDisabled(disabled)
-            Button.Disabled = disabled
-            if label then paintDisabled() end
+        function Button:SetIcon(name)
+            Button.Icon = name
+            if label then paintIcon() end
         end
         function Button:SetVisible(visible)
             -- Buttons share one horizontal strip, so hiding a sub-button must not take its siblings
             -- with it; the strip itself only disappears once every button in it is hidden.
-            hidden[Button], Button.Visible = not visible or nil, visible
-            if label then
-                Button.Holder.Visible = visible
-                relayout()
-            end
+            Controls.SetVisible(Button, visible)
+            if label then relayout() end
         end
-        function Button:AddButton(a, b)
-            local subInfo = typeof(a) == "table" and a or (typeof(b) == "table" and b or { Text = a, Func = b })
-            return makeButton(subInfo)
+        function Button:AddButton(...)
+            Button.SubButton = makeButton(described("Func", ...))
+            return Button.SubButton
+        end
+        function Button._gone() -- the first one takes the others along
+            drop(buttons, Button)
+            if Button.Type == "Button" then for _, other in ipairs(table.clone(buttons)) do other:Destroy() end end
+            if strip and buttons[1] then relayout() elseif strip then strip:Destroy() end
         end
 
         table.insert(buttons, Button)
-        host:Mount(build)
+        self:Mount(build, Button)
         return Button
     end
 
-    return makeButton(info)
+    return makeButton(described("Func", ...))
 end
 end

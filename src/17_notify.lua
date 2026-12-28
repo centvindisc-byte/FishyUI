@@ -66,9 +66,9 @@ local function placeStack(stack)
         stack.UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Top
         return 0.5, true
     end
-    local side = if Library.NotifySide == "Left" then 0 else 1
-    local low = not Library.IsMobile
-    if not low then side = 0.5 end
+    local corner = tostring(Library.NotifySide):lower()
+    local side = if Library.IsMobile then 0.5 elseif corner:find("left") then 0 else 1
+    local low = not Library.IsMobile and not corner:find("top")
     local W = Library.Window and Library.Window._W
     local margin = if low and W and W.PillBeside(side == 0 and SIDE_LEFT or SIDE_RIGHT, 330) then 60 else 16
     stack.AnchorPoint = Vector2.new(side, low and 1 or 0)
@@ -88,13 +88,15 @@ local function makeRoom()
 end
 
 local notifyOrder = 0
-local function showToast(self, info, lifetime, notification)
+local function showToast(info, lifetime) -- `info` is the object the script has, too
+    local notification = info
     local stack = getNotifyStack()
     local side, slim = placeStack(stack)
     -- Off to its side, or up and out of the top where it stands in the middle.
     local away = side == 0.5 and UDim2.fromOffset(0, -160) or UDim2.fromOffset((side * 2 - 1) * (NOTIFY_WIDTH + 40), 0)
     local kind = NOTIFY_KINDS[tostring(info.Type):lower()]
     local color = if kind and kind[2] ~= "Accent" then Glass[kind[2]] else solidAccent()
+    if info.IconColor then color = Library.Scheme[info.IconColor] or info.IconColor end
     notifyOrder += 1
 
     local slot = New("Frame", {
@@ -119,7 +121,7 @@ local function showToast(self, info, lifetime, notification)
     GlassEdge(toast, 14, 0.8, 3)
 
     -- The icon: the one asked for, else the one for its type, else one that fits its words.
-    local icon = Symbol(toast, info.Icon, nil, 19, 5) or Symbol(toast, kind and kind[1], not kind and tostring((info.Title or "") ~= "" and info.Title or info.Description) or nil, 19, 5)
+    local icon = Symbol(toast, info.BigIcon or info.Icon, nil, 19, 5) or Symbol(toast, kind and kind[1], not kind and tostring((info.Title or "") ~= "" and info.Title or info.Description) or nil, 19, 5)
         or Symbol(toast, "bell", nil, 19, 5)
     if icon then
         local plate = New("Frame", {
@@ -146,7 +148,7 @@ local function showToast(self, info, lifetime, notification)
         padding.PaddingTop = UDim.new(0, if slim then (hasTitle and 4 or 12) elseif hasTitle then 13 else 22)
         padding.PaddingBottom = UDim.new(0, if slim then (hasTitle and 11 or 18) elseif hasTitle then 22 else 32)
         if hasTitle then
-            title = title or Text(body, { TextSize = slim and 13 or 14, TextColor3 = Glass.TextPrimary, LayoutOrder = 1, ZIndex = 3 })
+            title = title or Text(body, { TextSize = slim and 13 or 14, TextColor3 = info.TitleColor or Glass.TextPrimary, LayoutOrder = 1, ZIndex = 3 })
             title.Text, title.Size = tostring(info.Title), UDim2.new(1, 0, 0, if hasText then (slim and 16 or 18) elseif slim then 32 else 36)
         end
         if hasText then
@@ -154,7 +156,7 @@ local function showToast(self, info, lifetime, notification)
                 FontFace = FONT_MEDIUM,
                 TextSize = slim and 12 or 13,
                 RichText = true,
-                TextColor3 = Glass.TextSecondary,
+                TextColor3 = info.DescriptionColor or Glass.TextSecondary,
                 TextWrapped = true,
                 TextTruncate = Enum.TextTruncate.None,
                 TextYAlignment = Enum.TextYAlignment.Top,
@@ -175,8 +177,10 @@ local function showToast(self, info, lifetime, notification)
     local closed = false
     local born, held = os.clock(), false
     local left, pace, tick = TIMER_CELLS, math.clamp(lifetime / TIMER_CELLS, 0, 86400), nil -- pixels still lit, seconds each lasts
-    table.insert(toastsShown, notification)
     local steps, glide = tonumber(info.Steps), nil
+    local stays = steps or lifetime == math.huge
+    -- One that stays for good takes no other's place.
+    if lifetime < math.huge then table.insert(toastsShown, notification) elseif not steps then fuse.Visible = false end
     notification._lifetime = steps and math.huge or lifetime
     local function open()
         if not closed then Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, toast.AbsoluteSize.Y) }) end
@@ -188,14 +192,13 @@ local function showToast(self, info, lifetime, notification)
         if steps then
             local part = math.clamp((tonumber(info.Step) or 0) / math.max(1, steps), 0, 1)
             light(math.floor(TIMER_CELLS * part + 0.5))
-            if part == 1 and not notification._done then
+            if part == 1 and lifetime < math.huge and not notification._done then
                 notification._done = true
-                tick = task.delay(math.min(lifetime, 4), function() notification:Destroy() end)
+                tick = task.delay(math.min(lifetime, 4), function() notification:Destroy("timer") end)
             end
         end
     end
-    function notification:Destroy()
-        if closed then return end
+    function notification._close()
         closed = true
         local place = table.find(toastsShown, notification)
         if place then table.remove(toastsShown, place) end
@@ -216,13 +219,13 @@ local function showToast(self, info, lifetime, notification)
         glide = Tween(toast, Motion.Move, { Position = UDim2.new() })
         -- The pixels are the clock: one goes out at a time, and none while the pointer rests on the toast.
         local function burn()
-            if steps then return end -- it stays until the last step
+            if stays then return end -- until the last step, or until a script or the player takes it away
             tick = task.delay(pace, function()
                 left -= 1
                 light(math.max(0, left))
                 if left <= 0 then
                     tick = nil
-                    notification:Destroy()
+                    notification:Destroy("timer")
                 else
                     burn()
                 end
@@ -239,7 +242,7 @@ local function showToast(self, info, lifetime, notification)
         end)
         -- Asked to make room: let the rest of its time run quickly, unless it's being read.
         notification._hurry = function()
-            if closed or held or steps then return end
+            if closed or held or stays then return end
             if tick then pcall(task.cancel, tick) end
             pace = math.min(pace, math.max(0.05, NOTIFY_LEAST - (os.clock() - born)) / left)
             burn()
@@ -262,38 +265,54 @@ local function showToast(self, info, lifetime, notification)
             toast.Position = UDim2.fromOffset(math.floor(far * way.X + 0.5), math.floor(far * way.Y + 0.5))
         end, function(speed, cancelled)
             if closed or cancelled and not moved then return end
-            if not moved or not cancelled and (far > 90 or far > 8 and speed:Dot(way) > 500) then return notification:Destroy() end
+            if not moved or not cancelled and (far > 90 or far > 8 and speed:Dot(way) > 500) then return notification:Destroy("user") end
             glide = Tween(toast, Motion.Move, { Position = UDim2.new() })
         end)
     end)
 end
 
-function Library:Notify(info, duration)
+-- (info), or (text, seconds, sound id, volume)
+function Library:Notify(info, duration, sound, volume)
     if typeof(info) ~= "table" then
-        info = { Title = "", Description = tostring(info), Time = duration }
+        info = { Title = "", Description = tostring(info), Time = duration, SoundId = sound, Volume = volume }
     end
-    local lifetime = tonumber(info.Time or duration) or 4
+    local notification = table.clone(info)
+    info = notification
+    -- An instance as the time: until it is destroyed.
+    local marker, gone = typeof(info.Time) == "Instance" and info.Time, nil
+    local lifetime = if marker or info.Persist then math.huge else tonumber(info.Time or duration) or 4
     self:Log(info.Title ~= nil and info.Title ~= "" and info.Title or info.Description)
-    info = table.clone(info)
-    local notification = {}
+    notification.Destroyed = false
     local function change(key, value)
-        info[key] = value
+        if key then info[key] = value end
         if notification._changed then notification._changed() end
     end
     function notification:ChangeTitle(text) change("Title", text) end
     function notification:ChangeDescription(text) change("Description", text) end
     function notification:ChangeStep(step) change("Step", step) end
+    function notification:Resize() change() end
+    local function show() showToast(info, lifetime) end
+    -- `reason`: "user", "timer" or a script's own
+    function notification:Destroy(reason)
+        if notification.Destroyed then return end
+        notification.Destroyed = true
+        if gone then
+            gone:Disconnect()
+            drop(Library.Signals, gone)
+        end
+        if notification._close then notification._close() else drop(toastsWaiting, show) end
+        Library:SafeCallback(info.Callback, reason or "script", notification)
+    end
+    if marker then gone = self:GiveSignal(marker.Destroying:Connect(function() notification:Destroy("timer") end)) end
+    if info.SoundId and self.SoundEnabled then -- it plays as it goes, so nothing of it stays
+        New("Sound", { SoundId = resolveIcon(info.SoundId), Volume = tonumber(info.Volume) or 3, PlayOnRemove = true }, SoundService):Destroy()
+    end
     if #toastsShown < roomFor() and #toastsWaiting == 0 then
-        showToast(self, info, lifetime, notification)
-        return notification
+        show()
+    else
+        table.insert(toastsWaiting, show)
+        makeRoom()
     end
-    local function show() showToast(self, info, lifetime, notification) end
-    table.insert(toastsWaiting, show)
-    function notification:Destroy()
-        local place = table.find(toastsWaiting, show)
-        if place then table.remove(toastsWaiting, place) end
-    end
-    makeRoom()
     return notification
 end
 

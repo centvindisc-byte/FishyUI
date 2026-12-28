@@ -539,7 +539,7 @@ end
 local function resolveIcon(icon)
     if typeof(icon) == "number" then return "rbxassetid://" .. icon end
     if typeof(icon) == "string" then
-        if icon:match("^rbxasset") or icon:match("^https?://") then return icon end
+        if icon:match("^rbx") or icon:match("^https?://") then return icon end
         if tonumber(icon) then return "rbxassetid://" .. icon end
         return Library.Icons[icon]
     end
@@ -549,7 +549,7 @@ end
 local function resolveKeyCode(bind)
     if typeof(bind) == "EnumItem" then return bind end
     local name = bind
-    if typeof(bind) == "table" then name = bind.Value end
+    if typeof(bind) == "table" then name = (not bind._held or bind._held()) and bind.Value end
     if typeof(name) == "string" then
         local ok, key = pcall(function() return Enum.KeyCode[name] end)
         if ok then return key end

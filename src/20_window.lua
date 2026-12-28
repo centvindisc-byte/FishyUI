@@ -147,10 +147,12 @@ function Library:CreateWindow(info)
     }, Overlay)
     W.Overlay = Overlay
 
-    local activePopup
-    function W:OpenPopup(frame, onClose, stays) -- `stays`: a click beside it doesn't close it
-        if activePopup then W:ClosePopup() end
-        frame.ZIndex = 10
+    -- One at a time, but for what opens out of a popup itself: that lies on it, at the next `level`.
+    local popups = {}
+    function W:OpenPopup(frame, onClose, stays, level) -- `stays`: a click beside it doesn't close it
+        level = level or 1
+        W:ClosePopup(level)
+        frame.ZIndex = 9 + level
         frame.Parent = Overlay
         -- Only GuiButtons sink input. A popup's own body and its Frame-based controls (a colour field, a
         -- hue rail, a gradient ramp) let the click fall straight through to the scrim behind them, which
@@ -168,17 +170,17 @@ function Library:CreateWindow(info)
             }, frame)
         end
         Scrim.Visible = true
-        activePopup = { Frame = frame, OnClose = onClose, Stays = stays }
+        table.insert(popups, { Frame = frame, OnClose = onClose, Stays = stays })
     end
 
-    function W:ClosePopup()
-        local popup = activePopup
-        if not popup then return end
-        activePopup = nil
-        Scrim.Visible = false
-        if popup.OnClose then popup.OnClose() else popup.Frame:Destroy() end
+    function W:ClosePopup(level)
+        while #popups >= (level or 1) do
+            local popup = table.remove(popups)
+            Scrim.Visible = #popups > 0
+            if popup.OnClose then popup.OnClose() else popup.Frame:Destroy() end
+        end
     end
-    local function beside() if activePopup and not activePopup.Stays then W:ClosePopup() end end
+    local function beside() if popups[1] and not popups[#popups].Stays then W:ClosePopup(#popups) end end
     Scrim.MouseButton1Click:Connect(beside)
     Scrim.MouseButton2Click:Connect(beside)
 
@@ -259,7 +261,7 @@ function Library:CreateWindow(info)
         -- The next one comes at once when one was just showing. None comes over an open popup or while something is held.
         task.delay(os.clock() - tooltipSeen < 0.3 and 0.05 or 0.35, function()
             if token ~= tooltipToken or tooltipTarget ~= target or not target.Parent or next(Following) then return end
-            if activePopup and not target:IsDescendantOf(activePopup.Frame) then return end
+            if popups[1] and not target:IsDescendantOf(popups[#popups].Frame) then return end
             if not Tooltip then buildTooltip() end
             TooltipText.Text = text
             TooltipText.Size = UDim2.fromOffset(math.min(240, textWidth(text, 12, Enum.Font.GothamMedium) * 1.05 + 2), 0)

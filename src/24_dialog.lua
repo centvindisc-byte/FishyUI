@@ -61,14 +61,15 @@ BuildDialog = function(W)
         shade.MouseButton1Click:Connect(function() if info.Dismissable ~= false then Dialog:Dismiss() end end)
 
         local open = true
-        function Dialog:Dismiss() if open then W:ClosePopup() end end
+        local level = self.Level -- asked in a popup, it lies on that
+        function Dialog:Dismiss() if open then W:ClosePopup(level) end end
         playSound("Open")
         W:OpenPopup(pour.Shell, function()
             open = false
             if spot ~= anchor then task.delay(Motion.Move.Time, function() spot:Destroy() end) end
             Tween(shade, Motion.Exit, { BackgroundTransparency = 1 })
             pour.Close()
-        end, info.Dismissable == false)
+        end, info.Dismissable == false, level)
         return Dialog
     end
 
