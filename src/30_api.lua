@@ -5,6 +5,7 @@ do -- a block of its own: Luau allows 200 locals in one scope, and all files sha
 function Library:Toggle(value)
     if self.Unloaded or not self.Window then return end
     if value == nil then value = not self.Toggled end
+    if value and self.ActiveLoading then return end -- the menu opens when the loading screen is done
     local W = self.Window._W
     if W and W.Customizing and not value then W.Customizing.Close(true) end
     self.Toggled = value
@@ -210,6 +211,7 @@ end
 function Library:SetDPIScale(percent)
     self.DPIScale = percent / 100
     if self.Window then self.Window:_rescale() end
+    if self.ActiveLoading then self.ActiveLoading:UpdateLayout() end
 end
 
 function Library:OnUnload(callback)
@@ -231,6 +233,7 @@ function Library:Unload()
     for _, callback in ipairs(self.UnloadSignals) do
         task.spawn(callback)
     end
+    if self.ActiveLoading then self.ActiveLoading:Destroy() end
     if self.ScreenGui then pcall(function() self.ScreenGui:Destroy() end) end
     table.clear(toastsShown)
     table.clear(toastsWaiting)

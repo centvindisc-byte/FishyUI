@@ -31,21 +31,15 @@ local WindowDefaults = {
     BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
 }
 
-function Library:CreateWindow(info)
-    info = merge(WindowDefaults, info)
-
-    self.CornerRadius = info.CornerRadius
-    self.NotifySide = info.NotifySide
-    self.ShowCustomCursor = info.ShowCustomCursor
-    self.ToggleKeybind = info.ToggleKeybind
-
-    loadPrefs() -- the font chosen on a previous run, before anything is built
+-- What the player chose on a previous run, before anything is built: their look, or the theme the script asks for.
+local function startLook(self, theme)
+    loadPrefs()
     applySoundPrefs()
     local look = Looks.Load()
     Looks.Relist()
-    if info.Theme and rawget(Themes, info.Theme) and not (look and look.mine) then
-        look = { base = info.Theme, paint = {}, set = {}, name = info.Theme }
-        self.Theme = info.Theme
+    if theme and rawget(Themes, theme) and not (look and look.mine) then
+        look = { base = theme, paint = {}, set = {}, name = theme }
+        self.Theme = theme
     end
     if look then
         Looks.Current = look
@@ -54,52 +48,26 @@ function Library:CreateWindow(info)
         for key, value in pairs(tokens) do Glass[key] = value end
     end
     applyFonts()
-    info.OwnCornerRadius = info.CornerRadius
-    info.CornerRadius = Looks.Current.set.WindowCorner or info.CornerRadius
-    self.CornerRadius = info.CornerRadius
     syncScheme()
+    if self.ActiveLoading then applyTheme() end
+end
 
-    local Window = {
-        AlwaysOnTop = info.AlwaysOnTop,
-        Tabs = {},
-        ActiveTab = nil,
-        OnTabOrderChanged = nil,
-        OnThemeChanged = nil,
-    }
-    local W = { Info = info, Window = Window, Found = {} } -- Found: what the search looks through
-    self.Window = Window
-
-    -- On a phone the window has the size the screen gives it, at a scale a thumb and an eye can use, and its
-    -- parts are laid out for that (W.Arrange). `W.Shape`: "desk", or "side" and "up" for how a phone is held.
-    local screen = viewportSize()
-    local phone = Library.IsMobile and math.min(screen.X, screen.Y) < 600
-    W.Phone, W.Shape = phone, phone and (screen.X > screen.Y and "side" or "up") or "desk"
-    if phone then
-        L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10
-        L.HeaderReserve = 8 + L.HeaderButtons * L.HeaderButton + 8
-    end
-
-    local vp = viewportSize()
-    local size = Vector2.new(info.Size.X.Scale * vp.X + info.Size.X.Offset, info.Size.Y.Scale * vp.Y + info.Size.Y.Offset)
-    size = Vector2.new(math.max(size.X, L.MinWindow.X), math.max(size.Y, L.MinWindow.Y))
-
+-- The glass of a window, with room for popups and tooltips above it. The loading screen is made of it too.
+local function newShell(W, name, radius, onTop)
     local ScreenGui = New("ScreenGui", {
         Name = "FishyUI",
         ResetOnSpawn = false,
         IgnoreGuiInset = true,
         ClipToDeviceSafeArea = false, -- hanging over the side of a phone, the window goes on under the notch
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-        DisplayOrder = info.AlwaysOnTop and 1000 or 100,
-    }, nil)
-    self.ScreenGui = ScreenGui -- joins the game further down, in one piece
+        DisplayOrder = onTop and 1000 or 100,
+    })
 
     -- Holder carries position, size and scale; the pane inside it clips. Shadow and overlays sit outside the clip.
     local Holder = New("Frame", {
-        Name = "Window",
+        Name = name,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = info.Center and UDim2.fromScale(0.5, 0.5) or (info.Position + UDim2.fromOffset(size.X / 2, size.Y / 2)),
-        Size = UDim2.fromOffset(size.X, size.Y),
         Visible = false,
         ZIndex = 1,
     }, ScreenGui)
@@ -112,7 +80,7 @@ function Library:CreateWindow(info)
         ClipsDescendants = true,
         ZIndex = 1,
     }, Holder)
-    local MainPane = PaneMaterial(Main, info.CornerRadius, 50, true)
+    local MainPane = PaneMaterial(Main, radius, 50, true)
 
     local Sheen = New("Frame", {
         Name = "Sheen",
@@ -121,7 +89,7 @@ function Library:CreateWindow(info)
         BorderSizePixel = 0,
         ZIndex = 2,
     }, Main)
-    local SheenCorner = Corner(Sheen, info.CornerRadius)
+    local SheenCorner = Corner(Sheen, radius)
     Themed(New("UIGradient", { Rotation = 90 }, Sheen), { Transparency = sheenTransparency })
 
     W.ScreenGui, W.Holder, W.Scale, W.Main = ScreenGui, Holder, Scale, Main
@@ -293,6 +261,50 @@ function Library:CreateWindow(info)
             if token == tooltipToken then Tooltip.Visible = false end
         end)
     end
+    return ScreenGui, Holder, Scale, Main, MainPane, SheenCorner
+end
+
+function Library:CreateWindow(info)
+    info = merge(WindowDefaults, info)
+
+    self.CornerRadius = info.CornerRadius
+    self.NotifySide = info.NotifySide
+    self.ShowCustomCursor = info.ShowCustomCursor
+    self.ToggleKeybind = info.ToggleKeybind
+
+    startLook(self, info.Theme)
+    info.OwnCornerRadius = info.CornerRadius
+    info.CornerRadius = Looks.Current.set.WindowCorner or info.CornerRadius
+    self.CornerRadius = info.CornerRadius
+
+    local Window = {
+        AlwaysOnTop = info.AlwaysOnTop,
+        Tabs = {},
+        ActiveTab = nil,
+        OnTabOrderChanged = nil,
+        OnThemeChanged = nil,
+    }
+    local W = { Info = info, Window = Window, Found = {} } -- Found: what the search looks through
+    self.Window = Window
+
+    -- On a phone the window has the size the screen gives it, at a scale a thumb and an eye can use, and its
+    -- parts are laid out for that (W.Arrange). `W.Shape`: "desk", or "side" and "up" for how a phone is held.
+    local screen = viewportSize()
+    local phone = Library.IsMobile and math.min(screen.X, screen.Y) < 600
+    W.Phone, W.Shape = phone, phone and (screen.X > screen.Y and "side" or "up") or "desk"
+    if phone then
+        L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10
+        L.HeaderReserve = 8 + L.HeaderButtons * L.HeaderButton + 8
+    end
+
+    local vp = viewportSize()
+    local size = Vector2.new(info.Size.X.Scale * vp.X + info.Size.X.Offset, info.Size.Y.Scale * vp.Y + info.Size.Y.Offset)
+    size = Vector2.new(math.max(size.X, L.MinWindow.X), math.max(size.Y, L.MinWindow.Y))
+
+    local ScreenGui, Holder, Scale, Main, MainPane, SheenCorner = newShell(W, "Window", info.CornerRadius, info.AlwaysOnTop)
+    self.ScreenGui = ScreenGui -- joins the game further down, in one piece
+    Holder.Position = info.Center and UDim2.fromScale(0.5, 0.5) or (info.Position + UDim2.fromOffset(size.X / 2, size.Y / 2))
+    Holder.Size = UDim2.fromOffset(size.X, size.Y)
 
     ---------------------------------------------------------------------------------------------------
     -- Sidebar header: the window title with the brand beneath it

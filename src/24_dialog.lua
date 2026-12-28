@@ -4,6 +4,23 @@
 -------------------------------------------------------------------------------------------------------
 do
 local WIDTH, PAD = 292, 16
+
+-- An answer to press, filled with the color of a token. `bare`: only its words, until it is pointed at.
+function Looks.Answer(parent, text, fill, bare)
+    local clear = bare and 1 or fill == "LensTint" and 0.84 or 0.1
+    local button = Themed(New("TextButton", {
+        Name = "Answer", Text = tostring(text), AutoButtonColor = false, BorderSizePixel = 0, BackgroundTransparency = clear, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 3,
+    }, parent), {
+        BackgroundColor3 = fill, FontFace = FONT_BOUND.Bold.FontFace,
+        TextColor3 = function() return if fill == "Accent" then onAccent() elseif fill == "Danger" then (Looks.Luminance(Glass.Danger) > 0.45 and Glass.Ink or Color3.new(1, 1, 1)) else Glass.TextPrimary end,
+    })
+    Corner(button, 9)
+    sized(button)
+    button.MouseEnter:Connect(function() Tween(button, Motion.Hover, { BackgroundTransparency = clear - 0.08 }) end)
+    button.MouseLeave:Connect(function() Tween(button, Motion.Leave, { BackgroundTransparency = clear }) end)
+    return button
+end
+
 BuildDialog = function(W)
     local Window = W.Window
     function W:Ask(info, anchor)
@@ -34,19 +51,8 @@ BuildDialog = function(W)
         local wide = (WIDTH - PAD * 2 - 8 * (#answers - 1)) / math.max(1, #answers)
         for i, answer in ipairs(answers) do
             if typeof(answer) == "string" then answer = { Text = answer } end
-            local fill = answer.Risky and "Danger" or answer.Primary and "Accent" or "LensTint"
-            local clear = (answer.Risky or answer.Primary) and 0.1 or 0.84
-            local button = Themed(New("TextButton", {
-                Name = "Answer", Text = tostring(answer.Text or answer[1] or "OK"), AutoButtonColor = false, BorderSizePixel = 0, BackgroundTransparency = clear, TextSize = 13, TextTruncate = Enum.TextTruncate.AtEnd,
-                Position = UDim2.fromOffset(PAD + (i - 1) * (wide + 8), height - PAD - 32), Size = UDim2.fromOffset(wide, 32), ZIndex = 3,
-            }, panel), {
-                BackgroundColor3 = fill, FontFace = FONT_BOUND.Bold.FontFace,
-                TextColor3 = function() return if fill == "Accent" then onAccent() elseif fill == "Danger" then (Looks.Luminance(Glass.Danger) > 0.45 and Glass.Ink or Color3.new(1, 1, 1)) else Glass.TextPrimary end,
-            })
-            Corner(button, 9)
-            sized(button)
-            button.MouseEnter:Connect(function() Tween(button, Motion.Hover, { BackgroundTransparency = clear - 0.08 }) end)
-            button.MouseLeave:Connect(function() Tween(button, Motion.Leave, { BackgroundTransparency = clear }) end)
+            local button = Looks.Answer(panel, answer.Text or answer[1] or "OK", answer.Risky and "Danger" or answer.Primary and "Accent" or "LensTint")
+            button.Position, button.Size = UDim2.fromOffset(PAD + (i - 1) * (wide + 8), height - PAD - 32), UDim2.fromOffset(wide, 32)
             button.MouseButton1Click:Connect(function()
                 playSound("Press")
                 Dialog:Dismiss()

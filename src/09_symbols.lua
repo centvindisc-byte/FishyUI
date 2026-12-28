@@ -15,17 +15,24 @@ local function symbols()
     return symbolImage
 end
 
--- An icon by its Lucide name, from this picture or the tabs' one. `title` finds one by its words instead.
--- nil where neither has it or pictures can't be loaded.
-function Symbol(parent, name, title, size, zIndex)
-    local image, spot
+-- An icon by its Lucide name, from this picture or the tabs' one: the picture, and where on it the icon is.
+-- `title` finds one by its words instead. nil where neither has it or pictures can't be loaded.
+function Looks.Icon(name, title)
     local place = table.find(SYMBOLS, name)
-    if place then
-        image, spot = symbols(), Vector2.new((place - 1) * ICON_CELL, 0)
-    else
-        spot = sheetIcon(name, title or "")
-        image = spot and sheet()
-    end
+    if place then return symbols(), Vector2.new((place - 1) * ICON_CELL, 0) end
+    local spot = sheetIcon(name, title or "")
+    return spot and sheet(), spot
+end
+
+-- What a script gives as a picture: an asset, an address, or the name of one of these icons.
+function Looks.Picture(icon)
+    local image = resolveIcon(icon)
+    if image then return image end
+    return Looks.Icon(icon)
+end
+
+function Symbol(parent, name, title, size, zIndex)
+    local image, spot = Looks.Icon(name, title)
     if not image then return nil end
     return New("ImageLabel", {
         Name = "Icon", BackgroundTransparency = 1, Image = image, ImageRectOffset = spot, ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL),

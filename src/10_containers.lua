@@ -25,7 +25,7 @@ Host = {}
 Host.__index = Host
 
 -- Fields scripts may read an instance from. Reading one early builds the tab it is on.
-local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Button = true, Label = true }
+local VIEW_FIELDS = { Frame = true, Card = true, Container = true, Instance = true, Holder = true, Page = true, Scroller = true, Button = true, Label = true, ImageLabel = true, VideoFrame = true, ViewportFrame = true }
 
 function newHost(W)
     local host = setmetatable({

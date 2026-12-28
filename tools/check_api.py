@@ -10,22 +10,27 @@ addons = {f.stem: f.read_text() for f in sorted((root / "addons").glob("*.lua"))
 
 # Kept so that older scripts run, or for the library itself; nothing a new script should use.
 SKIP_CALLS = set("""SetLanguage T SetCursor Log ShowSetup UpdateDependencyBoxes UpdateKeybindFrame Update Mount Control NextOrder BuildDrawer
-ConfigFolder BuildFolderTree CheckFolderTree Flush ThemeUpdate CreateThemeManager""".split())
+ConfigFolder BuildFolderTree CheckFolderTree Flush UpdateLayout RecalculateLoadingHeight RecalculateErrorHeight ThemeUpdate CreateThemeManager""".split())
 SKIP_OPTIONS = set("ShowCustomCursor ThemeSelect Blur Satellites Icon OwnCornerRadius Checkbox".split())
 
-PUBLIC = "Library Window Tab tabbox tab box Container element Toggle Slider Dropdown Input Button Label Stats Palette KeyPicker ColorPicker notification groupbox SaveManager ThemeManager Extras Dialog Loading Watermark Sub Image Viewport".split()
+PUBLIC = "Library Window Tab tabbox tab box Container element Toggle Slider Dropdown Input Button Label Stats Palette KeyPicker ColorPicker notification groupbox SaveManager ThemeManager Extras Dialog Loading Watermark Sub Image Viewport Video Media Passthrough".split()
 calls = {}
 for name, text in {**src, **addons}.items():
     for owner, call in re.findall(r"^\s*function (\w+)[:.]([A-Z]\w*)\(", text, re.M):
         if owner in PUBLIC:
             calls.setdefault(call, set()).add(f"{owner}:{call}")
+    for owner, keys in re.findall(r"^\s*Looks\.Setters\((\w+), \{(.*?)\}", text, re.M):
+        for key in re.findall(r"\w+", keys):
+            calls.setdefault("Set" + key, set()).add(f"{owner}:Set{key}")
 options = {}
 for name, text in {**src, "Extras": addons.get("Extras", "")}.items():
     if name == "Extras" or name[:2] in ("10", "11", "12", "13", "14", "15", "16", "17") or name.startswith("19"):
         for option in re.findall(r"\b(?:info|buttonInfo|warning)\.([A-Z]\w*)", text):
             options.setdefault(option, name)
-window = src["20_window.lua"].split("local WindowDefaults = {", 1)[1].split("\n}", 1)[0]
-for option in re.findall(r"^    (\w+) =", window, re.M) + re.findall(r"\binfo\.([A-Z]\w*)", src["20_window.lua"]):
+def defaults(file, name): return re.findall(r"^    (\w+) =", src[file].split(f"local {name} = {{", 1)[1].split("\n}", 1)[0], re.M)
+for option in defaults("25_loading.lua", "LoadingDefaults"):
+    options.setdefault(option, "25_loading.lua")
+for option in defaults("20_window.lua", "WindowDefaults") + re.findall(r"\binfo\.([A-Z]\w*)", src["20_window.lua"]):
     options.setdefault(option, "20_window.lua")
 
 words = set(re.findall(r"\w+", api))

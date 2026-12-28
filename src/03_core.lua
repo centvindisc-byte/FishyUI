@@ -539,7 +539,7 @@ end
 local function resolveIcon(icon)
     if typeof(icon) == "number" then return "rbxassetid://" .. icon end
     if typeof(icon) == "string" then
-        if icon:match("^rbxasset") or icon:match("^https?://") then return icon end
+        if icon:match("^%w+://") then return icon end
         if tonumber(icon) then return "rbxassetid://" .. icon end
         return Library.Icons[icon]
     end

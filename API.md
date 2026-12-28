@@ -60,6 +60,7 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 - `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right")`, `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)`, `FactoryReset()`
 - `OpenCustomize(page?, part?)` (page "Paint" "Glass" "Shape" "Fonts" "Looks"), `CloseCustomize()`: the player's look editor
 - `GiveSignal(connection)`: disconnected on Unload. `SafeCallback(fn, ...)`: runs fn in its own thread, errors become warnings.
+- `CreateLoading(info)`: a loading screen, also before CreateWindow; the menu stays shut until it is done. See Loading screen.
 - Fields: `Toggles Options Labels` (by idx), `Unloaded`, `Toggled` (menu open), `IsMobile`, `Theme`, `ThemeOrder` (the player's looks), `ToggleKeybind`
   (KeyCode, key name or KeyPicker), `KeybindFrame` (the list of keybinds; set `.Visible`, only after CreateWindow), `ForceCheckbox=false`
 
@@ -94,9 +95,15 @@ Shared by Toggle, Slider, Dropdown and Input: options `Text? Tooltip? Disabled=f
 | `AddDivider()` | | returns nothing |
 | `AddStats(o)` or `(idx, o)` | `Text?` (title) `Suffix="" Max?` (a full bar) `Bars=true Sort=true` (highest first; off with Max) | live numbers: `Set(name, number or text, shown?)`, `Remove(name)`, `Clear()`, `SetText SetVisible` |
 | `AddPalette(idx, o)` | `Text="Accent Gradient" Tooltip?` | the accent as a bar that opens Customize. `Open()`, `SetVisible(bool)` |
+| `AddImage(idx, o)` | `Image` (asset id, address, or an icon name) `Color=white Transparency=0 BackgroundTransparency=0` (of the field behind it) `ScaleType=Enum.ScaleType.Fit RectOffset? RectSize? Height=200` | `SetImage SetColor SetTransparency SetScaleType SetRectOffset SetRectSize` |
+| `AddVideo(idx, o)` | `Video` (asset id) `Playing=false Looped=false Volume=1 Height=200` | `Play() Pause()`, `SetVideo SetPlaying SetLooped SetVolume` |
+| `AddViewport(idx, o)` | `Object` (a part or model) `Clone=true` (false: takes the object itself) `Camera? AutoFocus=true Interactive=false` (drag turns it, wheel or pinch zooms) `Height=200` | `SetObject(object, clone=false)`, `Focus()`, `Rotate(yaw, pitch)` (degrees), `Zoom(studs)`, `LookAt(position?)`, `SetDistance(n)`, `GetDistance()`, `SetCamera(camera)`, `SetCameraCFrame(cf)`, `GetCameraCFrame()`, `SetFieldOfView(n)`, `SetInteractive(bool)` |
+| `AddUIPassthrough(idx, o)` | `Instance` (your own Frame or other GuiObject) `Height=24` | `SetInstance(frame)` |
 | `AddDependencyBox()` | | a Box shown only while all match: `SetupDependencies({ { Toggles.A, true }, { Options.Mode, "Fast" } })` |
 
 A Dropdown's `Values` is a list, or a map `{ [value] = "shown text" }`. "Player" and "Team" lists keep themselves up to date and give names (strings).
+
+Image, Video, Viewport and UIPassthrough also have `Visible=true`, `SetHeight(n)`, `SetVisible(bool)` and `Destroy()`; they are in `Options`, never in configs.
 
 ### Attached to a Toggle or a Label
 
@@ -108,6 +115,22 @@ A Dropdown's `Values` is a list, or a map `{ [value] = "shown text" }`. "Player"
   `SetValue({ "F", "Hold" })`, `OnClick(fn(active))`, `OnChanged(fn(keyName))`.
 - ColorPicker: `Default=white Transparency?` (a number adds an alpha rail) `Title?` (parent's) `Callback(color)`. Value: Color3; also `Transparency`.
   `SetValueRGB(Color3, transparency?)`, `SetValue({ h, s, v }, transparency?)`, `OnChanged(fn(color))`, `Open()`.
+
+## Loading screen
+
+```lua
+local Loading = Library:CreateLoading({ Title = "My Hub", TotalSteps = 3 })
+Loading:SetMessage("Loading") Loading:SetDescription("Finding the game") Loading:SetCurrentStep(1)
+-- CreateWindow and everything on it
+Loading:Continue() -- closes it (Destroy does the same) and opens the menu
+```
+
+- Options: `Title="FishyUI" Icon? IconSize=UDim2.fromOffset(30,30) LoadingIcon?` (a ring) `LoadingIconColor? LoadingIconTweenTime=1` (seconds a turn; 0 stops) `CurrentStep=0`
+  `TotalSteps=10 WindowWidth=450 WindowHeight=275 ContentWidth=450` (with the side page) `SidebarWidth=250 ShowSidebar=false AutoResizeHeight=false` (grow with the text) `AlwaysOnTop=true`
+- `SetTotalSteps(n)`, `SetLoadingIcon(icon)`, `SetLoadingIconColor(Color3)`, `SetLoadingIconTweenTime(n)`, `SetWindowWidth SetWindowHeight SetContentWidth SetSidebarWidth` (n)
+- Side page: `Loading.Sidebar` is a Box, so it takes every element; `ShowSidebarPage(bool)`.
+- Error page: `SetErrorMessage(s)`, `SetErrorButtons({ Retry = { Title?, Variant="Primary"` ("Secondary" "Destructive" "Ghost") `, Callback(Loading)? } })`, `ShowErrorPage(bool)`.
+- One at a time: `Library.ActiveLoading`. Fields: `CurrentStep TotalSteps IsError Destroyed ScreenGui`.
 
 ## Addons
 
