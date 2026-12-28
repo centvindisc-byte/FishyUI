@@ -51,7 +51,7 @@ return function(was, now)
 		if type(object) ~= "table" then continue end
 		for key in names(object) do
 			local kind, have = typeof(object[key]), typeofNew(new[name][key])
-			if kind == have then continue end
+			if kind == have or key == "Cursor" then continue end -- Obsidian's object; cursors were gone before it
 			-- A tab's tables, pictures and numbers are how it is drawn.
 			if kind == "function" or name ~= "Tab" and (kind == "string" or kind == "number" or kind == "boolean") then say(`{name}.{key} was a {kind}, now {have}`) end
 		end

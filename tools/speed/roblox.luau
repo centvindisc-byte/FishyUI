@@ -1099,6 +1099,9 @@ function StandIn.new(options)
 	for i = 2, opt.serverPlayers do crowd[i] = create("Player", Players, { Name = `Player{i}`, DisplayName = `Player{i}`, UserId = i, AccountAge = 100 }) crowd[i].fixed = true end
 	local bootTime = 300 -- how long the client was open before the script
 	Methods.Player = { GetNetworkPing = function() return opt.ping / 1000 end, GetMouse = function() fail("bench: Player:GetMouse() is not modelled") end, Kick = function(_, m) lint(`Player:Kick("{tostring(m)}") was called`) end, IsInGroup = function() sleep(opt.latency) return false end, GetJoinData = function() return {} end }
+	Methods.Teams = {
+		GetTeams = function(r) local t = {} for _, x in r.kids do if x.c.name == "Team" then table.insert(t, x.ud) end end return t end,
+	}
 	Methods.Players = {
 		GetPlayers = function(r) local t = {} for _, x in r.kids do if x.c.name == "Player" then table.insert(t, x.ud) end end return t end,
 		GetPlayerByUserId = function(r, id) for _, x in r.kids do if x.p.UserId == id then return x.ud end end return nil end,

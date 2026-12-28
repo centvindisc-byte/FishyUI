@@ -26,6 +26,7 @@ end
 -- Fields that are looked up when a script reads them, and calls that have nothing to do here.
 local function nothing() return true end
 setmetatable(Library, { __index = function(_, key)
+    if typeof(key) ~= "string" then return end
     local window = rawget(Library, "Window")
     if key == "Floats" or key == "Overlay" then return getFloats() end
     if key == "ActiveTab" then return window and window.ActiveTab end

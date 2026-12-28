@@ -9486,6 +9486,8 @@ return m end
 local function n()
 return true end
 setmetatable(e,{__index=function(o,p)
+if typeof(p)~="string"then
+return end
 local q=rawget(e,"Window")
 if p=="Floats"or p=="Overlay"then
 return i()end
