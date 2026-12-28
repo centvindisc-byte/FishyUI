@@ -32,6 +32,7 @@ local L = {
 
     SidebarWidth = 208,
     SidebarInset = 12,
+    SidebarPad = 4, -- how far the list of tabs reaches past them, so it never cuts the outline of the open one
     BrandHeight = 56,
     TabHeight = 38,
     TabGap = 4,
@@ -60,7 +61,7 @@ local L = {
     PingFair = 200,
 }
 L.RailX = L.IconX + L.IconSize / 2 -- the middle of a tab's icon
-L.SubLabelX = L.RailX + 14
+L.LabelX = L.IconX + L.IconSize + 12 -- where names start: a tab's, and those of its cards under it
 -- Width a page header must leave clear on the right so its title never runs under the header buttons.
 L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + 14
 

@@ -76,7 +76,7 @@ function Library:CreateWindow(info)
     W.Phone, W.Shape = phone, phone and (screen.X > screen.Y and "side" or "up") or "desk"
     if phone then
         L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10
-        L.HeaderReserve = 8 + L.HeaderButtons * L.HeaderButton + 8
+        L.HeaderReserve = L.PagePadding + L.HeaderButtons * L.HeaderButton + 8
     end
 
     local vp = viewportSize()
@@ -300,8 +300,8 @@ function Library:CreateWindow(info)
     local BrandHeader = New("Frame", {
         Name = "BrandHeader",
         BackgroundTransparency = 1,
-        Position = UDim2.fromOffset(L.SidebarInset + 8, 14),
-        Size = UDim2.new(0, L.SidebarWidth - L.SidebarInset * 2 - 8, 0, L.BrandHeight - 14),
+        Position = UDim2.fromOffset(L.SidebarInset + 6, 10), -- on the left edge of the tabs' tiles
+        Size = UDim2.new(0, L.SidebarWidth - L.SidebarInset * 2, 0, L.BrandHeight - 14),
         ZIndex = 6,
     }, Main)
     local hasBrand = info.Brand ~= ""
@@ -310,7 +310,7 @@ function Library:CreateWindow(info)
         Text = info.Title ~= "" and info.Title or "FishyUI",
         TextSize = 16,
         AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.new(0, 0, 0.5, hasBrand and -8 or 0),
+        Position = UDim2.new(0, 0, 0.5, hasBrand and -9 or 0),
         Size = UDim2.new(1, 0, 0, 20),
         ZIndex = 6,
     }), { TextColor3 = "TextPrimary" })
@@ -330,24 +330,25 @@ function Library:CreateWindow(info)
     ---------------------------------------------------------------------------------------------------
     -- Sidebar and content area
     ---------------------------------------------------------------------------------------------------
-    local sidebarTop = L.BrandHeight + 12
+    local sidebarTop = L.PageHeaderHeight + 2 - L.SidebarPad -- the first tab starts where the cards do
     local Sidebar = New("ScrollingFrame", {
         Name = "Sidebar",
         BackgroundTransparency = 1,
         BorderSizePixel = 0,
-        Position = UDim2.fromOffset(L.SidebarInset, sidebarTop),
-        Size = UDim2.new(0, L.SidebarWidth - L.SidebarInset * 2, 1, -(sidebarTop + L.FooterHeight + 6)),
+        Position = UDim2.fromOffset(L.SidebarInset - L.SidebarPad, sidebarTop),
         CanvasSize = UDim2.new(),
         ScrollBarThickness = 0,
         ScrollingDirection = Enum.ScrollingDirection.Y,
         ZIndex = 5,
     }, Main)
+    local pad = UDim.new(0, L.SidebarPad)
+    New("UIPadding", { PaddingTop = pad, PaddingBottom = pad, PaddingLeft = pad, PaddingRight = pad }, Sidebar)
 
     -- The sidebar's own plate, a little inside the window's edge.
     local SidePlate = Themed(New("Frame", {
         Name = "SidePlate",
         Position = UDim2.fromOffset(8, 8),
-        Size = UDim2.new(0, L.SidebarWidth - 12, 1, -16),
+        Size = UDim2.new(0, L.SidebarWidth - 8, 1, -16),
         BorderSizePixel = 0,
         ZIndex = 1,
     }, Main), {
@@ -389,15 +390,16 @@ function Library:CreateWindow(info)
         ZIndex = 15,
     }), { TextColor3 = "TextMuted" })
     -- The footer closes the sidebar, and the cards get its strip along the bottom. One too long for that keeps the
-    -- strip to itself.
+    -- strip to itself, and leaves the sidebar to the tabs, as no footer does.
     local function placeFooter()
         if phone then return end
         local room = L.SidebarWidth - L.SidebarInset * 2 - 12
         local short = textWidth(FooterLabel.Text, 11, Enum.Font.GothamMedium) <= room
         FooterLabel.TextXAlignment = short and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
-        FooterLabel.Position = short and UDim2.new(0, L.SidebarInset + 8, 1, -14) or UDim2.new(0, L.SidebarWidth, 1, 0)
+        FooterLabel.Position = short and UDim2.new(0, L.SidebarInset + 6, 1, -14) or UDim2.new(0, L.SidebarWidth, 1, 0)
         FooterLabel.Size = short and UDim2.fromOffset(room, 18) or UDim2.new(1, -L.SidebarWidth - 30, 0, L.FooterHeight)
-        Content.Size = UDim2.new(1, -L.SidebarWidth, 1, short and -8 or -L.FooterHeight)
+        Content.Size = UDim2.new(1, -L.SidebarWidth, 1, short and -15 or -L.FooterHeight)
+        Sidebar.Size = UDim2.new(0, L.SidebarWidth - 8, 1, -sidebarTop - (short and FooterLabel.Text ~= "" and L.FooterHeight + 6 or 8))
     end
     placeFooter()
 
@@ -407,7 +409,7 @@ function Library:CreateWindow(info)
         AutoButtonColor = false,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 1),
-        Position = UDim2.new(1, -5, 1, -5),
+        Position = UDim2.new(1, -2, 1, -2), -- its arrow lies below the page, clear of cards and scrollbar
         Size = UDim2.fromOffset(L.ResizeGrip, L.ResizeGrip),
         Visible = not phone,
         ZIndex = 25,
@@ -598,7 +600,7 @@ function Library:CreateWindow(info)
         local indent = 0
         if up then
             local bar = 60
-            Sidebar.Position, Sidebar.Size = UDim2.new(0, 10, 1, -bar - 4), UDim2.new(1, -20, 0, bar - 4)
+            Sidebar.Position, Sidebar.Size = UDim2.new(0, 6, 1, -bar - 8), UDim2.new(1, -12, 0, bar + 4)
             Sidebar.ScrollingDirection = Enum.ScrollingDirection.X
             SidePlate.Position, SidePlate.Size = UDim2.new(0, 6, 1, -bar - 6), UDim2.new(1, -12, 0, bar)
             Content.Position, Content.Size = UDim2.fromOffset(0, 8), UDim2.new(1, 0, 1, -bar - 18)
@@ -616,10 +618,10 @@ function Library:CreateWindow(info)
             local left, top = (room.X - Holder.Size.X.Offset * phoneScale) / 2, 6
             local below = if free.Min.X > left + 20 then math.max(0, (free.Max.Y - top) / phoneScale - 8) else 0
             local head = L.BrandHeight + 2 + below
-            BrandHeader.Position = UDim2.fromOffset(L.SidebarInset + 8, 10 + below)
-            Sidebar.Position, Sidebar.Size = UDim2.fromOffset(L.SidebarInset, head), UDim2.new(0, L.SidebarWidth - L.SidebarInset * 2, 1, -head - 14)
+            BrandHeader.Position = UDim2.fromOffset(L.SidebarInset + 6, 12 + below)
+            Sidebar.Position, Sidebar.Size = UDim2.fromOffset(8, head - L.SidebarPad), UDim2.new(0, L.SidebarWidth - 8, 1, -head - 8 + L.SidebarPad)
             Sidebar.ScrollingDirection = Enum.ScrollingDirection.Y
-            SidePlate.Position, SidePlate.Size = UDim2.fromOffset(8, 8), UDim2.new(0, L.SidebarWidth - 12, 1, -16)
+            SidePlate.Position, SidePlate.Size = UDim2.fromOffset(8, 8), UDim2.new(0, L.SidebarWidth - 8, 1, -16)
             Content.Position, Content.Size = UDim2.fromOffset(L.SidebarWidth, 0), UDim2.new(1, -L.SidebarWidth, 1, 0)
             -- More of those buttons (voice, camera) can reach past the names: the page's title moves over.
             indent = math.max(0, math.ceil((free.Min.X - left) / phoneScale) - L.SidebarWidth - L.PagePadding)
@@ -640,8 +642,8 @@ function Library:CreateWindow(info)
     local HeaderKey = Themed(New("Frame", {
         Name = "HeaderKey",
         AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, phone and -10 or -14, 0, 14),
-        Size = UDim2.fromOffset(L.HeaderButtons * L.HeaderButton - (phone and 4 or 0), 30),
+        Position = UDim2.new(1, -L.PagePadding, 0, 15),
+        Size = UDim2.fromOffset(L.HeaderButtons * L.HeaderButton, 30),
         BackgroundTransparency = 0.88,
         BorderSizePixel = 0,
         ZIndex = 19,
@@ -659,7 +661,7 @@ function Library:CreateWindow(info)
         }, HeaderKey), { BackgroundColor3 = "Rim" })
     end
     W.HeaderKey = HeaderKey
-    local MinimizeButton = HeaderButton(Main, "Minimize", phone and -8 or -14)
+    local MinimizeButton = HeaderButton(Main, "Minimize", 0)
     local MinimizeBar = Themed(New("Frame", {
         Name = "Bar",
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -674,10 +676,10 @@ function Library:CreateWindow(info)
     MinimizeButton.MouseButton1Click:Connect(function() Library:Toggle(false) end)
 
     -- Customize: the look editor, which opens beside the window.
-    local CustomizeButton = HeaderButton(Main, "Customize", (phone and -8 or -14) - L.HeaderButton)
+    local CustomizeButton = HeaderButton(Main, "Customize", 1)
     CustomizeGlyph(CustomizeButton, 21)
     CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
-    local SearchButton = HeaderButton(Main, "Search", (phone and -8 or -14) - L.HeaderButton * 2)
+    local SearchButton = HeaderButton(Main, "Search", 2)
     local lens = Symbol(SearchButton, "search", nil, 15, 21)
     if lens then
         lens.Position = UDim2.fromScale(0.5, 0.5)

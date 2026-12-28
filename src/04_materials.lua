@@ -298,7 +298,12 @@ end
 
 -- What marks the chosen one of several, everywhere: a plate tinted with the accent, or with what the player painted
 -- the tabs. A wide one thins out to the right; a `short` one, in a strip of choices, is the same all over.
-local function plateClear() return Looks.Painted.Tabs and 0.25 or 0.62 end
+-- A theme's palest accents tint it less, or the white name on it wouldn't read; in steps, so a change of theme rarely
+-- repaints it.
+local function plateClear()
+    if Looks.Painted.Tabs then return 0.25 end
+    return if Looks.Painted.Accent or Looks.Painted.Window then 0.62 else 0.62 + 0.04 * math.ceil(math.max(0, Looks.Luminance(Glass.Accent) - 0.5) * 12.5)
+end
 local function ChosenPlate(parent, radius, zIndex, rim, short)
     local plate = Themed(New("Frame", {
         Name = "Lens",
@@ -352,15 +357,15 @@ local function Pulse(parent, zIndex)
 end
 
 -- One of the buttons in the window's top-right corner. They lie on one key, so each lights up its own part of it
--- when it is pointed at; that plate is made the first time.
-local function HeaderButton(parent, name, rightOffset)
+-- when it is pointed at; that plate is made the first time. `place` counts them from the right.
+local function HeaderButton(parent, name, place)
     local button = New("TextButton", {
         Name = name,
         Text = "",
         AutoButtonColor = false,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 0),
-        Position = UDim2.new(1, rightOffset, 0, 13),
+        Position = UDim2.new(1, -L.PagePadding - place * L.HeaderButton, 0, 14),
         Size = UDim2.fromOffset(L.HeaderButton, L.HeaderButton),
         ZIndex = 20,
     }, parent)
