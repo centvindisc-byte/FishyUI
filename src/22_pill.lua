@@ -171,7 +171,7 @@ BuildPill = function(W)
             face.On = on
             face.Token += 1
             local mine = face.Token
-            if not Shape.Visible then
+            if not Shape.Visible or name == "Stats" and not faces.Full.On then -- it grows with what it lies on
                 Tween(face.Scale, Motion.Now, { Scale = on and 1 or face.Small })
                 face.Frame.Visible = on
             elseif not on then
@@ -507,12 +507,7 @@ BuildPill = function(W)
         -- Something that is already showing moves to its new place; anything else is put there.
         local function lead(object, place, shown)
             if object.Position == place then return end
-            if shown and Shape.Visible then
-                Tween(object, Motion.Hover, { Position = place })
-            else
-                Tween(object, Motion.Now, { Position = place })
-                object.Position = place
-            end
+            Tween(object, shown and Shape.Visible and Motion.Hover or Motion.Now, { Position = place })
         end
 
         local function layout()

@@ -7014,7 +7014,7 @@ return end
 di.On=dg
 di.Token+=1
 local dj=di.Token
-if not G.Visible then
+if not G.Visible or df=="Stats"and not dc.Full.On then
 ac(di.Scale,g.Now,{Scale=dg and 1 or di.Small})
 di.Frame.Visible=dg elseif not dg then
 ac(di.Scale,g.Press,{Scale=di.Small})
@@ -7296,10 +7296,7 @@ pcall(task.cancel,dO)end end
 local function dO(dP,dQ,dR)
 if dP.Position==dQ then
 return end
-if dR and G.Visible then
-ac(dP,g.Hover,{Position=dQ})else
-ac(dP,g.Now,{Position=dQ})
-dP.Position=dQ end end
+ac(dP,dR and G.Visible and g.Hover or g.Now,{Position=dQ})end
 local function dP()
 local dQ=E.mode
 local dR,dS,dT=dQ=="List",dQ=="Tuck",not E.docked
