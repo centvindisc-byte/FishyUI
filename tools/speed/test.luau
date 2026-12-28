@@ -740,6 +740,14 @@ end)
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
+check("a phone turned while the menu opens still gets the menu", function(t)
+	pill(t)
+	t.Library:Toggle(true)
+	t.C.step() t.C.step()
+	t.C.resize(393, 852) t.settle(1.5)
+	same(t.Window.Holder.Visible, true, "the menu shows")
+	same(t.Window.Bubble.Visible, false, "the pill shows")
+end, Screens.side)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 

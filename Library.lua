@@ -7676,17 +7676,15 @@ dQ"Rest"end end end
 function E:Grow(d4)
 dm()
 dQ"Window"
-dE()
-local d5=dA[3]-dA[1]
-self.opening=function(d6,d7,d8)
-if d8-d6<d5*.8 then
+self.opening=function(d5,d6,d7)
+if d7-d5<(dA[3]-dA[1])*.8 then
 return end
 self.opening=nil
 d4()
 d1(0,g.Hover)
-local d9=B
+local d8=B
 as(g.Hover.Time,function()
-if d9~=B or self.mode~="Window"then
+if d8~=B or self.mode~="Window"then
 return end
 self:Hide()end)end end
 function E:Hide()

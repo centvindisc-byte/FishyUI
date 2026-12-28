@@ -982,10 +982,8 @@ BuildPill = function(W)
         function self:Grow(reveal)
             measure()
             setMode("Window")
-            aim()
-            local width = goal[3] - goal[1]
             self.opening = function(x0, _, x1)
-                if x1 - x0 < width * 0.8 then return end
+                if x1 - x0 < (goal[3] - goal[1]) * 0.8 then return end -- read here: a turned phone gives the window another size on the way
                 self.opening = nil
                 reveal()
                 fade(0, Motion.Hover)
