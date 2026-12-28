@@ -194,7 +194,7 @@ function Library:ApplyScheme(scheme)
         given.Ink = (given.PaneBottom or Glass.PaneBottom):Lerp(Color3.new(), dark and 0.3 or 0.8)
     end
     if scheme.PaneTransparency and not scheme.WindowClear then
-        given.WindowClear, given.PopupClear = math.min(scheme.PaneTransparency * 0.5, 0.16), math.min(scheme.PaneTransparency, 0.04)
+        given.WindowClear, given.PopupClear = math.min(scheme.PaneTransparency * 0.5, 0.16), 0
     end
     self:_showLook(look)
     if self.PlayerActed then Looks.Save() end

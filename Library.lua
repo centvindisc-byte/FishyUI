@@ -141,7 +141,7 @@ theme.Deep = dark and theme.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1,
 theme.Ink = theme.PaneBottom:Lerp(Color3.new(), dark and 0.3 or 0.8)
 theme.WindowClear = math.min(theme.PaneTransparency * 0.5, 0.16)
 theme.CardFill = dark and 0.5 or 0.64
-theme.PopupClear = math.min(theme.PaneTransparency, 0.04)
+theme.PopupClear = 0 -- the menu's words are right behind a popup
 end
 local Glass = table.clone(Themes.Amethyst)
 local THEME_FILE_FOLDER = "FishyUI"
@@ -267,7 +267,7 @@ tokens.SheenTransparency, tokens.FieldTransparency, tokens.ShadowTransparency = 
 tokens.Shadow, tokens.Ink, tokens.Deep = tint(0.6, 0.28), tint(0.5, 0.1), white
 tokens.CardFill = 0.64
 end
-tokens.WindowClear, tokens.PopupClear = dark and 0.15 or 0.08, 0.04
+tokens.WindowClear, tokens.PopupClear = dark and 0.15 or 0.08, 0
 tokens.Knob = white
 end
 local function single(key) return paint[key] and paint[key].stops[1].color end
@@ -8592,7 +8592,7 @@ given.CardFill = scheme.CardFill or (dark and 0.5 or 0.64)
 given.Ink = (given.PaneBottom or Glass.PaneBottom):Lerp(Color3.new(), dark and 0.3 or 0.8)
 end
 if scheme.PaneTransparency and not scheme.WindowClear then
-given.WindowClear, given.PopupClear = math.min(scheme.PaneTransparency * 0.5, 0.16), math.min(scheme.PaneTransparency, 0.04)
+given.WindowClear, given.PopupClear = math.min(scheme.PaneTransparency * 0.5, 0.16), 0
 end
 self:_showLook(look)
 if self.PlayerActed then Looks.Save() end

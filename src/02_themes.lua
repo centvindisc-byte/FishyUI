@@ -142,7 +142,7 @@ for _, theme in pairs(Themes) do
     theme.Ink = theme.PaneBottom:Lerp(Color3.new(), dark and 0.3 or 0.8)
     theme.WindowClear = math.min(theme.PaneTransparency * 0.5, 0.16)
     theme.CardFill = dark and 0.5 or 0.64
-    theme.PopupClear = math.min(theme.PaneTransparency, 0.04)
+    theme.PopupClear = 0 -- the menu's words are right behind a popup
 end
 
 -- Live palette: the current look's tokens. A new look morphs it in place.
@@ -297,7 +297,7 @@ function Looks.Resolve(look)
             tokens.Shadow, tokens.Ink, tokens.Deep = tint(0.6, 0.28), tint(0.5, 0.1), white
             tokens.CardFill = 0.64
         end
-        tokens.WindowClear, tokens.PopupClear = dark and 0.15 or 0.08, 0.04
+        tokens.WindowClear, tokens.PopupClear = dark and 0.15 or 0.08, 0
         tokens.Knob = white
     end
 
