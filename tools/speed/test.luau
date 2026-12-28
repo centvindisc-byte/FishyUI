@@ -489,7 +489,7 @@ check("a long list of tabs scrolls while one is carried", function(t)
 	for i = 2, 24 do t.Window:AddTab("T" .. i) end
 	t.settle(1)
 	local tab = t.Window.Tabs[1]
-	drag(t, tab.Button, 0, 480, 12, { wait = 3 })
+	drag(t, tab.Button, 0, 510, 12, { wait = 3 })
 	same(table.find(t.Window.Tabs, tab), 24, "place")
 end)
 for _, shape in { "up", "side" } do

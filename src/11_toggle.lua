@@ -64,7 +64,7 @@ local function buildSwitch(row, Toggle)
     local function knobLook()
         local on, color = Toggle.Value, Glass.Knob
         if not on then
-            color = Glass.Glyph:Lerp(Glass.Deep, 0.4)
+            color = restingMark()
         elseif not Looks.Current.paint.Knobs and Glass.Knob.G <= 0.5 then
             color = Color3.new(1, 1, 1)
         end
