@@ -221,11 +221,11 @@ function SaveManager:Load(name)
     self:Flush() -- what was changed under the config before this one
     self.Loading = true
     for _, entry in ipairs(decoded.objects) do
-        local parser = self.Parser[entry.type]
-        if parser and not self.Ignore[entry.idx] then
-            -- One bad entry must not abandon the rest of the config.
-            pcall(parser.Load, entry.idx, entry, library)
-        end
+        -- One bad entry must not abandon the rest of the config.
+        pcall(function()
+            local parser = self.Parser[entry.type]
+            if parser and not self.Ignore[entry.idx] then parser.Load(entry.idx, entry, library) end
+        end)
     end
     self.Loading, self.Current = false, name
     return true

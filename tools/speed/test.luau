@@ -747,6 +747,16 @@ local function hub(t, again) -- a script with a few controls and the config card
 	t.settle(1)
 	return t.Library.Toggles, t.Library.Options
 end
+check("a damaged entry in a config is passed over", function(t)
+	local toggles, options = hub(t)
+	t.env.writefile("Test/settings/odd.json", [[{"objects":[1,true,"x",{},{"type":"Slider","idx":"B","value":"42"}]}]])
+	same(t.Save:Load("odd"), true, "loaded")
+	same(options.B.Value, 42, "B")
+	toggles.SaveManager_Autosave:SetValue(true)
+	toggles.A:SetValue(true) t.settle(2)
+	hub(t, true) t.Save:Load("odd")
+	same(t.Library.Toggles.A.Value, true, "A, saved after it")
+end)
 check("what a script turns off as it unloads stays on in the config", function(t)
 	local toggles, options = hub(t)
 	t.Library:OnUnload(function() toggles.A:SetValue(false) options.B:SetValue(0) end)
