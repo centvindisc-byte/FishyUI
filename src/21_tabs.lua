@@ -70,7 +70,42 @@ BuildTabs = function(W)
     -- Stacks tabs with each open drawer pushing the rest down. A `floating` tab (being carried) keeps a
     -- tab-height gap reserved but its entry is left where it is.
     local canvasHeight = nil
+    local dots -- under the open tab, in the bar of an upright phone
+    local function layoutBar(animate)
+        local wide = Sidebar.AbsoluteSize.X / Scale.Scale
+        local count = #Window.Tabs
+        local step = count <= 5 and wide / math.max(1, count) or math.max(58, wide / 5.35)
+        for i, tab in ipairs(Window.Tabs) do
+            tab.SlotY, tab.RestY = 0, nil
+            tab.Entry.AnchorPoint = Vector2.zero
+            tab.Entry.Position, tab.Entry.Size = UDim2.fromOffset(math.floor((i - 1) * step), 0), UDim2.new(0, math.floor(step), 1, 0)
+        end
+        Sidebar.CanvasSize = UDim2.fromOffset(math.floor(count * step), 0)
+        canvasHeight = nil
+        local at = table.find(Window.Tabs, Window.ActiveTab)
+        if not at then return end
+        if not dots then
+            dots = New("Frame", { Name = "Dots", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(23, 3), ZIndex = 11 }, Sidebar)
+            for i = 0, 4 do
+                Themed(New("Frame", { BorderSizePixel = 0, Position = UDim2.fromOffset(i * 5, 0), Size = UDim2.fromOffset(3, 3), ZIndex = 11 }, dots), {
+                    BackgroundColor3 = function() return Glass.AccentDeep:Lerp(Glass.Accent, i / 4) end,
+                })
+            end
+        end
+        dots.Visible = true
+        local spot = { Position = UDim2.new(0, math.floor((at - 0.5) * step), 1, -3) }
+        -- The open tab is kept in sight.
+        local scroll = { CanvasPosition = Vector2.new(math.clamp((at - 0.5) * step - wide / 2, 0, math.max(0, count * step - wide)) * Scale.Scale, 0) }
+        if animate then
+            Tween(dots, Motion.Settle, spot)
+            Tween(Sidebar, Motion.Settle, scroll)
+        else
+            dots.Position, Sidebar.CanvasPosition = spot.Position, scroll.CanvasPosition
+        end
+    end
+
     local function layout(animate, order, floating, tweenInfo)
+        if W.Shape == "up" then return layoutBar(animate) end
         local y = 0
         for _, tab in ipairs(order or Window.Tabs) do
             tab.SlotY = y
@@ -112,8 +147,8 @@ BuildTabs = function(W)
         if tab.IconImage then
             Tween(tab.IconImage, Motion.Hover, { ImageColor3 = on and Glass.Accent or Glass.Glyph })
         end
-        for _, line in ipairs(tab.ChevronLines) do
-            Tween(line, Motion.Hover, { BackgroundColor3 = on and Glass.TextSecondary or Glass.TextMuted })
+        for _, part in ipairs(tab.ChevronParts) do
+            Tween(part, Motion.Hover, { [tab.ChevronColor] = on and Glass.TextSecondary or Glass.TextMuted })
         end
         Tween(tab.Hover, Motion.Hover, { BackgroundTransparency = 1 })
     end
@@ -127,7 +162,7 @@ BuildTabs = function(W)
     local function openDrawerEffects(tab)
         tab.EffectToken += 1
         local token = tab.EffectToken
-        Tween(tab.Chevron, Motion.Settle, { Rotation = 90 })
+        tab.Fold(true)
         tab.BuildDrawer()
         Tween(tab.Rail, Motion.FadeIn, { BackgroundTransparency = 0.8 })
         for i, section in ipairs(tab.Sections) do
@@ -150,7 +185,7 @@ BuildTabs = function(W)
 
     local function closeDrawerEffects(tab)
         tab.EffectToken += 1
-        Tween(tab.Chevron, Motion.Settle, { Rotation = 0 })
+        tab.Fold(false)
         if not tab.Rail then return end
         Tween(tab.Rail, Motion.FadeOut, { BackgroundTransparency = 1 })
         Tween(tab.BeadBody, Motion.FadeOut, { BackgroundTransparency = 1 })
@@ -280,7 +315,7 @@ BuildTabs = function(W)
         if wasOpen then
             tab.Open = false
             tab.EffectToken += 1
-            Tween(tab.Chevron, Motion.Settle, { Rotation = 0 })
+            tab.Fold(false)
         end
         -- A rotated frame stops clipping its children, so the drawer's contents are hidden outright.
         if tab.Rail then
@@ -493,12 +528,8 @@ BuildTabs = function(W)
             ZIndex = 11,
         }), { TextColor3 = function() return isActive() and Glass.TextPrimary or Glass.TextSecondary end })
 
-        Tab.Chevron, Tab.ChevronLines = Chevron(Button, 11)
-        Tab.Chevron.Position = UDim2.new(1, -16, 0.5, 0)
+        Tab.Fold, Tab.Chevron, Tab.ChevronParts, Tab.ChevronColor = FoldMark(Button, 11, function() return isActive() and Glass.TextSecondary or Glass.TextMuted end)
         Tab.Chevron.Visible = false
-        for _, line in ipairs(Tab.ChevronLines) do
-            Themed(line, { BackgroundColor3 = function() return isActive() and Glass.TextSecondary or Glass.TextMuted end })
-        end
 
         local Drawer = New("Frame", {
             Name = "Drawer",
@@ -515,6 +546,7 @@ BuildTabs = function(W)
         -----------------------------------------------------------------------------------------------
         local Page, Scroller, LeftColumn, RightColumn
         local programmaticScroll = 0
+        if W.Phone then description = nil end -- no room to spare for it
         host:Mount(function()
             Page = New("Frame", {
                 Name = "Page_" .. name,
@@ -591,6 +623,8 @@ BuildTabs = function(W)
                 return frame
             end
             LeftColumn, RightColumn = column("Left"), column("Right")
+            Tab.Columns = Columns
+            if W.Phone then W.ArrangeColumns(Tab) end
             Tab.Page, Tab.Scroller = Page, Scroller
 
             -- Scroll spy: the sub-tab bead follows whichever card has reached the top of the page.
@@ -626,7 +660,7 @@ BuildTabs = function(W)
             W:ClosePopup()
             W:HideTooltip()
             if Window.ActiveTab == Tab then
-                if #Tab.Sections > 0 then
+                if #Tab.Sections > 0 and not W.Phone then
                     Tab.Open = not Tab.Open
                     if Tab.Open then openDrawerEffects(Tab) else closeDrawerEffects(Tab) end
                     layout(true)
@@ -654,7 +688,7 @@ BuildTabs = function(W)
             Scroller.Position = UDim2.fromOffset(0, L.PageHeaderHeight + 10)
             Tween(Scroller, Motion.Settle, { Position = UDim2.fromOffset(0, L.PageHeaderHeight) })
             playPageIntro(Tab)
-            if #Tab.Sections > 0 then
+            if #Tab.Sections > 0 and not W.Phone then
                 Tab.Open = true
                 openDrawerEffects(Tab)
             end
@@ -671,8 +705,9 @@ BuildTabs = function(W)
             end
         end)
         Button.MouseLeave:Connect(function()
+            if TabDrag and TabDrag.tab == Tab then return end -- carried, it has a plate of its own
             Tween(Hover, Motion.Hover, { BackgroundTransparency = 1 })
-            if Window.ActiveTab ~= Tab and not (TabDrag and TabDrag.tab == Tab) then
+            if Window.ActiveTab ~= Tab then
                 Tween(Tab.Label, Motion.Hover, { TextColor3 = Glass.TextSecondary })
             end
             Indicator:SetPressed(false)
@@ -693,7 +728,7 @@ BuildTabs = function(W)
 
         -- Hold, then pull past DragSlop, to pick the tab up. It swells a little when it is ready to go.
         Button.InputBegan:Connect(function(input)
-            if not isPointer(input) or TabDrag then return end
+            if not isPointer(input) or TabDrag or W.Shape == "up" then return end
             Tab.SuppressClick = false
             local start = input.Position
             local lifted, held = false, false
@@ -817,17 +852,17 @@ BuildTabs = function(W)
             local index = #Tab.Sections + 1
             local Section = { Name = sectionName, Title = sectionName, Index = index, Box = box }
             table.insert(Tab.Sections, Section)
-            Tab.Chevron.Visible = true
+            Tab.Chevron.Visible = not W.Phone -- a phone has no room for the list of cards under a tab
             if not Tab.ActiveSection then Tab.ActiveSection = Section end
 
             if Tab.Rail then
                 buildSubTab(Section)
                 Tab.Rail.Size = UDim2.fromOffset(1, L.DrawerPadTop + (index - 0.5) * L.SubHeight)
             end
-            if Window.ActiveTab == Tab and not Tab.Open then
+            if Window.ActiveTab == Tab and not Tab.Open and not W.Phone then
                 Tab.Open = true
                 Tab.BuildDrawer()
-                Tab.Chevron.Rotation = 90
+                Tab.Fold(true)
                 Tab.Rail.BackgroundTransparency = 0.8
                 Tab.BeadBody.BackgroundTransparency = 0
                 Tab.BeadGlow.ImageTransparency = 0.5
@@ -890,17 +925,19 @@ BuildTabs = function(W)
                 }, Scroller)
                 Corner(WarningBox, L.CardRadius)
                 warningStroke = New("UIStroke", { Color = Glass.Warning, Transparency = 0.45, Thickness = 1 }, WarningBox)
+                -- The words stack in a frame of their own: a list lays out every child, and the mark stands beside it.
+                local words = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, WarningBox)
                 New("UIPadding", {
                     PaddingTop = UDim.new(0, 10),
                     PaddingBottom = UDim.new(0, 12),
                     PaddingLeft = UDim.new(0, 40),
                     PaddingRight = UDim.new(0, 12),
-                }, WarningBox)
-                stackLayout(WarningBox, 2)
+                }, words)
+                stackLayout(words, 2)
                 warningGlyph = New("TextLabel", {
                     BackgroundColor3 = Glass.Warning,
                     BorderSizePixel = 0,
-                    Position = UDim2.new(0, -28, 0, 1),
+                    Position = UDim2.fromOffset(12, 11),
                     Size = UDim2.fromOffset(18, 18),
                     Text = "!",
                     FontFace = FONT_BOLD,
@@ -909,8 +946,8 @@ BuildTabs = function(W)
                     ZIndex = 3,
                 }, WarningBox)
                 Corner(warningGlyph, 9)
-                warningTitle = Text(WarningBox, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
-                warningText = Themed(Text(WarningBox, {
+                warningTitle = Text(words, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
+                warningText = Themed(Text(words, {
                     FontFace = FONT_MEDIUM,
                     TextSize = 12,
                     RichText = true,
@@ -960,13 +997,56 @@ BuildTabs = function(W)
             Window.ActiveTab = Tab
             host.Scope.hidden = false
             host:Schedule()
-            IndicatorTrack.Visible = true
+            IndicatorTrack.Visible = W.Shape ~= "up"
         end
+        if W.Shape == "up" then W.DressTab(Tab) end
         layout(false)
         -- Adding a tab never changes which one is active, so only the new tab needs painting. Repainting
         -- them all made building N tabs start N² tweens.
         paintTab(Tab)
         return Tab
+    end
+
+    -- Phones: a tab is a line in the sidebar, or an icon over its name in the bar.
+    function W.DressTab(tab)
+        local up = W.Shape == "up"
+        local icon, label = tab.Button:FindFirstChild("Icon"), tab.Label
+        tab.Button.Size = up and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, L.TabHeight)
+        if icon then icon.Position = up and UDim2.new(0.5, 0, 0, 17) or UDim2.new(0, L.RailX, 0.5, 0) end
+        label.TextSize = up and 11 or 14
+        label.TextXAlignment = up and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+        label.Position = up and UDim2.fromOffset(1, 29) or UDim2.fromOffset(L.IconX + L.IconSize + 12, 0)
+        label.Size = up and UDim2.new(1, -2, 0, 15) or UDim2.new(1, -(L.IconX + L.IconSize + 12 + 20), 1, 0)
+        if not up then tab.Entry.AnchorPoint = Vector2.new(0.5, 0) end
+        tab.RestY = nil
+    end
+    -- One column where there is only room for one, the right one's cards after the left one's.
+    function W.ArrangeColumns(tab)
+        local columns = tab.Columns
+        if not columns then return end
+        local up, list = W.Shape == "up", columns:FindFirstChildOfClass("UIListLayout")
+        if up and not list then
+            New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, columns)
+        elseif list and not up then
+            list:Destroy()
+        end
+        for order, name in ipairs({ "Left", "Right" }) do
+            local column = columns[name]
+            column.LayoutOrder = order
+            column.Size = up and UDim2.fromScale(1, 0) or UDim2.new(0.5, -L.ColumnGap / 2, 0, 0)
+            column.Position = up and UDim2.new() or UDim2.new(order == 1 and 0 or 0.5, order == 1 and 0 or L.ColumnGap / 2, 0, 0)
+        end
+    end
+    function W.ArrangeTabs()
+        if TabDrag then W.EndTabDrag() end
+        local up = W.Shape == "up"
+        IndicatorTrack.Visible = not up and Window.ActiveTab ~= nil
+        if dots then dots.Visible = up end
+        for _, tab in ipairs(Window.Tabs) do
+            W.DressTab(tab)
+            if rawget(tab, "Columns") then W.ArrangeColumns(tab) end
+        end
+        layout(false)
     end
 
     function Window:GetTabOrder()

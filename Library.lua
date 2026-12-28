@@ -2222,11 +2222,11 @@ end
 end
 
 -- ===== 09_symbols.lua =====
-local TIMER_CELLS, TIMER_CELL, Symbol, PixelTimer
+local TIMER_CELLS, TIMER_CELL, Symbol, FoldMark, CheckMark, PixelTimer
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
-local SYMBOL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAhwAAAAwAgMAAAAnYUuLAAAADFBMVEX////////////////1pQ5zAAAABHRSTlMAWqr/q1J2EgAABAdJREFUeNrtmL9v5EQUxz/jdeLdbBEj5aQcnNgt0kCzIFFn5yT+AIrLSVClSIFEs/8AWZOKjqW/Is1Jp70mxdFdtEOkQ6IzQqIhxUqAbpFSuNgQZ+P4UYyd/ZF0NneRyJM8Hn+tsb+e+b437xnu7M4K2b1HeW/ps+vYG7NlkZ7tqUGqFzHc//j1jXHWGYiktlcXGS5iK3Je0gudfr/f7/eDBbh7ac+ePP1CQgv9/dXlAqYGVzOz3FvuFfpwERGR8QIskt2OoWVvilbpAubJRT6yNW7EBWaDpu1UF/Dzj+wMbX8Lv9YsZOTjYB5bnyw9WLEjfPxCWtm1p8P8uq4BKtGqAbAzMNBAJYJVM491Q9TAirc9biVFeBzO0YFWAFAPvSFAJQZoGcAL7TGLpUArLGVdFq1nANaiZA2gOgI4bgJEkMxjTgoc+wAcP3k9KsSjHrx43xleAZsGoBmkLoA7BIj9PFL4FqsYYh9UDMRrAJx2Js1CPNyHn77z0M+B2pld7aPuK4CmcbQKpDrLo2lwfaQK1RMgLSeUHS7r7Zrq5frIVvvSC7sAbauUBFgNwImANjgBJFA3kC1W0SgGE7N/Jp0reXQAnAs4CIA2ycZ6hJkd04Y0AJMHdVMOj/lrKw8Vw9D646S23UFlSzK7naicgiohnjrAmtJWavpKHtUhJE1AkL1dgwF8A+ICAkpfm4YPdu5/WYzHh8u9ZwDOC9g4xrpt5gca9s/sJ/sGJKO73LOYnj6pWDydW5daLg+awXU/0ABLNzyjXZI+fpp0HgGkRzqTB20D8soKYLtm52ET4JupLgUSf/qkiCgpxiMREwHQ6WXyoMvFAUdWjrt7GkC1AX7Uc8N9QNnX//7k9bOS9pf6OIseTpzvNJt440bIS/DGAI0QNu0+8xIqY7KmqLlAH3gMcFbL5KFisI6rcI9HPhrcE4ATP/dTNEiVLKiWwENt5SJMjzJ5VCOwjhvpo85k30nAPd0CHB8ibQAngdQBNqJy4roSEdG7du/OkjCDF1IZQ8OQpx42b4ugYagYKpHNPxgE5fCYyT/qYeaJGi9EJVAfgm09yyOcxWjEeFnyXO95w2L6mNo/2TbT3mPSQRTE6wAbQzh/DMDzWYyR17+XrAPwyc5362XmhTMXX8/lgNONZYqpgcj3Nnlux8Xywrad7+QGHodANwDncqGmmGIrck43KCM/valu6NqaJpmvG9i5f62WwLUxpWh+6vLHcwB+m0UPrAucAiPv6Q9Pf7Hw5+/uwQKWwKhZRjy9yaa+MVtDMkiv1ZoAqoQAom6Gt3LfgPf+5K8HWc74c1ZtzWAA2vAGbPqPQem3+N/hzv7X1hUZ34IGEUluQePckmW543FLeQQQ8/ab22L/AjOGnGRmZ3AhAAAAAElFTkSuQmCC"
-local SYMBOL_FILE = THEME_FILE_FOLDER .. "/symbols1.png"
-local SYMBOLS = { "keyboard", "check", "triangle-alert", "circle-x", "bell", "info", "search", "grip" }
+local SYMBOL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAhwAAAAwAgMAAAAnYUuLAAAADFBMVEX////////////////1pQ5zAAAABHRSTlMAWqr/q1J2EgAABHBJREFUeNrtmLFv20YUxn9HMaJkDWYBB1DaoNKgpV3UApmtC9A/oEMSoJ08ZCjQRf+AIyZTt6p7Bi0BAmXJkG4xdDCQAt1YFOhSDQLaIiqQgYNS0Qql63BHi6I9KJabGKgfIPL4ESS/e+97794JLu3SNrKrt9LRlS9PYu/Milp3zUgMFjKP4f7Hn69N7GCg9cKMKlqP8tiWPjqnDzr9fr/f7wc5uDM3Z08/+lqHBvr723kOE4NjzxS7xe5GE9daa60nOVhrezuGprmppVjkME+/SZ9sTmrxBt6gbgalHH70mfHQ3nfwa9lASn8erGLV2ZXrW+YJH38jrdwzp4P0uiIBCtG2AjAeGEigEMG2WsU6IWJgxNuaNJNNeBys0IFmAFAJvRFAIQZoKsALzS+LLYBmeC5xyVtXAexEyQ5AaQwwrANEkKxizgIY+gAMH74cb8SjEjz72BkdA7sKoB4sXAB3BBD7aaXwDVZQxD6IGIh3AHjdntU34uHe/OKDm34KlKcm2oedFwB15UgR6FKWR13h+ugSlF4Bi5w8ixKETWFHrq+Potwri26qDxvtuRd2AFpGKQmwHYATAS1wAkigosAGa2nbIXiRFf1ofX/MVG+q28fyaAM4b+BpALRIGtUIlX2mBYsAVFrU1eorkwZULY9G9Yw6tfIQMYyMT2flvTbChiS7nIiUglitp9My7PXsrIpvwWNHSCM1eSyP0giSOqDRD+4pFOAr0C6gQcgTbvjk7rVvAFgcStEJ7KzuB+vz+LTYfQzgPIPGEJO2Ng8k9KZmyr4CbekWuwbLyHBZT9vd4iwVfW/vDHEpp/KgHpzMAwlw5ZR3tHLXw0bVVpLGcFxdn8dPs/Yt61ArD1oK9AsjgL2y8cMuwP2lLjUk/vJNEZFNnGn5WB7tWfEMdb0ZVuziOccJ6AD7iHlHsg8iAWhJ2Df1fd+mpTDlfKtb7KUti21OnDl0grfnUZnY6uHE6UqzizephTwHbwJQC2HX8HgOhQn2sGJNu9BUJlBbr4K4QB+4Yxxq5WGmOJIgcIdjHwnuK4BXfpqnSNAlbFFdFYiVhzuEsb8uD3E7FeHi0MqjFIFJ3Egetmc9JwH39W3A8SGSCnASWDhAI8q/dGoDNG3DrLduXITWWst7Zu22TZjCCylMoKZIWw/Tt0VQUxQUhcj0HwwCzsOy/UcltJko8UJEki4QlRF4hkeYxajFeLZ5rnS90dlZrNaIf+wy03rArI0WEFcBGiM4ugPAkyzG2OtfTUyJuHH3++om/sj3hZmL/ZUecLmwLDEx0PoHk6WteLO+sGX8nZzC4wCT/848t6dYYlv6yJaITfvT0/YNHbOnSVb3Ddy9dmIvgWtqyqb9qcsfTwD4LYs+NSnwGhh7j3589IuBv/rwAeSwBMZ1gN8fvnx83pvKZW5k95DH9TqLASLa/IvidPh2mhvw0Z/8dd3W65/tbiuDAUj1bv93EPI9/u9waf9r62g9uQAHtNbJBTg4FyQslzwuKI8AYt7/4aLYv/Gcw74ZhNS5AAAAAElFTkSuQmCC"
+local SYMBOL_FILE = THEME_FILE_FOLDER .. "/symbols2.png"
+local SYMBOLS = { "keyboard", "check", "triangle-alert", "circle-x", "bell", "info", "search", "grip", "chevron-down", "chevron-up" }
 TIMER_CELLS, TIMER_CELL = 27, 10
 local symbolImage
 local function symbols()
@@ -2247,6 +2247,32 @@ return New("ImageLabel", {
 Name = "Icon", BackgroundTransparency = 1, Image = image, ImageRectOffset = spot, ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL),
 ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), ZIndex = zIndex,
 }, parent)
+end
+function FoldMark(parent, zIndex, color)
+local mark = Symbol(parent, "chevron-down", nil, 15, zIndex)
+if not mark then
+local holder, lines = Chevron(parent, zIndex)
+holder.Position, holder.Rotation = UDim2.new(1, -16, 0.5, 0), 90
+for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = color or "TextSecondary" }) end
+return function(open) Tween(holder, Motion.Settle, { Rotation = open and -90 or 90 }) end, holder, lines, "BackgroundColor3"
+end
+mark.Position = UDim2.new(1, -16, 0.5, 0)
+Themed(mark, { ImageColor3 = color or "TextSecondary" })
+return function(open)
+mark.ImageRectOffset = Vector2.new((table.find(SYMBOLS, open and "chevron-up" or "chevron-down") - 1) * ICON_CELL, 0)
+end, mark, { mark }, "ImageColor3"
+end
+function CheckMark(parent, zIndex)
+local mark = Symbol(parent, "check", nil, 14, zIndex)
+if not mark then
+local _, reveal = CheckGlyph(parent, zIndex)
+return reveal
+end
+mark.Position, mark.ImageTransparency = UDim2.fromScale(0.5, 0.5), 1
+Themed(mark, { ImageColor3 = onAccent })
+return function(on, instant)
+if instant then mark.ImageTransparency = on and 0 or 1 else Tween(mark, Motion.Hover, { ImageTransparency = on and 0 or 1 }) end
+end
 end
 function PixelTimer(parent, color, zIndex)
 local image = symbols()
@@ -2770,15 +2796,14 @@ NumberSequenceKeypoint.new(1, 0.3),
 }),
 }, line)
 end
-local diamond = Themed(New("Frame", {
+local dot = Themed(New("Frame", {
 AnchorPoint = Vector2.new(0.5, 0.5),
 Position = UDim2.fromScale(0.5, 0.5),
-Size = UDim2.fromOffset(5, 5),
-Rotation = 45,
+Size = UDim2.fromOffset(4, 4),
 BackgroundTransparency = 0.15,
 BorderSizePixel = 0,
 }, row), { BackgroundColor3 = "Accent" })
-Corner(diamond, 1)
+Corner(dot, 1)
 end
 function Container:AddDivider()
 local order = self:NextOrder()
@@ -3056,7 +3081,7 @@ ZIndex = 4,
 }, box), { BackgroundColor3 = function() return Looks.Painted.Toggles and Looks.Painted.Toggles.Color or Glass.Accent end })
 Corner(fill, 6)
 local fillScale = New("UIScale", { Scale = 0.6 }, fill)
-local _, reveal = CheckGlyph(box, 5)
+local reveal = CheckMark(box, 5)
 local view = {}
 function view.render(instant)
 local on = Toggle.Value
@@ -3492,7 +3517,7 @@ end
 
 -- ===== 13_dropdown.lua =====
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
-local DROPDOWN_ITEM_HEIGHT = 32
+local DROPDOWN_ITEM_HEIGHT = Library.IsMobile and 37 or 32
 local DROPDOWN_FOOT = 34
 local DROPDOWN_MAX_VISIBLE = 7
 local DROPDOWN_SEARCH_AFTER = 8
@@ -3555,7 +3580,7 @@ local value = Dropdown.Value
 if value == nil or not table.find(Dropdown.Values, value) then return {} end
 return { tostring(value) }
 end
-local holder, label, field, fieldStroke, display, chevron, refit
+local holder, label, field, fieldStroke, display, fold, refit
 local fieldWidth = 0
 local function refreshDisplay()
 if not display then return end
@@ -3565,7 +3590,7 @@ display.Text = info.Placeholder or "Select..."
 display.TextColor3 = Glass.TextMuted
 else
 local text = table.concat(names, ", ")
-if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth - 46 then text = #names .. " picked" end
+if #names > 1 and textWidth(text, 13, Enum.Font.GothamMedium) > fieldWidth - 44 then text = #names .. " picked" end
 display.Text = text
 display.TextColor3 = Glass.TextPrimary
 end
@@ -3788,11 +3813,11 @@ link("Pick all", 0, function() set(true) end)
 link("Clear", 1, function() set(false) end)
 end
 Tween(fieldStroke, Motion.Hover, { Transparency = 0.35 })
-Tween(chevron, Motion.Settle, { Rotation = -90 })
+fold(true)
 W:OpenPopup(panel, function()
 open, remark = false, nil
 Tween(fieldStroke, Motion.Hover, { Transparency = 0.78 })
-Tween(chevron, Motion.Settle, { Rotation = 90 })
+fold(false)
 Tween(panel, Motion.FadeOut, { Size = UDim2.fromOffset(width, 0) })
 task.delay(Motion.FadeOut.Time, function() panel:Destroy() end)
 end)
@@ -3900,14 +3925,10 @@ display = Text(field, {
 FontFace = FONT_MEDIUM,
 TextSize = 13,
 Position = UDim2.fromOffset(12, 0),
-Size = UDim2.new(1, -60, 1, 0),
+Size = UDim2.new(1, -40, 1, 0),
 ZIndex = 3,
 })
-local lines
-chevron, lines = Chevron(field, 3)
-chevron.Position = UDim2.new(1, -14, 0.5, 0)
-chevron.Rotation = 90
-for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = "TextSecondary" }) end
+fold = FoldMark(field, 3)
 field.MouseButton1Click:Connect(function()
 if open then W:ClosePopup() else openDrawer() end
 end)
@@ -3926,7 +3947,7 @@ for _, entry in ipairs(entries()) do
 if #entry.Label > length then length, long = #entry.Label, entry.Label end
 end
 if Dropdown.Multi then long = "10 picked" end
-return textWidth(long, 13, Enum.Font.GothamMedium) * 1.05 + 46
+return textWidth(long, 13, Enum.Font.GothamMedium) * 1.06 + 46
 end
 if titled then
 local fit = FieldRow(parent, holder, label, field, 32, need)
@@ -4451,6 +4472,7 @@ Text = "",
 AutoButtonColor = false,
 BackgroundTransparency = 1,
 Size = UDim2.fromOffset(34, 22),
+Visible = not (Library.IsMobile and parent and parent.Type == "Toggle"), -- no keys there, and the name needs the room
 LayoutOrder = 500,
 ZIndex = 4,
 }, accessories)
@@ -6116,7 +6138,7 @@ W.Customizing.Close()
 end)
 end
 function place(instant)
-local screen = viewportSize()
+local screen = W.ScreenGui.AbsoluteSize
 local top = GuiService:GetGuiInset().Y
 local wide, tall = Holder.Size.X.Offset, Holder.Size.Y.Offset
 local paneHeight = math.clamp(tall, 560, 640)
@@ -6344,6 +6366,13 @@ OnThemeChanged = nil,
 }
 local W = { Info = info, Window = Window }
 self.Window = Window
+local screen = viewportSize()
+local phone = Library.IsMobile and math.min(screen.X, screen.Y) < 600
+W.Phone, W.Shape = phone, phone and (screen.X > screen.Y and "side" or "up") or "desk"
+if phone then
+L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10
+L.HeaderReserve = 8 + L.HeaderButtons * L.HeaderButton + 8
+end
 local size = toPixels(info.Size)
 size = Vector2.new(math.max(size.X, L.MinWindow.X), math.max(size.Y, L.MinWindow.Y))
 local ScreenGui = New("ScreenGui", {
@@ -6576,6 +6605,7 @@ TextXAlignment = Enum.TextXAlignment.Center,
 AnchorPoint = Vector2.new(0.5, 1),
 Position = UDim2.new(0.5, 0, 1, 0),
 Size = UDim2.new(1, -160, 0, L.FooterHeight),
+Visible = not phone,
 ZIndex = 15,
 }), { TextColor3 = "TextMuted" })
 local ResizeGrip = New("TextButton", {
@@ -6586,6 +6616,7 @@ BackgroundTransparency = 1,
 AnchorPoint = Vector2.new(1, 1),
 Position = UDim2.new(1, -5, 1, -5),
 Size = UDim2.fromOffset(L.ResizeGrip, L.ResizeGrip),
+Visible = not phone,
 ZIndex = 25,
 }, Main)
 local gripLines = {}
@@ -6675,6 +6706,7 @@ end
 function W:BindDrag(handle)
 handle.InputBegan:Connect(function(input)
 if not isPointer(input) then return end
+if W.Shape == "up" then return W.PullSheet(input) end
 local start, origin = input.Position, Holder.Position
 local moved = false
 local moveConnection, endConnection
@@ -6694,7 +6726,79 @@ end)
 end
 BrandHeader.Active = true
 W:BindDrag(BrandHeader)
-local MinimizeButton = HeaderButton(Main, "Minimize", -14, true)
+local phoneScale, Grabber = 1, nil
+function W.PullSheet(input)
+local start, rest = input.Position.Y, Holder.Position
+local pulled = 0
+local moveConnection, endConnection
+moveConnection = UserInputService.InputChanged:Connect(function(changed)
+if not isMove(changed) then return end
+pulled = math.max(0, changed.Position.Y - start)
+Holder.Position = rest + UDim2.fromOffset(0, pulled)
+end)
+endConnection = input.Changed:Connect(function()
+if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
+moveConnection:Disconnect()
+endConnection:Disconnect()
+if pulled > 90 then
+W.AfterPour = function() Holder.Position = rest end
+Library:Toggle(false)
+elseif pulled > 0 then
+Tween(Holder, Motion.Drop, { Position = rest })
+end
+end)
+end
+function W.Arrange()
+if not phone then return end
+local room = ScreenGui.AbsoluteSize -- what the notch and the home bar leave
+if room.X < 50 then room = viewportSize() end
+local up = room.Y > room.X
+local shape = up and "up" or "side"
+if up then
+phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
+local height = math.min(room.Y * 0.72, 640)
+Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / phoneScale), math.floor(height / phoneScale))
+Holder.Position = UDim2.new(0.5, 0, 1, -math.floor(height / 2) - 4)
+else
+phoneScale = math.clamp((room.X - 16) / 636, 1, 1.25)
+local width, height = math.min(room.X - 16, 820), room.Y - 12
+Holder.Size = UDim2.fromOffset(math.floor(width / phoneScale), math.floor(height / phoneScale))
+Holder.Position = UDim2.fromScale(0.5, 0.5)
+end
+Scale.Scale = W:FitScale()
+W.Shape = shape
+BrandHeader.Visible = not up
+if up then
+local bar = 60
+Sidebar.Position, Sidebar.Size = UDim2.new(0, 10, 1, -bar - 4), UDim2.new(1, -20, 0, bar - 4)
+Sidebar.ScrollingDirection = Enum.ScrollingDirection.X
+SidePlate.Position, SidePlate.Size = UDim2.new(0, 6, 1, -bar - 6), UDim2.new(1, -12, 0, bar)
+Content.Position, Content.Size = UDim2.fromOffset(0, 8), UDim2.new(1, 0, 1, -bar - 18)
+if not Grabber then
+Grabber = Themed(New("Frame", {
+Name = "Grabber", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(34, 4),
+BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 22,
+}, Main), { BackgroundColor3 = "Rim" })
+Corner(Grabber, 2)
+end
+else
+local free = GuiService.TopbarInset
+local left, top = (room.X - Holder.Size.X.Offset * phoneScale) / 2, 6
+local below = if free.Min.X > left + 20 then math.max(0, (free.Max.Y - top) / phoneScale - 8) else 0
+local head = L.BrandHeight + 2 + below
+BrandHeader.Position = UDim2.fromOffset(L.SidebarInset + 8, 10 + below)
+Sidebar.Position, Sidebar.Size = UDim2.fromOffset(L.SidebarInset, head), UDim2.new(0, L.SidebarWidth - L.SidebarInset * 2, 1, -head - 14)
+Sidebar.ScrollingDirection = Enum.ScrollingDirection.Y
+SidePlate.Position, SidePlate.Size = UDim2.fromOffset(8, 8), UDim2.new(0, L.SidebarWidth - 12, 1, -16)
+Content.Position, Content.Size = UDim2.fromOffset(L.SidebarWidth, 0), UDim2.new(1, -L.SidebarWidth, 1, 0)
+end
+if Grabber then Grabber.Visible = up end
+for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton }) do
+button.Position = UDim2.new(1, button.Position.X.Offset, 0, up and 14 or 6)
+end
+if W.ArrangeTabs then W.ArrangeTabs() end
+end
+local MinimizeButton = HeaderButton(Main, "Minimize", phone and -8 or -14, true)
 local MinimizeBar = Themed(New("Frame", {
 Name = "Bar",
 AnchorPoint = Vector2.new(0.5, 0.5),
@@ -6707,7 +6811,7 @@ Corner(MinimizeBar, 1)
 MinimizeButton.MouseEnter:Connect(function() Tween(MinimizeBar, Motion.Hover, { Size = UDim2.fromOffset(13, 2) }) end)
 MinimizeButton.MouseLeave:Connect(function() Tween(MinimizeBar, Motion.Hover, { Size = UDim2.fromOffset(11, 2) }) end)
 MinimizeButton.MouseButton1Click:Connect(function() Library:Toggle(false) end)
-local CustomizeButton = HeaderButton(Main, "Customize", -14 - L.HeaderButton - 6)
+local CustomizeButton = HeaderButton(Main, "Customize", phone and -8 - L.HeaderButton or -14 - L.HeaderButton - 6, phone)
 CustomizeGlyph(CustomizeButton, 21)
 CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
 W.MinimizeButton, W.CustomizeButton = MinimizeButton, CustomizeButton
@@ -6718,12 +6822,14 @@ library.KeybindFrame = BuildKeybindFrame(ScreenGui)
 return rawget(library, "KeybindFrame")
 end })
 function W:FitScale()
+if phone then return phoneScale * Library.DPIScale end
 local vp = viewportSize()
 local s = Holder.Size
 local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)
 return math.max(0.4, fit) * Library.DPIScale
 end
 function Window:_rescale()
+W.Arrange()
 if W.Customizing then return W.Customizing.Place(true) end
 Scale.Scale = W:FitScale()
 end
@@ -6737,12 +6843,16 @@ BuildCustomize(W)
 BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
 W.OpenCursors = function() end
 mountGui(ScreenGui)
+W.Arrange()
 local camera = Workspace.CurrentCamera
 if camera then
 Library:GiveSignal(camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 Window:_rescale()
 if W.OnViewportChanged then W.OnViewportChanged() end
 end))
+end
+if phone then
+Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() Window:_rescale() end))
 end
 Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
 if not Library.PlayerActed and Holder.Visible and isPointer(input) then
@@ -6839,7 +6949,40 @@ local function beadY(index)
 return L.DrawerPadTop + (index - 1) * L.SubHeight + (L.SubHeight - L.BeadHeight) / 2
 end
 local canvasHeight = nil
+local dots -- under the open tab, in the bar of an upright phone
+local function layoutBar(animate)
+local wide = Sidebar.AbsoluteSize.X / Scale.Scale
+local count = #Window.Tabs
+local step = count <= 5 and wide / math.max(1, count) or math.max(58, wide / 5.35)
+for i, tab in ipairs(Window.Tabs) do
+tab.SlotY, tab.RestY = 0, nil
+tab.Entry.AnchorPoint = Vector2.zero
+tab.Entry.Position, tab.Entry.Size = UDim2.fromOffset(math.floor((i - 1) * step), 0), UDim2.new(0, math.floor(step), 1, 0)
+end
+Sidebar.CanvasSize = UDim2.fromOffset(math.floor(count * step), 0)
+canvasHeight = nil
+local at = table.find(Window.Tabs, Window.ActiveTab)
+if not at then return end
+if not dots then
+dots = New("Frame", { Name = "Dots", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Size = UDim2.fromOffset(23, 3), ZIndex = 11 }, Sidebar)
+for i = 0, 4 do
+Themed(New("Frame", { BorderSizePixel = 0, Position = UDim2.fromOffset(i * 5, 0), Size = UDim2.fromOffset(3, 3), ZIndex = 11 }, dots), {
+BackgroundColor3 = function() return Glass.AccentDeep:Lerp(Glass.Accent, i / 4) end,
+})
+end
+end
+dots.Visible = true
+local spot = { Position = UDim2.new(0, math.floor((at - 0.5) * step), 1, -3) }
+local scroll = { CanvasPosition = Vector2.new(math.clamp((at - 0.5) * step - wide / 2, 0, math.max(0, count * step - wide)) * Scale.Scale, 0) }
+if animate then
+Tween(dots, Motion.Settle, spot)
+Tween(Sidebar, Motion.Settle, scroll)
+else
+dots.Position, Sidebar.CanvasPosition = spot.Position, scroll.CanvasPosition
+end
+end
 local function layout(animate, order, floating, tweenInfo)
+if W.Shape == "up" then return layoutBar(animate) end
 local y = 0
 for _, tab in ipairs(order or Window.Tabs) do
 tab.SlotY = y
@@ -6879,8 +7022,8 @@ Tween(tab.Label, Motion.Hover, { TextColor3 = on and Glass.TextPrimary or Glass.
 if tab.IconImage then
 Tween(tab.IconImage, Motion.Hover, { ImageColor3 = on and Glass.Accent or Glass.Glyph })
 end
-for _, line in ipairs(tab.ChevronLines) do
-Tween(line, Motion.Hover, { BackgroundColor3 = on and Glass.TextSecondary or Glass.TextMuted })
+for _, part in ipairs(tab.ChevronParts) do
+Tween(part, Motion.Hover, { [tab.ChevronColor] = on and Glass.TextSecondary or Glass.TextMuted })
 end
 Tween(tab.Hover, Motion.Hover, { BackgroundTransparency = 1 })
 end
@@ -6890,7 +7033,7 @@ end
 local function openDrawerEffects(tab)
 tab.EffectToken += 1
 local token = tab.EffectToken
-Tween(tab.Chevron, Motion.Settle, { Rotation = 90 })
+tab.Fold(true)
 tab.BuildDrawer()
 Tween(tab.Rail, Motion.FadeIn, { BackgroundTransparency = 0.8 })
 for i, section in ipairs(tab.Sections) do
@@ -6912,7 +7055,7 @@ end)
 end
 local function closeDrawerEffects(tab)
 tab.EffectToken += 1
-Tween(tab.Chevron, Motion.Settle, { Rotation = 0 })
+tab.Fold(false)
 if not tab.Rail then return end
 Tween(tab.Rail, Motion.FadeOut, { BackgroundTransparency = 1 })
 Tween(tab.BeadBody, Motion.FadeOut, { BackgroundTransparency = 1 })
@@ -7016,7 +7159,7 @@ local wasOpen = tab.Open
 if wasOpen then
 tab.Open = false
 tab.EffectToken += 1
-Tween(tab.Chevron, Motion.Settle, { Rotation = 0 })
+tab.Fold(false)
 end
 if tab.Rail then
 tab.Rail.BackgroundTransparency = 1
@@ -7195,12 +7338,8 @@ Position = UDim2.fromOffset(L.IconX + L.IconSize + 12, 0),
 Size = UDim2.new(1, -(L.IconX + L.IconSize + 12 + 28), 1, 0),
 ZIndex = 11,
 }), { TextColor3 = function() return isActive() and Glass.TextPrimary or Glass.TextSecondary end })
-Tab.Chevron, Tab.ChevronLines = Chevron(Button, 11)
-Tab.Chevron.Position = UDim2.new(1, -16, 0.5, 0)
+Tab.Fold, Tab.Chevron, Tab.ChevronParts, Tab.ChevronColor = FoldMark(Button, 11, function() return isActive() and Glass.TextSecondary or Glass.TextMuted end)
 Tab.Chevron.Visible = false
-for _, line in ipairs(Tab.ChevronLines) do
-Themed(line, { BackgroundColor3 = function() return isActive() and Glass.TextSecondary or Glass.TextMuted end })
-end
 local Drawer = New("Frame", {
 Name = "Drawer",
 BackgroundTransparency = 1,
@@ -7212,6 +7351,7 @@ ZIndex = 10,
 Tab.Entry, Tab.Button, Tab.Hover, Tab.Drawer = Entry, Button, Hover, Drawer
 local Page, Scroller, LeftColumn, RightColumn
 local programmaticScroll = 0
+if W.Phone then description = nil end -- no room to spare for it
 host:Mount(function()
 Page = New("Frame", {
 Name = "Page_" .. name,
@@ -7285,6 +7425,8 @@ New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortO
 return frame
 end
 LeftColumn, RightColumn = column("Left"), column("Right")
+Tab.Columns = Columns
+if W.Phone then W.ArrangeColumns(Tab) end
 Tab.Page, Tab.Scroller = Page, Scroller
 Scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 if os.clock() < programmaticScroll or #Tab.Sections == 0 then return end
@@ -7312,7 +7454,7 @@ if TabDrag then return end
 W:ClosePopup()
 W:HideTooltip()
 if Window.ActiveTab == Tab then
-if #Tab.Sections > 0 then
+if #Tab.Sections > 0 and not W.Phone then
 Tab.Open = not Tab.Open
 if Tab.Open then openDrawerEffects(Tab) else closeDrawerEffects(Tab) end
 layout(true)
@@ -7339,7 +7481,7 @@ Page.Visible = true
 Scroller.Position = UDim2.fromOffset(0, L.PageHeaderHeight + 10)
 Tween(Scroller, Motion.Settle, { Position = UDim2.fromOffset(0, L.PageHeaderHeight) })
 playPageIntro(Tab)
-if #Tab.Sections > 0 then
+if #Tab.Sections > 0 and not W.Phone then
 Tab.Open = true
 openDrawerEffects(Tab)
 end
@@ -7355,8 +7497,9 @@ Tween(Tab.Label, Motion.Hover, { TextColor3 = Glass.TextPrimary })
 end
 end)
 Button.MouseLeave:Connect(function()
+if TabDrag and TabDrag.tab == Tab then return end -- carried, it has a plate of its own
 Tween(Hover, Motion.Hover, { BackgroundTransparency = 1 })
-if Window.ActiveTab ~= Tab and not (TabDrag and TabDrag.tab == Tab) then
+if Window.ActiveTab ~= Tab then
 Tween(Tab.Label, Motion.Hover, { TextColor3 = Glass.TextSecondary })
 end
 Indicator:SetPressed(false)
@@ -7374,7 +7517,7 @@ end
 Tab:Show()
 end)
 Button.InputBegan:Connect(function(input)
-if not isPointer(input) or TabDrag then return end
+if not isPointer(input) or TabDrag or W.Shape == "up" then return end
 Tab.SuppressClick = false
 local start = input.Position
 local lifted, held = false, false
@@ -7489,16 +7632,16 @@ local function addSection(sectionName, box)
 local index = #Tab.Sections + 1
 local Section = { Name = sectionName, Title = sectionName, Index = index, Box = box }
 table.insert(Tab.Sections, Section)
-Tab.Chevron.Visible = true
+Tab.Chevron.Visible = not W.Phone -- a phone has no room for the list of cards under a tab
 if not Tab.ActiveSection then Tab.ActiveSection = Section end
 if Tab.Rail then
 buildSubTab(Section)
 Tab.Rail.Size = UDim2.fromOffset(1, L.DrawerPadTop + (index - 0.5) * L.SubHeight)
 end
-if Window.ActiveTab == Tab and not Tab.Open then
+if Window.ActiveTab == Tab and not Tab.Open and not W.Phone then
 Tab.Open = true
 Tab.BuildDrawer()
-Tab.Chevron.Rotation = 90
+Tab.Fold(true)
 Tab.Rail.BackgroundTransparency = 0.8
 Tab.BeadBody.BackgroundTransparency = 0
 Tab.BeadGlow.ImageTransparency = 0.5
@@ -7555,17 +7698,18 @@ Visible = false,
 }, Scroller)
 Corner(WarningBox, L.CardRadius)
 warningStroke = New("UIStroke", { Color = Glass.Warning, Transparency = 0.45, Thickness = 1 }, WarningBox)
+local words = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, WarningBox)
 New("UIPadding", {
 PaddingTop = UDim.new(0, 10),
 PaddingBottom = UDim.new(0, 12),
 PaddingLeft = UDim.new(0, 40),
 PaddingRight = UDim.new(0, 12),
-}, WarningBox)
-stackLayout(WarningBox, 2)
+}, words)
+stackLayout(words, 2)
 warningGlyph = New("TextLabel", {
 BackgroundColor3 = Glass.Warning,
 BorderSizePixel = 0,
-Position = UDim2.new(0, -28, 0, 1),
+Position = UDim2.fromOffset(12, 11),
 Size = UDim2.fromOffset(18, 18),
 Text = "!",
 FontFace = FONT_BOLD,
@@ -7574,8 +7718,8 @@ TextColor3 = Color3.fromRGB(30, 20, 5),
 ZIndex = 3,
 }, WarningBox)
 Corner(warningGlyph, 9)
-warningTitle = Text(WarningBox, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
-warningText = Themed(Text(WarningBox, {
+warningTitle = Text(words, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
+warningText = Themed(Text(words, {
 FontFace = FONT_MEDIUM,
 TextSize = 12,
 RichText = true,
@@ -7622,11 +7766,51 @@ if not Window.ActiveTab then
 Window.ActiveTab = Tab
 host.Scope.hidden = false
 host:Schedule()
-IndicatorTrack.Visible = true
+IndicatorTrack.Visible = W.Shape ~= "up"
 end
+if W.Shape == "up" then W.DressTab(Tab) end
 layout(false)
 paintTab(Tab)
 return Tab
+end
+function W.DressTab(tab)
+local up = W.Shape == "up"
+local icon, label = tab.Button:FindFirstChild("Icon"), tab.Label
+tab.Button.Size = up and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, L.TabHeight)
+if icon then icon.Position = up and UDim2.new(0.5, 0, 0, 17) or UDim2.new(0, L.RailX, 0.5, 0) end
+label.TextSize = up and 11 or 14
+label.TextXAlignment = up and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+label.Position = up and UDim2.fromOffset(1, 29) or UDim2.fromOffset(L.IconX + L.IconSize + 12, 0)
+label.Size = up and UDim2.new(1, -2, 0, 15) or UDim2.new(1, -(L.IconX + L.IconSize + 12 + 20), 1, 0)
+if not up then tab.Entry.AnchorPoint = Vector2.new(0.5, 0) end
+tab.RestY = nil
+end
+function W.ArrangeColumns(tab)
+local columns = tab.Columns
+if not columns then return end
+local up, list = W.Shape == "up", columns:FindFirstChildOfClass("UIListLayout")
+if up and not list then
+New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, columns)
+elseif list and not up then
+list:Destroy()
+end
+for order, name in ipairs({ "Left", "Right" }) do
+local column = columns[name]
+column.LayoutOrder = order
+column.Size = up and UDim2.fromScale(1, 0) or UDim2.new(0.5, -L.ColumnGap / 2, 0, 0)
+column.Position = up and UDim2.new() or UDim2.new(order == 1 and 0 or 0.5, order == 1 and 0 or L.ColumnGap / 2, 0, 0)
+end
+end
+function W.ArrangeTabs()
+if TabDrag then W.EndTabDrag() end
+local up = W.Shape == "up"
+IndicatorTrack.Visible = not up and Window.ActiveTab ~= nil
+if dots then dots.Visible = up end
+for _, tab in ipairs(Window.Tabs) do
+W.DressTab(tab)
+if rawget(tab, "Columns") then W.ArrangeColumns(tab) end
+end
+layout(false)
 end
 function Window:GetTabOrder()
 local names = {}

@@ -2,11 +2,11 @@
 -- Symbols: the few icons the library itself uses, and the row of pixels a notification counts down with.
 -- One small picture again (tools/art/symbols.py draws it), written next to the pixel sheet.
 -------------------------------------------------------------------------------------------------------
-local TIMER_CELLS, TIMER_CELL, Symbol, PixelTimer
+local TIMER_CELLS, TIMER_CELL, Symbol, FoldMark, CheckMark, PixelTimer
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
-local SYMBOL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAhwAAAAwAgMAAAAnYUuLAAAADFBMVEX////////////////1pQ5zAAAABHRSTlMAWqr/q1J2EgAABAdJREFUeNrtmL9v5EQUxz/jdeLdbBEj5aQcnNgt0kCzIFFn5yT+AIrLSVClSIFEs/8AWZOKjqW/Is1Jp70mxdFdtEOkQ6IzQqIhxUqAbpFSuNgQZ+P4UYyd/ZF0NneRyJM8Hn+tsb+e+b437xnu7M4K2b1HeW/ps+vYG7NlkZ7tqUGqFzHc//j1jXHWGYiktlcXGS5iK3Je0gudfr/f7/eDBbh7ac+ePP1CQgv9/dXlAqYGVzOz3FvuFfpwERGR8QIskt2OoWVvilbpAubJRT6yNW7EBWaDpu1UF/Dzj+wMbX8Lv9YsZOTjYB5bnyw9WLEjfPxCWtm1p8P8uq4BKtGqAbAzMNBAJYJVM491Q9TAirc9biVFeBzO0YFWAFAPvSFAJQZoGcAL7TGLpUArLGVdFq1nANaiZA2gOgI4bgJEkMxjTgoc+wAcP3k9KsSjHrx43xleAZsGoBmkLoA7BIj9PFL4FqsYYh9UDMRrAJx2Js1CPNyHn77z0M+B2pld7aPuK4CmcbQKpDrLo2lwfaQK1RMgLSeUHS7r7Zrq5frIVvvSC7sAbauUBFgNwImANjgBJFA3kC1W0SgGE7N/Jp0reXQAnAs4CIA2ycZ6hJkd04Y0AJMHdVMOj/lrKw8Vw9D646S23UFlSzK7naicgiohnjrAmtJWavpKHtUhJE1AkL1dgwF8A+ICAkpfm4YPdu5/WYzHh8u9ZwDOC9g4xrpt5gca9s/sJ/sGJKO73LOYnj6pWDydW5daLg+awXU/0ABLNzyjXZI+fpp0HgGkRzqTB20D8soKYLtm52ET4JupLgUSf/qkiCgpxiMREwHQ6WXyoMvFAUdWjrt7GkC1AX7Uc8N9QNnX//7k9bOS9pf6OIseTpzvNJt440bIS/DGAI0QNu0+8xIqY7KmqLlAH3gMcFbL5KFisI6rcI9HPhrcE4ATP/dTNEiVLKiWwENt5SJMjzJ5VCOwjhvpo85k30nAPd0CHB8ibQAngdQBNqJy4roSEdG7du/OkjCDF1IZQ8OQpx42b4ugYagYKpHNPxgE5fCYyT/qYeaJGi9EJVAfgm09yyOcxWjEeFnyXO95w2L6mNo/2TbT3mPSQRTE6wAbQzh/DMDzWYyR17+XrAPwyc5362XmhTMXX8/lgNONZYqpgcj3Nnlux8Xywrad7+QGHodANwDncqGmmGIrck43KCM/valu6NqaJpmvG9i5f62WwLUxpWh+6vLHcwB+m0UPrAucAiPv6Q9Pf7Hw5+/uwQKWwKhZRjy9yaa+MVtDMkiv1ZoAqoQAom6Gt3LfgPf+5K8HWc74c1ZtzWAA2vAGbPqPQem3+N/hzv7X1hUZ34IGEUluQePckmW543FLeQQQ8/ab22L/AjOGnGRmZ3AhAAAAAElFTkSuQmCC"
-local SYMBOL_FILE = THEME_FILE_FOLDER .. "/symbols1.png"
-local SYMBOLS = { "keyboard", "check", "triangle-alert", "circle-x", "bell", "info", "search", "grip" }
+local SYMBOL_PNG = "iVBORw0KGgoAAAANSUhEUgAAAhwAAAAwAgMAAAAnYUuLAAAADFBMVEX////////////////1pQ5zAAAABHRSTlMAWqr/q1J2EgAABHBJREFUeNrtmLFv20YUxn9HMaJkDWYBB1DaoNKgpV3UApmtC9A/oEMSoJ08ZCjQRf+AIyZTt6p7Bi0BAmXJkG4xdDCQAt1YFOhSDQLaIiqQgYNS0Qql63BHi6I9KJabGKgfIPL4ESS/e+97794JLu3SNrKrt9LRlS9PYu/Milp3zUgMFjKP4f7Hn69N7GCg9cKMKlqP8tiWPjqnDzr9fr/f7wc5uDM3Z08/+lqHBvr723kOE4NjzxS7xe5GE9daa60nOVhrezuGprmppVjkME+/SZ9sTmrxBt6gbgalHH70mfHQ3nfwa9lASn8erGLV2ZXrW+YJH38jrdwzp4P0uiIBCtG2AjAeGEigEMG2WsU6IWJgxNuaNJNNeBys0IFmAFAJvRFAIQZoKsALzS+LLYBmeC5xyVtXAexEyQ5AaQwwrANEkKxizgIY+gAMH74cb8SjEjz72BkdA7sKoB4sXAB3BBD7aaXwDVZQxD6IGIh3AHjdntU34uHe/OKDm34KlKcm2oedFwB15UgR6FKWR13h+ugSlF4Bi5w8ixKETWFHrq+Potwri26qDxvtuRd2AFpGKQmwHYATAS1wAkigosAGa2nbIXiRFf1ofX/MVG+q28fyaAM4b+BpALRIGtUIlX2mBYsAVFrU1eorkwZULY9G9Yw6tfIQMYyMT2flvTbChiS7nIiUglitp9My7PXsrIpvwWNHSCM1eSyP0giSOqDRD+4pFOAr0C6gQcgTbvjk7rVvAFgcStEJ7KzuB+vz+LTYfQzgPIPGEJO2Ng8k9KZmyr4CbekWuwbLyHBZT9vd4iwVfW/vDHEpp/KgHpzMAwlw5ZR3tHLXw0bVVpLGcFxdn8dPs/Yt61ArD1oK9AsjgL2y8cMuwP2lLjUk/vJNEZFNnGn5WB7tWfEMdb0ZVuziOccJ6AD7iHlHsg8iAWhJ2Df1fd+mpTDlfKtb7KUti21OnDl0grfnUZnY6uHE6UqzizephTwHbwJQC2HX8HgOhQn2sGJNu9BUJlBbr4K4QB+4Yxxq5WGmOJIgcIdjHwnuK4BXfpqnSNAlbFFdFYiVhzuEsb8uD3E7FeHi0MqjFIFJ3Egetmc9JwH39W3A8SGSCnASWDhAI8q/dGoDNG3DrLduXITWWst7Zu22TZjCCylMoKZIWw/Tt0VQUxQUhcj0HwwCzsOy/UcltJko8UJEki4QlRF4hkeYxajFeLZ5rnS90dlZrNaIf+wy03rArI0WEFcBGiM4ugPAkyzG2OtfTUyJuHH3++om/sj3hZmL/ZUecLmwLDEx0PoHk6WteLO+sGX8nZzC4wCT/848t6dYYlv6yJaITfvT0/YNHbOnSVb3Ddy9dmIvgWtqyqb9qcsfTwD4LYs+NSnwGhh7j3589IuBv/rwAeSwBMZ1gN8fvnx83pvKZW5k95DH9TqLASLa/IvidPh2mhvw0Z/8dd3W65/tbiuDAUj1bv93EPI9/u9waf9r62g9uQAHtNbJBTg4FyQslzwuKI8AYt7/4aLYv/Gcw74ZhNS5AAAAAElFTkSuQmCC"
+local SYMBOL_FILE = THEME_FILE_FOLDER .. "/symbols2.png"
+local SYMBOLS = { "keyboard", "check", "triangle-alert", "circle-x", "bell", "info", "search", "grip", "chevron-down", "chevron-up" }
 TIMER_CELLS, TIMER_CELL = 27, 10
 
 local symbolImage
@@ -31,6 +31,39 @@ function Symbol(parent, name, title, size, zIndex)
         Name = "Icon", BackgroundTransparency = 1, Image = image, ImageRectOffset = spot, ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL),
         ScaleType = Enum.ScaleType.Fit, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(size, size), ZIndex = zIndex,
     }, parent)
+end
+
+-- The mark of a field that opens: points down, or up while it is open. Drawn as a picture, because Roblox
+-- doesn't clip anything rotated, and a mark made of two slanted lines stayed in sight below the page when its
+-- card had scrolled away. Returns the function that turns it, the mark, and its parts with the property that
+-- colors them.
+function FoldMark(parent, zIndex, color)
+    local mark = Symbol(parent, "chevron-down", nil, 15, zIndex)
+    if not mark then
+        local holder, lines = Chevron(parent, zIndex)
+        holder.Position, holder.Rotation = UDim2.new(1, -16, 0.5, 0), 90
+        for _, line in ipairs(lines) do Themed(line, { BackgroundColor3 = color or "TextSecondary" }) end
+        return function(open) Tween(holder, Motion.Settle, { Rotation = open and -90 or 90 }) end, holder, lines, "BackgroundColor3"
+    end
+    mark.Position = UDim2.new(1, -16, 0.5, 0)
+    Themed(mark, { ImageColor3 = color or "TextSecondary" })
+    return function(open)
+        mark.ImageRectOffset = Vector2.new((table.find(SYMBOLS, open and "chevron-up" or "chevron-down") - 1) * ICON_CELL, 0)
+    end, mark, { mark }, "ImageColor3"
+end
+
+-- A check that can be shown and hidden, for the same reason a picture where there can be one.
+function CheckMark(parent, zIndex)
+    local mark = Symbol(parent, "check", nil, 14, zIndex)
+    if not mark then
+        local _, reveal = CheckGlyph(parent, zIndex)
+        return reveal
+    end
+    mark.Position, mark.ImageTransparency = UDim2.fromScale(0.5, 0.5), 1
+    Themed(mark, { ImageColor3 = onAccent })
+    return function(on, instant)
+        if instant then mark.ImageTransparency = on and 0 or 1 else Tween(mark, Motion.Hover, { ImageTransparency = on and 0 or 1 }) end
+    end
 end
 
 -- The row of pixels: returns the holder and a function that lights the first `count` of them.

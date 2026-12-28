@@ -1117,7 +1117,8 @@ do
             -- Where the window and the editor go
             -------------------------------------------------------------------------------------------
             function place(instant)
-                local screen = viewportSize()
+                -- What the window's layer covers: on a phone with a notch that is less than the whole screen.
+                local screen = W.ScreenGui.AbsoluteSize
                 local top = GuiService:GetGuiInset().Y
                 local wide, tall = Holder.Size.X.Offset, Holder.Size.Y.Offset
                 local paneHeight = math.clamp(tall, 560, 640)

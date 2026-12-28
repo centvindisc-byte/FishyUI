@@ -69,6 +69,16 @@ function Library:CreateWindow(info)
     local W = { Info = info, Window = Window }
     self.Window = Window
 
+    -- On a phone the window has the size the screen gives it, at a scale a thumb and an eye can use, and its
+    -- parts are laid out for that (W.Arrange). `W.Shape`: "desk", or "side" and "up" for how a phone is held.
+    local screen = viewportSize()
+    local phone = Library.IsMobile and math.min(screen.X, screen.Y) < 600
+    W.Phone, W.Shape = phone, phone and (screen.X > screen.Y and "side" or "up") or "desk"
+    if phone then
+        L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10
+        L.HeaderReserve = 8 + L.HeaderButtons * L.HeaderButton + 8
+    end
+
     local size = toPixels(info.Size)
     size = Vector2.new(math.max(size.X, L.MinWindow.X), math.max(size.Y, L.MinWindow.Y))
 
@@ -346,6 +356,7 @@ function Library:CreateWindow(info)
         AnchorPoint = Vector2.new(0.5, 1),
         Position = UDim2.new(0.5, 0, 1, 0),
         Size = UDim2.new(1, -160, 0, L.FooterHeight),
+        Visible = not phone,
         ZIndex = 15,
     }), { TextColor3 = "TextMuted" })
 
@@ -357,6 +368,7 @@ function Library:CreateWindow(info)
         AnchorPoint = Vector2.new(1, 1),
         Position = UDim2.new(1, -5, 1, -5),
         Size = UDim2.fromOffset(L.ResizeGrip, L.ResizeGrip),
+        Visible = not phone,
         ZIndex = 25,
     }, Main)
     local gripLines = {}
@@ -458,6 +470,7 @@ function Library:CreateWindow(info)
     function W:BindDrag(handle)
         handle.InputBegan:Connect(function(input)
             if not isPointer(input) then return end
+            if W.Shape == "up" then return W.PullSheet(input) end
             local start, origin = input.Position, Holder.Position
             local moved = false
             local moveConnection, endConnection
@@ -479,9 +492,89 @@ function Library:CreateWindow(info)
     W:BindDrag(BrandHeader)
 
     ---------------------------------------------------------------------------------------------------
+    -- Phones. Sideways: the names on the left, two columns beside them. Upright: a sheet from the bottom
+    -- with one column, the tabs in a bar under it, and a grabber that pulls it down to the pill.
+    ---------------------------------------------------------------------------------------------------
+    local phoneScale, Grabber = 1, nil
+    function W.PullSheet(input)
+        local start, rest = input.Position.Y, Holder.Position
+        local pulled = 0
+        local moveConnection, endConnection
+        moveConnection = UserInputService.InputChanged:Connect(function(changed)
+            if not isMove(changed) then return end
+            pulled = math.max(0, changed.Position.Y - start)
+            Holder.Position = rest + UDim2.fromOffset(0, pulled)
+        end)
+        endConnection = input.Changed:Connect(function()
+            if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
+            moveConnection:Disconnect()
+            endConnection:Disconnect()
+            if pulled > 90 then
+                W.AfterPour = function() Holder.Position = rest end
+                Library:Toggle(false)
+            elseif pulled > 0 then
+                Tween(Holder, Motion.Drop, { Position = rest })
+            end
+        end)
+    end
+
+    function W.Arrange()
+        if not phone then return end
+        local room = ScreenGui.AbsoluteSize -- what the notch and the home bar leave
+        if room.X < 50 then room = viewportSize() end
+        local up = room.Y > room.X
+        local shape = up and "up" or "side"
+        if up then
+            phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
+            local height = math.min(room.Y * 0.72, 640)
+            Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / phoneScale), math.floor(height / phoneScale))
+            Holder.Position = UDim2.new(0.5, 0, 1, -math.floor(height / 2) - 4)
+        else
+            phoneScale = math.clamp((room.X - 16) / 636, 1, 1.25)
+            local width, height = math.min(room.X - 16, 820), room.Y - 12
+            Holder.Size = UDim2.fromOffset(math.floor(width / phoneScale), math.floor(height / phoneScale))
+            Holder.Position = UDim2.fromScale(0.5, 0.5)
+        end
+        Scale.Scale = W:FitScale()
+        W.Shape = shape
+        BrandHeader.Visible = not up
+        if up then
+            local bar = 60
+            Sidebar.Position, Sidebar.Size = UDim2.new(0, 10, 1, -bar - 4), UDim2.new(1, -20, 0, bar - 4)
+            Sidebar.ScrollingDirection = Enum.ScrollingDirection.X
+            SidePlate.Position, SidePlate.Size = UDim2.new(0, 6, 1, -bar - 6), UDim2.new(1, -12, 0, bar)
+            Content.Position, Content.Size = UDim2.fromOffset(0, 8), UDim2.new(1, 0, 1, -bar - 18)
+            if not Grabber then
+                Grabber = Themed(New("Frame", {
+                    Name = "Grabber", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(34, 4),
+                    BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 22,
+                }, Main), { BackgroundColor3 = "Rim" })
+                Corner(Grabber, 2)
+            end
+        else
+            -- Roblox's own buttons lie on the top left corner. Where the window reaches under them, its title and
+            -- its names start below.
+            local free = GuiService.TopbarInset
+            local left, top = (room.X - Holder.Size.X.Offset * phoneScale) / 2, 6
+            local below = if free.Min.X > left + 20 then math.max(0, (free.Max.Y - top) / phoneScale - 8) else 0
+            local head = L.BrandHeight + 2 + below
+            BrandHeader.Position = UDim2.fromOffset(L.SidebarInset + 8, 10 + below)
+            Sidebar.Position, Sidebar.Size = UDim2.fromOffset(L.SidebarInset, head), UDim2.new(0, L.SidebarWidth - L.SidebarInset * 2, 1, -head - 14)
+            Sidebar.ScrollingDirection = Enum.ScrollingDirection.Y
+            SidePlate.Position, SidePlate.Size = UDim2.fromOffset(8, 8), UDim2.new(0, L.SidebarWidth - 12, 1, -16)
+            Content.Position, Content.Size = UDim2.fromOffset(L.SidebarWidth, 0), UDim2.new(1, -L.SidebarWidth, 1, 0)
+        end
+        if Grabber then Grabber.Visible = up end
+        for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton }) do
+            button.Position = UDim2.new(1, button.Position.X.Offset, 0, up and 14 or 6)
+        end
+        if W.ArrangeTabs then W.ArrangeTabs() end
+    end
+
+    ---------------------------------------------------------------------------------------------------
     -- Header buttons: minimise, and customize next to it
     ---------------------------------------------------------------------------------------------------
-    local MinimizeButton = HeaderButton(Main, "Minimize", -14, true)
+    local MinimizeButton = HeaderButton(Main, "Minimize", phone and -8 or -14, true)
     local MinimizeBar = Themed(New("Frame", {
         Name = "Bar",
         AnchorPoint = Vector2.new(0.5, 0.5),
@@ -496,7 +589,7 @@ function Library:CreateWindow(info)
     MinimizeButton.MouseButton1Click:Connect(function() Library:Toggle(false) end)
 
     -- Customize: the look editor, which opens beside the window.
-    local CustomizeButton = HeaderButton(Main, "Customize", -14 - L.HeaderButton - 6)
+    local CustomizeButton = HeaderButton(Main, "Customize", phone and -8 - L.HeaderButton or -14 - L.HeaderButton - 6, phone)
     CustomizeGlyph(CustomizeButton, 21)
     CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
     W.MinimizeButton, W.CustomizeButton = MinimizeButton, CustomizeButton
@@ -514,6 +607,7 @@ function Library:CreateWindow(info)
     end })
 
     function W:FitScale()
+        if phone then return phoneScale * Library.DPIScale end
         local vp = viewportSize()
         local s = Holder.Size
         local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)
@@ -521,6 +615,7 @@ function Library:CreateWindow(info)
     end
 
     function Window:_rescale()
+        W.Arrange()
         if W.Customizing then return W.Customizing.Place(true) end
         Scale.Scale = W:FitScale()
     end
@@ -537,6 +632,7 @@ function Library:CreateWindow(info)
     W.OpenCursors = function() end
 
     mountGui(ScreenGui)
+    W.Arrange()
 
     local camera = Workspace.CurrentCamera
     if camera then
@@ -544,6 +640,10 @@ function Library:CreateWindow(info)
             Window:_rescale()
             if W.OnViewportChanged then W.OnViewportChanged() end
         end))
+    end
+    -- A phone that is turned gets its safe area a moment after its size.
+    if phone then
+        Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() Window:_rescale() end))
     end
 
     Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)

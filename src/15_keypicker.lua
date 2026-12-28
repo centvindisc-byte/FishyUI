@@ -333,6 +333,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         AutoButtonColor = false,
         BackgroundTransparency = 1,
         Size = UDim2.fromOffset(34, 22),
+        Visible = not (Library.IsMobile and parent and parent.Type == "Toggle"), -- no keys there, and the name needs the room
         LayoutOrder = 500,
         ZIndex = 4,
     }, accessories)
