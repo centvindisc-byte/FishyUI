@@ -159,7 +159,7 @@ BuildPill = function(W)
         for name, frame in pairs({ Full = Face, Tuck = Sliver }) do
             faces[name] = { Frame = frame, Scale = New("UIScale", { Scale = 0 }, frame), On = false, Token = 0 }
         end
-        local function showFace(name, on, instant)
+        local function showFace(name, on, instant, swapping)
             local face = faces[name]
             if on == face.On and not instant then return end
             face.On = on
@@ -172,7 +172,8 @@ BuildPill = function(W)
                 return
             end
             face.Frame.Visible = true
-            Tween(face.Scale, on and GROW or SHRINK, { Scale = on and 1 or 0 })
+            if on and swapping then face.Scale.Scale = 0 elseif on then face.Scale.Scale = 0.55 end
+            Tween(face.Scale, if not on then SHRINK elseif swapping then GROW else Motion.Reveal, { Scale = on and 1 or 0 })
             if not on then task.delay(SHRINK.Time, function() if token == face.Token then face.Frame.Visible = false end end) end
         end
         local slivers = {}
@@ -496,8 +497,9 @@ BuildPill = function(W)
             local full = not list and not tuck and mode ~= "Window"
             if List then put(List.Frame, "Visible", list) end
             local swap = not (list or mode == "Window") -- the list and the window bring their own
-            showFace("Full", full, not swap)
-            showFace("Tuck", tuck, not swap)
+            local both = faces.Full.On or faces.Tuck.On
+            showFace("Full", full, not swap, both)
+            showFace("Tuck", tuck, not swap, both)
             if full then
                 put(Title, "Visible", float)
                 put(Signal, "Visible", not small)
