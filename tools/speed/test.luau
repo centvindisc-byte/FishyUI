@@ -1165,6 +1165,18 @@ check("a tooltip goes with what it is about", function(t)
 	frame:Destroy() t.settle(1)
 	same(t.find("What it is"), nil, "still there") same(#L.Signals, before, "signals")
 end)
+check("a settings card goes with its control, hidden or destroyed", function(t)
+	local box = t.window()
+	for i, control in { box:AddToggle("A", {}), box:AddDropdown("D", { Values = { "a" } }), box:AddButton("B") } do
+		local settings = control:AddSettings() settings:AddToggle("In" .. i, {}) t.settle(1)
+		local function shown() t.settle(1) return t.Window.Holder:FindFirstChild("SettingsCard", true) ~= nil end
+		settings:Open() same(shown(), true, "open")
+		control:SetVisible(false) same(shown(), false, "open for one that is hidden")
+		settings:Open() same(shown(), false, "opened for one that is hidden")
+		control:SetVisible(true) settings:Open() same(shown(), true, "open again")
+		control:Destroy() settings:Open() same(shown(), false, "open for one that is gone")
+	end
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", function(t)

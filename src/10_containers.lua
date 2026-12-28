@@ -342,6 +342,7 @@ function Controls:SetVisible(visible)
     local holder = rawget(self, "Holder")
     if holder then holder.Visible = visible end
     if not visible and self._shut then self._shut() end
+    if self.Settings then self.Settings:Update() end
 end
 
 function Controls:Destroy()

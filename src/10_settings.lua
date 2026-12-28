@@ -61,7 +61,7 @@ Elements.Settings = function(container, parent, info)
 
     function Settings:Open()
         container.Host:Build()
-        if pour or not gear or parent.Disabled then return end
+        if pour or not gear or Settings.Destroyed or parent.Disabled or not parent.Visible then return end
         host.Scope.hidden = false
         host:Build()
         lay(true)
@@ -88,7 +88,7 @@ Elements.Settings = function(container, parent, info)
     function Settings:SetWidth(width) Settings.Width = width end -- from the next time it opens
     function Settings:Resize() end -- it follows what is in it by itself
     function Settings:Update()
-        if parent.Disabled then Settings:Close() end
+        if parent.Disabled or not parent.Visible then Settings:Close() end
         if icon then icon.ImageTransparency = parent.Disabled and 0.6 or 0 end
     end
     function Settings:Destroy()
