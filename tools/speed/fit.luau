@@ -174,7 +174,8 @@ local function rhythm(content, bad, scale)
 	table.sort(rows, function(a, b) return a.AbsolutePosition.Y < b.AbsolutePosition.Y end)
 	for i, row in rows do
 		local tall = row.AbsoluteSize.Y / scale
-		if ENDS[row.Name] and row.Name ~= "Stats" and tall < ROW + 4 and math.abs(tall - ROW) > 0.6 then bad("uneven rows", `{name(row)} is {string.format("%.1f", tall)} high, not {ROW}`) end
+		local words = row.Name == "Row" and #row:GetChildren() == 1 -- a line of text stands closer
+		if ENDS[row.Name] and row.Name ~= "Stats" and not words and tall < ROW + 4 and math.abs(tall - ROW) > 0.6 then bad("uneven rows", `{name(row)} is {string.format("%.1f", tall)} high, not {ROW}`) end
 		local above = rows[i - 1]
 		local gap = above and (row.AbsolutePosition.Y - above.AbsolutePosition.Y - above.AbsoluteSize.Y) / scale or GAP
 		if math.abs(gap - GAP) > 0.6 then bad("uneven rows", `{name(row)} is {string.format("%.1f", gap)} under {above.Name}, not {GAP}`) end

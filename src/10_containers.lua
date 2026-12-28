@@ -259,11 +259,11 @@ end
 -- A row with the label on the left and, on the right, the element's own control and whatever keycaps and
 -- colour orbs are added to it. The control sits in the row by itself until something joins it; then the
 -- two share a strip, and the label gives up width as the strip grows.
-function AccessoryRow(container, order)
+function AccessoryRow(container, order, words) -- `words`: only text, which stands closer until something joins it
     local row = New("Frame", {
         Name = "Row",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, L.RowHeight),
+        Size = UDim2.new(1, 0, 0, words and 22 or L.RowHeight),
         LayoutOrder = order,
     })
     local label = Themed(Text(row, {
@@ -286,6 +286,7 @@ function AccessoryRow(container, order)
 
     function view.Strip()
         if strip then return strip end
+        if words then row.Size = UDim2.new(1, 0, 0, L.RowHeight) end
         strip = New("Frame", {
             Name = "Accessories",
             BackgroundTransparency = 1,
@@ -672,7 +673,7 @@ function Container:AddLabel(first, second)
             }), { TextColor3 = "TextSecondary" })
             Label.Instance = textInst
         else
-            row = AccessoryRow(self, order)
+            row = AccessoryRow(self, order, true)
             textInst = row.Label
             textInst.Text = Label.Text
             Label.Instance = row.Row
