@@ -34,7 +34,7 @@ NumberRange NumberSequence NumberSequenceKeypoint OverlapParams PathWaypoint Phy
 Ray RaycastParams Rect Region3 Region3int16 TweenInfo UDim UDim2 Vector2 Vector2int16 Vector3
 Vector3int16 game plugin script shared workspace
 cloneref delfile delfolder getconnections getgenv gethui hookfunction http_request identifyexecutor
-getcustomasset isfile isfolder listfiles makefolder queue_on_teleport readfile request setclipboard writefile "
+getcustomasset isfile isfolder listfiles makefolder queue_on_teleport readfile request setclipboard toclipboard writefile "
 
 check() {
   command -v luau-analyze >/dev/null || return 0

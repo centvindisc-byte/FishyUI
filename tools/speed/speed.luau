@@ -136,6 +136,15 @@ return function(sources, part)
 			Window._W:ClosePopup()
 			if Library.CloseCustomize then Library:CloseCustomize() end
 			settle(6)
+			if Library.OpenCustomize then -- the menu minimised with the editor open has to take the editor with it
+				Library:OpenCustomize()
+				settle(1)
+				Library:Toggle(false)
+				settle(2)
+				put("editor_minimised.left_open", if Window._W.Customizing then 1 else 0)
+				Library:Toggle(true)
+				settle(6)
+			end
 			detail.palette = opened
 		end
 		detail.drag, detail.list = drag, list
