@@ -1184,6 +1184,17 @@ check("a notification may say that the menu is unloaded, right before it is", fu
 	toast:ChangeTitle("Gone") settings:Open() t.settle(2)
 	same(#t.C.errors, 0, "errors")
 end)
+check("a loading screen that is closed at once leaves nothing built behind it", function(t)
+	local L, before = t.Library, nil
+	t.window() t.settle(1)
+	for i = 1, 3 do
+		local loading, bound = L:CreateLoading({ ShowSidebar = true }), 0
+		loading.Sidebar:AddDropdown("D", { Values = { "a" } }) loading:Continue() t.settle(1)
+		for _ in L.Registry do bound += 1 end
+		before = before or bound
+		same(bound, before, "instances that follow the look")
+	end
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", function(t)

@@ -223,7 +223,7 @@ function Library:CreateLoading(info)
         W:ClosePopup()
         if turn then turn:Cancel() end
         gui:Destroy()
-        table.remove(ThemeScopes, table.find(ThemeScopes, scope))
+        host:Drop()
         task.defer(pruneRegistry)
         if not Library.Toggled then Library:Toggle(true) end
     end
