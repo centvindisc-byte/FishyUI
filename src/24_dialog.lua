@@ -62,7 +62,7 @@ BuildDialog = function(W)
 
         local open = true
         function Dialog:Dismiss() if open then W:ClosePopup() end end
-        playSound("Open")
+        playSound(info.Risky and "Warning" or "Ask")
         W:OpenPopup(pour.Shell, function()
             open = false
             if spot ~= anchor then task.delay(Motion.Move.Time, function() spot:Destroy() end) end

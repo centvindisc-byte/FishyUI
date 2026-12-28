@@ -165,23 +165,23 @@ BuildPill = function(W)
         addFace("Full", Face, 0)
         addFace("Stats", Stats, 0)
         addFace("Tuck", Sliver, 0)
-        local function showFace(name, on, wait)
+        local function showFace(name, on, wait, instant)
             local face = faces[name]
             if not face or on == face.On then return end
             face.On = on
             face.Token += 1
             local mine = face.Token
-            if not Shape.Visible then
-                Tween(face.Scale, Motion.Now, { Scale = on and 1 or face.Small })
-                face.Frame.Visible = on
+            if instant or not Shape.Visible then
+                if face.Tween then face.Tween:Cancel() end
+                face.Scale.Scale, face.Frame.Visible = on and 1 or face.Small, on
             elseif not on then
-                Tween(face.Scale, Motion.Press, { Scale = face.Small })
+                face.Tween = Tween(face.Scale, Motion.Press, { Scale = face.Small })
                 task.delay(Motion.Press.Time, function() if mine == face.Token then face.Frame.Visible = false end end)
             else
                 task.delay(wait and Motion.Press.Time or 0, function()
                     if mine ~= face.Token then return end
                     face.Frame.Visible = true
-                    Tween(face.Scale, Motion.Enter, { Scale = 1 })
+                    face.Tween = Tween(face.Scale, Motion.Enter, { Scale = 1 })
                 end)
             end
         end
@@ -505,12 +505,13 @@ BuildPill = function(W)
             if timer then pcall(task.cancel, timer) end
         end
         -- Something that is already showing moves to its new place; anything else is put there.
+        local leading = {}
         local function lead(object, place, shown)
             if object.Position == place then return end
             if shown and Shape.Visible then
-                Tween(object, Motion.Hover, { Position = place })
+                leading[object] = Tween(object, Motion.Hover, { Position = place })
             else
-                Tween(object, Motion.Now, { Position = place })
+                if leading[object] then leading[object]:Cancel() end
                 object.Position = place
             end
         end
@@ -547,7 +548,7 @@ BuildPill = function(W)
                     lead(Signal, bars, was and stats)
                     lead(Ping, ping, was and stats)
                 end
-                showFace("Stats", not small)
+                showFace("Stats", not small, false, not was)
             end
             showFace("Full", full, taken)
             showFace("Tuck", tuck, taken)
@@ -762,7 +763,7 @@ BuildPill = function(W)
         local function dock(on, s)
             self.docked, self.pull, self.sSpeed = on, 0, 0
             if on then self.s, self.sGoal = s, s end
-            playSound("Tick")
+            playSound(on and "Drop" or "Lift")
             setMode("Drag")
         end
         local function carry(p)
@@ -808,7 +809,7 @@ BuildPill = function(W)
                     local pace = math.clamp(math.abs(along / far), 1 / THROW, math.sqrt(Feel.Move))
                     self.glide, self.sSpeed = pace * pace, math.clamp(along, -math.abs(pace * far), math.abs(pace * far))
                 end
-                playSound("ToggleOff")
+                playSound("Drop")
             else
                 local throw = flick * THROW
                 if throw.Magnitude > 260 then throw = throw.Unit * 260 end

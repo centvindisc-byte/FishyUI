@@ -420,7 +420,7 @@ BuildTabs = function(W)
             buildDropSlot()
             if Window.ActiveTab ~= tab then showDropSlot(true) end
         end
-        playSound("Press")
+        playSound("Lift")
         layout(true)
         Animator.Wake(Carrier)
     end
@@ -476,7 +476,7 @@ BuildTabs = function(W)
         drag.releasing = land
         speed = speed / Scale.Scale
         Carrier.vx, Carrier.vy = math.clamp(speed.X, -900, 900), math.clamp(speed.Y, -900, 900)
-        playSound("ToggleOff")
+        playSound("Drop")
         Animator.Wake(Carrier)
     end
     W.EndTabDrag = function() endTabDrag(true) end

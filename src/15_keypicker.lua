@@ -267,7 +267,7 @@ function BuildKeybindFrame(screenGui)
             local was, wasX, wasY = at.side, at.toX, at.toY
             local side = near(x + delta.X, y + delta.Y, at.side and 44 or 22)
             if side ~= at.side then
-                if side == nil or at.side == nil then playSound("Tick") end
+                if side == nil or at.side == nil then playSound(side and "Drop" or "Lift") end
                 at.side, at.join = side, 0
             end
             at.toX, at.toY = x + delta.X, y + delta.Y

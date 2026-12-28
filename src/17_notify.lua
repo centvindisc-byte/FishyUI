@@ -11,9 +11,9 @@ local NOTIFY_WIDTH = TIMER_CELLS * TIMER_CELL + 26
 local NOTIFY_MAX = 4
 local NOTIFY_LEAST = 1.2 -- seconds a toast keeps the screen even while others wait
 local NOTIFY_KINDS = { -- what `Type` picks: an icon and the color of icon and timer
-    success = { "check", "Accent" },
-    warning = { "triangle-alert", "Warning" },
-    error = { "circle-x", "Danger" },
+    success = { "check", "Accent", "Success" },
+    warning = { "triangle-alert", "Warning", "Warning" },
+    error = { "circle-x", "Danger", "Error" },
     info = { "info", "Accent" },
 }
 
@@ -212,6 +212,7 @@ local function showToast(self, info, lifetime, notification)
 
     task.defer(function()
         if closed then return end
+        playSound(kind and kind[3] or "Notify")
         open()
         glide = Tween(toast, Motion.Move, { Position = UDim2.new() })
         -- The pixels are the clock: one goes out at a time, and none while the pointer rests on the toast.
