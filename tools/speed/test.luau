@@ -802,6 +802,25 @@ check("picking a key sets no other keybind off", function(t)
 	t.C.key("F") t.settle(0.2)
 	same(ran, 1, "and after that")
 end)
+check("a keybind switched to Hold lets go, and its mode is saved", function(t)
+	local box, heard, changes = t.window(), {}, 0
+	box:AddLabel("A"):AddKeyPicker("A", { Default = "G", Callback = function(on) table.insert(heard, tostring(on)) end })
+	t.settle(1)
+	local key = t.Library.Options.A
+	t.Library._changed = function() changes += 1 end
+	t.C.key("G") t.settle(0.2)
+	t.click(named(box.Card, "Keycap")) t.settle(0.8)
+	t.click(t.find("Hold")) t.settle(0.3)
+	same(key.Mode, "Hold", "mode") same(key:GetState(), false, "state")
+	same(table.concat(heard, " "), "true false", "what the callback heard") same(changes, 1, "changes to save")
+	key:SetValue({ "G", "Toggle" })
+	t.C.move(30, 30) t.C.down(400, 300) t.C.up(400, 300) t.settle(0.5)
+	t.C.key("G") t.settle(0.2)
+	key:SetValue({ "G", "Hold" })
+	same(key:GetState(), false, "state after SetValue")
+	key:SetValue(5)
+	same(key.Value, "5", "a number") same(#t.C.errors, 0, "errors")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

@@ -3981,9 +3981,7 @@ local bn=f(a("TextButton",{Text=tostring(be),AutoButtonColor=false,BackgroundTra
 aU(bn)
 aP[be]=bn
 bn.MouseButton1Click:Connect(function()
-B.Mode,B.Toggled=be,false
-J()
-h:UpdateKeybindFrame()end)end end
+B._mode(be)end)end end
 local aZ=U(Q and 172 or 130,11,"TextMuted")
 E=T
 function F()
@@ -4038,22 +4036,26 @@ K()
 h:SafeCallback(B.Callback,Q)
 h:SafeCallback(B.Clicked,Q)
 h:UpdateKeybindFrame()end
+function B._mode(Q)
+B._ended()
+if Q and table.find(B.Modes,Q)then
+B.Mode=Q end
+if B.Mode=="Hold"and B.Toggled and not B.SyncToggleState then
+P(false)end
+J()
+if h._changed then
+h._changed()end
+h:UpdateKeybindFrame()end
 function B:SetValue(Q)
 local R,S=Q,nil
 if typeof(Q)=="table"then
 R,S=Q[1],Q[2]end
 if typeof(R)=="EnumItem"then
 R=R.Name end
-B._ended()
-B.Value=R or"None"
-if S and table.find(B.Modes,S)then
-B.Mode=S end
-J()
+B.Value=tostring(R or"None")
+B._mode(S)
 h:SafeCallback(B.ChangedCallback,B.Value)
-h:SafeCallback(B.Changed,B.Value)
-if h._changed then
-h._changed()end
-h:UpdateKeybindFrame()end
+h:SafeCallback(B.Changed,B.Value)end
 function B:OnClick(Q)
 B.Clicked=Q end
 function B:OnChanged(Q)

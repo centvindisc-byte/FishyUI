@@ -385,9 +385,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
                 sized(button)
                 buttons[mode] = button
                 button.MouseButton1Click:Connect(function()
-                    KeyPicker.Mode, KeyPicker.Toggled = mode, false
-                    paint()
-                    Library:UpdateKeybindFrame()
+                    KeyPicker._mode(mode)
                 end)
             end
         end
@@ -462,18 +460,24 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         Library:UpdateKeybindFrame()
     end
 
+    function KeyPicker._mode(mode)
+        KeyPicker._ended() -- the release of the old key would go unnoticed
+        if mode and table.find(KeyPicker.Modes, mode) then KeyPicker.Mode = mode end
+        -- What a press had left on is not held by anybody.
+        if KeyPicker.Mode == "Hold" and KeyPicker.Toggled and not KeyPicker.SyncToggleState then fire(false) end
+        paint()
+        if Library._changed then Library._changed() end
+        Library:UpdateKeybindFrame()
+    end
+
     function KeyPicker:SetValue(data)
         local key, mode = data, nil
         if typeof(data) == "table" then key, mode = data[1], data[2] end
         if typeof(key) == "EnumItem" then key = key.Name end
-        KeyPicker._ended() -- the release of the old key would go unnoticed
-        KeyPicker.Value = key or "None"
-        if mode and table.find(KeyPicker.Modes, mode) then KeyPicker.Mode = mode end
-        paint()
+        KeyPicker.Value = tostring(key or "None")
+        KeyPicker._mode(mode)
         Library:SafeCallback(KeyPicker.ChangedCallback, KeyPicker.Value)
         Library:SafeCallback(KeyPicker.Changed, KeyPicker.Value)
-        if Library._changed then Library._changed() end
-        Library:UpdateKeybindFrame()
     end
 
     function KeyPicker:OnClick(callback) KeyPicker.Clicked = callback end
