@@ -17,7 +17,6 @@
 local ThemeManager = {
     Library = nil,
     Folder = "FishyUI",
-    Options = {},
 }
 
 -- Executor file helpers. Without an executor these all no-op, so the addon is safe in Studio.
@@ -79,14 +78,13 @@ function ThemeManager:SetLibrary(library)
     return self
 end
 
+local function pathOf(self, name) return string.format("%s/themes/%s.json", self.Folder, name) end
+
 function ThemeManager:BuildFolderTree()
     safeMakeFolder(self.Folder .. "/themes")
     safeMakeFolder(self.Folder .. "/settings")
 end
-
-function ThemeManager:CheckFolderTree()
-    self:BuildFolderTree()
-end
+ThemeManager.CheckFolderTree = ThemeManager.BuildFolderTree
 
 function ThemeManager:SetFolder(folder)
     self.Folder = folder
@@ -118,15 +116,12 @@ function ThemeManager:ApplyTheme(theme)
     return false
 end
 
-function ThemeManager:ThemeUpdate()
-    -- Kept for API compatibility: FishyUI repaints from its own registry the moment the palette changes,
-    -- so there is nothing to push here.
-    return true
-end
+-- Obsidian's call to repaint. Here the library does that itself whenever its colors change.
+function ThemeManager:ThemeUpdate() return true end
 
 function ThemeManager:GetCustomTheme(name)
     if not fileSupport or not name or name == "" then return nil end
-    local path = string.format("%s/themes/%s.json", self.Folder, name)
+    local path = pathOf(self, name)
     if not safeIsFile(path) then return nil end
     local ok, decoded = pcall(function()
         return HttpService:JSONDecode(readfile(path))
@@ -140,7 +135,7 @@ function ThemeManager:SaveCustomTheme(name)
     local library = self.Library
     if not library then return false, "no library" end
     self:BuildFolderTree()
-    return pcall(function() writefile(string.format("%s/themes/%s.json", self.Folder, name), encode(library:GetScheme())) end)
+    return pcall(function() writefile(pathOf(self, name), encode(library:GetScheme())) end)
 end
 
 -- The look in use as text, and back.
@@ -157,10 +152,9 @@ end
 
 function ThemeManager:Delete(name)
     if not fileSupport or typeof(delfile) ~= "function" then return false, "no file access" end
-    local path = string.format("%s/themes/%s.json", self.Folder, name)
+    local path = pathOf(self, name)
     if not safeIsFile(path) then return false, "theme does not exist" end
-    local ok, err = pcall(delfile, path)
-    return ok, err
+    return pcall(delfile, path)
 end
 
 function ThemeManager:GetCustomThemeList()
@@ -181,10 +175,7 @@ end
 function ThemeManager:SaveDefault(name)
     if not fileSupport then return false end
     self:BuildFolderTree()
-    local ok = pcall(function()
-        writefile(self.Folder .. "/settings/theme.txt", tostring(name))
-    end)
-    return ok
+    return (pcall(writefile, self.Folder .. "/settings/theme.txt", tostring(name)))
 end
 
 -- The colors a script starts with, until the player has a look of their own.
@@ -238,36 +229,33 @@ function ThemeManager:CreateThemeManager(groupbox)
 
     groupbox:AddDivider()
 
-    groupbox:AddInput("ThemeManager_CustomName", {
+    local field = groupbox:AddInput("ThemeManager_CustomName", {
         Text = "Custom theme name",
         Placeholder = "my theme",
     })
 
     local customList = self:GetCustomThemeList()
-    groupbox:AddDropdown("ThemeManager_CustomList", {
+    local saved = groupbox:AddDropdown("ThemeManager_CustomList", {
         Text = "Saved themes",
         Values = customList,
         AllowNull = true,
         Default = customList[1],
     })
 
-    local function refreshList()
-        local list = self:GetCustomThemeList()
-        self.Options.CustomList:SetValues(list)
-    end
+    local function refreshList() saved:SetValues(self:GetCustomThemeList()) end
 
     groupbox:AddButton({
         Text = "Save",
         Func = function()
             -- Signs that can't be in a file name would make the write fail or land in another folder.
-            local name = tostring(self.Options.CustomName.Value or ""):gsub('[%c\\/:*?"<>|]', " "):match("^%s*(.-)%s*$")
+            local name = field.Value:gsub('[%c\\/:*?"<>|]', " "):match("^%s*(.-)%s*$")
             if name == "" then
                 library:Notify({ Title = "Theme", Description = "Name the theme first.", Time = 4 })
                 return
             end
             local ok, err = self:SaveCustomTheme(name)
             refreshList()
-            if ok then self.Options.CustomList:SetValue(name) end
+            if ok then saved:SetValue(name) end
             library:Notify({
                 Title = "Theme",
                 Description = ok and ("Saved " .. name) or ("Could not save: " .. tostring(err)),
@@ -277,7 +265,7 @@ function ThemeManager:CreateThemeManager(groupbox)
     }):AddButton({
         Text = "Load",
         Func = function()
-            local name = self.Options.CustomList.Value
+            local name = saved.Value
             if not name then return end
             self:ApplyTheme(name)
             self:SaveDefault(name)
@@ -290,7 +278,7 @@ function ThemeManager:CreateThemeManager(groupbox)
         Risky = true,
         DoubleClick = true,
         Func = function()
-            local name = self.Options.CustomList.Value
+            local name = saved.Value
             if not name then return end
             local ok, err = self:Delete(name)
             refreshList()
@@ -315,11 +303,6 @@ function ThemeManager:CreateThemeManager(groupbox)
             library:Notify({ Title = "Theme", Description = "The look is back to " .. start, Time = 4 }) -- it may have been on it already
         end,
     })
-
-    -- Mirror the elements the addon created so its own methods can read them back.
-    self.Options.Theme = library.Options.ThemeManager_Theme
-    self.Options.CustomName = library.Options.ThemeManager_CustomName
-    self.Options.CustomList = library.Options.ThemeManager_CustomList
 end
 
 function ThemeManager:ApplyToGroupbox(groupbox)

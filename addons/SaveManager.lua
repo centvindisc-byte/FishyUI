@@ -26,7 +26,6 @@ local SaveManager = {
     SubFolder = "",
     Ignore = {},
     LoadingOrder = nil, -- element types, first to last; see SetLoadingOrder
-    Options = {},
 }
 
 local fileSupport = typeof(writefile) == "function" and typeof(readfile) == "function" and typeof(isfile) == "function"
@@ -158,15 +157,14 @@ function SaveManager:ConfigFolder()
     return self.Folder .. "/settings"
 end
 
+local function pathOf(self, name) return string.format("%s/%s.json", self:ConfigFolder(), name) end
+
 function SaveManager:BuildFolderTree()
     safeMakeFolder(self:ConfigFolder())
 end
+SaveManager.CheckFolderTree = SaveManager.BuildFolderTree
 
-function SaveManager:CheckFolderTree()
-    self:BuildFolderTree()
-end
-
--- The theme addon owns these, so a config never fights it for control of the palette.
+-- The theme card's controls, and what the examples call theirs: the look is the player's, not a config's.
 function SaveManager:IgnoreThemeSettings()
     self:SetIgnoreIndexes({
         "ThemeManager_Theme",
@@ -215,7 +213,7 @@ function SaveManager:Save(name)
     local encoded, ok, err = self:SaveJSON(name)
     if not ok then return false, err end
     self:BuildFolderTree()
-    local written = pcall(writefile, string.format("%s/%s.json", self:ConfigFolder(), name), encoded)
+    local written = pcall(writefile, pathOf(self, name), encoded)
     if not written then return false, "write failed" end
     self.Current, self.Dirty = name, false
     return true
@@ -254,7 +252,7 @@ function SaveManager:Load(name)
     if not name or name == "" then return false, "no config name" end
     if not self.Library then return false, "no library" end
     self:Flush() -- what was changed under the config before this one
-    local path = string.format("%s/%s.json", self:ConfigFolder(), name)
+    local path = pathOf(self, name)
     if not safeIsFile(path) then return false, "config does not exist" end
     local read, text = pcall(readfile, path)
     if not read then return false, "read failed" end
@@ -270,7 +268,7 @@ end
 
 function SaveManager:Delete(name)
     if not fileSupport or typeof(delfile) ~= "function" then return false, "no file access" end
-    local path = string.format("%s/%s.json", self:ConfigFolder(), name)
+    local path = pathOf(self, name)
     if not safeIsFile(path) then return false, "config does not exist" end
     local ok, err = pcall(delfile, path)
     -- Otherwise every start would try to load a config that is gone.
@@ -392,7 +390,7 @@ function SaveManager:SetAutosave(on)
     -- One that is still to be loaded on this start is the one in use.
     if not self.Current and (self.Started or not self:GetAutoloadConfig()) then
         local name, n = "default", 1
-        while safeIsFile(string.format("%s/%s.json", self:ConfigFolder(), name)) do -- one from before isn't written over
+        while safeIsFile(pathOf(self, name)) do -- one from before isn't written over
             n += 1
             name = "default " .. n
         end
@@ -478,7 +476,7 @@ function SaveManager:BuildConfigSection(tab, icon)
 
     groupbox:AddDivider()
 
-    groupbox:AddInput("SaveManager_ConfigName", {
+    local field = groupbox:AddInput("SaveManager_ConfigName", {
         Text = "New config",
         Placeholder = "Name",
     })
@@ -486,17 +484,15 @@ function SaveManager:BuildConfigSection(tab, icon)
         Text = "Create",
         Func = function()
             -- Signs that can't be in a file name would make the write fail or land in another folder.
-            local name = tostring(self.Options.ConfigName.Value or ""):gsub('[%c\\/:*?"<>|]', " "):match("^%s*(.-)%s*$")
+            local name = field.Value:gsub('[%c\\/:*?"<>|]', " "):match("^%s*(.-)%s*$")
             if name == "" then return say("Name the config first.") end
             local ok, err = self:Save(name)
             refresh()
-            if ok then self.Options.ConfigName:SetValue("") end
+            if ok then field:SetValue("") end
             say(ok and ("Created " .. name) or ("Could not create: " .. tostring(err)))
         end,
     })
 
-    self.Options.ConfigName = library.Options.SaveManager_ConfigName
-    self.Options.ConfigList = library.Options.SaveManager_ConfigList
     if self:GetAutosave() then watch(self) end -- the config in use comes with LoadAutoloadConfig, so nothing is saved yet
     refresh()
     self:SetIgnoreIndexes({ "SaveManager_ConfigName", "SaveManager_ConfigList", "SaveManager_Autosave", "SaveManager_Autoload" })

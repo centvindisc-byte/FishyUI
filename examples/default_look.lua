@@ -2,7 +2,7 @@
 --   local base = "https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/"
 --   getgenv().Library = loadstring(game:HttpGet(base .. "Library.lua"))()
 --   loadstring(game:HttpGet(base .. "examples/default_look.lua"))()
--- Trying a look here is saved like picking one, so "Dusk" at the end leaves the new default in place.
+-- What is picked here is kept like any look, so pick "Dusk" last to leave the default in place.
 local Library = getgenv().Library
 local Window = Library:CreateWindow({ Title = "Default look", Brand = "Pick one", Footer = "FishyUI", Size = UDim2.fromOffset(760, 560) })
 local Main = Window:AddTab("Looks", "palette", "Tap a name to try it")
