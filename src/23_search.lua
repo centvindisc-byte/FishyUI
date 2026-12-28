@@ -28,12 +28,20 @@ BuildSearch = function(W, button)
         if box then task.defer(function() if not Library.Unloaded then tab:_reveal(inst and inst() or (box.Tabbox or box).Card, inst ~= nil) end end) end
     end
 
+    -- string.lower knows only English: the capitals of Cyrillic and of the accented Latin letters are done here.
+    local function lower(text)
+        return (text:lower():gsub("([\195\208])([\128-\175])", function(lead, c)
+            local at = c:byte()
+            if lead == "\195" then return at < 159 and lead .. string.char(at + 32) or nil end
+            return if at < 144 then nil elseif at < 160 then lead .. string.char(at + 32) else "\209" .. string.char(at - 32)
+        end))
+    end
     local function find(text)
-        local query, found = text:lower():match("^%s*(.-)%s*$"), {}
+        local query, found = lower(text):match("^%s*(.-)%s*$"), {}
         if query == "" then return found end
         local function add(name, path, weight, tab, go)
-            local plain = tostring(name):gsub("<.->", "")
-            local low, all = plain:lower(), (plain .. " " .. path):lower()
+            local plain = tostring(name):gsub("</?%a.->", "")
+            local low, all = lower(plain), lower(plain .. " " .. path)
             for word in query:gmatch("%S+") do if not all:find(word, 1, true) then return end end
             local at = low:find(query, 1, true)
             local rank = if at == 1 then 0 elseif at and low:sub(at - 1, at - 1):find("%W") then 1 elseif at then 2 else 3
@@ -61,7 +69,7 @@ BuildSearch = function(W, button)
 
     local open = false
     function W:OpenSearch()
-        if open or not W.Holder.Visible or W.Customizing then return end
+        if open or W.MustAnswer or not W.Holder.Visible or W.Customizing then return end
         open = true
         local height = TOP + ROW + 4
         local panel = New("Frame", { Name = "SearchPanel", Size = UDim2.fromOffset(WIDTH, 0), ClipsDescendants = true })

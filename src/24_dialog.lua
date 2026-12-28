@@ -6,7 +6,7 @@ do
 local WIDTH, PAD, KEY = 292, 16, 32
 BuildDialog = function(W)
     local Window = W.Window
-    function W:Ask(info, anchor)
+    function W:Ask(info, anchor, Dialog)
         local wide = WIDTH - PAD * 2
         local panel = New("Frame", { Name = "Dialog", Size = UDim2.fromOffset(WIDTH, 0), ClipsDescendants = true })
         PopupMaterial(panel, 12, 40)
@@ -42,7 +42,7 @@ BuildDialog = function(W)
             spot = New("Frame", { Name = "Middle", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, panel.Position.Y.Offset + height / 2), Size = UDim2.fromOffset(80, 2) }, W.Holder)
         end
 
-        local Dialog = {}
+        Dialog = Dialog or {}
         local answers = info.Buttons or { { Text = "Cancel" }, { Text = "OK", Func = info.Func, Primary = true } }
         for i, answer in ipairs(answers) do
             if typeof(answer) == "string" then answer = { Text = answer } end
@@ -90,14 +90,24 @@ BuildDialog = function(W)
         shade.MouseButton1Click:Connect(function() if info.Dismissable ~= false then Dialog:Dismiss() end end)
 
         local open = true
-        function Dialog:Dismiss() if open then W:ClosePopup() end end
+        function Dialog._again() W:Ask(info, nil, Dialog) end
+        function Dialog:Dismiss()
+            if W.Unanswered == Dialog then W.Unanswered = nil end
+            if open then
+                open = false
+                W:ClosePopup()
+            end
+        end
         playSound(info.Risky and "Warning" or "Ask")
         W:OpenPopup(pour.Shell, function()
-            open = false
+            -- Put away with the menu, a question that has to be answered comes back with it.
+            if open and W.MustAnswer then W.Unanswered = Dialog end
+            open, W.MustAnswer = false, false
             if spot ~= anchor then task.delay(Motion.Move.Time, function() spot:Destroy() end) end
             Tween(shade, Motion.Exit, { BackgroundTransparency = 1 })
             pour.Close()
         end, info.Dismissable == false)
+        W.MustAnswer = info.Dismissable == false
         return Dialog
     end
 

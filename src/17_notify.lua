@@ -80,11 +80,24 @@ end
 
 -- Hurries the oldest toast along. One given more than a minute is meant to stay, so it goes last.
 local function makeRoom()
-    local pick = toastsShown[1]
+    local pick
     for _, toast in ipairs(toastsShown) do
-        if toast._lifetime <= 60 then pick = toast break end
+        if not toast._steps then
+            pick = pick or toast
+            if toast._lifetime <= 60 then pick = toast break end
+        end
     end
     if pick and pick._hurry then pick._hurry() end
+end
+
+-- Shows what waits, as far as there is room. One that counts steps may stay for long, so it takes up none.
+local function fill()
+    while toastsWaiting[1] do
+        local taken = 0
+        for _, toast in ipairs(toastsShown) do if not toast._steps then taken += 1 end end
+        if taken >= roomFor() then return makeRoom() end
+        table.remove(toastsWaiting, 1)()
+    end
 end
 
 local notifyOrder = 0
@@ -174,7 +187,7 @@ local function showToast(self, info, lifetime, notification)
     local left, pace, tick = TIMER_CELLS, math.clamp(lifetime / TIMER_CELLS, 0, 86400), nil -- pixels still lit, seconds each lasts
     table.insert(toastsShown, notification)
     local steps, glide = tonumber(info.Steps), nil
-    notification._lifetime = steps and math.huge or lifetime
+    notification._lifetime, notification._steps = lifetime, steps
     local function open()
         if not closed then Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, toast.AbsoluteSize.Y) }) end
     end
@@ -183,7 +196,7 @@ local function showToast(self, info, lifetime, notification)
         say()
         task.defer(open)
         if steps then
-            local part = math.clamp((tonumber(info.Step) or 0) / math.max(1, steps), 0, 1)
+            local part = if steps > 0 then math.clamp((tonumber(info.Step) or 0) / steps, 0, 1) else 1
             light(math.floor(TIMER_CELLS * part + 0.5))
             if part == 1 and not notification._done then
                 notification._done = true
@@ -200,10 +213,8 @@ local function showToast(self, info, lifetime, notification)
         Tween(toast, Motion.Leave, { Position = away })
         task.delay(Motion.Exit.Time, function()
             Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, 0) })
-            local following = table.remove(toastsWaiting, 1)
-            if following then following() end
-            if #toastsWaiting > 0 then makeRoom() end
             task.delay(Motion.Move.Time, function() slot:Destroy() end)
+            fill()
         end)
     end
 
@@ -214,7 +225,7 @@ local function showToast(self, info, lifetime, notification)
         glide = Tween(toast, Motion.Move, { Position = UDim2.new() })
         -- The pixels are the clock: one goes out at a time, and none while the pointer rests on the toast.
         local function burn()
-            if steps then return end -- it stays until the last step
+            if steps or Library.Unloaded then return end -- it stays until the last step
             tick = task.delay(pace, function()
                 left -= 1
                 light(math.max(0, left))
@@ -281,17 +292,13 @@ function Library:Notify(info, duration)
     function notification:ChangeTitle(text) change("Title", text) end
     function notification:ChangeDescription(text) change("Description", text) end
     function notification:ChangeStep(step) change("Step", step) end
-    if #toastsShown < roomFor() and #toastsWaiting == 0 then
-        showToast(self, info, lifetime, notification)
-        return notification
-    end
     local function show() showToast(self, info, lifetime, notification) end
     table.insert(toastsWaiting, show)
     function notification:Destroy()
         local place = table.find(toastsWaiting, show)
         if place then table.remove(toastsWaiting, place) end
     end
-    makeRoom()
+    fill()
     return notification
 end
 

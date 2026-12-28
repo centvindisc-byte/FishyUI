@@ -839,6 +839,238 @@ check("a dialog takes Obsidian's index and footer buttons", function(t)
 	same(#t.C.errors, 0, "errors")
 end)
 ------------------------------------------------------------------------------------------------------- bug hunt: files, saving, notifications, dialogs, search
+local function hub(t, again) -- a script with a few controls and the config card; `again` runs it a second time
+	if again then t.Library:Unload() t.Library = t.chunk(t.sources.library, "Library")() end
+	local box = t.window()
+	box:AddToggle("A", { Text = "A" })
+	box:AddSlider("B", { Text = "B", Min = 0, Max = 100, Default = 5 })
+	t.addons()
+	t.Save:BuildConfigSection(t.Tab)
+	t.Save:LoadAutoloadConfig()
+	t.settle(1)
+	return t.Library.Toggles, t.Library.Options
+end
+check("a damaged entry in a config is passed over", function(t)
+	local toggles, options = hub(t)
+	t.env.writefile("Test/settings/odd.json", [[{"objects":[1,true,"x",{},{"type":"Slider","idx":"B","value":"42"}]}]])
+	same(t.Save:Load("odd"), true, "loaded")
+	same(options.B.Value, 42, "B")
+	toggles.SaveManager_Autosave:SetValue(true)
+	toggles.A:SetValue(true) t.settle(2)
+	hub(t, true) t.Save:Load("odd")
+	same(t.Library.Toggles.A.Value, true, "A, saved after it")
+end)
+check("a change on its way to one config isn't lost to another save or load", function(t)
+	local toggles, options = hub(t)
+	t.Save:Save("a")
+	toggles.SaveManager_Autosave:SetValue(true)
+	options.B:SetValue(42)
+	local ok, err = t.Save:Save("b")
+	same(ok, true, "saved") same(err, nil, "and nothing wrong")
+	options.B:SetValue(7)
+	t.Save:Load("a")
+	same(options.B.Value, 42, "B in a")
+	options.B:SetValue(8)
+	t.Save:Load("a") t.settle(2)
+	local shown = options.B.Value
+	t.Save:Load("b")
+	same(options.B.Value, 7, "B in b")
+	t.Save:Load("a")
+	same(options.B.Value, shown, "B in a, as it was last shown")
+end)
+check("a config may have any name a file can have", function(t)
+	hub(t)
+	local names = { ".hidden", "a b", "a.json", "autoload", "ключ" }
+	for _, name in names do t.Library.Options.SaveManager_ConfigName:SetValue(name) t.click(t.find("Create")) t.settle(0.2) same(t.Library.Options.SaveManager_ConfigList.Value, name, "picked") end
+	same(table.concat(t.Save:RefreshConfigList(), "|"), table.concat(names, "|"), "listed")
+	t.Library.Options.SaveManager_ConfigName:SetValue("x/..\\y") t.click(t.find("Create")) t.settle(0.2)
+	same(t.Save.Current, "x .. y", "slashes")
+end)
+local FILES = { "writefile", "readfile", "isfile", "isfolder", "makefolder", "listfiles", "delfile" }
+for _, name in FILES do
+	for _, how in { false, "error" } do
+		check(`a script and its config card run where {name} {how and "fails" or "is missing"}`, function(t)
+			local toggles, options = hub(t)
+			t.Theme:LoadDefault() t.Theme:ApplyToTab(t.Tab)
+			local said = {}
+			local notify = t.Library.Notify
+			function t.Library:Notify(info, ...) table.insert(said, info.Description) return notify(self, info, ...) end
+			toggles.SaveManager_Autosave:SetValue(true) toggles.A:SetValue(true)
+			t.Save:Save("one") t.Save:Load("one") t.Theme:SaveCustomTheme("mine") t.Theme:ApplyTheme("mine") t.Theme:SaveDefault("mine") t.Theme:LoadDefault()
+			t.Save:Delete("one") t.Theme:Delete("mine")
+			t.settle(2)
+			if name == "writefile" then same(said[1], "This executor can't save files.", "what it says") same(toggles.SaveManager_Autosave.Value, false, "the switch") end
+			t.Library:Unload() t.settle(1)
+			same(#t.C.errors, 0, "errors")
+		end, { executor = { [name] = how } })
+	end
+end
+check("what a script turns off as it unloads stays on in the config", function(t)
+	local toggles, options = hub(t)
+	t.Library:OnUnload(function() toggles.A:SetValue(false) options.B:SetValue(0) end)
+	toggles.SaveManager_Autosave:SetValue(true)
+	toggles.A:SetValue(true) options.B:SetValue(42) -- not yet saved
+	t.Library:Unload() t.settle(2)
+	toggles, options = hub(t, true)
+	same(toggles.A.Value, true, "A") same(options.B.Value, 42, "B")
+end)
+check("what autosave kept is still there the next time", function(t)
+	local toggles, options = hub(t)
+	toggles.SaveManager_Autosave:SetValue(true)
+	toggles.A:SetValue(true) options.B:SetValue(42)
+	t.settle(2)
+	for _ = 1, 2 do
+		toggles, options = hub(t, true)
+		same(toggles.A.Value, true, "A") same(options.B.Value, 42, "B")
+		same(toggles.SaveManager_Autosave.Value, true, "the switch")
+	end
+	same(table.concat(t.Save:RefreshConfigList(), ", "), "default", "configs")
+	-- Not loaded on start, it isn't written over either.
+	toggles.SaveManager_Autoload:SetValue(false)
+	toggles, options = hub(t, true)
+	same(toggles.SaveManager_Autosave.Value, false, "the switch, with nothing to save to")
+	options.B:SetValue(7) toggles.SaveManager_Autosave:SetValue(true)
+	same(t.Save.Current, "default 2", "the new one")
+	t.Save:Load("default")
+	same(options.B.Value, 42, "B in the first one")
+end)
+check("a script started again before it had its window leaves no second one", function(t)
+	t.Library:Unload() -- what the second run does while the first still waits for its addons
+	local ticks = 0
+	t.window() t.Box:AddToggle("A", { Text = "A" })
+	t.Library:GiveSignal(t.env.game:GetService("RunService").Heartbeat:Connect(function() ticks += 1 end))
+	t.Library:Notify("Loaded") t.Library:Toggle()
+	t.settle(3)
+	same(#t.C.live().roots, 0, "on the screen") same(ticks, 0, "its loop ran")
+	same(#t.C.errors, 0, "errors")
+end)
+check("Unload stops the clock of a notification", function(t)
+	t.window() t.settle(1)
+	t.Library:Notify("Stay", 600) t.settle(1)
+	t.Library:Unload() t.settle(30)
+	same(#t.C.live().threads, 0, "threads")
+end)
+check("a notification with no steps to take goes by itself", function(t)
+	t.window() t.settle(1)
+	t.Library:Notify({ Title = "Loading", Steps = 0, Time = 1 })
+	t.settle(4)
+	same(t.find("Loading"), nil, "gone")
+end)
+
+for _, shape in { "desk", "side" } do
+	check("notifications come past the ones that count steps, " .. shape, function(t)
+		t.window() t.settle(1)
+		for i = 1, 4 do t.Library:Notify({ Title = "Getting " .. i, Steps = 5 }) end
+		t.settle(1)
+		for i = 1, 6 do t.Library:Notify({ Title = "Note " .. i, Time = 2 }) end
+		local seen = {}
+		for _ = 1, 100 do
+			t.settle(0.2)
+			for i = 1, 6 do if t.find("Note " .. i) then seen[i] = true end end
+		end
+		same(keys(seen), "1 2 3 4 5 6", "seen") same(t.find("Note 6"), nil, "the last one")
+		same(t.find("Getting 1") ~= nil, true, "the first is still there")
+	end, Screens[shape])
+end
+
+check("Ctrl+F doesn't put away a question that has to be answered", function(t)
+	t.window() t.settle(1)
+	local ran = 0
+	t.Window:AddDialog({ Title = "Agree?", Dismissable = false, Func = function() ran += 1 end }) t.settle(0.6)
+	local function find() t.C.key("LeftControl", "down") t.C.key("F") t.C.key("LeftControl", "up") t.settle(0.6) end
+	find()
+	same(t.find("Agree?") ~= nil, true, "it still shows")
+	t.click(t.find("OK")) t.settle(1)
+	same(ran, 1, "answered")
+	find()
+	same(named(t.Library.ScreenGui, "SearchPanel") ~= nil, true, "the search opens after it")
+end)
+check("the search takes no notice of capitals, and finds a name with signs in it", function(t)
+	local box = t.window()
+	for i, name in { "Скорость Ходьбы", "Über Élan", "HP < 50 and > 20", "<b>Bold</b> 100% (new) [x]" } do box:AddToggle("T" .. i, { Text = name }) end
+	t.settle(1)
+	t.Window._W:OpenSearch() t.settle(0.5)
+	local panel = named(t.Library.ScreenGui, "SearchPanel")
+	for typed, name in { ["скорость ходьбы"] = "Скорость Ходьбы", ["СКОРОСТЬ"] = "Скорость Ходьбы", ["über élan"] = "Über Élan", ["50 and"] = "HP < 50 and > 20", ["bold 100% ("] = "Bold 100% (new) [x]", ["[x"] = "Bold 100% (new) [x]" } do
+		named(panel, "Search").Text = typed t.settle(0.1)
+		same(t.find(name, panel) ~= nil, true, typed)
+	end
+	same(#t.C.errors, 0, "errors")
+end)
+check("a saved theme with a wrong value in it still loads", function(t)
+	t.window() t.addons() t.settle(1)
+	t.env.writefile("Test/themes/odd.json", [[{"PaneMid":"#112233","CardFill":"x","PaneTransparency":"abc"}]])
+	t.Theme:SaveDefault("odd")
+	same(t.Theme:LoadDefault(), true, "loaded") t.settle(1)
+	same(t.Library:GetScheme().PaneMid:ToHex(), "112233", "its color")
+	same(#t.C.errors, 0, "errors")
+end)
+
+for _, shape in { "desk", "side" } do
+	check("a dialog with a long text keeps its answers on the screen, " .. shape, function(t)
+		t.window() t.settle(1)
+		t.Window:AddDialog({ Title = "News", Description = string.rep("a long story ", 200), Dismissable = false }) t.settle(1)
+		local panel, view = named(t.Library.ScreenGui, "Dialog"), t.Window.Main
+		same(panel.AbsolutePosition.Y >= view.AbsolutePosition.Y and panel.AbsolutePosition.Y + panel.AbsoluteSize.Y <= view.AbsolutePosition.Y + view.AbsoluteSize.Y, true, "inside the window")
+		t.click(t.find("OK")) t.settle(1)
+		same(t.find("News"), nil, "answered")
+	end, Screens[shape])
+end
+
+check("a wrong value in a config leaves the control in one piece", function(t)
+	t.window():AddToggle("T", { Text = "T" }):AddKeyPicker("K", { Text = "K", Default = "E" }):AddColorPicker("C", { Transparency = 0.5 })
+	t.addons()
+	t.env.writefile("Test/settings/odd.json", [[{"objects":[{"type":"KeyPicker","idx":"K","key":{"a":1}},{"type":"ColorPicker","idx":"C","value":"ff0000","transparency":"x"}]}]])
+	same(t.Save:Load("odd"), true, "loaded") t.settle(1)
+	same(typeof(t.Library.Options.K.Value), "string", "the key") same(t.Library.Options.C.Transparency, 0.5, "transparency")
+	same(t.Library.Options.C.Value:ToHex(), "ff0000", "color")
+	same(#t.C.logs + #t.C.errors, 0, "warnings")
+end)
+check("another folder's configs are left alone after a change of folder", function(t)
+	local toggles, options = hub(t)
+	t.Save:SetSubFolder("two") t.Save:Save("default")
+	t.Save:SetSubFolder("one") t.Save:SetAutosave(true)
+	options.B:SetValue(42)
+	t.Save:SetSubFolder("two") same(toggles.SaveManager_Autosave.Value, false, "the switch") options.B:SetValue(43) t.settle(2)
+	t.Save:Load("default") same(options.B.Value, 5, "B in two")
+	t.Save:SetSubFolder("one") t.Save:Load("default") same(options.B.Value, 42, "B in one")
+end)
+check("a question that has to be answered comes back with the menu", function(t)
+	t.window() t.settle(1)
+	local ran = 0
+	local dialog = t.Window:AddDialog({ Title = "Agree?", Dismissable = false, Func = function() ran += 1 end }) t.settle(0.6)
+	for _ = 1, 2 do
+		t.Library:Toggle(false) t.settle(1.5)
+		t.Library:Toggle(true) t.settle(1.5)
+		same(t.find("Agree?") ~= nil, true, "it is back")
+	end
+	t.click(t.find("OK")) t.settle(1)
+	same(ran, 1, "answered")
+	t.Library:Toggle(false) t.settle(1.5) t.Library:Toggle(true) t.settle(1.5)
+	same(t.find("Agree?"), nil, "answered, it stays away")
+	dialog = t.Window:AddDialog({ Title = "Agree?", Dismissable = false }) t.settle(0.6)
+	t.Library:Toggle(false) t.settle(1.5) dialog:Dismiss() t.Library:Toggle(true) t.settle(1.5)
+	same(t.find("Agree?"), nil, "taken back while the menu was away")
+	same(#t.C.errors, 0, "errors")
+end)
+check("autosave keeps up with a script that never stops changing a control", function(t)
+	local toggles, options = hub(t)
+	toggles.SaveManager_Autosave:SetValue(true)
+	options.B:SetValue(42)
+	for i = 1, 60 do toggles.A:SetValue(i % 2 == 0) t.settle(0.5) end
+	same(t.env.readfile("Test/settings/default.json"):find('"42"') ~= nil, true, "saved")
+end)
+
+for _, name in { "getgenv", "gethui", "getcustomasset" } do
+	for _, how in { false, "error" } do
+		check(`the menu opens where {name} {how and "fails" or "is missing"}`, function(t)
+			t.window():AddToggle("A", { Text = "A" }) t.settle(1)
+			same(t.find("A") ~= nil, true, "it shows")
+			t.Library:Unload() t.settle(1)
+			same(#t.C.errors, 0, "errors")
+		end, { executor = { [name] = how } })
+	end
+end
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
