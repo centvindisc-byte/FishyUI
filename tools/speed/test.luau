@@ -882,6 +882,18 @@ check("Ctrl+F doesn't put away a question that has to be answered", function(t)
 	find()
 	same(named(t.Library.ScreenGui, "SearchPanel") ~= nil, true, "the search opens after it")
 end)
+check("the search takes no notice of capitals, and finds a name with signs in it", function(t)
+	local box = t.window()
+	for i, name in { "Скорость Ходьбы", "Über Élan", "HP < 50 and > 20", "<b>Bold</b> 100% (new) [x]" } do box:AddToggle("T" .. i, { Text = name }) end
+	t.settle(1)
+	t.Window._W:OpenSearch() t.settle(0.5)
+	local panel = named(t.Library.ScreenGui, "SearchPanel")
+	for typed, name in { ["скорость ходьбы"] = "Скорость Ходьбы", ["СКОРОСТЬ"] = "Скорость Ходьбы", ["über élan"] = "Über Élan", ["50 and"] = "HP < 50 and > 20", ["bold 100% ("] = "Bold 100% (new) [x]", ["[x"] = "Bold 100% (new) [x]" } do
+		named(panel, "Search").Text = typed t.settle(0.1)
+		same(t.find(name, panel) ~= nil, true, typed)
+	end
+	same(#t.C.errors, 0, "errors")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 

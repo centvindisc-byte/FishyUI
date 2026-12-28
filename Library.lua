@@ -7850,103 +7850,109 @@ task.defer(function()
 if not g.Unloaded then
 t:_reveal(v and v()or(u.Tabbox or u).Card,v~=nil)end end)end end
 local function t(u)
-local v,w=u:lower():match"^%s*(.-)%s*$",{}
-if v==""then
-return w end
-local function x(y,z,A,B)
-local C=tostring(y):gsub("<.->","")
-local D,E=C:lower(),(C.." "..z):lower()
-for F in v:gmatch"%S+"do
-if not E:find(F,1,true)then
+return(u:lower():gsub("([\195\208])([\128-\175])",function(v,w)
+local x=w:byte()
+if v=="\195"then
+return x<159 and v..string.char(x+32)or nil end
+return if x<144 then nil elseif x<160 then v..string.char(x+32)else"\209"..string.char(x-32)end))end
+local function u(v)
+local w,x=t(v):match"^%s*(.-)%s*$",{}
+if w==""then
+return x end
+local function y(z,A,B,C)
+local D=tostring(z):gsub("</?%a.->","")
+local E,F=t(D),t(D.." "..A)
+for G in w:gmatch"%S+"do
+if not F:find(G,1,true)then
 return end end
-local F=D:find(v,1,true)
-local G=if F==1 then 0 elseif F and D:sub(F-1,F-1):find"%W"then 1 elseif F then 2 else 3
-aj(w,{Name=C,Path=z,Rank=G*10+A,Index=#w,Go=B})end
-for y,z in ipairs(p.Tabs)do
-x(z.Name,"Tab",0,function()
-s(z)end)
-for A,B in ipairs(z.Sections)do
-if not B.Box.Tabs then
-x(B.Title,z.Name,1,function()
-s(z,B.Box)end)end end end
-for y,z in ipairs(n.Found)do
-local A,B=z[1],q(z[2])
-local C=B and r(B)
-if C and A.Text and A.Text~=""and A.Visible~=false then
-x(A.Text,C.Name..(B.Name and"  /  "..B.Name or""),2,function()
-s(C,B,function()
-return A.Holder end)end)end end
-table.sort(w,function(y,z)
-return if y.Rank==z.Rank then y.Index<z.Index else y.Rank<z.Rank end)
-return w end
-local u=false
+local G=E:find(w,1,true)
+local H=if G==1 then 0 elseif G and E:sub(G-1,G-1):find"%W"then 1 elseif G then 2 else 3
+aj(x,{Name=D,Path=A,Rank=H*10+B,Index=#x,Go=C})end
+for z,A in ipairs(p.Tabs)do
+y(A.Name,"Tab",0,function()
+s(A)end)
+for B,C in ipairs(A.Sections)do
+if not C.Box.Tabs then
+y(C.Title,A.Name,1,function()
+s(A,C.Box)end)end end end
+for z,A in ipairs(n.Found)do
+local B,C=A[1],q(A[2])
+local D=C and r(C)
+if D and B.Text and B.Text~=""and B.Visible~=false then
+y(B.Text,D.Name..(C.Name and"  /  "..C.Name or""),2,function()
+s(D,C,function()
+return B.Holder end)end)end end
+table.sort(x,function(z,A)
+return if z.Rank==A.Rank then z.Index<A.Index else z.Rank<A.Rank end)
+return x end
+local v=false
 function n:OpenSearch()
-if u or n.MustAnswer or not n.Holder.Visible or n.Customizing then
+if v or n.MustAnswer or not n.Holder.Visible or n.Customizing then
 return end
-u=true
-local v=j+l*k+8
-local w=a("Frame",{Name="SearchPanel",Size=b(i,0),ClipsDescendants=true})
-bj(w,12,40)
-n:PlacePopup(w,o,8,v)
-local x=aM(w,"search",nil,15,3)
-if x then
-x.Position=b(22,j/2)
-f(x,{ImageColor3="TextMuted"})end
-f(a("Frame",{Position=b(10,j),Size=d(1,-20,0,1),BackgroundTransparency=.82,BorderSizePixel=0,ZIndex=3},w),{BackgroundColor3="Rim"})
-local y=f(a("TextBox",{Name="Search",BackgroundTransparency=1,Position=b(38,0),Size=d(1,-50,0,j),Text="",PlaceholderText="Search the menu",TextSize=14,TextXAlignment=an.Left,ClearTextOnFocus=false,ZIndex=3},w),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=a0.Medium.FontFace})
-aU(y)
-local z=a("ScrollingFrame",{Name="Results",BackgroundTransparency=1,BorderSizePixel=0,Position=b(0,j+5),Size=d(1,0,1,-j-9),CanvasSize=d(),ScrollBarThickness=2,ScrollingDirection=Enum.ScrollingDirection.Y,ZIndex=2},w)
-f(z,{ScrollBarImageColor3="Accent"})
-local A=f(ao(z,{FontFace=av,TextSize=13,TextXAlignment=an.Center,Size=d(1,0,0,k),ZIndex=3}),{TextColor3="TextMuted"})
-local B,C={},{}
-local function D(E)
-local F=C[E]
-if not F then
+v=true
+local w=j+l*k+8
+local x=a("Frame",{Name="SearchPanel",Size=b(i,0),ClipsDescendants=true})
+bj(x,12,40)
+n:PlacePopup(x,o,8,w)
+local y=aM(x,"search",nil,15,3)
+if y then
+y.Position=b(22,j/2)
+f(y,{ImageColor3="TextMuted"})end
+f(a("Frame",{Position=b(10,j),Size=d(1,-20,0,1),BackgroundTransparency=.82,BorderSizePixel=0,ZIndex=3},x),{BackgroundColor3="Rim"})
+local z=f(a("TextBox",{Name="Search",BackgroundTransparency=1,Position=b(38,0),Size=d(1,-50,0,j),Text="",PlaceholderText="Search the menu",TextSize=14,TextXAlignment=an.Left,ClearTextOnFocus=false,ZIndex=3},x),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=a0.Medium.FontFace})
+aU(z)
+local A=a("ScrollingFrame",{Name="Results",BackgroundTransparency=1,BorderSizePixel=0,Position=b(0,j+5),Size=d(1,0,1,-j-9),CanvasSize=d(),ScrollBarThickness=2,ScrollingDirection=Enum.ScrollingDirection.Y,ZIndex=2},x)
+f(A,{ScrollBarImageColor3="Accent"})
+local B=f(ao(A,{FontFace=av,TextSize=13,TextXAlignment=an.Center,Size=d(1,0,0,k),ZIndex=3}),{TextColor3="TextMuted"})
+local C,D={},{}
+local function E(F)
+local G=D[F]
+if not G then
 return end
 n:ClosePopup()
-F.Go()end
-local function E(F)
-local G=B[F]
-if G then
-return G end
-G={Button=a("TextButton",{Name="Result",Text="",AutoButtonColor=false,BackgroundTransparency=1,Position=b(6,(F-1)*k),Size=d(1,-12,0,k),ZIndex=3},z)}
-local H=f(a("Frame",{Size=d(1,0,1,-2),BackgroundTransparency=1,BorderSizePixel=0,ZIndex=2},G.Button),{BackgroundColor3="LensTint"})
-al(H,8)
-G.Name=f(ao(G.Button,{FontFace=av,TextSize=13,Position=b(10,4),Size=b(i-34,16),ZIndex=4}),{TextColor3="TextPrimary"})
-G.Path=f(ao(G.Button,{FontFace=av,TextSize=11,Position=b(10,20),Size=b(i-34,14),ZIndex=4}),{TextColor3="TextMuted"})
-function G.Light(I)
-ac(H,I and h.Hover or h.Leave,{BackgroundTransparency=I and.9 or 1})end
-G.Button.MouseEnter:Connect(function()
-G.Light(true)end)
-G.Button.MouseLeave:Connect(function()
-G.Light(F==1)end)
-G.Button.MouseButton1Click:Connect(function()
-D(F)end)
-B[F]=G
-return G end
-local function F()
-C=t(y.Text)
-local G=ai(#C,m)
-for H=1,ad(G,#B)do
-local I=E(H)
-I.Button.Visible=H<=G
-if H<=G then
-I.Name.Text,I.Path.Text=C[H].Name,C[H].Path end end
-if B[1]then
-B[1].Light(true)end
-z.CanvasPosition,z.CanvasSize=Vector2.zero,b(0,G*k)
-A.Visible,A.Text=G==0,y.Text==""and"A tab, a card or a control"or"Nothing found"end
-y:GetPropertyChangedSignal"Text":Connect(F)
-y.FocusLost:Connect(function(G)
-if G and u then
-D(1)end end)
-F()
-local G=h.Pour(n,w,o,i,v,true)
-n:OpenPopup(G.Shell,function()
-u=false
-y:ReleaseFocus()
-G.Close()end)
-y:CaptureFocus()end
+G.Go()end
+local function F(G)
+local H=C[G]
+if H then
+return H end
+H={Button=a("TextButton",{Name="Result",Text="",AutoButtonColor=false,BackgroundTransparency=1,Position=b(6,(G-1)*k),Size=d(1,-12,0,k),ZIndex=3},A)}
+local I=f(a("Frame",{Size=d(1,0,1,-2),BackgroundTransparency=1,BorderSizePixel=0,ZIndex=2},H.Button),{BackgroundColor3="LensTint"})
+al(I,8)
+H.Name=f(ao(H.Button,{FontFace=av,TextSize=13,Position=b(10,4),Size=b(i-34,16),ZIndex=4}),{TextColor3="TextPrimary"})
+H.Path=f(ao(H.Button,{FontFace=av,TextSize=11,Position=b(10,20),Size=b(i-34,14),ZIndex=4}),{TextColor3="TextMuted"})
+function H.Light(J)
+ac(I,J and h.Hover or h.Leave,{BackgroundTransparency=J and.9 or 1})end
+H.Button.MouseEnter:Connect(function()
+H.Light(true)end)
+H.Button.MouseLeave:Connect(function()
+H.Light(G==1)end)
+H.Button.MouseButton1Click:Connect(function()
+E(G)end)
+C[G]=H
+return H end
+local function G()
+D=u(z.Text)
+local H=ai(#D,m)
+for I=1,ad(H,#C)do
+local J=F(I)
+J.Button.Visible=I<=H
+if I<=H then
+J.Name.Text,J.Path.Text=D[I].Name,D[I].Path end end
+if C[1]then
+C[1].Light(true)end
+A.CanvasPosition,A.CanvasSize=Vector2.zero,b(0,H*k)
+B.Visible,B.Text=H==0,z.Text==""and"A tab, a card or a control"or"Nothing found"end
+z:GetPropertyChangedSignal"Text":Connect(G)
+z.FocusLost:Connect(function(H)
+if H and v then
+E(1)end end)
+G()
+local H=h.Pour(n,x,o,i,w,true)
+n:OpenPopup(H.Shell,function()
+v=false
+z:ReleaseFocus()
+H.Close()end)
+z:CaptureFocus()end
 o.MouseButton1Click:Connect(function()
 n:OpenSearch()end)end end
 do
