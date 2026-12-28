@@ -854,6 +854,22 @@ check("a notification with no steps to take goes by itself", function(t)
 	same(t.find("Loading"), nil, "gone")
 end)
 
+for _, shape in { "desk", "side" } do
+	check("notifications come past the ones that count steps, " .. shape, function(t)
+		t.window() t.settle(1)
+		for i = 1, 4 do t.Library:Notify({ Title = "Getting " .. i, Steps = 5 }) end
+		t.settle(1)
+		for i = 1, 6 do t.Library:Notify({ Title = "Note " .. i, Time = 2 }) end
+		local seen = {}
+		for _ = 1, 100 do
+			t.settle(0.2)
+			for i = 1, 6 do if t.find("Note " .. i) then seen[i] = true end end
+		end
+		same(keys(seen), "1 2 3 4 5 6", "seen") same(t.find("Note 6"), nil, "the last one")
+		same(t.find("Getting 1") ~= nil, true, "the first is still there")
+	end, Screens[shape])
+end
+
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
