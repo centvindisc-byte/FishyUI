@@ -30,6 +30,39 @@ local Fonts={Bold=FONT_BOLD,Medium=FONT_MEDIUM,Mono=FONT_MONO,Room=1}
 
 -- ===== 02_themes.lua =====
 local Themes={
+Dusk={
+PaneTop=Color3.fromRGB(50,51,55),PaneMid=Color3.fromRGB(41,42,46),PaneBottom=Color3.fromRGB(35,36,39),
+Rim=Color3.fromRGB(178,181,192),EdgeMid=Color3.fromRGB(170,173,184),EdgeLow=Color3.fromRGB(140,143,154),
+LensTint=Color3.fromRGB(214,217,228),Field=Color3.fromRGB(14,14,17),
+Accent=Color3.fromRGB(162,177,204),AccentDeep=Color3.fromRGB(137,153,184),Knob=Color3.fromRGB(244,245,249),
+Glyph=Color3.fromRGB(168,171,182),Shadow=Color3.fromRGB(6,6,9),
+TextPrimary=Color3.fromRGB(241,242,246),TextSecondary=Color3.fromRGB(186,189,199),TextMuted=Color3.fromRGB(148,151,162),
+Deep=Color3.fromRGB(25,26,29),CardFill=0.66,
+PaneTransparency=0.06,Calm=0.6,EdgeTransparency=0.88,BorderTransparency=0.72,SheenTransparency=0.97,
+CardTransparency=0.94,FieldTransparency=0.62,ShadowTransparency=0.62,
+},
+Slate={
+PaneTop=Color3.fromRGB(36,41,51),PaneMid=Color3.fromRGB(26,30,38),PaneBottom=Color3.fromRGB(20,23,30),
+Rim=Color3.fromRGB(150,164,188),EdgeMid=Color3.fromRGB(146,160,184),EdgeLow=Color3.fromRGB(116,130,156),
+LensTint=Color3.fromRGB(200,214,238),Field=Color3.fromRGB(6,8,12),
+Accent=Color3.fromRGB(134,170,210),AccentDeep=Color3.fromRGB(106,143,187),Knob=Color3.fromRGB(242,246,251),
+Glyph=Color3.fromRGB(152,164,184),Shadow=Color3.fromRGB(2,4,8),
+TextPrimary=Color3.fromRGB(238,242,248),TextSecondary=Color3.fromRGB(176,186,202),TextMuted=Color3.fromRGB(136,147,166),
+Deep=Color3.fromRGB(15,18,24),CardFill=0.66,
+PaneTransparency=0.06,Calm=0.6,EdgeTransparency=0.88,BorderTransparency=0.72,SheenTransparency=0.97,
+CardTransparency=0.94,FieldTransparency=0.62,ShadowTransparency=0.62,
+},
+Sand={
+PaneTop=Color3.fromRGB(53,51,50),PaneMid=Color3.fromRGB(42,40,39),PaneBottom=Color3.fromRGB(34,33,32),
+Rim=Color3.fromRGB(190,184,176),EdgeMid=Color3.fromRGB(182,176,168),EdgeLow=Color3.fromRGB(152,146,138),
+LensTint=Color3.fromRGB(230,223,214),Field=Color3.fromRGB(16,15,14),
+Accent=Color3.fromRGB(214,186,150),AccentDeep=Color3.fromRGB(191,160,121),Knob=Color3.fromRGB(250,247,243),
+Glyph=Color3.fromRGB(180,174,166),Shadow=Color3.fromRGB(8,7,6),
+TextPrimary=Color3.fromRGB(245,243,240),TextSecondary=Color3.fromRGB(197,192,185),TextMuted=Color3.fromRGB(160,154,146),
+Deep=Color3.fromRGB(27,26,25),CardFill=0.66,
+PaneTransparency=0.06,Calm=0.6,EdgeTransparency=0.88,BorderTransparency=0.72,SheenTransparency=0.97,
+CardTransparency=0.94,FieldTransparency=0.62,ShadowTransparency=0.62,
+},
 Amethyst={
 PaneTop=Color3.fromRGB(38,22,66),PaneMid=Color3.fromRGB(15,9,27),PaneBottom=Color3.fromRGB(7,3,15),
 Rim=Color3.fromRGB(226,210,255),EdgeMid=Color3.fromRGB(232,224,255),EdgeLow=Color3.fromRGB(192,166,248),
@@ -137,13 +170,14 @@ local secondary,muted=theme.TextSecondary,theme.TextMuted
 theme.TextSecondary=secondary:Lerp(theme.TextPrimary,dark and 0.6 or 0.25)
 theme.TextMuted=dark and secondary:Lerp(theme.TextPrimary,0.42)or muted:Lerp(theme.TextPrimary,0.5)
 theme.Warning,theme.Danger,theme.Success=Color3.fromRGB(255,198,112),Color3.fromRGB(255,112,132),Color3.fromRGB(110,232,160)
-theme.Deep=dark and theme.PaneMid:Lerp(Color3.new(),0.62)or Color3.new(1,1,1)
+theme.Deep=theme.Deep or dark and theme.PaneMid:Lerp(Color3.new(),0.62)or Color3.new(1,1,1)
 theme.Ink=theme.PaneBottom:Lerp(Color3.new(),dark and 0.3 or 0.8)
 theme.WindowClear=math.min(theme.PaneTransparency*0.5,0.16)
-theme.CardFill=dark and 0.5 or 0.64
+theme.CardFill=theme.CardFill or(dark and 0.5 or 0.64)
+theme.Calm=theme.Calm or 0
 theme.PopupClear=0 -- the menu's words are right behind a popup
 end
-local Glass=table.clone(Themes.Amethyst)
+local Glass=table.clone(Themes.Dusk)
 local THEME_FILE_FOLDER="FishyUI"
 local THEME_FILE=THEME_FILE_FOLDER .. "/theme.txt"
 local THEME_MORPH_TIME=0.45
@@ -151,6 +185,7 @@ local Looks={
 MAX_STOPS=8,
 FILE=THEME_FILE_FOLDER .. "/looks.json",
 DEFAULT_NAME="My look",
+START="Dusk",
 READABLE=3.4,
 Parts={
 {Key="Window",Fill=true},{Key="Sidebar",Fill=true},{Key="Cards",Fill=true},
@@ -167,7 +202,7 @@ WindowCorner={0,28,"g"},CardCorner={0,20,"h"},ButtonCorner={0,16,"i"},
 SwitchCorner={0,12,"j"},SliderHeight={12,28,"k"},Border={0,3,"l"},
 Weight={100,900,"m"},TextSize={85,120,"n"},
 },
-Current={base="Amethyst",paint={},set={}},
+Current={base="Dusk",paint={},set={}},
 Saved={},
 Fonts={},
 Painted={},
@@ -486,7 +521,7 @@ pcall(function()
 if typeof(isfolder)=="function" and typeof(makefolder)=="function" and not isfolder(THEME_FILE_FOLDER)then
 makefolder(THEME_FILE_FOLDER)
 end
-writefile(Looks.FILE,HttpService:JSONEncode({current=Looks.Encode(Looks.Current),mine=Looks.Current.mine==true,saved=saved}))
+writefile(Looks.FILE,HttpService:JSONEncode({version=2,current=Looks.Encode(Looks.Current),mine=Looks.Current.mine==true,saved=saved}))
 end)
 end
 function Looks.Load()
@@ -497,6 +532,7 @@ if isfile(Looks.FILE)then
 local data=HttpService:JSONDecode(readfile(Looks.FILE))
 look=Looks.Decode(data.current)
 if look then look.mine=data.mine==true end
+if not data.version and data.current=="FISHY1.bAmethyst" and not look.mine then look=nil end
 table.clear(Looks.Saved)
 for _,entry in ipairs(typeof(data.saved)=="table" and data.saved or{})do
 local kept=typeof(entry)=="table" and Looks.Decode(entry.code)
@@ -505,7 +541,7 @@ if kept and name~="" and #Looks.Saved<24 then table.insert(Looks.Saved,{name=nam
 end
 elseif isfile(THEME_FILE)then
 local name=readfile(THEME_FILE)
-if rawget(Themes,name)then look={base=name,paint={},set={}}end
+if name~="Amethyst" and rawget(Themes,name)then look={base=name,paint={},set={}}end
 end
 end)
 return look
@@ -647,6 +683,7 @@ Icons={},
 Themes=Themes,
 ThemeOrder=ThemeOrder,
 Theme=Looks.DEFAULT_NAME,
+StartTheme=Looks.START,
 Language="en",
 FontFamily="Gotham",
 AccentGradient=nil,
@@ -1170,16 +1207,17 @@ themedTransparency(shadow,"ImageTransparency",transparency)
 return shadow
 end
 local function Specular(parent,inset,transparency,zIndex)
-local line=New("Frame",{
+local line=Themed(New("Frame",{
 Name="Specular",
 AnchorPoint=Vector2.new(0.5,0),
 Position=UDim2.new(0.5,0,0,1),
 Size=UDim2.new(1,-inset,0,1),
 BackgroundColor3=Color3.new(1,1,1),
-BackgroundTransparency=transparency,
 BorderSizePixel=0,
 ZIndex=zIndex or 1,
-},parent)
+},parent),{BackgroundTransparency=function()
+return 1 -(1 - transparency)*(1 - Glass.Calm)
+end})
 New("UIGradient",{
 Transparency=NumberSequence.new({
 NumberSequenceKeypoint.new(0,1),
@@ -1198,8 +1236,8 @@ local popups,window=Looks.Painted.Popups,Looks.Painted.Window
 if popups then return Looks.Sample(popups.Stops,t)end
 local reach=if window and #window.Stops>1 then 0.3 else 1
 local tint=Glass.LensTint
-local dark=(1 - paleness())*(0.2+0.8*math.clamp((math.max(Glass.Rim.R,Glass.Rim.G,Glass.Rim.B)- 0.58)/0.42,0,1))
-local haze=Color3.new(tint.R*0.54,tint.G*0.56,tint.B*0.76)
+local dark=(1 - paleness())*(0.2+0.8*math.clamp((math.max(Glass.Rim.R,Glass.Rim.G,Glass.Rim.B)- 0.58)/0.42,0,1))*(1 - 0.7*Glass.Calm)
+local haze=Color3.new(tint.R*0.54,tint.G*0.56,tint.B*(0.76 - 0.2*Glass.Calm))
 local top,mid=Glass.PaneMid:Lerp(Glass.PaneTop,reach):Lerp(haze,0.42*dark),Glass.PaneMid:Lerp(haze,0.3*dark)
 local low=Glass.PaneMid:Lerp(Glass.PaneBottom,reach):Lerp(haze,0.2*dark):Lerp(Glass.AccentDeep,0.08)
 if t<0.5 then return top:Lerp(mid,t*2)end
@@ -2057,7 +2095,7 @@ local accent=paint and paint.Stops[#paint.Stops].color or Glass.Accent
 if 0.2126*accent.R+0.7152*accent.G+0.0722*accent.B>0.85 then
 return Glass.Ink:Lerp(Glass.AccentDeep,0.25)
 end
-return Color3.new(1,1,1)
+return Color3.new(1,1,1):Lerp(accent,Glass.Calm)
 end
 function togglePixels()return pixelColor("Toggles")end
 function sliderPixels()return pixelColor("Sliders")end
@@ -9429,7 +9467,7 @@ end
 function Library:FactoryReset()
 clearPrefs()
 self.AccentGradient=nil
-self:_showLook({base="Amethyst",paint={},set={}},THEME_MORPH_TIME)
+self:_showLook({base=Looks.START,paint={},set={}},THEME_MORPH_TIME)
 Looks.Save()
 return true
 end

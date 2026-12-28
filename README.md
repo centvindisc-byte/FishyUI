@@ -146,7 +146,7 @@ name from the tab icons; both optional), `Library:Toggle(bool)`, `Library:Unload
 `Library:SetSoundEnabled(bool)`, `Library:SetSoundVolume(0-1)`,
 `Library:FactoryReset()`, `Library:OpenCustomize(page, part)`, `Library:CloseCustomize()`.
 
-A script picks the starting look with `CreateWindow({ Theme = "Onyx" })` or `SetTheme`: Amethyst, Glacier, Sakura,
+A script picks the starting look with `CreateWindow({ Theme = "Onyx" })` or `SetTheme`: Dusk (the default), Slate, Sand, Amethyst, Glacier, Sakura,
 Aurora, Onyx, Frost, Neon, Ember, Midnight or Smoke, or a look the player saved. Once a player has made a look of
 their own it wins over what a script sets while it loads. `Library.ThemeOrder` lists the player's looks.
 

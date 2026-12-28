@@ -276,8 +276,9 @@ function ThemeManager:CreateThemeManager(groupbox)
         Text = "Reset look",
         Func = function()
             library:SetAccentGradient(nil)
-            library:SetTheme("Amethyst")
-            self:SaveDefault("Amethyst")
+            local start = library.StartTheme or "Amethyst"
+            library:SetTheme(start)
+            self:SaveDefault(start)
         end,
     })
 

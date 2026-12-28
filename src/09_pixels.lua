@@ -108,7 +108,7 @@ local function pixelColor(part)
     if 0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B > 0.85 then
         return Glass.Ink:Lerp(Glass.AccentDeep, 0.25)
     end
-    return Color3.new(1, 1, 1)
+    return Color3.new(1, 1, 1):Lerp(accent, Glass.Calm)
 end
 
 function togglePixels() return pixelColor("Toggles") end

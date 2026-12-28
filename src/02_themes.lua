@@ -1,14 +1,53 @@
 -------------------------------------------------------------------------------------------------------
 -- Themes
 --
--- A player makes their own look in the Customize editor. No menu offers these ten any more: they are the
+-- A player makes their own look in the Customize editor. No menu offers these any more: they are the
 -- starting points a look is painted over, and what a script gets when it asks for one of them by name.
 --
 -- Every theme defines the same tokens. Colours tint the glass; the numeric tokens change the material
 -- itself (how clear the pane is, how much light the edge catches, whether there is a sheen at all).
 -------------------------------------------------------------------------------------------------------
 local Themes = {
-    -- Violet glass, the house look.
+    -- Dusk gray: matte, quiet lines, a soft gray blue accent. What a new player starts with (Looks.START).
+    Dusk = {
+        PaneTop = Color3.fromRGB(50, 51, 55), PaneMid = Color3.fromRGB(41, 42, 46), PaneBottom = Color3.fromRGB(35, 36, 39),
+        Rim = Color3.fromRGB(178, 181, 192), EdgeMid = Color3.fromRGB(170, 173, 184), EdgeLow = Color3.fromRGB(140, 143, 154),
+        LensTint = Color3.fromRGB(214, 217, 228), Field = Color3.fromRGB(14, 14, 17),
+        Accent = Color3.fromRGB(162, 177, 204), AccentDeep = Color3.fromRGB(137, 153, 184), Knob = Color3.fromRGB(244, 245, 249),
+        Glyph = Color3.fromRGB(168, 171, 182), Shadow = Color3.fromRGB(6, 6, 9),
+        TextPrimary = Color3.fromRGB(241, 242, 246), TextSecondary = Color3.fromRGB(186, 189, 199), TextMuted = Color3.fromRGB(148, 151, 162),
+        Deep = Color3.fromRGB(25, 26, 29), CardFill = 0.66,
+        PaneTransparency = 0.06, Calm = 0.6, EdgeTransparency = 0.88, BorderTransparency = 0.72, SheenTransparency = 0.97,
+        CardTransparency = 0.94, FieldTransparency = 0.62, ShadowTransparency = 0.62,
+    },
+
+    -- The same, darker and cooler.
+    Slate = {
+        PaneTop = Color3.fromRGB(36, 41, 51), PaneMid = Color3.fromRGB(26, 30, 38), PaneBottom = Color3.fromRGB(20, 23, 30),
+        Rim = Color3.fromRGB(150, 164, 188), EdgeMid = Color3.fromRGB(146, 160, 184), EdgeLow = Color3.fromRGB(116, 130, 156),
+        LensTint = Color3.fromRGB(200, 214, 238), Field = Color3.fromRGB(6, 8, 12),
+        Accent = Color3.fromRGB(134, 170, 210), AccentDeep = Color3.fromRGB(106, 143, 187), Knob = Color3.fromRGB(242, 246, 251),
+        Glyph = Color3.fromRGB(152, 164, 184), Shadow = Color3.fromRGB(2, 4, 8),
+        TextPrimary = Color3.fromRGB(238, 242, 248), TextSecondary = Color3.fromRGB(176, 186, 202), TextMuted = Color3.fromRGB(136, 147, 166),
+        Deep = Color3.fromRGB(15, 18, 24), CardFill = 0.66,
+        PaneTransparency = 0.06, Calm = 0.6, EdgeTransparency = 0.88, BorderTransparency = 0.72, SheenTransparency = 0.97,
+        CardTransparency = 0.94, FieldTransparency = 0.62, ShadowTransparency = 0.62,
+    },
+
+    -- The same in a warm gray, with a sand accent.
+    Sand = {
+        PaneTop = Color3.fromRGB(53, 51, 50), PaneMid = Color3.fromRGB(42, 40, 39), PaneBottom = Color3.fromRGB(34, 33, 32),
+        Rim = Color3.fromRGB(190, 184, 176), EdgeMid = Color3.fromRGB(182, 176, 168), EdgeLow = Color3.fromRGB(152, 146, 138),
+        LensTint = Color3.fromRGB(230, 223, 214), Field = Color3.fromRGB(16, 15, 14),
+        Accent = Color3.fromRGB(214, 186, 150), AccentDeep = Color3.fromRGB(191, 160, 121), Knob = Color3.fromRGB(250, 247, 243),
+        Glyph = Color3.fromRGB(180, 174, 166), Shadow = Color3.fromRGB(8, 7, 6),
+        TextPrimary = Color3.fromRGB(245, 243, 240), TextSecondary = Color3.fromRGB(197, 192, 185), TextMuted = Color3.fromRGB(160, 154, 146),
+        Deep = Color3.fromRGB(27, 26, 25), CardFill = 0.66,
+        PaneTransparency = 0.06, Calm = 0.6, EdgeTransparency = 0.88, BorderTransparency = 0.72, SheenTransparency = 0.97,
+        CardTransparency = 0.94, FieldTransparency = 0.62, ShadowTransparency = 0.62,
+    },
+
+    -- Violet glass.
     Amethyst = {
         PaneTop = Color3.fromRGB(38, 22, 66), PaneMid = Color3.fromRGB(15, 9, 27), PaneBottom = Color3.fromRGB(7, 3, 15),
         Rim = Color3.fromRGB(226, 210, 255), EdgeMid = Color3.fromRGB(232, 224, 255), EdgeLow = Color3.fromRGB(192, 166, 248),
@@ -138,15 +177,16 @@ for _, theme in pairs(Themes) do
     theme.TextSecondary = secondary:Lerp(theme.TextPrimary, dark and 0.6 or 0.25)
     theme.TextMuted = dark and secondary:Lerp(theme.TextPrimary, 0.42) or muted:Lerp(theme.TextPrimary, 0.5)
     theme.Warning, theme.Danger, theme.Success = Color3.fromRGB(255, 198, 112), Color3.fromRGB(255, 112, 132), Color3.fromRGB(110, 232, 160)
-    theme.Deep = dark and theme.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1, 1)
+    theme.Deep = theme.Deep or dark and theme.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1, 1)
     theme.Ink = theme.PaneBottom:Lerp(Color3.new(), dark and 0.3 or 0.8)
     theme.WindowClear = math.min(theme.PaneTransparency * 0.5, 0.16)
-    theme.CardFill = dark and 0.5 or 0.64
+    theme.CardFill = theme.CardFill or (dark and 0.5 or 0.64)
+    theme.Calm = theme.Calm or 0 -- how much quieter the pixels, the line on top and the light in popups are
     theme.PopupClear = 0 -- the menu's words are right behind a popup
 end
 
 -- Live palette: the current look's tokens. A new look morphs it in place.
-local Glass = table.clone(Themes.Amethyst)
+local Glass = table.clone(Themes.Dusk)
 
 local THEME_FILE_FOLDER = "FishyUI"
 local THEME_FILE = THEME_FILE_FOLDER .. "/theme.txt" -- the theme a player picked before there were looks
@@ -163,6 +203,7 @@ local Looks = {
     MAX_STOPS = 8,
     FILE = THEME_FILE_FOLDER .. "/looks.json",
     DEFAULT_NAME = "My look",
+    START = "Dusk", -- the theme a player who never changed anything sees, and what a reset goes back to
     READABLE = 3.4, -- the least contrast small text may have with what is behind it
 
     -- The order is part of the share code, so new parts go at the end. Fill: the part takes a gradient.
@@ -183,7 +224,7 @@ local Looks = {
         Weight = { 100, 900, "m" }, TextSize = { 85, 120, "n" },
     },
 
-    Current = { base = "Amethyst", paint = {}, set = {} },
+    Current = { base = "Dusk", paint = {}, set = {} },
     Saved = {}, -- { name, look }
     Fonts = {}, -- the font families by name, filled in by 06_prefs
     Painted = {}, -- live: part -> { Sequence, Angle, Color }
@@ -547,7 +588,7 @@ function Looks.Save()
         if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder(THEME_FILE_FOLDER) then
             makefolder(THEME_FILE_FOLDER)
         end
-        writefile(Looks.FILE, HttpService:JSONEncode({ current = Looks.Encode(Looks.Current), mine = Looks.Current.mine == true, saved = saved }))
+        writefile(Looks.FILE, HttpService:JSONEncode({ version = 2, current = Looks.Encode(Looks.Current), mine = Looks.Current.mine == true, saved = saved }))
     end)
 end
 
@@ -560,6 +601,8 @@ function Looks.Load()
             local data = HttpService:JSONDecode(readfile(Looks.FILE))
             look = Looks.Decode(data.current)
             if look then look.mine = data.mine == true end
+            -- Violet was the start before Dusk, and a file from then says so even where nobody chose it.
+            if not data.version and data.current == "FISHY1.bAmethyst" and not look.mine then look = nil end
             table.clear(Looks.Saved)
             for _, entry in ipairs(typeof(data.saved) == "table" and data.saved or {}) do
                 local kept = typeof(entry) == "table" and Looks.Decode(entry.code)
@@ -568,7 +611,7 @@ function Looks.Load()
             end
         elseif isfile(THEME_FILE) then
             local name = readfile(THEME_FILE)
-            if rawget(Themes, name) then look = { base = name, paint = {}, set = {} } end
+            if name ~= "Amethyst" and rawget(Themes, name) then look = { base = name, paint = {}, set = {} } end
         end
     end)
     return look
