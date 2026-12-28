@@ -8152,12 +8152,13 @@ return false end
 if not self:_mayRestyle()then
 return true end
 local k=c.Copy(c.Current)
-k.tokens=k.tokens or{}
+k.tokens,j=k.tokens or{},table.clone(j)
 for l,m in pairs(j)do
 local n=i[l]or l
 local o=e[n]
 if o~=nil and typeof(m)==typeof(o)then
-k.tokens[n]=m end end
+k.tokens[n]=m else
+j[l]=nil end end
 if j.PaneMid or j.MainColor or j.BackgroundColor then
 k.paint={}
 for l,m in ipairs{"Clear","Cards","Edge","Shine","Shadow","Popups"}do

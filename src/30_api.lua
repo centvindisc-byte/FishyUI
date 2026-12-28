@@ -165,12 +165,14 @@ function Library:ApplyScheme(scheme)
     if typeof(scheme) ~= "table" then return false end
     if not self:_mayRestyle() then return true end
     local look = Looks.Copy(Looks.Current)
-    look.tokens = look.tokens or {}
+    look.tokens, scheme = look.tokens or {}, table.clone(scheme)
     for key, value in pairs(scheme) do
         local token = SCHEME_TO_TOKEN[key] or key
         local current = Glass[token]
         if current ~= nil and typeof(value) == typeof(current) then
             look.tokens[token] = value
+        else
+            scheme[key] = nil -- a damaged file
         end
     end
     -- What the script gives is what shows, so paint that would cover it goes.

@@ -894,6 +894,14 @@ check("the search takes no notice of capitals, and finds a name with signs in it
 	end
 	same(#t.C.errors, 0, "errors")
 end)
+check("a saved theme with a wrong value in it still loads", function(t)
+	t.window() t.addons() t.settle(1)
+	t.env.writefile("Test/themes/odd.json", [[{"PaneMid":"#112233","CardFill":"x","PaneTransparency":"abc"}]])
+	t.Theme:SaveDefault("odd")
+	same(t.Theme:LoadDefault(), true, "loaded") t.settle(1)
+	same(t.Library:GetScheme().PaneMid:ToHex(), "112233", "its color")
+	same(#t.C.errors, 0, "errors")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
