@@ -693,7 +693,7 @@ function Library:CreateWindow(info)
     end })
 
     function W:FitScale()
-        if phone then return phoneScale * Library.DPIScale end
+        if phone then return phoneScale * math.min(1, Library.DPIScale) end -- it fills the screen already
         local vp = screenArea()
         local s = Holder.Size
         local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)
@@ -732,7 +732,7 @@ function Library:CreateWindow(info)
     if camera then
         Library:GiveSignal(camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
             screenChanged()
-            if W.OnViewportChanged then W.OnViewportChanged() end
+            W.OnViewportChanged()
         end))
     end
     -- A phone's notch moves to another side when it is turned, which the camera doesn't say.
