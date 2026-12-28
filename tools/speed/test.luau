@@ -735,6 +735,14 @@ check("a dropdown's disabled value can't be picked, and values can be added", fu
 	same(drop.Value, "Three", "value")
 end)
 
+------------------------------------------------------------------------------------------------------- bug hunt: files, saving, notifications, dialogs, search
+
+------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
+
+------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
+
+------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
+
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}
 	for i, c in checks do
