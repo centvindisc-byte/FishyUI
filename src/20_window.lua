@@ -485,15 +485,38 @@ function Library:CreateWindow(info)
         return position + UDim2.fromOffset(math.max(left, math.min(x, right)) - x, math.max(top, math.min(y, bottom)) - y)
     end
 
+    -- The window let go of: it runs out and stops, without going past where it stops. Whatever else moves the window
+    -- meanwhile takes it over.
+    local coast = { Whole = true }
+    local function glide(to, speed, stiffness)
+        coast.to, coast.speed, coast.stiffness, coast.seen = to, speed, stiffness, Holder.Position
+        Animator.Wake(coast)
+    end
+    function coast:Step(dt)
+        local at = Holder.Position
+        if at ~= self.seen then return false end
+        local x, vx = Animator.Solve(at.X.Offset, self.speed.X, self.to.X.Offset, self.stiffness, 1, dt)
+        local y, vy = Animator.Solve(at.Y.Offset, self.speed.Y, self.to.Y.Offset, self.stiffness, 1, dt)
+        local moving = math.abs(x - self.to.X.Offset) + math.abs(y - self.to.Y.Offset) > 0.3 or math.abs(vx) + math.abs(vy) > 6
+        self.speed, self.seen = Vector2.new(vx, vy), moving and UDim2.new(at.X.Scale, x, at.Y.Scale, y) or self.to
+        Holder.Position = self.seen
+        return moving
+    end
+    -- Past where it may go it still follows, less and less.
+    local function beyond(over, room) return room * (1 - math.exp(-over / (room * 2.5))) end
+
     local movedTo -- where a phone's sideways window was dropped
-    local function drop(origin)
+    local function drop(origin, speed)
         local x = cornerAt(Holder.Position, Scale.Scale)
         local left, right = reach(Scale.Scale)
         if x < left - 12 or x > right + 12 then -- a little slack: brought back just far enough, a slip of the finger isn't a shove
             if Window.ActiveTab then return W.EnterPill(x < left and "Left" or "Right", origin) end
-            Holder.Position = W.KeepInReach(Holder.Position, Scale.Scale)
         end
-        movedTo, W.RestAt = Holder.Position, Holder.Position
+        speed = Vector2.new(math.clamp(speed.X, -750, 750), math.clamp(speed.Y, -750, 750))
+        local to = W.KeepInReach(Holder.Position + UDim2.fromOffset(speed.X * 0.08, speed.Y * 0.08), Scale.Scale)
+        to = UDim2.new(to.X.Scale, math.floor(to.X.Offset + 0.5), to.Y.Scale, math.floor(to.Y.Offset + 0.5))
+        movedTo, W.RestAt = to, to
+        glide(to, speed, Feel.Glide)
     end
 
     function W:BindDrag(handle)
@@ -502,6 +525,7 @@ function Library:CreateWindow(info)
             if not isPointer(input) or W.Customizing then return end
             if W.Shape == "up" then return W.PullSheet(input) end
             if W.GoingHome then W.GoingHome:Cancel() end
+            coast.seen = nil -- caught
             local start, origin = input.Position, Holder.Position
             local _, from = cornerAt(origin, Scale.Scale)
             local _, _, top, bottom = reach(Scale.Scale)
@@ -510,9 +534,11 @@ function Library:CreateWindow(info)
             follow(input, function(position)
                 local delta = position - start
                 moved = moved or delta.Magnitude > 2
-                Holder.Position = origin + UDim2.fromOffset(delta.X, math.clamp(delta.Y, top, bottom))
-            end, function()
-                if moved then drop(origin) end
+                local y = math.clamp(delta.Y, top, bottom)
+                y += math.sign(delta.Y - y) * beyond(math.abs(delta.Y - y), 24)
+                Holder.Position = origin + UDim2.fromOffset(delta.X, y)
+            end, function(speed)
+                if moved then drop(origin, speed) end
             end)
         end)
     end
@@ -525,17 +551,19 @@ function Library:CreateWindow(info)
     ---------------------------------------------------------------------------------------------------
     local phoneScale, Grabber = 1, nil
     function W.PullSheet(input)
-        local start, rest = input.Position.Y, Holder.Position
-        local pulled = 0
+        coast.seen = nil
+        local rest = W.RestAt or Holder.Position
+        local start, pulled = input.Position.Y - Holder.Position.Y.Offset + rest.Y.Offset, 0
         follow(input, function(position)
-            pulled = math.max(0, position.Y - start)
-            Holder.Position = rest + UDim2.fromOffset(0, pulled)
-        end, function()
-            if pulled > 90 then
+            pulled = position.Y - start
+            Holder.Position = rest + UDim2.fromOffset(0, pulled > 0 and pulled or -beyond(-pulled, 10))
+        end, function(speed)
+            -- Far enough or fast enough it goes; pushed back up at the last moment it stays.
+            if speed.Y > -200 and (pulled > 90 or pulled > 12 and speed.Y > 700) then
                 W.AfterPour = function() Holder.Position = rest end
                 Library:Toggle(false)
-            elseif pulled > 0 then
-                Tween(Holder, Motion.Drop, { Position = rest })
+            elseif pulled ~= 0 then
+                glide(rest, speed, Feel.Move)
             end
         end)
     end

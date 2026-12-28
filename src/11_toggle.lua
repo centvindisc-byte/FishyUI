@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------------------------------
--- Toggle: a squircle switch. The knob stretches as it slides across and lands with a small bounce; on,
+-- Toggle: a squircle switch. The knob draws out as it slides across, and can be taken and slid by hand; on,
 -- the track fills with accent light and the same moving pixels as a slider, off it is quiet, and one that is
 -- risky fills with red. Checkbox mode draws a check
 -- mark stroke by stroke inside an etched well.
@@ -44,18 +44,17 @@ local function buildSwitch(row, Toggle)
     local travel, travelVelocity, press = Toggle.Value and 1 or 0, 0, 0
     local put = PropertyCache()
     local function drawKnob()
-        local stretch = math.min(8, math.abs(travelVelocity) * 1.6) + press * 5
+        local stretch = math.min(6, math.abs(travelVelocity) * 1.2) + press * 5
         local size = SWITCH_OFF + (SWITCH_KNOB - SWITCH_OFF) * travel
         local width = size - 2 * travel + stretch -- on, a little taller than wide, like a slider's
         local height = size - math.min(3, stretch * 0.3)
         local left = SWITCH_HEIGHT / 2
-        local center = left + (SWITCH_WIDTH - SWITCH_HEIGHT) * travel
-        -- stretch toward the side the knob is heading, so it reads as being pulled across
-        center += (travel > 0.5 and -1 or 1) * stretch / 2 * (press > 0.01 and 1 or 0)
+        -- Pressed, it widens toward the side it will go to.
+        local center = left + (SWITCH_WIDTH - SWITCH_HEIGHT) * travel + (0.5 - math.clamp(travel, 0, 1)) * press * 5
         put(knob, "Position", UDim2.fromOffset(center, SWITCH_HEIGHT / 2))
         put(knob, "Size", UDim2.fromOffset(width, height))
     end
-    local travelSpring = Spring(520, 0.62, travel, function(value, velocity)
+    local travelSpring = Spring(520, Feel.Give, travel, function(value, velocity)
         travel, travelVelocity = value, velocity
         drawKnob()
     end, 0.002)
@@ -106,13 +105,36 @@ local function buildSwitch(row, Toggle)
     function view.press(amount)
         if not pressSpring then
             if amount == 0 then return end
-            pressSpring = Spring(600, 0.7, 0, function(value)
+            pressSpring = Spring(Feel.Quick, Feel.Give, 0, function(value)
                 if value == press then return end
                 press = value
                 drawKnob()
             end, 0.002)
         end
         pressSpring:Set(amount)
+    end
+    -- Taken by the knob or the track it goes where the hand goes, and to the nearer side when let go; a flick decides
+    -- by itself. Calls done(on) once it was slid; a press that never went sideways stays a click.
+    function view.slide(input, scale, done)
+        local x = (input.Position.X - track.AbsolutePosition.X) / scale
+        if x < -8 or x > SWITCH_WIDTH + 8 then return end
+        local start, from, room, page = input.Position, nil, SWITCH_WIDTH - SWITCH_HEIGHT, nil
+        follow(input, function(position)
+            local away = position - start
+            if not from then
+                if math.abs(away.X) < 5 or math.abs(away.Y) > math.abs(away.X) then return end
+                from = travel - away.X / scale / room
+                page = input.UserInputType == Enum.UserInputType.Touch and track:FindFirstAncestorWhichIsA("ScrollingFrame")
+                if page then page.ScrollingEnabled = false end
+            end
+            travelSpring:Snap(math.clamp(from + away.X / scale / room, 0, 1))
+        end, function(speed, cancelled)
+            if not from then return end
+            if page then page.ScrollingEnabled = true end
+            local pace = speed.X / scale / room
+            travelSpring.velocity = math.clamp(pace, -8, 8)
+            if cancelled then done(Toggle.Value) else done(if math.abs(pace) > 12 then pace > 0 else travel > 0.5) end
+        end)
     end
     function view.hover(on)
         hovered = on
@@ -228,8 +250,21 @@ function Container:AddToggle(idx, info)
             end)
             hit.MouseButton1Up:Connect(function() view.press(0) end)
         end
+        local slid = 0 -- when it was last slid: the click that ends that must not flip it back
+        if view.slide then
+            hit.InputBegan:Connect(function(input)
+                if Toggle.Disabled or not isPointer(input) then return end
+                view.slide(input, W.Scale.Scale, function(on)
+                    slid = os.clock()
+                    view.press(0)
+                    if on == Toggle.Value then return view.render(false) end
+                    Toggle:SetValue(on)
+                    playSound(on and "ToggleOn" or "ToggleOff")
+                end)
+            end)
+        end
         hit.MouseButton1Click:Connect(function()
-            if Toggle.Disabled then return end
+            if Toggle.Disabled or os.clock() - slid < 0.05 then return end
             Toggle:SetValue(not Toggle.Value)
             playSound(Toggle.Value and "ToggleOn" or "ToggleOff")
         end)

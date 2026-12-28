@@ -14,12 +14,12 @@ local Motion = {
     Hover = TweenInfo.new(0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
     Leave = TweenInfo.new(0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), -- let go of, things slow down before they stop
     Press = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    Pop = TweenInfo.new(0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-    Drop = TweenInfo.new(0.42, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+    Pop = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    Drop = TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     Collapse = TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.InOut),
     Reveal = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     FadeIn = TweenInfo.new(0.34, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    PopOut = TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.In), -- the way back of Pop
+    PopOut = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), -- the way back of Pop
     FadeOut = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
     Scroll = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
     -- Entrances and exits: things arrive on a long, soft curve and leave quickly.
@@ -74,11 +74,20 @@ L.SubLabelX = L.RailX + 14
 -- Width a page header must leave clear on the right so its title never runs under the header buttons.
 L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + 14
 
+-- How the controls move. Everything a hand holds is on the pointer; what springs does so at one of three paces, and
+-- none of them wobbles.
+local Feel = {
+    Quick = 900, -- a press, a grip, a soft end
+    Move = 420, -- a knob, a tab, a card going to its place
+    Glide = 150, -- the window
+    Give = 0.9, -- their damping
+}
+
 local Springs = {
-    TabLens = { Height = L.TabHeight, Stiffness = 170, Damping = 0.8, MaxStretch = 22, StretchPerSpeed = 0.045, Squash = 5, PressX = 4, PressY = 2, FlareRest = 0.62, FlarePeak = 0.24 },
-    Bead = { Height = L.BeadHeight, Stiffness = 210, Damping = 0.75, MaxStretch = 9, StretchPerSpeed = 0.035, Squash = 1, PressX = 0, PressY = 0 },
-    Slot = { Height = L.TabHeight, Stiffness = 260, Damping = 0.78, MaxStretch = 12, StretchPerSpeed = 0.04, Squash = 3, PressX = 0, PressY = 0 },
-    ListLens = { Height = 28, Stiffness = 320, Damping = 0.82, MaxStretch = 10, StretchPerSpeed = 0.03, Squash = 3, PressX = 0, PressY = 0 },
+    TabLens = { Height = L.TabHeight, Stiffness = 230, Damping = 0.9, MaxStretch = 22, StretchPerSpeed = 0.045, Squash = 5, PressX = 4, PressY = 2, FlareRest = 0.62, FlarePeak = 0.24 },
+    Bead = { Height = L.BeadHeight, Stiffness = 260, Damping = 0.9, MaxStretch = 9, StretchPerSpeed = 0.035, Squash = 1, PressX = 0, PressY = 0 },
+    Slot = { Height = L.TabHeight, Stiffness = 420, Damping = 0.9, MaxStretch = 12, StretchPerSpeed = 0.04, Squash = 3, PressX = 0, PressY = 0 },
+    ListLens = { Height = 28, Stiffness = 420, Damping = 0.9, MaxStretch = 10, StretchPerSpeed = 0.03, Squash = 3, PressX = 0, PressY = 0 },
 }
 
 -------------------------------------------------------------------------------------------------------
@@ -590,10 +599,12 @@ local function isMove(input)
 end
 
 -- Follows the finger or the mouse button that `input` is until it is let go or taken away: onMove(position), then
--- onEnd(). Another finger, on the stick or the camera, moves nothing.
+-- onEnd(speed, cancelled). `speed` is what it was let go at, in screen pixels a second: how far it came in its last
+-- tenth of a second, or nothing where it had stopped first. Another finger, on the stick or the camera, moves nothing.
 local Following = {}
 local function follow(input, onMove, onEnd)
     local touch = input.UserInputType == Enum.UserInputType.Touch
+    local times, places = { os.clock() }, { input.Position }
     local moved, ended
     local function stop()
         moved:Disconnect()
@@ -602,12 +613,27 @@ local function follow(input, onMove, onEnd)
     end
     Following[stop] = true
     moved = UserInputService.InputChanged:Connect(function(change)
-        if isMove(change) and (not touch or change == input) then onMove(change.Position) end
+        if not isMove(change) or touch and change ~= input then return end
+        local count = #times
+        if count >= 64 then -- a long drag keeps only its end
+            times, places, count = table.move(times, 33, count, 1, {}), table.move(places, 33, count, 1, {}), count - 32
+        end
+        times[count + 1], places[count + 1] = os.clock(), change.Position
+        onMove(change.Position)
     end)
     ended = input.Changed:Connect(function()
-        if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
+        local state = input.UserInputState
+        if state ~= Enum.UserInputState.End and state ~= Enum.UserInputState.Cancel then return end
         stop()
-        if onEnd then onEnd() end
+        if not onEnd then return end
+        local now, first, last, speed = os.clock(), 1, #times, Vector2.zero
+        while first < last and now - times[first] > 0.1 do first += 1 end
+        local span = times[last] - times[first]
+        if state == Enum.UserInputState.End and now - times[last] < 0.05 and span > 0.005 then
+            local way = places[last] - places[first]
+            speed = Vector2.new(way.X, way.Y) / span
+        end
+        onEnd(speed, state == Enum.UserInputState.Cancel)
     end)
 end
 
@@ -660,16 +686,31 @@ end
 -------------------------------------------------------------------------------------------------------
 -- Animator
 --
--- One Heartbeat drives every spring in the library. Objects join with Animator.Wake and leave on their
--- own once :Step(dt) reports they have come to rest, so idle UI costs nothing.
+-- One RenderStepped drives every spring in the library: it runs after the frame's input and right before the
+-- frame is drawn, so what a finger did shows in the same frame. Objects join with Animator.Wake and leave on
+-- their own once :Step(dt) reports they have come to rest, so idle UI costs nothing.
 --
--- Step only integrates. A frame is split into small substeps to keep stiff springs stable, but only the
--- state after the last one is ever seen, so an object that has a :Render() draws once per frame after its
--- substeps instead of on every one of them. That matters most on slow devices: at 20 fps a frame is
--- twelve substeps, and drawing in each multiplied every property write by twelve.
+-- Animator.Solve works out where a spring is after any stretch of time, exactly. An object that moves by it alone
+-- is `Whole`: it takes one step a frame, and its motion is the same at 30 frames a second, at 240 and across a
+-- frame that was dropped. Any other object gets the frame split into small substeps. Either draws once a frame,
+-- in :Render().
 -------------------------------------------------------------------------------------------------------
 local Animator = { active = {}, pending = {}, stepping = false, connection = nil, frame = 0 }
 local ANIMATOR_MAX_STEP = 1 / 240
+
+-- A damped spring `dt` seconds on: its value and its velocity. `give` is the damping ratio; 1 never overshoots.
+function Animator.Solve(value, velocity, target, stiffness, give, dt)
+    local rate, off = math.sqrt(stiffness), value - target
+    local fade = math.exp(-rate * give * dt)
+    if give >= 1 then
+        local lean = velocity + rate * off
+        return target + (off + lean * dt) * fade, (velocity - rate * lean * dt) * fade
+    end
+    local swing, decay = rate * math.sqrt(1 - give * give), rate * give
+    local sin, cos = math.sin(swing * dt), math.cos(swing * dt)
+    local lean = (velocity + decay * off) / swing
+    return target + (off * cos + lean * sin) * fade, (velocity * cos - (decay * lean + swing * off) * sin) * fade
+end
 
 function Animator.Wake(object)
     if Library.Unloaded then return end
@@ -679,17 +720,22 @@ function Animator.Wake(object)
         Animator.active[object] = true
     end
     if Animator.connection then return end
-    Animator.connection = RunService.Heartbeat:Connect(function(dt)
-        dt = math.min(dt, 1 / 20)
+    Animator.connection = RunService.RenderStepped:Connect(function(whole)
+        whole = math.min(whole, 0.25)
+        local dt = math.min(whole, 1 / 20)
         local steps = math.max(1, math.ceil(dt / ANIMATOR_MAX_STEP))
         local step = dt / steps
         Animator.frame += 1
         Animator.stepping = true
         for object in pairs(Animator.active) do
             local moving = false
-            for _ = 1, steps do
-                moving = object:Step(step)
-                if not moving then break end
+            if object.Whole then
+                moving = object:Step(whole)
+            else
+                for _ = 1, steps do
+                    moving = object:Step(step)
+                    if not moving then break end
+                end
             end
             if object.Render then object:Render() end
             if not moving then Animator.active[object] = nil end
@@ -716,12 +762,10 @@ end
 -- A 1D spring rendered through `onStep(value, velocity)`. `epsilon` is the rest tolerance in value units.
 local function Spring(stiffness, dampingRatio, value, onStep, epsilon)
     epsilon = epsilon or 0.01
-    local damping = 2 * math.sqrt(stiffness) * dampingRatio
-    local spring = { value = value, velocity = 0, target = value }
+    local spring = { value = value, velocity = 0, target = value, Whole = true }
 
     function spring:Step(dt)
-        self.velocity += (stiffness * (self.target - self.value) - damping * self.velocity) * dt
-        self.value += self.velocity * dt
+        self.value, self.velocity = Animator.Solve(self.value, self.velocity, self.target, stiffness, dampingRatio, dt)
         if math.abs(self.target - self.value) < epsilon and math.abs(self.velocity) < epsilon * 10 then
             self.value, self.velocity = self.target, 0
             return false

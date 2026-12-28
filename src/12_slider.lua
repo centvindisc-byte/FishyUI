@@ -1,8 +1,8 @@
 -------------------------------------------------------------------------------------------------------
 -- Slider: a thick squircle track. Accent light fills it up to the knob, with small pixels that move
--- while the slider is in use, then rest; past the knob the track is plain. The knob stretches as it's
--- dragged and settles with a small snap, a value bubble floats above it while held, and reaching the top
--- end throws a few pixels. Small step counts get tick marks.
+-- while the slider is in use, then rest; past the knob the track is plain. The knob is on the pointer for as long as
+-- it is held, a value bubble floats above it, and it leans softly on either end. Small step counts get tick marks,
+-- and the knob rests in each. A click on the number types one.
 -------------------------------------------------------------------------------------------------------
 -- The track's height is one of the shape settings. Everything else follows it: at the usual 20 px the
 -- corner is 7, the knob 10 by 16 and the knob's corner 4.
@@ -147,15 +147,16 @@ local function buildSlider(container, Slider, info, order, format)
     local paintTick = PropertyCache()
 
     local hovered, dragging = false, false
-    local swollen, swellSpring = 0, nil -- how much the knob has swollen under the pointer, in pixels
-    local level, levelVelocity = 0, 0
+    -- What is seen is kept apart from the value, which follows the pointer at once. `hand` is where the hand is on the
+    -- track, past its ends too, while it holds the knob.
+    local hand, notches
+    local level, speed = 0, 0 -- where the knob is, 0 to 1, and how fast it goes, in pixels a second
+    local gap, gapSpeed = 0, 0 -- how far it still is from a hand that took hold elsewhere on the track
+    local held, heldSpeed = 0, 0 -- how firmly it is held
+    local lean, leanSpeed = 0, 0 -- how hard it leans on an end
     -- The track's width, kept up to date by its own signal: reading it back after a write
     -- makes the engine lay the whole window out again on the spot, once per step of a drag.
     local tubeWidth = 0
-    local function sizeKnob()
-        local stretch, size = math.min(7, math.abs(levelVelocity) * 3), thick - 4 + swollen
-        put(knob, "Size", UDim2.fromOffset(grip + swollen + stretch, size - math.min(3, stretch * 0.35)))
-    end
     local function draw()
         local across = grip + 4
         -- The knob keeps 2 px inside the track at both ends, and the fill ends 2 px past the knob.
@@ -163,9 +164,12 @@ local function buildSlider(container, Slider, info, order, format)
         local inset = math.floor(across * (1 - level) + 0.5)
         put(fill, "Size", UDim2.new(level, inset, 1, 0))
         pixels:Fit(level * tubeWidth + inset, thick)
-        put(knob, "Position", UDim2.new(level, inset - across / 2, 0.5, 0))
-        sizeKnob()
-        if bubble then bubble.Position = UDim2.new(level, inset - across / 2, 0, -5) end
+        -- It draws out behind itself as it moves, and gives a little against an end.
+        local stretch = math.min(4, math.abs(speed) / 160)
+        local shift = (level > 0.5 and 1 or -1) * lean - math.sign(speed) * stretch / 2
+        put(knob, "Position", UDim2.new(level, inset - across / 2 + shift, 0.5, 0))
+        put(knob, "Size", UDim2.fromOffset(grip + held * 3 + stretch - lean * 2, thick - 4 + held * 2 - stretch * 0.3 + lean))
+        if bubble then put(bubble, "Position", UDim2.new(level, inset - across / 2, 0, -5)) end
         for _, tick in ipairs(ticks) do
             local lit = tick.Pct <= level + 0.001
             tick.Lit = lit
@@ -222,53 +226,164 @@ local function buildSlider(container, Slider, info, order, format)
         return math.clamp((value - Slider.Min) / (Slider.Max - Slider.Min), 0, 1)
     end
     level = percentOf(Slider.Value)
-    local levelSpring = Spring(420, 0.72, level, function(value, velocity)
-        level, levelVelocity = math.clamp(value, 0, 1), velocity
-        draw()
-    end, 0.0005)
 
-    local function setFromScreenX(x)
+    -- Wide steps are notches: the knob rests in each and slips over to the next.
+    local function notched(at)
+        if not notches then return at end
+        local place = at * notches
+        local near = math.floor(place + 0.5)
+        local off = (place - near) * 2
+        return (near + math.sign(off) * math.abs(off) ^ 2.2 / 2) / notches
+    end
+    local feel = { Whole = true }
+    function feel:Step(dt)
+        local travel = math.max(1, tubeWidth - grip - 4)
+        local goal, leans = percentOf(Slider.Value), 0
+        if hand then
+            goal = notched(math.clamp(hand, 0, 1))
+            gap, gapSpeed = Animator.Solve(gap, gapSpeed, 0, 1400, 1, dt)
+            local was = level
+            level = goal + gap
+            speed += ((level - was) * travel / dt - speed) * (1 - math.exp(-dt / 0.04))
+            leans = math.min(1, math.max(-hand, hand - 1, 0) * travel / 40)
+        else
+            local pace
+            level, pace = Animator.Solve(level, speed / travel, goal, Feel.Move, Feel.Give, dt)
+            speed = pace * travel
+            if level < 0 or level > 1 then
+                level, leanSpeed, speed = math.clamp(level, 0, 1), leanSpeed + math.min(8, math.abs(speed) / 40), 0
+            end
+        end
+        local grasp = dragging and 1 or hovered and 0.4 or 0
+        held, heldSpeed = Animator.Solve(held, heldSpeed, grasp, dragging and Feel.Quick or Feel.Move, Feel.Give, dt)
+        lean, leanSpeed = Animator.Solve(lean, leanSpeed, leans, Feel.Quick, Feel.Give, dt)
+        if math.abs(level - goal) * travel > 0.15 or math.abs(speed) > 3 or math.abs(gapSpeed) * travel > 3
+            or math.abs(held - grasp) + math.abs(lean - leans) > 0.02 or math.abs(heldSpeed) + math.abs(leanSpeed) > 0.4 then return true end
+        level, speed, gap, gapSpeed, held, heldSpeed, lean, leanSpeed = goal, 0, 0, 0, grasp, 0, leans, 0
+        return false
+    end
+    function feel:Render()
+        pixels.drive = dragging and 3 + math.min(15, math.abs(speed) / 40) or nil
+        draw()
+    end
+
+    local grabbed = 0 -- how far from its middle the knob was taken, in screen pixels
+    local function slide(x)
         local left, width = tube.AbsolutePosition.X, tube.AbsoluteSize.X
         if width <= 0 then return end
         local edge = (grip + 4) / 2 * W.Scale.Scale
-        local pct = math.clamp((x - left - edge) / math.max(1, width - edge * 2), 0, 1)
-        Slider:SetValue(Slider.Min + (Slider.Max - Slider.Min) * pct)
+        local was = hand
+        hand = (x - grabbed - left - edge) / math.max(1, width - edge * 2)
+        if was and (hand >= 1 and was < 1 or hand <= 0 and was > 0) then
+            leanSpeed += math.min(8, math.abs(speed) / 40)
+            playSound("End")
+        end
+        Slider:SetValue(Slider.Min + (Slider.Max - Slider.Min) * math.clamp(hand, 0, 1))
+        Animator.Wake(feel)
     end
-
-    local function swell()
-        swellSpring = swellSpring or Spring(320, 0.7, 0, function(value)
-            swollen = value
-            sizeKnob()
-        end, 0.02)
-        swellSpring:Set(dragging and 3 or hovered and 1.5 or 0)
+    -- Taken by the knob it stays as it lies in the hand; taken anywhere else on the track it comes over.
+    local function take(x, near)
+        local steps = math.floor((Slider.Max - Slider.Min) * 10 ^ Slider.Rounding + 0.5)
+        notches = steps >= 1 and tubeWidth / steps >= 10 and steps or nil
+        local was = level
+        hand = level
+        grabbed = x - tube.AbsolutePosition.X - ((grip + 4) / 2 + level * (tubeWidth - grip - 4)) * W.Scale.Scale
+        if not near then
+            grabbed = 0
+            slide(x)
+        end
+        gap, gapSpeed = was - notched(math.clamp(hand, 0, 1)), near and 0 or speed / math.max(1, tubeWidth - grip - 4)
     end
     local function setDragging(active)
         dragging = active
         playSound(active and "Press" or "ToggleOff")
         pixels:Hold(active)
         showBubble(active)
-        swell()
+        Animator.Wake(feel)
     end
 
     hit.MouseEnter:Connect(function()
         hovered = true
         if not Slider.Disabled then pixels:Hover(true) end
         playSound("Hover")
-        swell()
+        Animator.Wake(feel)
         local tip = Slider.Disabled and info.DisabledTooltip or Slider.Tooltip
         if tip and tip ~= "" then W:ShowTooltip(hit, tip) end
     end)
     hit.MouseLeave:Connect(function()
         hovered = false
         pixels:Hover(false)
-        swell()
+        Animator.Wake(feel)
         W:HideTooltip(hit)
     end)
     hit.InputBegan:Connect(function(input)
-        if not isPointer(input) or Slider.Disabled then return end
-        setDragging(true)
-        setFromScreenX(input.Position.X)
-        follow(input, function(position) setFromScreenX(position.X) end, function() setDragging(false) end)
+        if not isPointer(input) or Slider.Disabled or dragging then return end
+        local touch = input.UserInputType == Enum.UserInputType.Touch
+        local start, page = input.Position, nil
+        local middle = tube.AbsolutePosition.X + ((grip + 4) / 2 + level * (tubeWidth - grip - 4)) * W.Scale.Scale
+        local near = math.abs(start.X - middle) <= (grip / 2 + (touch and 14 or 3)) * W.Scale.Scale
+        local function hold(x)
+            -- The page stays where it is while a finger slides.
+            page = touch and hit:FindFirstAncestorWhichIsA("ScrollingFrame")
+            if page then page.ScrollingEnabled = false end
+            setDragging(true)
+            take(x, near)
+        end
+        -- A finger on the track may be about to scroll the page: it has the slider once it goes sideways, or lifts.
+        if near or not touch then hold(start.X) end
+        local gone = false
+        follow(input, function(position)
+            if Slider.Disabled then return end
+            if not dragging and not gone then
+                local x, y = math.abs(position.X - start.X), math.abs(position.Y - start.Y)
+                if math.max(x, y) < 8 then return end
+                gone = y > x
+                if not gone then hold(position.X) end
+            end
+            if dragging then slide(position.X) end
+        end, function(released, cancelled)
+            if not dragging then
+                if gone or cancelled or Slider.Disabled then return end
+                hold(start.X)
+            end
+            if page then page.ScrollingEnabled = true end
+            hand = nil
+            -- The value is where it was let go. Only a trace of the speed is left to be seen.
+            speed = math.clamp(released.X / W.Scale.Scale * 0.3, -160, 160)
+            setDragging(false)
+        end)
+    end)
+
+    -- A click on the number turns it into a box to type in.
+    local box
+    local typing = New("TextButton", {
+        Name = "Type", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
+        Position = UDim2.new(1, 4, 0.5, 0), Size = UDim2.new(1, 12, 1, 6), ZIndex = 11,
+    }, chip)
+    typing.MouseEnter:Connect(function()
+        if not Slider.Disabled then Tween(chip, Motion.Hover, { TextColor3 = solidAccent() }) end
+    end)
+    typing.MouseLeave:Connect(function() Tween(chip, Motion.Leave, { TextColor3 = Glass.TextPrimary }) end)
+    typing.MouseButton1Click:Connect(function()
+        if Slider.Disabled or box then return end
+        box = New("TextBox", {
+            Name = "Number", BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Right, TextSize = 12 * textScale(), FontFace = Fonts.Bold,
+            TextColor3 = solidAccent(), Text = string.format("%." .. Slider.Rounding .. "f", Slider.Value), ClearTextOnFocus = false,
+            AnchorPoint = chip.AnchorPoint, Position = chip.Position, Size = UDim2.fromOffset(math.max(64, chipWidth), 18), ZIndex = 12,
+        }, holder)
+        New("Frame", {
+            BackgroundColor3 = solidAccent(), BorderSizePixel = 0, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
+            Size = UDim2.fromOffset(math.max(28, chipWidth), 1), ZIndex = 12,
+        }, box)
+        chip.Visible = false
+        box.FocusLost:Connect(function()
+            local number = tonumber((box.Text:gsub("[^%d%.%-]", "")))
+            box:Destroy()
+            box, chip.Visible = nil, true
+            if number then Slider:SetValue(number) end
+        end)
+        box:CaptureFocus()
+        box.CursorPosition, box.SelectionStart = #box.Text + 1, 1
     end)
 
     local view = { Holder = holder, Label = label, Refit = fitCompact }
@@ -280,16 +395,17 @@ local function buildSlider(container, Slider, info, order, format)
     -- Shows the slider's value: at once when nobody is looking, else on its spring.
     function view.show(seen)
         showValue(format(Slider.Value))
+        if hand then return end
         if seen then
-            levelSpring:Set(percentOf(Slider.Value))
-        elseif levelSpring.value ~= percentOf(Slider.Value) or levelSpring.velocity ~= 0 then
-            levelSpring:Snap(percentOf(Slider.Value))
+            if level ~= percentOf(Slider.Value) then Animator.Wake(feel) end
+        else
+            level, speed = percentOf(Slider.Value), 0
+            draw()
         end
     end
     function view.changed(seen)
         if seen then pixels:Wake(1.2) end
-        if dragging and Slider.Value == Slider.Max then PixelBurst(knob, 9) end
-        if dragging then playSound("Tick") end -- a fine grain of glass per step while sliding
+        if dragging then playSound("Tick", 0.9 + 0.25 * percentOf(Slider.Value)) end -- a fine grain per step, higher as it goes up
     end
     function view.disable(disabled)
         label.TextTransparency = disabled and 0.5 or 0
@@ -365,6 +481,16 @@ function Container:AddSlider(idx, info)
         Slider.Max = max
         if view then view.range() end
         Slider:SetValue(Slider.Value)
+    end
+
+    function Slider:SetPrefix(prefix)
+        Slider.Prefix = tostring(prefix or "")
+        if view then view.show(false) end
+    end
+
+    function Slider:SetSuffix(suffix)
+        Slider.Suffix = tostring(suffix or "")
+        if view then view.show(false) end
     end
 
     function Slider:SetText(text)

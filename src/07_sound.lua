@@ -17,6 +17,7 @@ local VOICES = {
     Tab = { Speed = 0.72, Volume = 0.26 }, -- the low "whoosh" on page changes
     Open = { Speed = 0.95, Volume = 0.32 },
     Close = { Speed = 0.66, Volume = 0.26 },
+    End = { Speed = 0.8, Volume = 0.10, MinGap = 0.08 }, -- a slider meets its end
     Hover = { Speed = 2.60, Volume = 0.045, MinGap = 0.05 },
     Deploy = { Speed = 1.35, Volume = 0.24 },
     Press = { Speed = 1.90, Volume = 0.16 },
@@ -42,7 +43,7 @@ end
 
 -- Plays a UI voice. Silently does nothing when sound is off or the asset failed to load.
 -- Assigns the upvalue declared in 03_core.lua rather than shadowing it with a new local.
-function playSound(name)
+function playSound(name, pitch)
     -- After an unload a stray callback would otherwise mint a fresh Sound that nothing ever cleans up.
     if not Library.SoundEnabled or Library.Unloaded then return end
     local voice = VOICES[name]
@@ -53,6 +54,7 @@ function playSound(name)
     pcall(function()
         local sound = voiceSound(name)
         sound.Volume = voice.Volume * Library.SoundVolume
+        if pitch then sound.PlaybackSpeed = voice.Speed * pitch end
         sound.TimePosition = 0
         sound:Play()
     end)

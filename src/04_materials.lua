@@ -447,6 +447,7 @@ local function LiquidMover(track, body, config, flare)
     local vertical = config.Axis ~= "X"
     local baseA, baseB = vertical and track.Position.X or track.Position.Y, vertical and track.Size.X or track.Size.Y
     local mover = {
+        Whole = true,
         value = 0,
         velocity = 0,
         target = 0,
@@ -494,14 +495,8 @@ local function LiquidMover(track, body, config, flare)
             targetFrame, frameTarget = Animator.frame, currentTarget()
         end
         local target = frameTarget
-        local damping = 2 * math.sqrt(config.Stiffness) * config.Damping
-        self.velocity += (config.Stiffness * (target - self.value) - damping * self.velocity) * dt
-        self.value += self.velocity * dt
-
-        -- Press has its own looser spring so a release springs back with a little give.
-        local pressDamping = 2 * math.sqrt(420) * 0.45
-        self.pressVelocity += (420 * (self.pressTarget - self.press) - pressDamping * self.pressVelocity) * dt
-        self.press += self.pressVelocity * dt
+        self.value, self.velocity = Animator.Solve(self.value, self.velocity, target, config.Stiffness, config.Damping, dt)
+        self.press, self.pressVelocity = Animator.Solve(self.press, self.pressVelocity, self.pressTarget, Feel.Quick, Feel.Give, dt)
 
         -- holdUntil keeps the lens awake while its target is still being tweened, so it can't fall
         -- asleep on the first frame of a move before the target has started going anywhere.

@@ -82,7 +82,7 @@ Shared by Toggle, Slider, Dropdown and Input: options `Text? Tooltip? Disabled=f
 |---|---|---|
 | `AddToggle(idx, o)` | `Default=false Risky=false` (red) | bool; in `Toggles`. `AddKeyPicker`, `AddColorPicker` |
 | `AddCheckbox(idx, o)` | same | same, drawn as a check box |
-| `AddSlider(idx, o)` | `Min=0 Max=100 Default=Min Rounding=0` (decimals) `Prefix="" Suffix="" Compact=false` (one line) | number. `SetMin(n)`, `SetMax(n)` |
+| `AddSlider(idx, o)` | `Min=0 Max=100 Default=Min Rounding=0` (decimals) `Prefix="" Suffix="" Compact=false` (one line) | number. `SetMin(n)`, `SetMax(n)`, `SetPrefix(s)`, `SetSuffix(s)`; the player can click the number to type one |
 | `AddDropdown(idx, o)` | `Values={} Default? Multi=false AllowNull=false` (a second click clears) `Searchable=false` (always over 8 values) `SpecialType?` "Player" or "Team" `ExcludeLocalPlayer=true` | the picked value or nil; Multi: a set `{ [value] = true }`. `SetValues(list)`, `GetActiveValues()` (Multi: a list) |
 | `AddInput(idx, o)` | `Default="" Placeholder="" Numeric=false MaxLength? Finished=false` (true: only on Enter) `ClearTextOnFocus=false` | always a string: `tonumber(x.Value)` |
 | `AddButton(o)` or `(text, fn)` | `Text="Button" Func? DoubleClick=false` (asks again) `Risky=false Disabled=false Tooltip? DisabledTooltip?` | no idx, no Value. `SetText SetDisabled SetVisible`; `:AddButton(o)` puts another beside it |

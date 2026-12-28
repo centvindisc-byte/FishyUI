@@ -458,8 +458,8 @@ function newTabbox(W, host, getColumn, order)
             Size = UDim2.new(0, 0, 1, -6),
             ZIndex = 3,
         }, track)
-        lens = LiquidMover(lensTrack, ChosenPlate(lensTrack, 7, 3, false, true), {
-            Axis = "X", Width = 0, Stiffness = 260, Damping = 0.8, MaxStretch = 16, StretchPerSpeed = 0.04,
+        lens = LiquidMover(lensTrack, GlassLens(lensTrack, 7, 3), {
+            Axis = "X", Width = 0, Stiffness = 320, Damping = 0.9, MaxStretch = 16, StretchPerSpeed = 0.04,
             Squash = 2, PressX = 0, PressY = 0,
         })
         tabbox.Card = card
@@ -955,13 +955,15 @@ function Container:AddButton(first, second)
 
             -- Only a pressed button needs a scale, and only a waiting DoubleClick one a fuse: the strip that
             -- burns down until its second press.
-            local scale, fuse
-            local function press(info, value)
-                if not scale then
-                    if value == 1 then return end
-                    scale = New("UIScale", { Scale = 1 }, holder)
+            local fuse, give
+            local function press(depth)
+                if not give then
+                    if depth == 0 then return end
+                    local scale = New("UIScale", {}, holder)
+                    give = Spring(Feel.Quick, Feel.Give, 0, function(value) scale.Scale = 1 - value * 0.035 end, 0.004)
                 end
-                Tween(scale, info, { Scale = value })
+                give:Set(depth)
+                if depth == 1 then give.velocity += 20 end -- the quickest click still shows
             end
 
             local function disarm()
@@ -988,16 +990,16 @@ function Container:AddButton(first, second)
                 Tween(holder, Motion.Leave, { BackgroundTransparency = ButtonLook.Clear(Button) })
                 Tween(rim, Motion.Leave, { Transparency = ButtonLook.Rim(Button), Color = Button.Risky and Glass.Danger or Glass.Rim })
                 light(false)
-                press(Motion.Leave, 1)
+                press(0)
                 W:HideTooltip(holder)
             end)
             holder.MouseButton1Down:Connect(function()
                 if Button.Disabled then return end
-                press(Motion.Press, 0.965)
+                press(1)
                 hold(true)
             end)
             holder.MouseButton1Up:Connect(function()
-                press(Motion.Pop, 1)
+                press(0)
                 hold(false)
             end)
             holder.MouseButton1Click:Connect(function()
