@@ -868,6 +868,31 @@ check("the look in use has its colors when it was deleted too", function(t)
 	t.click(t.find("Delete", pane)) t.settle(0.5)
 	same(#t.Library.ThemeOrder, 1, "looks") same(t.Library.Themes[t.Library.Theme] ~= nil, true, "colors")
 end, { files = { ["FishyUI/looks.json"] = '{"version":2,"current":"FISHY1.bDusk","mine":false,"saved":[{"name":"Blue","code":"FISHY1.bDusk.p1_90_2244AA00"}]}' } })
+for name, viewport in { ["393 wide"] = { 393, 852 }, ["360 wide"] = { 360, 640 }, ["667 wide"] = { 667, 375 } } do
+	check("no word lies over another on the Paint and Fonts pages, on a phone " .. name, function(t)
+		t.window() t.settle(1)
+		local e, stops = t.env, {}
+		for i = 0, 3 do stops[i + 1] = e.ColorSequenceKeypoint.new(i / 3, e.Color3.fromHSV(i / 5, 1, 1)) end
+		t.Library:SetAccentGradient(e.ColorSequence.new(stops))
+		for page, words in { Paint = { "Add", "Flip", "Remove", "Reset", "Right" }, Fonts = { "Text color", "All", "Titles", "Text", "Small" } } do
+			local pane, last, before = editor(t, page, "Accent"), -math.huge, ""
+			local spots = {}
+			for _, word in words do
+				local u = t.find(word, seen(pane, "Page"))
+				if u then
+					local x, room, wide, side = u.AbsolutePosition.X, u.AbsoluteSize.X, u.TextBounds.X, u.TextXAlignment.Name
+					x += if side == "Right" then room - wide elseif side == "Center" then (room - wide) / 2 else 0
+					table.insert(spots, { word, x, x + wide })
+				end
+			end
+			same(#spots >= 4, true, "words found")
+			for _, spot in spots do
+				same(spot[2] > last + 3, true, `{spot[1]} starts after {before}`)
+				before, last = spot[1], spot[3]
+			end
+		end
+	end, { viewport = viewport, touch = true, inset = 58 })
+end
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

@@ -596,6 +596,7 @@ do
                 -- Exact colour, more colours, and back to automatic
                 local hexBox, addLink, flipLink, removeLink, resetLink, directionLabel
                 local y = rampY + tileSize + (small and 1 or 4)
+                local narrow = inner < 350 -- the words stand closer, and only the arrow says which way it runs
                 hexBox = Themed(New("TextBox", {
                     Name = "Hex", BackgroundTransparency = 1, ClearTextOnFocus = false, Text = "", TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left,
                     Position = UDim2.fromOffset(14, y), Size = UDim2.fromOffset(74, 26), ZIndex = 9,
@@ -611,7 +612,7 @@ do
                     end
                     pageRender()
                 end)
-                addLink = link(editor, "Add", 13, 98, y, 34, accentText, function()
+                addLink = link(editor, "Add", 13, narrow and 86 or 98, y, 34, accentText, function()
                     local count = #stopsOf()
                     if count >= Looks.MAX_STOPS then return end
                     if count == 1 then return setGradient(true) end
@@ -629,7 +630,7 @@ do
                     selected = table.find(stops, fresh)
                     settle()
                 end, { Height = 26 })
-                flipLink = link(editor, "Flip", 13, 140, y, 34, accentText, function()
+                flipLink = link(editor, "Flip", 13, narrow and 122 or 140, y, 34, accentText, function()
                     remember()
                     local stops = own()
                     for _, stop in ipairs(stops) do stop.position = 1 - stop.position end
@@ -637,13 +638,13 @@ do
                     selected = #stops - selected + 1
                     settle()
                 end, { Height = 26 })
-                removeLink = link(editor, "Remove", 13, 180, y, 56, accentText, function()
+                removeLink = link(editor, "Remove", 13, narrow and 156 or 180, y, 56, accentText, function()
                     remember()
                     table.remove(own(), selected)
                     selected = 1
                     settle()
                 end, { Height = 26 })
-                resetLink = link(editor, "Reset", 13, inner - 138, y, 44, "TextMuted", function()
+                resetLink = link(editor, "Reset", 13, inner - (narrow and 30 or 138), y, 44, "TextMuted", function()
                     remember()
                     Looks.Current.paint[part.Key], kept[part.Key] = nil, nil
                     selected = 1
@@ -763,7 +764,7 @@ do
                     put(removeLink, "Visible", #stops > 2)
                     put(resetLink, "Visible", paint ~= nil)
                     put(directionLabel, "Text", DIRECTIONS[math.floor(angle + 0.5)] or "")
-                    put(directionLabel, "Visible", many)
+                    put(directionLabel, "Visible", many and not narrow)
                     if picked ~= part then
                         picked = part
                         pickRing.Parent = swatches[part].Dab
@@ -991,7 +992,8 @@ do
                 cardTitle(color, "Text color")
                 local chosen = 1
                 local targets = { "All", "Titles", "Text", "Small" }
-                local _, showTarget = segments(color, 14 + inner - 206, 9, 206, 28, targets, nil, function(i)
+                local room = math.min(206, inner - 90)
+                local _, showTarget = segments(color, 14 + inner - room, 9, room, 28, targets, nil, function(i)
                     chosen = i
                     pageRender(true)
                 end)
