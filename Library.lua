@@ -6852,6 +6852,7 @@ O(da,dA,false)
 dp(dA)
 return end end end
 da.Mover=C(da)
+V(true)
 aj(j.Tabs,da)
 X()
 if not j.ActiveTab then
@@ -6919,8 +6920,7 @@ function j:SetTabOrder(Y)
 j.Ordered=true
 j:_order(Y)end
 function j:_order(Y)
-if p then
-return end
+V(true)
 local Z,_,c9={},{},{}
 for da,db in ipairs(j.Tabs)do
 Z[db.Name]=db end

@@ -1028,6 +1028,7 @@ BuildTabs = function(W)
         end
 
         Tab.Mover = newMover(Tab)
+        endTabDrag(true) -- one in the hand was picked up from a list without this one
         table.insert(Window.Tabs, Tab)
         recallOrder()
         if not Window.ActiveTab then
@@ -1107,7 +1108,7 @@ BuildTabs = function(W)
         Window:_order(names)
     end
     function Window:_order(names)
-        if TabDrag then return end
+        endTabDrag(true)
         local byName, ordered, used = {}, {}, {}
         for _, tab in ipairs(Window.Tabs) do byName[tab.Name] = tab end
         for _, tabName in ipairs(names) do

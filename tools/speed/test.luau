@@ -820,6 +820,22 @@ for name, screen in { up = Screens.up, side = Screens.side } do
 		end
 	end, screen)
 end
+check("a tab added, or tabs put in order, while the player carries one", function(t)
+	t.window()
+	for _, name in { "Two", "Three", "Four" } do t.Window:AddTab(name) end
+	t.settle(1)
+	local function carried(act)
+		local x, y = t.middle(t.Window.Tabs[1].Button)
+		t.C.move(x, y) t.C.down(x, y) t.C.step() t.C.move(x, y + 60) t.C.step() t.C.move(x, y + 100) t.settle(0.3)
+		act()
+		t.C.up(x, y + 100) t.settle(1)
+	end
+	carried(function() t.Window:AddTab("Late") end)
+	same(#t.Window.Tabs, 5, "tabs")
+	carried(function() t.Window:SetTabOrder({ "Late", "Four" }) end)
+	same(table.concat(t.Window:GetTabOrder(), " "):sub(1, 9), "Late Four", "order")
+	for _, tab in t.Window.Tabs do same(tab.Entry.Position.Y.Offset, tab.SlotY, tab.Name .. " in its place") end
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 
