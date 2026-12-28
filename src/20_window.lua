@@ -4,39 +4,36 @@
 -- CreateWindow builds the glass shell and the shared context `W`, then hands W to Build.Tabs (sidebar,
 -- pages, magnetic tabs) and Build.Pill (what it minimises into), which are defined in the next files.
 -------------------------------------------------------------------------------------------------------
-local WindowDefaults = {
-    Title = "",
-    Footer = "",
-    Icon = nil,
-    Position = UDim2.fromOffset(6, 6),
-    Size = UDim2.fromOffset(760, 600),
-    AutoShow = true,
-    Center = true,
-    AlwaysOnTop = false,
-    CornerRadius = 14,
-    NotifySide = "Right",
-    ShowCustomCursor = true,
-    ToggleKeybind = Enum.KeyCode.RightControl,
-
-    -- FishyUI extras
-    Brand = "Fishy Studios", -- subtitle under the window title in the sidebar header; "" hides it
-    Theme = nil, -- the theme to start with; a look the player made themselves wins over it
-    ThemeSelect = nil, -- the first-run setup is gone; the option is accepted and does nothing
-    Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
-    Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
-    Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
-    BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
-}
-
 function Library:CreateWindow(info)
-    info = merge(WindowDefaults, info)
+    info = merge({
+        Title = "",
+        Footer = "",
+        Icon = nil,
+        Position = UDim2.fromOffset(6, 6),
+        Size = UDim2.fromOffset(760, 600),
+        AutoShow = true,
+        Center = true,
+        AlwaysOnTop = false,
+        CornerRadius = 14,
+        NotifySide = "Right",
+        ShowCustomCursor = true,
+        ToggleKeybind = Enum.KeyCode.RightControl,
+
+        -- FishyUI extras
+        Brand = "Fishy Studios", -- subtitle under the window title in the sidebar header; "" hides it
+        Theme = nil, -- the theme to start with; a look the player made themselves wins over it
+        ThemeSelect = nil, -- the first-run setup is gone; the option is accepted and does nothing
+        Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
+        Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
+        Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
+        BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
+    }, info)
 
     self.CornerRadius = info.CornerRadius
     self.NotifySide = info.NotifySide
     self.ShowCustomCursor = info.ShowCustomCursor
     self.ToggleKeybind = info.ToggleKeybind
 
-    loadPrefs() -- the font chosen on a previous run, before anything is built
     applySoundPrefs()
     local look = Looks.Load()
     Looks.Relist()
@@ -586,10 +583,9 @@ function Library:CreateWindow(info)
         if W.Shape ~= shape then beside() end -- what is open lies where its button was
         W.Shape = shape
         if up then
-            -- The sheet keeps its place on the screen at every menu scale; what is on it grows.
             phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
-            local height, scale = math.min(room.Y * 0.72, 640), W:FitScale()
-            Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / scale), math.floor(height / scale))
+            local height = math.min(room.Y * 0.72, 640)
+            Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / phoneScale), math.floor(height / phoneScale))
             Holder.Position = UDim2.new(0.5, 0, 1, -math.floor(height / 2) - 4)
         else
             phoneScale = math.clamp((room.X - 16) / 636, 1, 1.25)
@@ -700,8 +696,7 @@ function Library:CreateWindow(info)
     end })
 
     function W:FitScale()
-        -- Upright a sheet still has room for larger parts; sideways the window has the whole screen as it is.
-        if phone then return phoneScale * math.min(Library.DPIScale, W.Shape == "up" and 1.25 or 1) end
+        if phone then return phoneScale * math.min(1, Library.DPIScale) end -- it fills the screen already
         local vp = screenArea()
         local s = Holder.Size
         return math.min(madeAt or Library.DPIScale, math.max(0.4, math.min(vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)))

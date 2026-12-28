@@ -532,6 +532,13 @@ local function screenArea()
     return cam and cam.ViewportSize or Vector2.new(1280, 720)
 end
 
+-- What stands beside the menu (pill, notifications, keybind list) follows its scale, as far as the screen has room for
+-- something this big. A phone's menu fills the screen already, so there nothing grows past 100 percent.
+function Looks.ScaleFor(width, height)
+    local screen = screenArea()
+    return math.min(Library.DPIScale, Library.IsMobile and 1 or math.max(1, math.min(screen.X / width, screen.Y / height)))
+end
+
 -- Where that part starts below Roblox's own top bar, measured inside the gui.
 local function screenTop()
     local gui = Library.ScreenGui

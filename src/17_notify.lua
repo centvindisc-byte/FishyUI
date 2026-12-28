@@ -35,6 +35,7 @@ local function getNotifyStack()
     end
     notifyStack = New("Frame", { Name = "Notifications", BackgroundTransparency = 1, ZIndex = 300 }, gui)
     New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, notifyStack)
+    New("UIScale", {}, notifyStack)
     return notifyStack
 end
 
@@ -47,7 +48,7 @@ local function inHeader()
     if not (W and W.Shape == "side" and W.Holder.Visible and not W.Customizing) then return nil end
     -- Dragged away, its header may not be on the screen.
     local right, low = W.Holder.AbsolutePosition.X + W.Holder.AbsoluteSize.X, W.Holder.AbsolutePosition.Y - Library.ScreenGui.AbsolutePosition.Y
-    return right > NOTIFY_WIDTH + 120 and right < Library.ScreenGui.AbsolutePosition.X + screenArea().X + 40 and low < screenArea().Y / 2 and W or nil
+    return right > NOTIFY_WIDTH * Looks.ScaleFor(NOTIFY_WIDTH + 32, 200) + 120 and right < Library.ScreenGui.AbsolutePosition.X + screenArea().X + 40 and low < screenArea().Y / 2 and W or nil
 end
 
 -- Upright two fit above an open menu, sideways one in its header or two beside the editor.
@@ -58,11 +59,13 @@ local function roomFor()
 end
 
 local function placeStack(stack)
+    local scale = Looks.ScaleFor(NOTIFY_WIDTH + 32, 200)
+    stack.UIScale.Scale = scale
     local menu = inHeader()
     if menu then
         local corner = menu.Holder.AbsolutePosition - Library.ScreenGui.AbsolutePosition
-        stack.AnchorPoint, stack.Size = Vector2.new(1, 0), UDim2.new(0, NOTIFY_WIDTH, 1, -8)
-        stack.Position = UDim2.fromOffset(corner.X + menu.Holder.AbsoluteSize.X - L.HeaderReserve * menu.Scale.Scale - 4, corner.Y + 5)
+        stack.AnchorPoint, stack.Size = Vector2.new(1, 0), UDim2.new(0, NOTIFY_WIDTH, 1 / scale, -8)
+        stack.Position = UDim2.fromOffset(corner.X + menu.Holder.AbsoluteSize.X - L.HeaderReserve * menu.Scale.Scale - 4, corner.Y + 5 * scale)
         stack.UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Top
         return 0.5, true
     end
@@ -70,10 +73,10 @@ local function placeStack(stack)
     local low = not Library.IsMobile
     if not low then side = 0.5 end
     local W = Library.Window and Library.Window._W
-    local margin = if low and W and W.PillBeside(side == 0 and SIDE_LEFT or SIDE_RIGHT, 330) then 60 else 16
+    local margin = scale * if low and W and W.PillBeside(side == 0 and SIDE_LEFT or SIDE_RIGHT, 330) then 60 else 16
     stack.AnchorPoint = Vector2.new(side, low and 1 or 0)
-    stack.Size = UDim2.new(0, NOTIFY_WIDTH, 1, low and -32 or -(GuiService:GetGuiInset().Y + 20))
-    stack.Position = UDim2.new(side, margin * (1 - 2 * side), low and 1 or 0, low and -16 or GuiService:GetGuiInset().Y + 4)
+    stack.Size = UDim2.new(0, NOTIFY_WIDTH, 1 / scale, low and -32 or -(GuiService:GetGuiInset().Y / scale + 20))
+    stack.Position = UDim2.new(side, margin * (1 - 2 * side), low and 1 or 0, low and -16 * scale or GuiService:GetGuiInset().Y + 4 * scale)
     stack.UIListLayout.VerticalAlignment = low and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top
     return side
 end
@@ -189,7 +192,7 @@ local function showToast(self, info, lifetime, notification)
     local steps, glide = tonumber(info.Steps), nil
     notification._lifetime, notification._steps = lifetime, steps
     local function open()
-        if not closed then Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, toast.AbsoluteSize.Y) }) end
+        if not closed then Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, toast.AbsoluteSize.Y / stack.UIScale.Scale) }) end
     end
     notification._changed = function()
         if closed then return end
@@ -262,7 +265,7 @@ local function showToast(self, info, lifetime, notification)
         local far, moved = 0, false
         follow(input, function(position)
             if closed then return end
-            local delta = position - start
+            local delta = (position - start) / stack.UIScale.Scale
             moved = moved or Vector2.new(delta.X, delta.Y).Magnitude > L.TapSlop
             if not moved then return end
             far = delta.X * way.X + delta.Y * way.Y

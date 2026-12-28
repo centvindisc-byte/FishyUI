@@ -519,19 +519,20 @@ check("the window can be thrown, caught and still be in reach", function(t)
 	same(table.concat(t.C.live().steppers, ", "), "", "still running at rest")
 end)
 ------------------------------------------------------------------------------------------------------- the pill
-local function pill(t)
+local function pill(t, percent)
 	t.window({ Title = "Test", Bubble = true })
 	for _, name in { "Two", "Three" } do t.Window:AddTab(name) end
 	t.settle(1)
 	t.Library:Toggle(false)
 	t.settle(1.5)
+	if percent then t.Library:SetDPIScale(percent) t.settle(1.5) end
 	return t.Window.Bubble
 end
 local function showing(t, u) while u and u.ClassName ~= "ScreenGui" do if u.Visible == false then return false end u = u.Parent end return true end
-for _, shape in { "desk", "up", "side" } do
-	local screen = Screens[shape]
+for shape, setup in { desk = { "desk" }, up = { "up" }, side = { "side" }, ["desk at 150 %"] = { "desk", 150 }, ["up at 75 %"] = { "up", 75 } } do
+	local screen, percent = Screens[setup[1]], setup[2]
 	check("a click on the pill opens the menu, " .. shape, function(t)
-		local shape = pill(t)
+		local shape = pill(t, percent)
 		t.settle(6) -- tucked away
 		t.click(shape) t.settle(1.5)
 		same(t.Library.Toggled, true, "open")
@@ -541,7 +542,7 @@ for _, shape in { "desk", "up", "side" } do
 		same(#t.C.errors, 0, "errors")
 	end, screen)
 	check("holding the pill opens the tabs, " .. shape, function(t)
-		local shape = pill(t)
+		local shape = pill(t, percent)
 		local x, y = t.middle(shape)
 		t.C.move(x, y) t.C.step() t.C.down(x, y) t.settle(0.8) t.C.up(x, y) t.settle(0.5)
 		same(t.Library.Toggled, false, "open")
@@ -553,7 +554,7 @@ for _, shape in { "desk", "up", "side" } do
 		same(#t.C.errors, 0, "errors")
 	end, screen)
 	check("a held press slides on to a tab, " .. shape, function(t)
-		local shape = pill(t)
+		local shape = pill(t, percent)
 		local x, y = t.middle(shape)
 		t.C.move(x, y) t.C.step() t.C.down(x, y) t.settle(0.8)
 		local tx, ty = t.middle(named(shape, "Tab_Three"))
@@ -562,6 +563,33 @@ for _, shape in { "desk", "up", "side" } do
 		same(t.Window.ActiveTab.Name, "Three", "tab")
 	end, screen)
 end
+check("the pill, notifications and list of keys follow the menu's scale", function(t)
+	t.window():AddLabel("Bound"):AddKeyPicker("K", { Default = "J", Text = "Bound" })
+	local list = t.Library.KeybindFrame
+	list.Visible = true
+	list.Position = t.C.env.UDim2.fromOffset(300, 200)
+	t.Library:Notify({ Title = "Hello", Description = "What it says", Time = 60 })
+	t.Library:Toggle(false) t.settle(8)
+	local parts = { pill = t.Window.Bubble, notification = t.find("Hello").Parent.Parent, slot = t.find("Hello").Parent.Parent.Parent, keys = list }
+	local before = {}
+	for name, part in parts do before[name] = part.AbsoluteSize end
+	for _, percent in { 150, 75, 100 } do
+		t.Library:SetDPIScale(percent) t.settle(1.5)
+		for name, part in parts do
+			if name ~= "pill" then same(math.abs(part.AbsoluteSize.X - before[name].X * percent / 100) < 1, true, `{name}, width at {percent}`) end
+			same(math.abs(part.AbsoluteSize.Y - before[name].Y * percent / 100) < 1.6, true, `{name}, height at {percent}`)
+		end
+		same(t.Window.Bubble.AbsolutePosition.X + t.Window.Bubble.AbsoluteSize.X >= t.C.opt.viewport[1], true, `the pill reaches the edge at {percent}`)
+		same(list.AbsolutePosition.X, 300, `the list stays where a script put it at {percent}`)
+		drag(t, list, 60, 0, 6, { wait = 0.2 })
+		same(math.abs(list.AbsolutePosition.X - 360) < 12, true, `the list follows the hand at {percent}: {list.AbsolutePosition.X}`)
+		list.Position = t.C.env.UDim2.fromOffset(300, 200) t.settle(0.5)
+	end
+	drag(t, parts.notification, 160, 0, 6) t.settle(1)
+	same(t.find("Hello"), nil, "after a swipe")
+	same(table.concat(t.C.live().steppers, ", "), "", "still running at rest")
+	same(#t.C.errors, 0, "errors")
+end)
 check("pointing at the pill opens nothing, and a right click opens its tabs", function(t)
 	local shape = pill(t)
 	t.settle(6)

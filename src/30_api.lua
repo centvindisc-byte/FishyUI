@@ -217,7 +217,12 @@ end
 
 function Library:SetDPIScale(percent)
     self.DPIScale = percent / 100
-    if self.Window then self.Window:_rescale() end
+    if self.Window then
+        self.Window:_rescale()
+        self.Window._W.OnViewportChanged()
+    end
+    self:SetNotifySide(self.NotifySide)
+    self:UpdateKeybindFrame()
 end
 
 function Library:OnUnload(callback)

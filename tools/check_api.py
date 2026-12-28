@@ -24,8 +24,8 @@ for name, text in {**src, "Extras": addons.get("Extras", "")}.items():
     if name == "Extras" or name[:2] in ("10", "11", "12", "13", "14", "15", "16", "17") or name.startswith("19"):
         for option in re.findall(r"\b(?:info|buttonInfo|warning)\.([A-Z]\w*)", text):
             options.setdefault(option, name)
-window = src["20_window.lua"].split("local WindowDefaults = {", 1)[1].split("\n}", 1)[0]
-for option in re.findall(r"^    (\w+) =", window, re.M) + re.findall(r"\binfo\.([A-Z]\w*)", src["20_window.lua"]):
+window = src["20_window.lua"].split("info = merge({", 1)[1].split("\n    }, info)", 1)[0]
+for option in re.findall(r"^        (\w+) =", window, re.M) + re.findall(r"\binfo\.([A-Z]\w*)", src["20_window.lua"]):
     options.setdefault(option, "20_window.lua")
 
 words = set(re.findall(r"\w+", api))

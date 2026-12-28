@@ -81,6 +81,9 @@ sidelong|{screen="side",long=true}
 s75|{scale=75}
 s125|{scale=125}
 s200|{scale=200,viewport={2560,1440}}
+upbig|{screen="up",scale=150}
+sidebig|{screen="side",scale=150}
+upsmall|{screen="up",scale=75}
 narrow|{size={600,400}}
 narrowlong|{size={600,400},long=true}
 wide|{size={1100,700},viewport={1920,1080}}
