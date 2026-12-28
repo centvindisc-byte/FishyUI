@@ -909,6 +909,7 @@ function Build.Tabs(W)
             for _, other in ipairs(Window.Tabs) do
                 if other ~= Tab and other.Open then closeDrawer(other) end
             end
+<<<<<<< HEAD
             if previous then sleep(previous) end
             local lit = Tab.Visible and W.Shape ~= "up"
             if IndicatorTrack.Visible ~= lit then IndicatorTrack.Visible = lit end
@@ -916,6 +917,13 @@ function Build.Tabs(W)
             slidePages(previous and previous.Host.Built and previous or nil, Tab, previous and table.find(All, Tab) < table.find(All, previous) and -1 or 1)
             if #Tab.Sections > 0 and not W.Flat then
                 openDrawer(Tab)
+=======
+            slidePages(previous and previous.Host.Built and previous or nil, Tab, previous and table.find(Window.Tabs, Tab) < table.find(Window.Tabs, previous) and -1 or 1)
+            Page.Visible = true -- after the strip: on a phone just turned, that puts away what was on its way out
+            if #Tab.Sections > 0 and not W.Phone then
+                Tab.Open = true
+                openDrawerEffects(Tab)
+>>>>>>> origin/claude/fishyui-bugs
             end
             layout(true)
             if previous then paintTab(previous) end

@@ -1474,6 +1474,23 @@ check("the pill keeps clear of a notch that is told of after the phone was turne
 	C.opt.notch = { 0, 59, 0, 34 } t.Window.Holder.Size += t.env.UDim2.fromOffset(0, 1) t.settle(1)
 	same(thin - shape.AbsoluteSize.X, 49, "how much less it covers without the notch beside it")
 end, Screens.side)
+check("a tab opened again right after the phone was turned shows its page", function(t)
+	t.window()
+	local other = t.Window:AddTab("Other")
+	t.settle(1)
+	other:Show() t.C.step() t.C.resize(852, 393) t.Tab:Show() t.settle(1)
+	same(t.Tab.Page.Visible, true, "the open page") same(other.Page.Visible, false, "the other one")
+end, Screens.up)
+for shape, screen in { desk = {}, up = Screens.up } do
+	check("a menu scale set as Customize closes leaves the window in its place, " .. shape, function(t)
+		t.window() t.settle(2)
+		local holder = t.Window._W.Holder
+		local home = holder.Position
+		t.Library:OpenCustomize() t.C.step() t.C.step()
+		t.Library:CloseCustomize() t.Library:SetDPIScale(100) t.settle(2)
+		same(holder.Position, home, "place")
+	end, screen)
+end
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 local function editor(t, page, part) t.Library:OpenCustomize(page, part) t.settle(1) return t.Library.ScreenGui.Customize end
