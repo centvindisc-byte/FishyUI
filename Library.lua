@@ -4098,7 +4098,10 @@ if not R then
 return end
 for S,T in ipairs(table.clone(i))do
 if T.Value==R then
-task.spawn(T._ended)end end end))end
+task.spawn(T._ended)end end end))
+h:GiveSignal(aF.WindowFocusReleased:Connect(function()
+for Q,R in ipairs(table.clone(i))do
+task.spawn(R._ended)end end))end
 z:Mount(function()
 O(u())end)
 if v and B.SyncToggleState then

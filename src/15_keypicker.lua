@@ -531,6 +531,10 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
                 if picker.Value == name then task.spawn(picker._ended) end
             end
         end))
+        -- A key let go in another program is never heard of.
+        Library:GiveSignal(UserInputService.WindowFocusReleased:Connect(function()
+            for _, picker in ipairs(table.clone(KeybindEntries)) do task.spawn(picker._ended) end
+        end))
     end
 
     host:Mount(function() build(accessories()) end)

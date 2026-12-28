@@ -821,6 +821,14 @@ check("a keybind switched to Hold lets go, and its mode is saved", function(t)
 	key:SetValue(5)
 	same(key.Value, "5", "a number") same(#t.C.errors, 0, "errors")
 end)
+check("a held key lets go when the player goes to another program", function(t)
+	t.window():AddLabel("A"):AddKeyPicker("A", { Default = "G", Mode = "Hold" })
+	t.settle(1)
+	t.C.key("G", "down") t.settle(0.2)
+	same(t.Library.Options.A:GetState(), true, "held")
+	t.C.windowFocus(false) t.settle(0.2)
+	same(t.Library.Options.A:GetState(), false, "after leaving")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 
