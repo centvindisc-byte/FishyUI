@@ -453,7 +453,7 @@ function Container:AddDropdown(idx, info)
 
     if Dropdown.SpecialType then
         Library:GiveSignal(Players.PlayerAdded:Connect(refreshDisplay))
-        Library:GiveSignal(Players.PlayerRemoving:Connect(refreshDisplay))
+        Library:GiveSignal(Players.ChildRemoved:Connect(refreshDisplay))
     end
 
     -------------------------------------------------------------------------------------------------

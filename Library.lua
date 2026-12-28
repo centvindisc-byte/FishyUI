@@ -3515,7 +3515,7 @@ p.Value=if p.Multi then L(M)else M
 p.DisabledValues=L(n.DisabledValues or{})
 if p.SpecialType then
 h:GiveSignal(aT.PlayerAdded:Connect(G))
-h:GiveSignal(aT.PlayerRemoving:Connect(G))end
+h:GiveSignal(aT.ChildRemoved:Connect(G))end
 local N=self
 self:Mount(function()
 w=a("Frame",{Name="Dropdown",BackgroundTransparency=1,Size=d(1,0,0,s and 54 or 32),LayoutOrder=q,Visible=r})

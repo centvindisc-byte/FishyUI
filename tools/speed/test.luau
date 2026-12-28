@@ -848,6 +848,14 @@ check("a list closes when its dropdown is locked or hidden", function(t)
 		drop:SetDisabled(false) t.settle(1)
 	end
 end)
+check("a player who left is no longer named", function(t)
+	t.C.setPlayers(1) t.C.setPlayers(2)
+	t.window():AddDropdown("D", { SpecialType = "Player" }):SetValue("Joined")
+	t.settle(1)
+	same(t.find("Joined") ~= nil, true, "named while there")
+	t.C.setPlayers(1) t.settle(1)
+	same(t.find("Joined"), nil, "named after leaving")
+end, { signals = "immediate" })
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 
