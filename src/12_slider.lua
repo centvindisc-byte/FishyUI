@@ -370,7 +370,7 @@ local function buildSlider(container, Slider, info, order, format)
         }, box)
         chip.Visible = false
         box.FocusLost:Connect(function()
-            local number = tonumber((box.Text:gsub("[^%d%.%-]", "")))
+            local number = not Slider.Disabled and (tonumber(box.Text) or tonumber((box.Text:gsub("[^%d%.%-]", ""))))
             box:Destroy()
             box, chip.Visible = nil, true
             if number then Slider:SetValue(number) end
@@ -480,16 +480,16 @@ function Container:AddSlider(idx, info)
     function Slider:SetPrefix(prefix)
         Slider.Prefix = tostring(prefix or "")
         if view then
-            view.Refit()
             view.show(false)
+            view.Refit()
         end
     end
 
     function Slider:SetSuffix(suffix)
         Slider.Suffix = tostring(suffix or "")
         if view then
-            view.Refit()
             view.show(false)
+            view.Refit()
         end
     end
 

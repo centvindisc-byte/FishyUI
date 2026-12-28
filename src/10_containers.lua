@@ -397,6 +397,8 @@ function newGroupbox(W, host, getColumn, title, icon, order, visible, collapsed,
     local groupbox = newContainer(W, host)
     groupbox.Name = title
     local key, card, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil, nil
+    while host[key] do key ..= "+" end -- another card of that name is kept apart
+    host[key] = true
     groupbox.Visible = visible ~= false
     groupbox.Collapsed = collapsed == true
     if Prefs.Folds[key] ~= nil and not fixed then groupbox.Collapsed = Prefs.Folds[key] end
@@ -981,7 +983,7 @@ function Container:AddButton(first, second)
             function paintDisabled()
                 label.TextTransparency = Button.Disabled and 0.55 or 0
                 rim.Transparency = ButtonLook.Rim(Button)
-                holder.BackgroundColor3, holder.BackgroundTransparency = ButtonLook.Color(Button), ButtonLook.Clear(Button)
+                Tween(holder, Motion.Now, { BackgroundColor3 = ButtonLook.Color(Button), BackgroundTransparency = ButtonLook.Clear(Button) }) -- over what its own press has started
             end
             paintDisabled()
 
@@ -1000,10 +1002,9 @@ function Container:AddButton(first, second)
             local function hold(on)
                 if on == held or (on and Looks.Painted.Buttons) then return end
                 held = on
-                Tween(holder, Motion.Hover, {
-                    BackgroundColor3 = on and ButtonLook.Light(Button) or ButtonLook.Color(Button),
-                    BackgroundTransparency = on and 0 or ButtonLook.Clear(Button) - (pointedAt and 0.1 or 0),
-                })
+                -- Two, because the pointer leaving starts another for the second, which ends all that one does.
+                Tween(holder, Motion.Hover, { BackgroundColor3 = on and ButtonLook.Light(Button) or ButtonLook.Color(Button) })
+                Tween(holder, Motion.Hover, { BackgroundTransparency = on and 0 or ButtonLook.Clear(Button) - (pointedAt and 0.1 or 0) })
                 Tween(label, Motion.Hover, { TextColor3 = on and onAccent() or ButtonLook.Text(Button) })
                 if grain then grain.ImageColor3 = on and onAccent() or ButtonLook.Light(Button) end
             end

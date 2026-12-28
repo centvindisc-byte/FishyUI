@@ -18,8 +18,13 @@ function Container:AddInput(idx, info)
         Callback = info.Callback,
         Changed = nil,
     })
-    local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
+    local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil or info.MaxLength ~= nil -- the count has the line above too
     Input.Visible = visible
+    local function short(text) -- MaxLength counts letters, which can be several bytes each
+        local over = Input.MaxLength and utf8.offset(text, Input.MaxLength + 1)
+        return over and text:sub(1, over - 1) or text
+    end
+    Input.Value = short(Input.Value)
     local text0 = Input.Value -- what the box holds; the same as Value except while something is being typed
 
     local holder, label, counter, field, box, refit -- the view, once it is built
@@ -47,7 +52,7 @@ function Container:AddInput(idx, info)
         })
         if titled then
             label = Themed(Text(holder, {
-                Text = Input.Text,
+                Text = Input.Text or "",
                 FontFace = FONT_MEDIUM,
                 TextSize = 13,
                 Size = UDim2.new(1, 0, 0, 18),
@@ -109,8 +114,7 @@ function Container:AddInput(idx, info)
             if Input.Numeric then
                 clean = clean:gsub("[^%d%.%-]", "")
             end
-            local over = Input.MaxLength and utf8.offset(clean, Input.MaxLength + 1) -- letters, which can be several bytes each
-            if over then clean = clean:sub(1, over - 1) end
+            clean = short(clean)
             if clean ~= text then
                 sanitizing = true
                 box.Text = clean
@@ -151,7 +155,7 @@ function Container:AddInput(idx, info)
     end)
 
     function Input:SetValue(text)
-        text = tostring(text or "")
+        text = short(tostring(text or ""))
         text0 = text
         if box then
             sanitizing = true

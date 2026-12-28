@@ -290,7 +290,7 @@ function Container:AddDropdown(idx, info)
                         Dropdown.Value = entry.Key
                     end
                     fire()
-                    W:ClosePopup()
+                    if open then W:ClosePopup() end -- a callback may have opened a dialog in its place
                 end
             end)
         end
@@ -411,6 +411,7 @@ function Container:AddDropdown(idx, info)
         if open then W:ClosePopup() end
         if refit then refit() end
         refreshDisplay()
+        for _, box in ipairs(Library.DependencyBoxes) do box:Update() end
     end
 
     function Dropdown:AddValues(values)
@@ -446,22 +447,24 @@ function Container:AddDropdown(idx, info)
     function Dropdown:SetDisabled(disabled)
         Dropdown.Disabled = disabled
         if lock then lock() end
+        if open and disabled then W:ClosePopup() end
     end
 
     function Dropdown:SetVisible(value)
         visible, Dropdown.Visible = value, value
         if holder then holder.Visible = value end
+        if open and not value then W:ClosePopup() end
     end
 
     -- Defaults: an index into an array, a value, or for multi a set / array of values.
     local default = info.Default
-    if typeof(default) == "number" and #Dropdown.Values > 0 and Dropdown.Values[default] ~= nil then default = Dropdown.Values[default] end
+    if typeof(default) == "number" and #Dropdown.Values > 0 and (Dropdown.Values[default] ~= nil or not table.find(Dropdown.Values, default)) then default = Dropdown.Values[default] end
     Dropdown.Value = if Dropdown.Multi then picks(default) else default
     Dropdown.DisabledValues = picks(info.DisabledValues or {})
 
     if Dropdown.SpecialType then
         Library:GiveSignal(Players.PlayerAdded:Connect(refreshDisplay))
-        Library:GiveSignal(Players.PlayerRemoving:Connect(refreshDisplay))
+        Library:GiveSignal(Players.ChildRemoved:Connect(refreshDisplay))
     end
 
     -------------------------------------------------------------------------------------------------
