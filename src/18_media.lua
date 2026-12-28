@@ -106,10 +106,10 @@ function Container:AddVideo(idx, info)
 end
 
 function Container:AddUIPassthrough(idx, info)
-    local Passthrough, home = merge({ Type = "UIPassthrough", Height = 24 }, info), nil
-    Passthrough.Instance.Parent = nil
+    local Passthrough, home = merge({ Type = "UIPassthrough", Height = 24 }, info), New("Folder", {})
+    Passthrough.Instance.Parent = home -- with no parent it would lose its colors
     function Passthrough:SetInstance(instance)
-        Passthrough.Instance.Parent = nil
+        if Passthrough.Instance.Parent then Passthrough.Instance.Parent = nil end -- the script may have destroyed it
         Passthrough.Instance, instance.Parent = instance, home
     end
     return Block(self, idx, Passthrough, function(holder) home, Passthrough.Instance.Parent = holder, holder end, "Instance")
