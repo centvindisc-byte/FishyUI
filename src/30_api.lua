@@ -5,6 +5,7 @@ do -- a block of its own: Luau allows 200 locals in one scope, and all files sha
 function Library:Toggle(value)
     if self.Unloaded or not self.Window then return end
     if value == nil then value = not self.Toggled end
+    local W = self.Window._W
     if W and W.Customizing and not value then W.Customizing.Close(true) end
     self.Toggled = value
     self.Window:_setVisible(value)
