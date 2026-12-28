@@ -673,6 +673,12 @@ function Build.Pill(W)
                     row.Label.TextColor3 = on and Glass.TextPrimary or Glass.TextSecondary
                     row.Glyph[tab.IconImage and "ImageColor3" or "TextColor3"] = on and onAccent() or Glass.TextSecondary
                 end
+                for tab, row in pairs(made) do -- hidden or gone since
+                    if not table.find(Window.Tabs, tab) then
+                        row.Button:Destroy()
+                        made[tab] = nil
+                    end
+                end
                 rows.CanvasSize = UDim2.fromOffset(0, #Window.Tabs * size.ListRow)
                 -- Where they don't all fit, it opens at the open one.
                 rows.CanvasPosition = Vector2.new(0, math.max(0, (table.find(Window.Tabs, Window.ActiveTab) or 1) - 3) * size.ListRow * unit)
@@ -927,7 +933,7 @@ function Build.Pill(W)
                 self.docked, self.at = false, Vector2.new(math.clamp(a, 0, 1) * screen.X, math.clamp(b, 0, 1) * screen.Y)
                 self.s = sideStart(RIGHT) + screen.Y / 2
             else
-                local side = table.find(PILL_SIDES, kind) or RIGHT
+                local side = table.find(PILL_SIDES, kind) or (Library.IsMobile and info.MobileButtonsSide == "Left" and LEFT or RIGHT)
                 local t = table.find(PILL_SIDES, kind) and a or (Library.IsMobile and 0.38 or 0.46)
                 self.docked = true
                 self.s = settleAt(sideStart(side) + math.clamp(t, 0.01, 0.99) * sideLength(side))

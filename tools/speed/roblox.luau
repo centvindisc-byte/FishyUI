@@ -111,6 +111,52 @@ Vector2.zero, Vector2.one, Vector2.xAxis, Vector2.yAxis = Vector2.new(0, 0), Vec
 Vector3.new = function(x, y, z) return V.Vector3({ X = num(x, 1, "new", 0), Y = num(y, 2, "new", 0), Z = num(z, 3, "new", 0) }) end
 Vector3.zero, Vector3.one = Vector3.new(0, 0, 0), Vector3.new(1, 1, 1)
 
+-- A CFrame: its position, and the directions of its right, its top and its back.
+local CFrame = {}
+local function cross(a, b) return Vector3.new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
+local function cframe(p, x, y, z) return V.CFrame({ Position = p, XVector = x, YVector = y, ZVector = z }) end
+local function turnOf(c, v) return c.XVector * v.X + c.YVector * v.Y + c.ZVector * v.Z end
+V.CFrame = newtype("CFrame", {
+	get = function(v, k)
+		if k == "RightVector" then return v.XVector elseif k == "UpVector" then return v.YVector elseif k == "LookVector" then return -v.ZVector end
+		if k == "X" or k == "Y" or k == "Z" then return v.Position[k] end
+		return nil
+	end,
+	methods = { Inverse = function(u)
+		local c = getmt(u).v
+		local x, y, z, p = c.XVector, c.YVector, c.ZVector, c.Position
+		return cframe(Vector3.new(-x:Dot(p), -y:Dot(p), -z:Dot(p)), Vector3.new(x.X, y.X, z.X), Vector3.new(x.Y, y.Y, z.Y), Vector3.new(x.Z, y.Z, z.Z))
+	end },
+	str = function(v) return `{tostring(v.Position)}, {tostring(v.XVector)}, {tostring(v.YVector)}, {tostring(v.ZVector)}` end,
+	eq = function(a, b) return a.Position == b.Position and a.XVector == b.XVector and a.YVector == b.YVector end,
+	ops = {
+		__mul = function(a, b)
+			local c = want(a, "CFrame", 1, "mul")
+			if typeOf(b) == "Vector3" then return turnOf(c, b) + c.Position end
+			local d = want(b, "CFrame", 2, "mul")
+			return cframe(turnOf(c, d.Position) + c.Position, turnOf(c, d.XVector), turnOf(c, d.YVector), turnOf(c, d.ZVector))
+		end,
+		__add = function(a, b) local c = want(a, "CFrame", 1, "add") want(b, "Vector3", 2, "add") return cframe(c.Position + b, c.XVector, c.YVector, c.ZVector) end,
+	},
+})
+CFrame.new = function(x, y, z)
+	if typeOf(x) == "Vector3" and y ~= nil then fail("CFrame.new(position, lookAt) is the old one; use CFrame.lookAt") end
+	return cframe(typeOf(x) == "Vector3" and x or Vector3.new(x, y, z), Vector3.new(1, 0, 0), Vector3.new(0, 1, 0), Vector3.new(0, 0, 1))
+end
+CFrame.identity = CFrame.new()
+CFrame.lookAt = function(at, target)
+	want(at, "Vector3", 1, "lookAt") want(target, "Vector3", 2, "lookAt")
+	local z = (at - target).Unit
+	local x = cross(Vector3.new(0, 1, 0), z).Unit
+	return cframe(at, x, cross(z, x), z)
+end
+CFrame.fromAxisAngle = function(axis, angle)
+	want(axis, "Vector3", 1, "fromAxisAngle")
+	local k, sin, cos = axis.Unit, math.sin(angle), math.cos(angle)
+	local function turn(v) return v * cos + cross(k, v) * sin + k * (k:Dot(v) * (1 - cos)) end
+	return cframe(Vector3.zero, turn(Vector3.new(1, 0, 0)), turn(Vector3.new(0, 1, 0)), turn(Vector3.new(0, 0, 1)))
+end
+
 V.UDim = newtype("UDim", {
 	str = function(v) return `{g(v.Scale)}, {v.Offset}` end,
 	eq = function(a, b) return a.Scale == b.Scale and a.Offset == b.Offset end,
@@ -859,6 +905,10 @@ function StandIn.new(options)
 		local r = { c = c, p = table.clone(c.defaults), kids = {}, id = nextId, fresh = false }
 		r.p.Name, r.p.ClassName = name, name
 		if r.p.Archivable == nil then r.p.Archivable = true end
+		if c.isa.PVInstance then
+			for _, k in { "CFrame", "WorldPivot" } do if c.props[k] then r.p[k] = r.p[k] or CFrame.identity end end
+			if c.isa.BasePart then r.p.Size = r.p.Size or Vector3.new(4, 1.2, 2) end
+		end
 		r.ud = wrap(r)
 		if parent then r.parent = parent table.insert(parent.kids, r) end
 		for k, v in props or {} do r.p[k] = v end
@@ -987,6 +1037,16 @@ function StandIn.new(options)
 		GetDebugId = function(r) return `0_{r.id}` end,
 		IsPropertyModified = function(r, k) return r.p[k] ~= r.c.defaults[k] end,
 	}
+	Methods.PVInstance = { GetPivot = function(r) return r.p.CFrame or r.p.PrimaryPart and r.p.PrimaryPart.CFrame or r.p.WorldPivot end }
+	Methods.Model = { GetExtentsSize = function(r) -- of parts that aren't turned
+		local low, high
+		descend(r, function(x)
+			if not x.c.isa.BasePart then return end
+			local at, half = x.p.CFrame.Position, x.p.Size / 2
+			low, high = low and low:Min(at - half) or at - half, high and high:Max(at + half) or at + half
+		end)
+		return low and high - low or Vector3.zero
+	end }
 	Methods.BindableEvent = { Fire = function(r, ...) fire(r, "Event", ...) end }
 	local Instance = {
 		new = function(name, parent)
@@ -1039,6 +1099,9 @@ function StandIn.new(options)
 	for i = 2, opt.serverPlayers do crowd[i] = create("Player", Players, { Name = `Player{i}`, DisplayName = `Player{i}`, UserId = i, AccountAge = 100 }) crowd[i].fixed = true end
 	local bootTime = 300 -- how long the client was open before the script
 	Methods.Player = { GetNetworkPing = function() return opt.ping / 1000 end, GetMouse = function() fail("bench: Player:GetMouse() is not modelled") end, Kick = function(_, m) lint(`Player:Kick("{tostring(m)}") was called`) end, IsInGroup = function() sleep(opt.latency) return false end, GetJoinData = function() return {} end }
+	Methods.Teams = {
+		GetTeams = function(r) local t = {} for _, x in r.kids do if x.c.name == "Team" then table.insert(t, x.ud) end end return t end,
+	}
 	Methods.Players = {
 		GetPlayers = function(r) local t = {} for _, x in r.kids do if x.c.name == "Player" then table.insert(t, x.ud) end end return t end,
 		GetPlayerByUserId = function(r, id) for _, x in r.kids do if x.p.UserId == id then return x.ud end end return nil end,
@@ -1679,6 +1742,14 @@ function StandIn.new(options)
 		local list = hover(x, y - opt.inset)
 		deliver("InputChanged", i, list)
 	end)
+	-- the wheel, a notch up or down, and two fingers on something: `scale` is how far apart they are since they went down
+	B.wheel = acting(function(x, y, notches)
+		local list = hover(x, y - opt.inset)
+		local i = input(Enum.UserInputType.MouseWheel, Enum.UserInputState.Change, x, y - opt.inset)
+		i.p.Position = Vector3.new(x, y - opt.inset, notches)
+		deliver("InputChanged", i, list)
+	end)
+	B.pinch = acting(function(u, scale, state) if u.Active then fire(rec(u), "TouchPinch", {}, scale, 0, Enum.UserInputState[state]) end end)
 	B.leave = acting(function() hover(nil) end)
 	B.down = acting(function(x, y, right)
 		mouse = Vector2.new(x, y)
@@ -1990,7 +2061,7 @@ function StandIn.new(options)
 	end
 	local base = {
 		game = Game.ud, Game = Game.ud, workspace = Workspace.ud, Workspace = Workspace.ud, Instance = Instance, Enum = Enum,
-		Vector2 = Vector2, Vector3 = Vector3, UDim = UDim, UDim2 = UDim2, Color3 = Color3, Rect = Rect, NumberRange = NumberRange, ColorSequence = ColorSequence, ColorSequenceKeypoint = ColorSequenceKeypoint,
+		Vector2 = Vector2, Vector3 = Vector3, CFrame = CFrame, UDim = UDim, UDim2 = UDim2, Color3 = Color3, Rect = Rect, NumberRange = NumberRange, ColorSequence = ColorSequence, ColorSequenceKeypoint = ColorSequenceKeypoint,
 		NumberSequence = NumberSequence, NumberSequenceKeypoint = NumberSequenceKeypoint, TweenInfo = TweenInfo, Font = Font, Content = Content, Random = Random, DateTime = DateTime,
 		task = table.freeze(task), typeof = typeOf, print = log("print"), warn = log("warn"), tick = function() return now() end, time = function() return bootTime + B.time end, elapsedTime = clock,
 		wait = function(n) lint("wait() is the old, slow one; use task.wait") return task.wait(max(n or 0.03, 0.03)), clock() end,

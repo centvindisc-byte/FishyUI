@@ -20,7 +20,8 @@ local Motion = {
     Move = pace(0.4, "Quint"), -- something goes to another place or size
 }
 
--- Makes the parts of a window: Tabs, Pill, Search, Dialog, Customize and the KeybindFrame. Each is in its own file.
+-- Makes the parts of a window: its Shell and Look, the Tabs, Pill, Search, Dialog, Customize and the KeybindFrame. Each is
+-- in its own file.
 local Build = {}
 
 local L = {
@@ -125,27 +126,26 @@ local Library = {
     CornerRadius = 14,
     DPIScale = 1,
     NotifySide = "Right",
-    -- Custom cursors are gone. These stay so scripts written for them still run.
+    -- Custom cursors are gone. These stay so scripts written for them still run; Cursor is in 26_extras.
     ShowCustomCursor = true,
-    Cursor = "Default",
     CursorStyles = { "Default" },
     ForceCheckbox = false,
     ShowToggleFrameInKeybinds = true,
     ToggleKeybind = Enum.KeyCode.RightControl,
 
-    -- Obsidian scheme keys, kept in sync with the active theme so ThemeManager keeps working.
-    Scheme = {
-        BackgroundColor = Glass.PaneMid,
-        MainColor = Glass.PaneTop,
-        AccentColor = Glass.AccentDeep,
-        OutlineColor = Glass.PaneTop,
-        FontColor = Glass.TextPrimary,
-        RedColor = Glass.Danger,
-        DarkColor = Glass.PaneBottom,
-        WhiteColor = Color3.new(1, 1, 1),
-        Font = FONT_BOLD,
-    },
+    Scheme = { BackgroundImage = "" }, -- the look in Obsidian's names, kept up to date by syncScheme
 }
+
+-- What Obsidian's names for colors are here. A script may bind its own instances to them, by AddToRegistry.
+Looks.Scheme = {
+    BackgroundColor = "PaneMid", MainColor = "PaneTop", AccentColor = "AccentDeep", FontColor = "TextPrimary", RedColor = "Danger", DarkColor = "PaneBottom",
+    OutlineColor = function() return Glass.PaneTop:Lerp(Glass.AccentDeep, 0.35) end,
+    DestructiveColor = function() return Glass.Danger end,
+    WhiteColor = function() return Color3.new(1, 1, 1) end,
+    Red = "Danger", Dark = "PaneBottom", -- what they once were called
+    Font = function() return Fonts.Bold end,
+}
+Looks.Synced = {} -- what syncScheme last wrote there
 
 -------------------------------------------------------------------------------------------------------
 -- Helpers
@@ -235,7 +235,9 @@ local playSound
 
 local function resolveToken(source)
     if typeof(source) == "function" then return source() end
-    return Glass[source]
+    local value = Glass[source]
+    if value == nil and Looks.Scheme[source] then return resolveToken(Looks.Scheme[source]) end
+    return value
 end
 
 -- For something made of several pieces that has to fade as one: `items` holds { instance, transparency property,
@@ -356,7 +358,8 @@ local function repaint(inst, bound, changedOnly)
     for property, source in pairs(bound) do
         local value = resolveToken(source)
         -- A gradient's angle belongs to the look alone, so it is never written twice.
-        if written[property] ~= value or not (changedOnly or property == "Rotation") then
+        -- A script may have bound one to something the look doesn't have.
+        if value ~= nil and (written[property] ~= value or not (changedOnly or property == "Rotation")) then
             written[property] = value
             inst[property] = value
         end
@@ -470,14 +473,12 @@ function Library:Log(title)
 end
 
 local function syncScheme()
-    local scheme = Library.Scheme
-    scheme.BackgroundColor = Glass.PaneMid
-    scheme.MainColor = Glass.PaneTop
-    scheme.AccentColor = Glass.AccentDeep
-    scheme.OutlineColor = Glass.PaneTop:Lerp(Glass.AccentDeep, 0.35)
-    scheme.FontColor = Glass.TextPrimary
-    scheme.DarkColor = Glass.PaneBottom
+    for name, source in pairs(Looks.Scheme) do
+        local value = resolveToken(source)
+        Library.Scheme[name], Looks.Synced[name] = value, value
+    end
 end
+syncScheme()
 
 -- A label is bound to the font role it was built with, so a later font change reaches it.
 local FONT_BOUND = {
@@ -555,7 +556,7 @@ end
 local function resolveIcon(icon)
     if typeof(icon) == "number" then return "rbxassetid://" .. icon end
     if typeof(icon) == "string" then
-        if icon:match("^rbxasset") or icon:match("^https?://") then return icon end
+        if icon:match("^%w+://") then return icon end
         if tonumber(icon) then return "rbxassetid://" .. icon end
         return Library.Icons[icon]
     end
@@ -565,7 +566,7 @@ end
 local function resolveKeyCode(bind)
     if typeof(bind) == "EnumItem" then return bind end
     local name = bind
-    if typeof(bind) == "table" then name = bind.Value end
+    if typeof(bind) == "table" then name = (not bind._held or bind._held()) and bind.Value end
     if typeof(name) == "string" then
         local ok, key = pcall(function() return Enum.KeyCode[name] end)
         if ok then return key end
@@ -697,13 +698,18 @@ function Library:GiveSignal(connection)
     return connection
 end
 
--- A script's function runs in a thread of its own, so one that waits or loops holds nothing else up.
+-- A script's function runs in a thread of its own, so one that waits or loops holds nothing else up. Returns what
+-- it returned, if it did so at once.
 function Library:SafeCallback(callback, ...)
     if typeof(callback) ~= "function" then return end
+    local result
     task.spawn(function(...)
-        local ok, err = pcall(callback, ...)
-        if not ok then warn("[FishyUI] callback error: " .. tostring(err)) end
+        result = table.pack(pcall(callback, ...))
+        if result[1] then return end
+        warn("[FishyUI] callback error: " .. tostring(result[2]))
+        if Library.NotifyOnError then Library:Notify({ Title = "Error", Description = tostring(result[2]), Type = "Error" }) end
     end, ...)
+    if result and result[1] then return table.unpack(result, 2, result.n) end
 end
 
 -------------------------------------------------------------------------------------------------------

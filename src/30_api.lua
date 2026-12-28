@@ -5,6 +5,7 @@ do -- a block of its own: Luau allows 200 locals in one scope, and all files sha
 function Library:Toggle(value)
     if self.Unloaded or not self.Window then return end
     if value == nil then value = not self.Toggled end
+    if value and self.ActiveLoading then return end -- the menu opens when the loading screen is done
     local W = self.Window._W
     if W and W.Customizing and not value then W.Customizing.Close(true) end
     self.Toggled = value
@@ -17,10 +18,11 @@ function Library:Toggle(value)
     end
 end
 
--- Shows a look: morphs the palette to it over `seconds`, or at once. In-between frames only repaint what
--- moved; the last one repaints everything, so the end state is exactly what a full apply produces. Closed
--- tabs are painted when they open, and nothing on a tab needs an in-between frame while the window is hidden.
-function Library:_showLook(look, seconds)
+-- Shows a look: morphs the palette to it over `seconds`, or at once (`light`: one that a script may change every
+-- frame, so only what is new is written). In-between frames only repaint what moved; the last one repaints
+-- everything, so the end state is exactly what a full apply produces. Closed tabs are painted when they open, and
+-- nothing on a tab needs an in-between frame while the window is hidden.
+function Library:_showLook(look, seconds, light)
     if self.Unloaded then return end
     local reshaped = false
     for key in pairs(Looks.Settings) do reshaped = reshaped or look.set[key] ~= Looks.Current.set[key] end
@@ -36,7 +38,7 @@ function Library:_showLook(look, seconds)
         tokens, painted = Looks.Resolve(look) -- SetAccentGradient may have changed it on the way
         Looks.Painted = painted
         for key, value in pairs(tokens) do Glass[key] = value end
-        applyTheme()
+        applyTheme(light)
         syncScheme()
         self:UpdateKeybindFrame()
         local W = self.Window and self.Window._W
@@ -139,6 +141,7 @@ function Library:SetAccentGradient(sequence)
     Looks.Painted = painted
     Glass.Accent, Glass.AccentDeep = tokens.Accent, tokens.AccentDeep
     applyTheme(true)
+    syncScheme()
     local W = self.Window and self.Window._W
     if W and W.Customizing then W.Customizing.Refresh() end
 end
@@ -157,23 +160,13 @@ end
 -- Obsidian's five scheme keys map onto the closest FishyUI tokens; any token can also be named directly,
 -- which is how a custom theme carries material values (PaneTransparency, EdgeTransparency, ...) that the
 -- five-colour scheme has no room for. ThemeManager uses this for themes that aren't one of the built-ins.
-local SCHEME_TO_TOKEN = {
-    BackgroundColor = "PaneMid",
-    MainColor = "PaneTop",
-    AccentColor = "AccentDeep",
-    OutlineColor = "Rim",
-    FontColor = "TextPrimary",
-    RedColor = "Danger",
-    DarkColor = "PaneBottom",
-}
-
-function Library:ApplyScheme(scheme)
+function Library:ApplyScheme(scheme, light)
     if typeof(scheme) ~= "table" then return false end
     if not self:_mayRestyle() then return true end
     local look = Looks.Copy(Looks.Current)
     look.tokens, scheme = look.tokens or {}, table.clone(scheme)
     for key, value in pairs(scheme) do
-        local token = SCHEME_TO_TOKEN[key] or key
+        local token = key == "OutlineColor" and "Rim" or Looks.Scheme[key] or key
         local current = Glass[token]
         if current ~= nil and typeof(value) == typeof(current) then
             look.tokens[token] = value
@@ -199,8 +192,8 @@ function Library:ApplyScheme(scheme)
     if scheme.PaneTransparency and not scheme.WindowClear then
         given.WindowClear, given.PopupClear = math.min(scheme.PaneTransparency * 0.5, 0.16), 0
     end
-    self:_showLook(look)
-    if self.PlayerActed then Looks.Save() end
+    self:_showLook(look, nil, light)
+    if self.PlayerActed and not light then Looks.Save() end
     return true
 end
 
@@ -211,16 +204,14 @@ function Library:GetScheme()
     return copy
 end
 
-function Library:SetCursor()
-    return true
-end
-
 function Library:SetDPIScale(percent)
-    self.DPIScale = percent / 100
+    self.DPIScale = (tonumber(tostring(percent):match("[%d.]+")) or 100) / 100
+    for _, scale in pairs(self.Scales) do scale.Scale = Looks.ScaleFor(200, 40) end
     if self.Window then
         self.Window:_rescale()
         self.Window._W.OnViewportChanged()
     end
+    if self.ActiveLoading then self.ActiveLoading:UpdateLayout() end
     self:SetNotifySide(self.NotifySide)
     self:UpdateKeybindFrame()
 end
@@ -244,6 +235,7 @@ function Library:Unload()
     for _, callback in ipairs(self.UnloadSignals) do
         task.spawn(callback)
     end
+    if self.ActiveLoading then self.ActiveLoading:Destroy() end
     if self.ScreenGui then pcall(function() self.ScreenGui:Destroy() end) end
     table.clear(toastsShown)
     table.clear(toastsWaiting)

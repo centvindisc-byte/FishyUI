@@ -4,42 +4,40 @@
 -- CreateWindow builds the glass shell and the shared context `W`, then hands W to Build.Tabs (sidebar,
 -- pages, magnetic tabs) and Build.Pill (what it minimises into), which are defined in the next files.
 -------------------------------------------------------------------------------------------------------
-function Library:CreateWindow(info)
-    info = merge({
-        Title = "",
-        Footer = "",
-        Icon = nil,
-        Position = UDim2.fromOffset(6, 6),
-        Size = UDim2.fromOffset(760, 600),
-        AutoShow = true,
-        Center = true,
-        AlwaysOnTop = false,
-        CornerRadius = 14,
-        NotifySide = "Right",
-        ShowCustomCursor = true,
-        ToggleKeybind = Enum.KeyCode.RightControl,
+local WindowDefaults = {
+    Title = "",
+    Footer = "",
+    Icon = nil, -- beside the title
+    Position = UDim2.fromOffset(6, 6),
+    Size = UDim2.fromOffset(760, 600),
+    AutoShow = true,
+    Center = true,
+    AlwaysOnTop = false,
+    CornerRadius = 14,
+    NotifySide = "Right",
+    ShowCustomCursor = true,
+    ToggleKeybind = Enum.KeyCode.RightControl,
 
-        -- FishyUI extras
-        Brand = "Fishy Studios", -- subtitle under the window title in the sidebar header; "" hides it
-        Theme = nil, -- the theme to start with; a look the player made themselves wins over it
-        ThemeSelect = nil, -- the first-run setup is gone; the option is accepted and does nothing
-        Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
-        Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
-        Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
-        BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
-    }, info)
+    -- FishyUI extras
+    Brand = "Fishy Studios", -- subtitle under the window title in the sidebar header; "" hides it
+    Theme = nil, -- the theme to start with; a look the player made themselves wins over it
+    ThemeSelect = nil, -- the first-run setup is gone; the option is accepted and does nothing
+    Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
+    Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
+    Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
+    -- Also taken: Resizable, DisableSearch, BackgroundImage, Font, UnlockMouseWhileOpen, Compact, and on phones
+    -- MobileButtonsSide.
+    BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
+}
 
-    self.CornerRadius = info.CornerRadius
-    self.NotifySide = info.NotifySide
-    self.ShowCustomCursor = info.ShowCustomCursor
-    self.ToggleKeybind = info.ToggleKeybind
-
+-- What the player chose on a previous run, before anything is built: their look, or the theme the script asks for.
+function Build.Look(self, theme)
     applySoundPrefs()
     local look = Looks.Load()
     Looks.Relist()
-    if info.Theme and rawget(Themes, info.Theme) and not (look and look.mine) then
-        look = { base = info.Theme, paint = {}, set = {}, name = info.Theme }
-        self.Theme = info.Theme
+    if theme and rawget(Themes, theme) and not (look and look.mine) then
+        look = { base = theme, paint = {}, set = {}, name = theme }
+        self.Theme = theme
     end
     if look then
         Looks.Current = look
@@ -48,52 +46,26 @@ function Library:CreateWindow(info)
         for key, value in pairs(tokens) do Glass[key] = value end
     end
     applyFonts()
-    info.OwnCornerRadius = info.CornerRadius
-    info.CornerRadius = Looks.Current.set.WindowCorner or info.CornerRadius
-    self.CornerRadius = info.CornerRadius
     syncScheme()
+    if self.ActiveLoading then applyTheme() end
+end
 
-    local Window = {
-        AlwaysOnTop = info.AlwaysOnTop,
-        Tabs = {},
-        ActiveTab = nil,
-        OnTabOrderChanged = nil,
-        OnThemeChanged = nil,
-    }
-    local W = { Info = info, Window = Window, Found = {} } -- Found: what the search looks through
-    self.Window = Window
-
-    -- On a phone the window has the size the screen gives it, at a scale a thumb and an eye can use, and its
-    -- parts are laid out for that (W.Arrange). `W.Shape`: "desk", or "side" and "up" for how a phone is held.
-    local screen = viewportSize()
-    local phone = Library.IsMobile and math.min(screen.X, screen.Y) < 600
-    W.Phone, W.Shape = phone, phone and (screen.X > screen.Y and "side" or "up") or "desk"
-    if phone then
-        L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10
-        L.HeaderReserve = L.PagePadding + L.HeaderButtons * L.HeaderButton + 8
-    end
-
-    local vp = viewportSize()
-    local size = Vector2.new(info.Size.X.Scale * vp.X + info.Size.X.Offset, info.Size.Y.Scale * vp.Y + info.Size.Y.Offset)
-    size = Vector2.new(math.max(size.X, L.MinWindow.X), math.max(size.Y, L.MinWindow.Y))
-
+-- The glass of a window, with room for popups and tooltips above it. The loading screen is made of it too.
+function Build.Shell(W, name, radius, onTop)
     local ScreenGui = New("ScreenGui", {
         Name = "FishyUI",
         ResetOnSpawn = false,
         IgnoreGuiInset = true,
         ClipToDeviceSafeArea = false, -- hanging over the side of a phone, the window goes on under the notch
         ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-        DisplayOrder = info.AlwaysOnTop and 1000 or 100,
-    }, nil)
-    self.ScreenGui = ScreenGui -- joins the game further down, in one piece
+        DisplayOrder = onTop and 1000 or 100,
+    })
 
     -- Holder carries position, size and scale; the pane inside it clips. Shadow and overlays sit outside the clip.
     local Holder = New("Frame", {
-        Name = "Window",
+        Name = name,
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = info.Center and UDim2.fromScale(0.5, 0.5) or (info.Position + UDim2.fromOffset(size.X / 2, size.Y / 2)),
-        Size = UDim2.fromOffset(size.X, size.Y),
         Visible = false,
         ZIndex = 1,
     }, ScreenGui)
@@ -106,7 +78,7 @@ function Library:CreateWindow(info)
         ClipsDescendants = true,
         ZIndex = 1,
     }, Holder)
-    local MainPane = PaneMaterial(Main, info.CornerRadius, 50, true)
+    local MainPane = PaneMaterial(Main, radius, 50, true)
 
     local Sheen = New("Frame", {
         Name = "Sheen",
@@ -114,7 +86,7 @@ function Library:CreateWindow(info)
         BackgroundColor3 = Color3.new(1, 1, 1),
         ZIndex = 2,
     }, Main)
-    local SheenCorner = Corner(Sheen, info.CornerRadius)
+    local SheenCorner = Corner(Sheen, radius)
     Themed(New("UIGradient", { Rotation = 90 }, Sheen), { Transparency = sheenTransparency })
 
     W.ScreenGui, W.Holder, W.Scale, W.Main = ScreenGui, Holder, Scale, Main
@@ -138,11 +110,13 @@ function Library:CreateWindow(info)
     }, Overlay)
     W.Overlay = Overlay
 
-    local activePopup
-    function W:OpenPopup(frame, onClose, stays) -- `stays`: a click beside it doesn't close it
-        if activePopup then W:ClosePopup() end
+    -- One at a time, but for what opens out of a popup itself: that lies on it, at the next `level`.
+    local popups = {}
+    function W:OpenPopup(frame, onClose, stays, level) -- `stays`: a click beside it doesn't close it
+        level = level or 1
+        W:ClosePopup(level)
+        frame.ZIndex = 9 + level
         W:HideTooltip() -- what was pointed at lies behind it now
-        frame.ZIndex = 10
         frame.Parent = Overlay
         -- Only GuiButtons sink input. A popup's own body and its Frame-based controls (a colour field, a
         -- hue rail, a gradient ramp) let the click fall straight through to the scrim behind them, which
@@ -158,28 +132,29 @@ function Library:CreateWindow(info)
             }, frame)
         end
         Scrim.Visible = true
-        activePopup = { Frame = frame, OnClose = onClose, Stays = stays }
+        table.insert(popups, { Frame = frame, OnClose = onClose, Stays = stays })
     end
 
-    function W:ClosePopup()
-        local popup = activePopup
-        if not popup then return end
-        activePopup = nil
-        Scrim.Visible = false
-        if popup.OnClose then popup.OnClose() else popup.Frame:Destroy() end
+    function W:ClosePopup(level)
+        while #popups >= (level or 1) do
+            local popup = table.remove(popups)
+            Scrim.Visible = #popups > 0
+            if popup.OnClose then popup.OnClose() else popup.Frame:Destroy() end
+        end
     end
-    local function beside() if activePopup and not activePopup.Stays then W:ClosePopup() end end
-    Scrim.MouseButton1Click:Connect(beside)
-    Scrim.MouseButton2Click:Connect(beside)
+    function W.Beside(all) if popups[1] and not popups[#popups].Stays then W:ClosePopup(all == true and 1 or #popups) end end
+    Scrim.MouseButton1Click:Connect(W.Beside)
+    Scrim.MouseButton2Click:Connect(W.Beside)
 
     function W:ToLocal(absolute)
         return (absolute - Holder.AbsolutePosition) / Scale.Scale
     end
 
     -- The part of the window that is on the screen, in the window's own pixels: left, top, right, bottom.
-    local function inView()
+    local function inView(all) -- `all`: of the screen, whatever the window covers
         local from = W:ToLocal(ScreenGui.AbsolutePosition)
         local to = from + screenArea() / Scale.Scale
+        if all then return from.X, from.Y, to.X, to.Y end
         return math.max(0, from.X), math.max(0, from.Y), math.min(Holder.Size.X.Offset, to.X), math.min(Holder.Size.Y.Offset, to.Y)
     end
 
@@ -252,14 +227,14 @@ function Library:CreateWindow(info)
         -- The next one comes at once when one was just showing. None comes over an open popup or while something is held.
         task.delay(os.clock() - tooltipSeen < 0.3 and 0.05 or 0.35, function()
             if token ~= tooltipToken or tooltipTarget ~= target or not target.Parent or next(Following) then return end
-            if activePopup and not target:IsDescendantOf(activePopup.Frame) then return end
+            if popups[1] and not target:IsDescendantOf(popups[#popups].Frame) then return end
             if not Tooltip then buildTooltip() end
             TooltipText.Text = text
             local width = math.min(240, textWidth(text, 12, Enum.Font.GothamMedium) * 1.05 + 2)
             TooltipText.Size = UDim2.fromOffset(width, 0)
             local topLeft = W:ToLocal(target.AbsolutePosition)
             local targetSize = target.AbsoluteSize / Scale.Scale
-            local left, _, right = inView()
+            local left, _, right = inView(not target:IsDescendantOf(Holder))
             local under = topLeft.Y + targetSize.Y + 6
             -- It may stick out of the window, not of the screen.
             local above = under + 12 + textHeight(text, 12, width) + 8 > W:ToLocal(ScreenGui.AbsolutePosition + screenArea()).Y
@@ -288,6 +263,55 @@ function Library:CreateWindow(info)
             if token == tooltipToken then Tooltip.Visible = false end
         end)
     end
+    return ScreenGui, Holder, Scale, Main, MainPane, SheenCorner
+end
+
+function Library:CreateWindow(info)
+    info = merge(WindowDefaults, info)
+
+    self.CornerRadius = info.CornerRadius
+    self.NotifySide = info.NotifySide
+    self.ShowCustomCursor = info.ShowCustomCursor
+    self.ToggleKeybind = info.ToggleKeybind
+
+    Build.Look(self, info.Theme)
+    info.OwnCornerRadius = info.CornerRadius
+    info.CornerRadius = Looks.Current.set.WindowCorner or info.CornerRadius
+    self.CornerRadius = info.CornerRadius
+
+    local Window = {
+        AlwaysOnTop = info.AlwaysOnTop,
+        Tabs = {},
+        ActiveTab = nil,
+        OnTabOrderChanged = nil,
+        OnThemeChanged = nil,
+    }
+    local W = { Info = info, Window = Window, Found = {} } -- Found: what the search looks through
+    self.Window = Window
+
+    -- On a phone the window has the size the screen gives it, at a scale a thumb and an eye can use, and its
+    -- parts are laid out for that (W.Arrange). `W.Shape`: "desk", or "side" and "up" for how a phone is held.
+    local screen = viewportSize()
+    local phone = Library.IsMobile and math.min(screen.X, screen.Y) < 600
+    W.Phone, W.Flat = phone, phone -- Flat: no cards listed under a tab
+    W.Shape = phone and (screen.X > screen.Y and "side" or "up") or "desk"
+    if info.DisableSearch then
+        L.HeaderButtons -= 1
+        L.HeaderReserve -= L.HeaderButton
+    end
+    if phone then
+        L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10
+        L.HeaderReserve = L.PagePadding + L.HeaderButtons * L.HeaderButton + 8
+    end
+
+    local vp = viewportSize()
+    local size = Vector2.new(info.Size.X.Scale * vp.X + info.Size.X.Offset, info.Size.Y.Scale * vp.Y + info.Size.Y.Offset)
+    size = Vector2.new(math.max(size.X, L.MinWindow.X), math.max(size.Y, L.MinWindow.Y))
+
+    local ScreenGui, Holder, Scale, Main, MainPane, SheenCorner = Build.Shell(W, "Window", info.CornerRadius, info.AlwaysOnTop)
+    self.ScreenGui = ScreenGui -- joins the game further down, in one piece
+    Holder.Position = info.Center and UDim2.fromScale(0.5, 0.5) or (info.Position + UDim2.fromOffset(size.X / 2, size.Y / 2))
+    Holder.Size = UDim2.fromOffset(size.X, size.Y)
 
     ---------------------------------------------------------------------------------------------------
     -- Sidebar header: the window title with the brand beneath it
@@ -299,25 +323,32 @@ function Library:CreateWindow(info)
         Size = UDim2.new(0, L.SidebarWidth - L.SidebarInset * 2, 0, L.BrandHeight - 14),
         ZIndex = 6,
     }, Main)
-    local hasBrand = info.Brand ~= ""
+    local hasBrand, title = info.Brand ~= "", info.Title ~= "" and info.Title or "FishyUI"
+    local WindowIcon = info.Icon and Symbol(BrandHeader, info.Icon, nil, 28, 6)
+    local textX = WindowIcon and 37 or 0
+    if WindowIcon then
+        WindowIcon.Position = UDim2.new(0, 12, 0.5, 0)
+        if WindowIcon.ImageRectSize.X > 0 then Themed(WindowIcon, { ImageColor3 = "Accent" }) end -- a picture keeps its own colors
+    end
     local TitleLabel = Themed(Text(BrandHeader, {
         Name = "Title",
-        Text = info.Title ~= "" and info.Title or "FishyUI",
+        Text = title,
         TextSize = 16,
         AnchorPoint = Vector2.new(0, 0.5),
-        Position = UDim2.new(0, 0, 0.5, hasBrand and -9 or 0),
-        Size = UDim2.new(1, 0, 0, 20),
+        Position = UDim2.new(0, textX, 0.5, hasBrand and -9 or 0),
+        Size = UDim2.new(1, -textX, 0, 20),
         ZIndex = 6,
     }), { TextColor3 = "TextPrimary" })
+    local BrandLabel
     if hasBrand then
-        Themed(Text(BrandHeader, {
+        BrandLabel = Themed(Text(BrandHeader, {
             Name = "Brand",
             Text = info.Brand,
             FontFace = FONT_MEDIUM,
             TextSize = 11,
             AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.new(0, 0, 0.5, 10),
-            Size = UDim2.new(1, 0, 0, 14),
+            Position = UDim2.new(0, textX, 0.5, 10),
+            Size = UDim2.new(1, -textX, 0, 14),
             ZIndex = 6,
         }), { TextColor3 = "TextMuted" })
     end
@@ -402,7 +433,7 @@ function Library:CreateWindow(info)
         AnchorPoint = Vector2.new(1, 1),
         Position = UDim2.new(1, -2, 1, -2), -- its arrow lies below the page, clear of cards and scrollbar
         Size = UDim2.fromOffset(L.ResizeGrip, L.ResizeGrip),
-        Visible = not phone,
+        Visible = not phone and info.Resizable ~= false,
         ZIndex = 25,
     }, Main)
     local gripLines = {}
@@ -528,7 +559,7 @@ function Library:CreateWindow(info)
     function W:BindDrag(handle)
         handle.InputBegan:Connect(function(input)
             -- The editor holds the window in place next to itself.
-            if not isPointer(input) or W.Customizing then return end
+            if not isPointer(input) or W.Customizing or Library.CantDragForced then return end
             if W.GoingHome then W.GoingHome:Cancel() end
             if W.Shape == "up" then return W.PullSheet(input) end
             coast.seen = nil -- caught
@@ -580,7 +611,7 @@ function Library:CreateWindow(info)
         local room = screenArea()
         local up = room.Y > room.X
         local shape = up and "up" or "side"
-        if W.Shape ~= shape then beside() end -- what is open lies where its button was
+        if W.Shape ~= shape then W.Beside(true) end -- what is open lies where its button was
         W.Shape = shape
         if up then
             phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
@@ -627,7 +658,7 @@ function Library:CreateWindow(info)
         end
         W.TitleIndent = indent
         if Grabber then Grabber.Visible = up end
-        for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton, W.SearchButton }) do
+        for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton, W.SearchButton or nil }) do
             button.Position = UDim2.new(1, button.Position.X.Offset, 0, up and 14 or 6)
         end
         W.HeaderKey.Position = UDim2.new(1, -10, 0, up and 17 or 9)
@@ -673,15 +704,18 @@ function Library:CreateWindow(info)
 
     -- Customize: the look editor, which opens beside the window.
     local CustomizeButton = HeaderButton(Main, "Customize", 1)
-    CustomizeGlyph(CustomizeButton, 21)
+    Build.CustomizeGlyph(CustomizeButton, 21)
     CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
-    local SearchButton = HeaderButton(Main, "Search", 2)
-    local lens = Symbol(SearchButton, "search", nil, 15, 21)
+    local SearchButton = not info.DisableSearch and HeaderButton(Main, "Search", 2)
+    local lens = SearchButton and Symbol(SearchButton, "search", nil, 15, 21)
     if lens then
         lens.Position = UDim2.fromScale(0.5, 0.5)
         Themed(lens, { ImageColor3 = "TextPrimary" })
     end
     W.MinimizeButton, W.CustomizeButton, W.SearchButton = MinimizeButton, CustomizeButton, SearchButton
+
+    -- A button that is Modal frees the mouse for as long as it shows.
+    if info.UnlockMouseWhileOpen then MinimizeButton.Modal = true end
 
     function W:OnThemeChanged() end
 
@@ -689,10 +723,12 @@ function Library:CreateWindow(info)
     -- Keybind list and scale
     ---------------------------------------------------------------------------------------------------
     -- Most menus never show the keybind list, so it is built when a script first reaches for it.
+    self.Tabs, self.Dialogues = {}, {}
+    local other = getmetatable(self).__index
     setmetatable(self, { __index = function(library, key)
-        if key ~= "KeybindFrame" or library.Unloaded then return nil end
-        library.KeybindFrame = Build.KeybindFrame(ScreenGui)
-        return rawget(library, "KeybindFrame")
+        if key ~= "KeybindFrame" and key ~= "KeybindMenu" and key ~= "KeybindContainer" or library.Unloaded then return other(library, key) end
+        Build.KeybindFrame(ScreenGui)
+        return rawget(library, key)
     end })
 
     function W:FitScale()
@@ -717,7 +753,7 @@ function Library:CreateWindow(info)
     Telemetry.Start()
     Build.Tabs(W)
     Build.Pill(W)
-    Build.Search(W, SearchButton)
+    if SearchButton then Build.Search(W, SearchButton) end
     Build.Dialog(W)
     -- The floating info pods and pinned controls are gone. A script that reached for them finds an empty list.
     W.Pods = {}
@@ -752,7 +788,7 @@ function Library:CreateWindow(info)
             Library.PlayerActed = at.X >= topLeft.X and at.Y >= topLeft.Y and at.X <= topLeft.X + extent.X and at.Y <= topLeft.Y + extent.Y
         end
         if UserInputService:GetFocusedTextBox() then return end
-        if input.KeyCode == Enum.KeyCode.F and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then W:OpenSearch() end
+        if input.KeyCode == Enum.KeyCode.F and W.OpenSearch and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then W:OpenSearch() end
         local key = resolveKeyCode(Library.ToggleKeybind)
         if key and input.KeyCode == key and not W.Listening then Library:Toggle() end
     end))
@@ -760,12 +796,14 @@ function Library:CreateWindow(info)
     ---------------------------------------------------------------------------------------------------
     -- Public window API
     ---------------------------------------------------------------------------------------------------
+    local picture
     function Window:SetCornerRadius(radius)
         Library.CornerRadius = radius
         MainPane.Corner.CornerRadius = UDim.new(0, radius)
         MainPane.Specular.Size = UDim2.new(1, -radius * 4, 0, 1)
         MainPane.Edge.SliceScale = math.max(radius, 1) / L.SliceBaseRadius
         SheenCorner.CornerRadius = UDim.new(0, radius)
+        if picture then picture.UICorner.CornerRadius = SheenCorner.CornerRadius end
         if W.Customizing then W.Customizing.Corner(radius) end
     end
 
@@ -775,9 +813,51 @@ function Library:CreateWindow(info)
     end
 
     function Window:SetTitle(text)
-        TitleLabel.Text = text
+        title = text
+        if not W.Slim then TitleLabel.Text = text end
         W.RetitlePill(text)
     end
+    Window.ChangeTitle = Window.SetTitle
+    function Window:Toggle(value) Library:Toggle(value) end
+
+    ---------------------------------------------------------------------------------------------------
+    -- The sidebar's width, and the slim one. Not on phones, which have a layout of their own.
+    ---------------------------------------------------------------------------------------------------
+    local wideWas = L.SidebarWidth
+    function Window:GetSidebarWidth() return L.SidebarWidth end
+    function Window:IsSidebarCompacted() return W.Slim == true end
+    function Window:SetCompact(value) Window:SetSidebarWidth(value and 0 or wideWas) end
+    function Window:SetSidebarWidth(width)
+        if phone then return end
+        local slim = width < 104
+        if slim then width = 56 else
+            width = math.floor(math.clamp(width, 148, math.max(148, Holder.Size.X.Offset - 392)))
+            wideWas = width
+        end
+        L.SidebarWidth = width
+        BrandHeader.Size = UDim2.fromOffset(width - L.SidebarInset * 2, L.BrandHeight - 14)
+        SidePlate.Size, Content.Position = UDim2.new(0, width - 8, 1, -16), UDim2.fromOffset(width, 0)
+        placeFooter()
+        W.Slim, W.Flat = slim, slim
+        TitleLabel.Text = slim and (WindowIcon and "" or Looks.Initial(title)) or title
+        TitleLabel.Position = UDim2.new(0, slim and 8 or textX, 0.5, hasBrand and not slim and -9 or 0)
+        if WindowIcon then WindowIcon.Position = UDim2.new(0, slim and 14 or 12, 0.5, 0) end -- in the middle of the plate
+        if BrandLabel then BrandLabel.Visible = not slim end
+        W.SlimTabs()
+    end
+
+    -- A picture behind everything, faint enough to read over; "" takes it away.
+    function Window:SetBackgroundImage(image)
+        if not picture then
+            picture = New("ImageLabel", { Name = "Picture", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Crop, ImageTransparency = 0.7, ZIndex = 1 }, Main)
+            Corner(picture, Library.CornerRadius)
+        end
+        picture.Image = resolveIcon(image) or ""
+    end
+    if (info.BackgroundImage or "") ~= "" then Window:SetBackgroundImage(info.BackgroundImage) end
+    -- The menu has its own way of moving, and a place at the edge of the screen: the pill.
+    function Window:SetAnimations() end
+    function Window:SetSnapping() end
 
     function Window:SetAlwaysOnTop(value)
         Window.AlwaysOnTop = value
@@ -786,13 +866,15 @@ function Library:CreateWindow(info)
 
     Window._W = W
     Window.Holder = Holder
-    Window.Main = Main
+    Window.Main, Window.MainFrame = Main, Holder
 
     -- The first-run setup is gone. A script that asks for it goes straight on to what comes after.
     function Window:ShowSetup(callback)
         if callback then callback() else Library:Toggle(true) end
     end
 
+    if info.Compact or info.SidebarCompacted then Window:SetCompact(true) end
+    if info.Font and Library.SetFont then Library:SetFont(info.Font) end
     if info.AutoShow then Library:Toggle(true) end
     return Window
 end

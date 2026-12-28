@@ -10,14 +10,20 @@
 function Build.Tabs(W)
     local Window, Sidebar, Content, DragLayer, Scale = W.Window, W.Sidebar, W.Content, W.DragLayer, W.Scale
     local PAD = L.SidebarPad
-    local CHIP_WIDTH = L.SidebarWidth - 8 - PAD * 2
     local TabDrag -- the lifted tab, if any
-    local function without(list, excluded)
-        local out = {}
-        for _, item in ipairs(list) do
-            if item ~= excluded then table.insert(out, item) end
-        end
-        return out
+    local All = {} -- every tab in its order; Window.Tabs has those that aren't hidden
+    local function shownTabs()
+        local list = {}
+        for _, tab in ipairs(All) do if tab.Visible then table.insert(list, tab) end end
+        return list
+    end
+    -- Puts something before the first whose number is higher.
+    local function place(list, item, order)
+        drop(list, item)
+        item.Rank = order
+        local at = #list + 1
+        for i = #list, 1, -1 do if list[i].Rank > order then at = i end end
+        table.insert(list, at, item)
     end
     -- The plate behind the open part of a tab is fainter than the tab's own.
     local function beadClear() return 1 - (1 - plateClear()) * 0.6 end
@@ -131,7 +137,10 @@ function Build.Tabs(W)
         Sidebar.CanvasSize = UDim2.fromOffset(count * barStep + PAD * 2, 0)
         canvasHeight = count * barStep
         local at = table.find(order or Window.Tabs, Window.ActiveTab)
-        if not at then return end
+        if not at then
+            if barTile then barTile.Visible = false end
+            return
+        end
         if not barTile then barTile = LitTile(Sidebar, 5, 44, 27) end
         barTile.Visible = true
         local spot = { Position = UDim2.fromOffset(math.floor((at - 0.5) * barStep), 19) }
@@ -176,16 +185,13 @@ function Build.Tabs(W)
         for _, part in ipairs(tab.ChevronParts) do
             ease(part, tab.ChevronColor, on and Glass.TextSecondary or Glass.TextMuted)
         end
-        ease(tab.Hover, "BackgroundTransparency", 1)
-    end
-
-    local function paintTabs()
-        for _, tab in ipairs(Window.Tabs) do paintTab(tab) end
+        ease(tab.Button, "BackgroundTransparency", 1)
     end
 
     -- Drawer effects carry a per-tab token so delayed steps from an earlier open/close never land on top
     -- of a newer one when a tab is clicked quickly.
-    local function openDrawerEffects(tab)
+    local function openDrawer(tab)
+        tab.Open = true
         tab.EffectToken += 1
         local token = tab.EffectToken
         tab.Fold(true)
@@ -206,7 +212,8 @@ function Build.Tabs(W)
         end)
     end
 
-    local function closeDrawerEffects(tab)
+    local function closeDrawer(tab)
+        tab.Open = false
         tab.EffectToken += 1
         tab.Fold(false)
         if not tab.Bead then return end
@@ -354,8 +361,9 @@ function Build.Tabs(W)
         if scrolls then Sidebar.CanvasPosition = (up and Vector2.new(now, 0) or Vector2.new(0, now)) * Scale.Scale end
 
         -- Well away from the list it isn't being put anywhere, and the list closes again as it was.
-        local away = up and math.abs(drag.dy) > 90 or not up and self.x - place.X.Offset > CHIP_WIDTH * 0.75
-        local others = without(drag.first, tab)
+        local away = up and math.abs(drag.dy) > 90 or not up and self.x - place.X.Offset > 144
+        local others = table.clone(drag.first)
+        drop(others, tab)
         local slot = away and drag.slot0 or slotFor(at + now, others)
         if slot ~= drag.slot then
             drag.slot = slot
@@ -389,7 +397,7 @@ function Build.Tabs(W)
             for _, section in ipairs(tab.Sections) do section.Label.TextTransparency = 1 end
         end
         local start = slotInWindow(up and tab.Entry.Position.X.Offset or tab.Entry.Position.Y.Offset)
-        local width = up and barStep or CHIP_WIDTH
+        local width = up and barStep or Sidebar.Size.X.Offset - PAD * 2
         TabDrag = { tab = tab, width = width, wasOpen = wasOpen, start = start, dx = 0, dy = 0, first = table.clone(Window.Tabs), order = Window.Tabs, began = os.clock() }
         TabDrag.slot0 = table.find(Window.Tabs, tab)
         TabDrag.slot = TabDrag.slot0
@@ -437,12 +445,16 @@ function Build.Tabs(W)
         local function land()
             if TabDrag ~= drag then return end
             TabDrag = nil
-            local changed = drag.order ~= Window.Tabs
-            if changed then
-                changed = false
-                for i, other in ipairs(drag.order) do changed = changed or Window.Tabs[i] ~= other end
-            end
+            local changed = false
+            for i, other in ipairs(drag.order) do changed = changed or Window.Tabs[i] ~= other end
             Window.Tabs = drag.order
+            local at = 0
+            for i, other in ipairs(All) do -- the hidden ones stay where they are
+                if other.Visible then
+                    at += 1
+                    All[i] = drag.order[at]
+                end
+            end
 
             tab.Entry.Parent, tab.Entry.AnchorPoint = Sidebar, W.Shape == "up" and Vector2.zero or Vector2.new(0.5, 0)
             tab.Mover:Fresh()
@@ -458,11 +470,10 @@ function Build.Tabs(W)
             Sidebar.ScrollingEnabled = true
 
             if drag.wasOpen and Window.ActiveTab == tab and #tab.Sections > 0 then
-                tab.Open = true
-                openDrawerEffects(tab)
+                openDrawer(tab)
             end
             layout(not instant)
-            paintTabs()
+            for _, other in ipairs(Window.Tabs) do paintTab(other) end
             if not changed then return end
             local names = Window:GetTabOrder()
             if Window.OnTabOrderChanged then return task.spawn(Window.OnTabOrderChanged, names) end
@@ -496,16 +507,188 @@ function Build.Tabs(W)
     ---------------------------------------------------------------------------------------------------
     -- Tabs
     ---------------------------------------------------------------------------------------------------
-    function Window:AddTab(name, icon, description)
-        if typeof(name) == "table" then
-            icon, description, name = name.Icon, name.Description, name.Name
+    -- Every call that adds a tab takes a table, or its name, icon, description and place.
+    local function asInfo(name, icon, description, order)
+        if typeof(name) == "table" then return name end
+        return { Name = name, Icon = icon, Description = description, Order = order }
+    end
+    -- Nobody sees the tab now.
+    local function sleep(tab)
+        tab.Own.Scope.hidden = true
+        if tab.ActiveSubTab then tab.ActiveSubTab.Own.Scope.hidden = true end
+    end
+    -- With no tab open the first one opens, unless the script does that itself.
+    local function openAny()
+        task.defer(function()
+            local tab = Window.Tabs[1]
+            if tab and not Window.ActiveTab and not Library.Unloaded then tab:Show() end
+        end)
+    end
+    -- After a change to who shows, or in which order.
+    local function reorder()
+        Window.Tabs = shownTabs()
+        layout(true)
+    end
+
+    -- What cards go on: a page, or the part of one that a sub-tab shows. `list` puts a card on the tab's own list.
+    local function newSheet(Tab, list)
+        local host, LeftColumn, RightColumn = Tab.Own, nil, nil
+        host:Mount(function()
+            local Columns = New("Frame", {
+                Name = "Columns",
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                LayoutOrder = 2,
+            }, not Tab.ParentTab and Tab.Frame or nil)
+            local function column(side)
+                local frame = New("Frame", {
+                    Name = side,
+                    BackgroundTransparency = 1,
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                }, Columns)
+                New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, frame)
+                return frame
+            end
+            LeftColumn, RightColumn = column("Left"), column("Right")
+            Tab.Columns, Tab.Left, Tab.Right, Tab.Sides = Columns, LeftColumn, RightColumn, { LeftColumn, RightColumn }
+            W.ArrangeColumns(Tab)
+        end)
+        Tab.Groupboxes = {}
+
+        local function columnOf(side)
+            local right = side == 2 or typeof(side) == "string" and side:lower() == "right"
+            return function() return right and RightColumn or LeftColumn end
         end
+        local function cardInfo(side, name, icon, visible, collapsed, fixed)
+            return { Side = side, Name = name, IconName = icon, Visible = visible, Collapsed = collapsed, DisableCollapsing = fixed }
+        end
+
+        function Tab:AddGroupbox(info)
+            local groupbox = newGroupbox(W, host, columnOf(info.Side), Tab:NextOrder(), info)
+            Tab.Groupboxes[groupbox.Name] = groupbox
+            list(groupbox.Name, groupbox)
+            return groupbox
+        end
+        function Tab:AddLeftGroupbox(...) return Tab:AddGroupbox(cardInfo(1, ...)) end
+        function Tab:AddRightGroupbox(...) return Tab:AddGroupbox(cardInfo(2, ...)) end
+
+        function Tab:AddTabbox(info)
+            info = info or {}
+            local tabbox = newTabbox(W, host, columnOf(info.Side), Tab:NextOrder(), info)
+            local section = list(info.Name or "Tabbox", tabbox)
+            if info.Name then return tabbox end
+            local addTab, relist = tabbox.AddTab, tabbox.Relist
+            local function retitle() -- without a name of its own it goes by those of its tabs
+                local names = {}
+                for _, tab in ipairs(tabbox.Tabs) do if tab.Visible then table.insert(names, tab.Name) end end
+                section.Title = table.concat(names, " / ")
+                if section.Label then section.Label.Text = section.Title end
+            end
+            function tabbox.Relist()
+                retitle()
+                relist()
+            end
+            function tabbox:AddTab(...)
+                local tab, key = addTab(tabbox, ...)
+                retitle()
+                return tab, key
+            end
+            return tabbox
+        end
+        function Tab:AddLeftTabbox(name) return Tab:AddTabbox({ Side = 1, Name = name }) end
+        function Tab:AddRightTabbox(name) return Tab:AddTabbox({ Side = 2, Name = name }) end
+
+        -- The box a script can put over a page: a card with a rim in its tone, and its sign on a tile.
+        local lastWarning, notice -- notice: its parts, built when first used
+        local function showWarning(warning)
+            local function tone() return if lastWarning.IsNormal then solidAccent() else Glass.Warning end
+            if not notice then
+                if warning.Visible == false then return end
+                local box = New("Frame", {
+                    Name = "WarningBox",
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    LayoutOrder = 1,
+                    Visible = false,
+                }, Tab.Frame)
+                Themed(CardMaterial(box, L.CardRadius), { Color = tone, Transparency = function() return 0.6 end })
+                -- The words stack in a frame of their own: a list lays out every child, and the sign stands beside it.
+                local words = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, box)
+                New("UIPadding", { PaddingTop = UDim.new(0, 11), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 52), PaddingRight = UDim.new(0, 14) }, words)
+                stackLayout(words, 2)
+                local tile = Themed(New("Frame", {
+                    Name = "Tile", BackgroundTransparency = 0.8, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(28, 28), ZIndex = 3,
+                }, box), { BackgroundColor3 = tone })
+                Corner(tile, 8)
+                notice = { Box = box, Tile = tile }
+                notice.Title = Themed(Text(words, { TextSize = 14, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 }), { TextColor3 = "TextPrimary" })
+                notice.Text = Themed(Text(words, {
+                    FontFace = FONT_MEDIUM,
+                    TextSize = 13,
+                    RichText = true,
+                    TextWrapped = true,
+                    TextTruncate = Enum.TextTruncate.None,
+                    TextYAlignment = Enum.TextYAlignment.Top,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    LayoutOrder = 2,
+                }), { TextColor3 = "TextSecondary" })
+            end
+            local sign = if warning.IsNormal then "info" else "triangle-alert"
+            if notice.Name ~= sign then
+                notice.Name = sign
+                if notice.Sign then notice.Sign:Destroy() end
+                notice.Sign = Symbol(notice.Tile, sign, nil, 17, 4)
+                if notice.Sign then
+                    notice.Sign.Position = UDim2.fromScale(0.5, 0.5)
+                    Themed(notice.Sign, { ImageColor3 = tone })
+                else -- the pictures are not there
+                    notice.Sign = Themed(Text(notice.Tile, { Text = warning.IsNormal and "i" or "!", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4 }), { TextColor3 = tone })
+                end
+                notice.Tile.BackgroundColor3 = tone()
+                notice.Box:FindFirstChildOfClass("UIStroke").Color = tone()
+            end
+            notice.Box.Visible = warning.Visible ~= false
+            notice.Title.Text = warning.Title or "Notice"
+            notice.Text.Text = warning.Text or ""
+        end
+
+        function Tab:UpdateWarningBox(warning)
+            local queued = lastWarning ~= nil
+            lastWarning = merge(lastWarning or {}, warning) -- what this one leaves out stays as it was
+            lastWarning.Visible = (warning or {}).Visible
+            if host.Built then
+                showWarning(lastWarning)
+            elseif not queued then
+                host:Mount(function() showWarning(lastWarning) end)
+            end
+        end
+
+        function Tab:SelectSection(name)
+            for _, section in ipairs(Tab.Sections) do
+                if section.Name == name then
+                    host:Build()
+                    return Tab:_select(section)
+                end
+            end
+        end
+    end
+
+    -- `kind`: "Key" for a page of one card, "Custom" for an empty frame that the script fills.
+    local function addTab(kind, ...)
+        local info = asInfo(...)
+        local name, icon, description = tostring(info.Name or "Tab"), info.Icon, info.Description
+        W.EndTabDrag()
 
         -- What the page holds is built the first time the tab is opened (see 10_containers.lua).
         local host = newHost(W)
         host.Name = name
-        local Tab = setmetatable({ Name = name, Description = description, Sections = {}, Open = false, EffectToken = 0, SlotY = 0, CardOrder = 0 }, host.Meta)
-        Tab.Host = host
+        local Tab = newContainer(W, host)
+        host.Owner, Tab.Own = Tab, host
+        Tab.Name, Tab.Description = name, description
+        Tab.Sections, Tab.Open, Tab.EffectToken, Tab.SlotY = {}, false, 0, 0
+        local parts = not kind and info.SubTabs == true -- it holds sub-tabs
         local function isActive() return Window.ActiveTab == Tab end
 
         -----------------------------------------------------------------------------------------------
@@ -528,27 +711,12 @@ function Build.Tabs(W)
         }, Entry), { BackgroundColor3 = "LensTint" })
 
         Corner(Button, L.TabRadius)
-        local Hover = Button
 
         local function markColor() return isActive() and onAccent() or Glass.Glyph end
-        local image, spot = resolveIcon(icon), nil
-        if not image then
-            spot = sheetIcon(icon, name)
-            image = spot and sheet()
-        end
-        if image then
-            Tab.IconImage = Themed(New("ImageLabel", {
-                Name = "Icon",
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(0, L.RailX, 0.5, 0),
-                Size = UDim2.fromOffset(L.IconSize + 2, L.IconSize + 2),
-                BackgroundTransparency = 1,
-                Image = image,
-                ImageRectOffset = spot or Vector2.zero,
-                ImageRectSize = spot and Vector2.new(ICON_CELL, ICON_CELL) or Vector2.zero,
-                ScaleType = Enum.ScaleType.Fit,
-                ZIndex = 11,
-            }, Button), { ImageColor3 = markColor })
+        Tab.IconImage = Symbol(Button, icon, name, L.IconSize + 2, 11)
+        if Tab.IconImage then
+            Tab.IconImage.Position = UDim2.new(0, L.RailX, 0.5, 0)
+            Themed(Tab.IconImage, { ImageColor3 = markColor })
             Tab.Mark, Tab.MarkColor = Tab.IconImage, "ImageColor3"
         else
             -- Its first letter on a tile, which the open tab's own tile takes the place of.
@@ -589,14 +757,34 @@ function Build.Tabs(W)
             Size = UDim2.new(1, 0, 0, 0),
             ZIndex = 10,
         }, Entry)
-        Tab.Entry, Tab.Button, Tab.Hover, Tab.Drawer = Entry, Button, Hover, Drawer
+        Tab.Entry, Tab.Button, Tab.Drawer = Entry, Button, Drawer
 
         -----------------------------------------------------------------------------------------------
         -- Page: header, warning box, two columns of cards
         -----------------------------------------------------------------------------------------------
-        local Page, Scroller, LeftColumn, RightColumn
-        local programmaticScroll = 0
-        if W.Phone then description = nil end -- no room to spare for it
+        local Page, Scroller
+        local programmaticScroll, about = 0, nil
+        -- What the page's header says. A script can have it say something else for as long as it wants.
+        function Tab:_info(title, text)
+            host:Build()
+            local label = Tab.PageTitle
+            local more = text and text ~= ""
+            label.Text = title
+            if W.Phone then return W.PlaceTitle(Tab) end
+            label.Position = UDim2.fromOffset(L.PagePadding + 4, more and 9 or 0)
+            -- Clears the header buttons (customize, minimise) on the right.
+            label.Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, more and 24 or L.PageHeaderHeight)
+            if more and not about then
+                about = Themed(Text(label.Parent, {
+                    FontFace = FONT_MEDIUM,
+                    TextSize = 12,
+                    Position = UDim2.fromOffset(L.PagePadding + 4, 33),
+                    Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, 16),
+                    ZIndex = 6,
+                }), { TextColor3 = "TextMuted" })
+            end
+            if about then about.Text = more and text or "" end
+        end
         host:Mount(function()
             Page = New("Frame", {
                 Name = "Page_" .. name,
@@ -615,23 +803,16 @@ function Build.Tabs(W)
             W:BindDrag(PageHeader)
             Tab.PageTitle = Themed(Text(PageHeader, {
                 Name = "Title",
-                Text = name,
                 TextSize = 20,
-                Position = UDim2.fromOffset(L.PagePadding + 4, description and 9 or 0),
-                -- Clears the header buttons (customize, minimise) on the right.
-                Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, description and 24 or L.PageHeaderHeight),
                 ZIndex = 6,
             }), { TextColor3 = "TextPrimary" })
-            if W.Phone then W.PlaceTitle(Tab) end
-            if description then
-                Themed(Text(PageHeader, {
-                    Text = description,
-                    FontFace = FONT_MEDIUM,
-                    TextSize = 12,
-                    Position = UDim2.fromOffset(L.PagePadding + 4, 33),
-                    Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, 16),
-                    ZIndex = 6,
-                }), { TextColor3 = "TextMuted" })
+            Tab:_info(name, description)
+            Tab.Page = Page
+            if kind == "Custom" then
+                Tab.Container = New("Frame", {
+                    BackgroundTransparency = 1, Position = UDim2.fromOffset(0, L.PageHeaderHeight), Size = UDim2.new(1, 0, 1, -L.PageHeaderHeight), ZIndex = 5,
+                }, Page)
+                return
             end
 
             Scroller = New("ScrollingFrame", {
@@ -654,29 +835,12 @@ function Build.Tabs(W)
                 PaddingRight = UDim.new(0, L.PagePadding - 4),
             }, Scroller)
             New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, Scroller)
-
-            local Columns = New("Frame", {
-                Name = "Columns",
-                BackgroundTransparency = 1,
-                Size = UDim2.new(1, 0, 0, 0),
-                AutomaticSize = Enum.AutomaticSize.Y,
-                LayoutOrder = 2,
-            }, Scroller)
-            local function column(side)
-                local frame = New("Frame", {
-                    Name = side,
-                    BackgroundTransparency = 1,
-                    Position = UDim2.new(side == "Left" and 0 or 0.5, side == "Left" and 0 or L.ColumnGap / 2, 0, 0),
-                    Size = UDim2.new(0.5, -L.ColumnGap / 2, 0, 0),
-                    AutomaticSize = Enum.AutomaticSize.Y,
-                }, Columns)
-                New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, frame)
-                return frame
+            Tab.Scroller, Tab.Frame, Tab.Container = Scroller, Scroller, Page
+            if kind then
+                local card = Container.NewCard(Scroller, "KeyCard", 2)
+                Tab.Frame, Tab.Container = card, card
             end
-            LeftColumn, RightColumn = column("Left"), column("Right")
-            Tab.Columns, Tab.Left, Tab.Right = Columns, LeftColumn, RightColumn
-            if W.Phone then W.ArrangeColumns(Tab) end
-            Tab.Page, Tab.Scroller = Page, Scroller
+            if kind or parts then return end
 
             -- Scroll spy: the sub-tab bead follows whichever card has reached the top of the page.
             Scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
@@ -696,21 +860,19 @@ function Build.Tabs(W)
         end)
         host.Attach = function() Page.Parent = Content end
 
+        local function scrollTo(y)
+            Tween(Scroller, Motion.Move, { CanvasPosition = Vector2.new(0, math.clamp(Scroller.CanvasPosition.Y + y, 0, math.max(0, Scroller.AbsoluteCanvasSize.Y - Scroller.AbsoluteSize.Y))) })
+        end
         local function scrollToSection(section)
-            local offset = section.Box.Card.AbsolutePosition.Y - Scroller.AbsolutePosition.Y + Scroller.CanvasPosition.Y - 2 * Scale.Scale
-            local maxScroll = math.max(0, Scroller.AbsoluteCanvasSize.Y - Scroller.AbsoluteSize.Y)
             programmaticScroll = os.clock() + Motion.Move.Time + 0.05
-            Tween(Scroller, Motion.Move, { CanvasPosition = Vector2.new(0, math.clamp(offset, 0, maxScroll)) })
+            scrollTo(section.Box.Card.AbsolutePosition.Y - Scroller.AbsolutePosition.Y - 2 * Scale.Scale)
         end
 
         -- Brings a card or a control into view, and rings it once so the eye finds it.
         function Tab:_reveal(inst, ring)
             if not inst or not Scroller then return end
             local at, room = inst.AbsolutePosition.Y - Scroller.AbsolutePosition.Y, Scroller.AbsoluteSize.Y
-            local maxScroll = math.max(0, Scroller.AbsoluteCanvasSize.Y - room)
-            if at < 0 or at + inst.AbsoluteSize.Y > room then
-                Tween(Scroller, Motion.Move, { CanvasPosition = Vector2.new(0, math.clamp(Scroller.CanvasPosition.Y + at - room * 0.3, 0, maxScroll)) })
-            end
+            if at < 0 or at + inst.AbsoluteSize.Y > room then scrollTo(at - room * 0.3) end
             if not ring then return end
             local mark = New("Frame", { Name = "Mark", BackgroundTransparency = 1, Position = UDim2.fromOffset(-6, -3), Size = UDim2.new(1, 12, 1, 6), ZIndex = 9 }, inst)
             Corner(mark, 8)
@@ -728,9 +890,8 @@ function Build.Tabs(W)
             W:ClosePopup()
             W:HideTooltip()
             if Window.ActiveTab == Tab then
-                if #Tab.Sections > 0 and not W.Phone then
-                    Tab.Open = not Tab.Open
-                    if Tab.Open then openDrawerEffects(Tab) else closeDrawerEffects(Tab) end
+                if #Tab.Sections > 0 and not W.Flat then
+                    if Tab.Open then closeDrawer(Tab) else openDrawer(Tab) end
                     layout(true)
                 end
                 return
@@ -739,42 +900,72 @@ function Build.Tabs(W)
             local previous = Window.ActiveTab
             FieldDriver.Release()
             -- How far down its cards reach, read before anything moves: after a change it would lay the window out again.
-            if previous and previous.Host.Built then previous.Tall = L.PageHeaderHeight + previous.Scroller.AbsoluteCanvasSize.Y / Scale.Scale + 10 end
-            host.Scope.hidden = false
-            host:Build()
-            freshenScope(host.Scope)
-            host:CatchUp()
+            if previous and rawget(previous, "Scroller") then previous.Tall = L.PageHeaderHeight + previous.Scroller.AbsoluteCanvasSize.Y / Scale.Scale + 10 end
+            host:Open()
+            if Tab.ActiveSubTab then Tab.ActiveSubTab.Own:Open() end
             Window.ActiveTab = Tab
             playSound("Tab")
             for _, other in ipairs(Window.Tabs) do
-                if other ~= Tab and other.Open then
-                    other.Open = false
-                    closeDrawerEffects(other)
-                end
+                if other ~= Tab and other.Open then closeDrawer(other) end
             end
-            if previous then
-                previous.Host.Scope.hidden = true
-            end
-            slidePages(previous and previous.Host.Built and previous or nil, Tab, previous and table.find(Window.Tabs, Tab) < table.find(Window.Tabs, previous) and -1 or 1)
+            if previous then sleep(previous) end
+            local lit = Tab.Visible and W.Shape ~= "up"
+            if IndicatorTrack.Visible ~= lit then IndicatorTrack.Visible = lit end
+            slidePages(previous and previous.Host.Built and previous or nil, Tab, previous and table.find(All, Tab) < table.find(All, previous) and -1 or 1)
             Page.Visible = true -- after the strip: on a phone just turned, that puts away what was on its way out
-            if #Tab.Sections > 0 and not W.Phone then
-                Tab.Open = true
-                openDrawerEffects(Tab)
+            if #Tab.Sections > 0 and not W.Flat then
+                openDrawer(Tab)
             end
             layout(true)
             if previous then paintTab(previous) end
             paintTab(Tab)
         end
 
+        -- Leaves the open tab, and nothing open in its place.
+        function Tab:Hide()
+            if not isActive() then return end
+            W:ClosePopup()
+            sleep(Tab)
+            Window.ActiveTab = nil
+            IndicatorTrack.Visible = false
+            if Page then Page.Visible = false end
+            if Tab.Open then closeDrawer(Tab) end
+            reorder()
+            paintTab(Tab)
+            openAny()
+        end
+        function Tab:Update()
+            local on = not Tab.Off
+            if on == Tab.Visible and on then return end
+            W.EndTabDrag()
+            Tab.Visible, Entry.Visible = on, on
+            if not on then
+                Tab:Hide()
+                pager:Finish()
+            end
+            if Tab.Destroyed then
+                drop(All, Tab)
+                Library.Tabs[name] = nil
+            end
+            reorder()
+            openAny()
+        end
+        function Tab:SetOrder(order)
+            W.EndTabDrag()
+            place(All, Tab, order)
+            reorder()
+        end
+        Tab:SetTooltip(info.Tooltip)
+
         Button.MouseEnter:Connect(function()
             if Window.ActiveTab ~= Tab and not TabDrag then
-                Tween(Hover, Motion.Hover, { BackgroundTransparency = 0.94 })
+                Tween(Button, Motion.Hover, { BackgroundTransparency = 0.94 })
                 Tween(Tab.Label, Motion.Hover, { TextColor3 = Glass.TextPrimary })
             end
         end)
         Button.MouseLeave:Connect(function()
             if TabDrag and TabDrag.tab == Tab then return end -- carried, it has a plate of its own
-            Tween(Hover, Motion.Leave, { BackgroundTransparency = 1 })
+            Tween(Button, Motion.Leave, { BackgroundTransparency = 1 })
             if Window.ActiveTab ~= Tab then
                 Tween(Tab.Label, Motion.Leave, { TextColor3 = Glass.TextSecondary })
             end
@@ -886,15 +1077,44 @@ function Build.Tabs(W)
             end
         end
 
+        -- A card came or went: the drawer is drawn again with those that show.
+        local every = {}
+        local function relist()
+            if Tab.Destroyed then return end
+            local list = {}
+            for _, section in ipairs(every) do
+                if section.Box.Visible then
+                    table.insert(list, section)
+                    section.Index = #list
+                end
+            end
+            Tab.Sections = list
+            if not table.find(list, Tab.ActiveSection) then Tab.ActiveSection = list[1] end
+            Tab.Chevron.Visible = #list > 0 and not W.Flat
+            if Tab.Bead then
+                Drawer:ClearAllChildren()
+                Tab.Bead = nil
+                if Tab.Open then Tab.BuildDrawer() end
+            end
+            if W.Shape ~= "up" then layout(true) end
+        end
+
         local function addSection(sectionName, box)
             local index = #Tab.Sections + 1
             local Section = { Name = sectionName, Title = sectionName, Index = index, Box = box }
+            table.insert(every, Section)
+            Tab:Hold(box)
+            function box.Relist()
+                if box.Destroyed then drop(every, Section) end
+                relist()
+            end
+            if not box.Visible then return Section end
             table.insert(Tab.Sections, Section)
-            if index == 1 then Tab.Chevron.Visible = not W.Phone end -- a phone has no room for the list of cards under a tab
+            if index == 1 then Tab.Chevron.Visible = not W.Flat end -- a phone has no room for the list of cards under a tab
             if not Tab.ActiveSection then Tab.ActiveSection = Section end
 
             if Tab.Bead then buildSubTab(Section) end
-            if Window.ActiveTab == Tab and not Tab.Open and not W.Phone then
+            if Window.ActiveTab == Tab and not Tab.Open and not W.Flat then
                 Tab.Open = true
                 Tab.BuildDrawer()
                 Tab.Fold(true)
@@ -905,123 +1125,85 @@ function Build.Tabs(W)
             return Section
         end
 
-        local function nextCardOrder()
-            Tab.CardOrder += 1
-            return Tab.CardOrder
+        function Tab:_select(section)
+            selectSection(Tab, section, false)
+            scrollToSection(section)
         end
-
-        function Tab:AddLeftGroupbox(groupName, groupIcon, visible, collapsed, fixed)
-            local groupbox = newGroupbox(W, host, function() return LeftColumn end, groupName, groupIcon, nextCardOrder(), visible, collapsed, fixed)
-            addSection(groupName, groupbox)
-            return groupbox
-        end
-
-        function Tab:AddRightGroupbox(groupName, groupIcon, visible, collapsed, fixed)
-            local groupbox = newGroupbox(W, host, function() return RightColumn end, groupName, groupIcon, nextCardOrder(), visible, collapsed, fixed)
-            addSection(groupName, groupbox)
-            return groupbox
-        end
-
-        local function addTabbox(getColumn, tabboxName)
-            local tabbox = newTabbox(W, host, getColumn, nextCardOrder())
-            local section = addSection(tabboxName or "Tabbox", tabbox)
-            local addTab = tabbox.AddTab
-            function tabbox:AddTab(tabName)
-                local tab = addTab(tabbox, tabName)
-                if not tabboxName then
-                    local names = {}
-                    for _, t in ipairs(tabbox.Tabs) do table.insert(names, t.Name) end
-                    section.Title = table.concat(names, " / ")
-                    if section.Label then section.Label.Text = section.Title end
+        if kind == "Key" then
+            -- A field for a key and a button under it that hands the callback what was typed.
+            function Tab:AddKeyBox(callback)
+                local idx = {}
+                local field = Tab:AddInput(idx, { Placeholder = "Key" })
+                Library.Options[idx] = nil -- it is nobody's setting
+                Tab:AddButton("Execute", function() callback(field.Value) end)
+            end
+        elseif parts then
+            -- Its page has a bar of segments under the header, and each sub-tab has a sheet and a host of its own.
+            local bar = newTabbox(W, host, function() return Scroller end, 2, {}, true)
+            host:Mount(function()
+                bar.Track.Position, bar.Track.Size = UDim2.fromOffset(L.PagePadding, L.PageHeaderHeight), UDim2.new(1, -L.PagePadding * 2, 0, 30)
+                bar.Track.Parent = Page
+                Scroller.Position, Scroller.Size = UDim2.fromOffset(0, L.PageHeaderHeight + 40), UDim2.new(1, -4, 1, -L.PageHeaderHeight - 40)
+            end)
+            Tab:Hold(bar)
+            Tab.SubTabs = bar.Tabs
+            local function told() Tab:_info(name, Tab.ActiveSubTab.Description or description) end
+            function bar.Opened(sub, previous)
+                if previous then previous.Own.Scope.hidden = true end
+                Tab.ActiveSubTab = sub
+                if not sub or host.Scope.hidden then return end
+                Scroller.CanvasPosition = Vector2.zero
+                sub.Own:Open()
+                told()
+            end
+            function Tab:AddSubTab(...)
+                local given, own = asInfo(...), newHost(W)
+                local sub = bar:AddTab(given.Name or "Tab", given.Icon)
+                own.Name, own.Owner = name .. "/" .. sub.Name, Tab
+                sub.Own, sub.ParentTab, sub.Sections, sub.Description = own, Tab, {}, given.Description
+                function own.Attach()
+                    sub.Columns.Parent, sub.Scroller = sub.Frame, Scroller
+                    sub.Frame.UIListLayout.Padding = UDim.new(0, L.ColumnGap)
                 end
-                return tab
-            end
-            return tabbox
-        end
-
-        function Tab:AddLeftTabbox(tabboxName) return addTabbox(function() return LeftColumn end, tabboxName) end
-        function Tab:AddRightTabbox(tabboxName) return addTabbox(function() return RightColumn end, tabboxName) end
-
-        -- The box a script can put over a page: a card with a rim in its tone, and its sign on a tile.
-        local lastWarning, notice -- notice: its parts, built when first used
-        local function showWarning(warning)
-            local function tone() return if lastWarning.IsNormal then solidAccent() else Glass.Warning end
-            if not notice then
-                if warning.Visible == false then return end
-                local box = New("Frame", {
-                    Name = "WarningBox",
-                    Size = UDim2.new(1, 0, 0, 0),
-                    AutomaticSize = Enum.AutomaticSize.Y,
-                    LayoutOrder = 1,
-                    Visible = false,
-                }, Scroller)
-                Themed(CardMaterial(box, L.CardRadius), { Color = tone, Transparency = function() return 0.6 end })
-                -- The words stack in a frame of their own: a list lays out every child, and the sign stands beside it.
-                local words = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, box)
-                New("UIPadding", { PaddingTop = UDim.new(0, 11), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 52), PaddingRight = UDim.new(0, 14) }, words)
-                stackLayout(words, 2)
-                local tile = Themed(New("Frame", {
-                    Name = "Tile", BackgroundTransparency = 0.8, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(28, 28), ZIndex = 3,
-                }, box), { BackgroundColor3 = tone })
-                Corner(tile, 8)
-                notice = { Box = box, Tile = tile }
-                notice.Title = Themed(Text(words, { TextSize = 14, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 }), { TextColor3 = "TextPrimary" })
-                notice.Text = Themed(Text(words, {
-                    FontFace = FONT_MEDIUM,
-                    TextSize = 13,
-                    RichText = true,
-                    TextWrapped = true,
-                    TextTruncate = Enum.TextTruncate.None,
-                    TextYAlignment = Enum.TextYAlignment.Top,
-                    Size = UDim2.new(1, 0, 0, 0),
-                    AutomaticSize = Enum.AutomaticSize.Y,
-                    LayoutOrder = 2,
-                }), { TextColor3 = "TextSecondary" })
-            end
-            local sign = if warning.IsNormal then "info" else "triangle-alert"
-            if notice.Name ~= sign then
-                notice.Name = sign
-                if notice.Sign then notice.Sign:Destroy() end
-                notice.Sign = Symbol(notice.Tile, sign, nil, 17, 4)
-                if notice.Sign then
-                    notice.Sign.Position = UDim2.fromScale(0.5, 0.5)
-                    Themed(notice.Sign, { ImageColor3 = tone })
-                else -- the pictures are not there
-                    notice.Sign = Themed(Text(notice.Tile, { Text = warning.IsNormal and "i" or "!", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4 }), { TextColor3 = tone })
-                end
-                notice.Tile.BackgroundColor3 = tone()
-                notice.Box:FindFirstChildOfClass("UIStroke").Color = tone()
-            end
-            notice.Box.Visible = warning.Visible ~= false
-            notice.Title.Text = warning.Title or "Notice"
-            notice.Text.Text = warning.Text or ""
-        end
-
-        function Tab:UpdateWarningBox(warning)
-            local queued = lastWarning ~= nil
-            lastWarning = merge(lastWarning or {}, warning) -- what this one leaves out stays as it was
-            lastWarning.Visible = (warning or {}).Visible
-            if host.Built then
-                showWarning(lastWarning)
-            elseif not queued then
-                host:Mount(function() showWarning(lastWarning) end)
-            end
-        end
-
-        function Tab:SelectSection(sectionName)
-            for _, section in ipairs(Tab.Sections) do
-                if section.Name == sectionName then
-                    host:Build()
-                    selectSection(Tab, section, false)
+                newSheet(sub, function(title, box)
+                    local section = { Name = title, Title = title, Box = box }
+                    box.Within = sub
+                    sub:Hold(box)
+                    table.insert(sub.Sections, section)
+                    function box.Relist() if box.Destroyed then drop(sub.Sections, section) end end
+                    return section
+                end)
+                function sub:_select(section)
+                    sub:Show()
                     scrollToSection(section)
-                    return
                 end
+                local show = sub.Show
+                function sub:Show()
+                    show()
+                    if not isActive() then Tab:Show() end
+                end
+                function sub:SetOrder(order)
+                    place(bar.Tabs, sub, order)
+                    bar.Arrange()
+                end
+                sub:SetOrder(tonumber(given.Order) or #bar.Tabs)
+                sub:SetTooltip(given.Tooltip)
+                if bar.ActiveTab == sub then
+                    Tab.ActiveSubTab, own.Scope.hidden = sub, host.Scope.hidden
+                    if not own.Scope.hidden then own:Schedule() end
+                    if given.Description then Tab:Mount(told) end
+                end
+                return sub
             end
+        elseif not kind then
+            newSheet(Tab, addSection)
         end
 
         Tab.Mover = newMover(Tab)
         endTabDrag(true) -- one in the hand was picked up from a list without this one
-        table.insert(Window.Tabs, Tab)
+        place(All, Tab, tonumber(info.Order) or #All + 1)
+        Window.Tabs = shownTabs()
+        Library.Tabs[name] = Tab
         recallOrder()
         if not Window.ActiveTab then
             Window.ActiveTab = Tab
@@ -1030,11 +1212,41 @@ function Build.Tabs(W)
             IndicatorTrack.Visible = W.Shape ~= "up"
         end
         if W.Shape == "up" then W.DressTab(Tab) end
+        if W.Slim then W.SlimTabs() end
         layout(false)
         -- Adding a tab never changes which one is active, so only the new tab needs painting. Repainting
         -- them all made building N tabs start N² tweens.
         paintTab(Tab, true)
         return Tab
+    end
+
+    function Window:AddTab(...) return addTab(nil, ...) end
+    function Window:AddKeyTab(...) return addTab("Key", ...) end
+    function Window:AddCustomTab(...)
+        local tab = addTab("Custom", ...)
+        return tab.Container, tab
+    end
+    function Window:ShowTabInfo(name, description)
+        if Window.ActiveTab then Window.ActiveTab:_info(tostring(name), description) end
+    end
+    function Window:HideTabInfo()
+        local tab = Window.ActiveTab
+        if tab then tab:_info(tab.Name, tab.Description) end
+    end
+
+    -- A slim sidebar shows the icons alone: no names, and no cards under them.
+    function W.SlimTabs()
+        W.EndTabDrag()
+        if grain then grain.Visible = not W.Slim end
+        for _, tab in ipairs(All) do
+            if tab.Open == W.Slim then
+                if tab.Open then closeDrawer(tab) elseif tab == Window.ActiveTab and #tab.Sections > 0 then openDrawer(tab) end
+            end
+            tab.Label.Visible = not W.Slim
+            tab.Chevron.Visible = not W.Flat and #tab.Sections > 0
+            tab:SetTooltip(tab.Tooltip)
+        end
+        layout(false)
     end
 
     -- Phones: a tab is a line in the sidebar, or an icon over its name in the bar.
@@ -1062,7 +1274,7 @@ function Build.Tabs(W)
         end
         for order, name in ipairs({ "Left", "Right" }) do
             local column = columns[name]
-            column.LayoutOrder = order
+            if up then column.LayoutOrder = order end
             column.Size = up and UDim2.fromScale(1, 0) or UDim2.new(0.5, -L.ColumnGap / 2, 0, 0)
             column.Position = up and UDim2.new() or UDim2.new(order == 1 and 0 or 0.5, order == 1 and 0 or L.ColumnGap / 2, 0, 0)
         end
@@ -1078,10 +1290,11 @@ function Build.Tabs(W)
         local up = W.Shape == "up"
         IndicatorTrack.Visible = not up and Window.ActiveTab ~= nil
         if barTile then barTile.Visible = up end
-        for _, tab in ipairs(Window.Tabs) do
+        for _, tab in ipairs(All) do
             W.DressTab(tab)
             tab.Mover:Fresh()
             if rawget(tab, "Columns") then W.ArrangeColumns(tab) end
+            for _, sub in ipairs(tab.SubTabs or {}) do if rawget(sub, "Columns") then W.ArrangeColumns(sub) end end
             if rawget(tab, "PageTitle") then W.PlaceTitle(tab) end
         end
         layout(false)
@@ -1089,7 +1302,7 @@ function Build.Tabs(W)
 
     function Window:GetTabOrder()
         local names = {}
-        for i, tab in ipairs(Window.Tabs) do names[i] = tab.Name end
+        for i, tab in ipairs(All) do names[i] = tab.Name end
         return names
     end
 
@@ -1101,20 +1314,15 @@ function Build.Tabs(W)
     end
     function Window:_order(names)
         endTabDrag(true)
-        local ordered, used = {}, {}
-        for _, tabName in ipairs(names) do
-            for _, tab in ipairs(Window.Tabs) do
-                if tab.Name == tabName and not used[tab] then -- two may share a name
-                    table.insert(ordered, tab)
-                    used[tab] = true
+        for i = #names, 1, -1 do
+            for _, tab in ipairs(All) do
+                if tab.Name == names[i] then
+                    drop(All, tab)
+                    table.insert(All, 1, tab)
                     break
                 end
             end
         end
-        for _, tab in ipairs(Window.Tabs) do
-            if not used[tab] then table.insert(ordered, tab) end
-        end
-        Window.Tabs = ordered
-        layout(true)
+        reorder()
     end
 end

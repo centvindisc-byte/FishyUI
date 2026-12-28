@@ -34,18 +34,18 @@ local function handle(region, thumb, where, onMove, edge)
     end, onMove, function() Tween(scale, Motion.Leave, { Scale = 1 }) end, edge)
 end
 
-Elements.ColorPicker = function(container, accessories, parent, idx, info)
+Elements.ColorPicker = function(container, parent, idx, info)
     info = info or {}
     local W = container.W
     local ColorPicker = container:Control({
         Type = "ColorPicker",
         Value = info.Default or Color3.new(1, 1, 1),
-        Transparency = info.Transparency,
-        Title = info.Title or (parent and parent.Text) or tostring(idx),
-        Callback = info.Callback,
-        Changed = nil,
-    })
-    local hue, saturation, brightness = ColorPicker.Value:ToHSV()
+        Transparency = info.Transparency or 0,
+        Title = info.Title or parent.Text or tostring(idx),
+    }, idx, info, Library.Options, parent)
+    local hasAlpha = info.Transparency ~= nil
+    function ColorPicker:SetHSVFromRGB(color) self.Hue, self.Sat, self.Vib = color:ToHSV() end
+    ColorPicker:SetHSVFromRGB(ColorPicker.Value)
 
     local orbButton, orb, openPanel -- the orb is built with its tab
     container:Mount(function()
@@ -55,7 +55,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
             Size = UDim2.fromOffset(22, 22),
             LayoutOrder = 600,
             ZIndex = 4,
-        }, accessories())
+        }, parent:_strip())
         orb = New("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5),
             Position = UDim2.fromScale(0.5, 0.5),
@@ -69,24 +69,26 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         local orbScale = New("UIScale", { Scale = 1 }, orb)
         orbButton.MouseEnter:Connect(function() Tween(orbScale, Motion.Enter, { Scale = 1.12 }) end)
         orbButton.MouseLeave:Connect(function() Tween(orbScale, Motion.Leave, { Scale = 1 }) end)
-        orb.BackgroundTransparency = ColorPicker.Transparency or 0
+        orb.BackgroundTransparency = ColorPicker.Transparency
         orbButton.MouseButton1Click:Connect(function() openPanel() end)
-    end)
+        ColorPicker.Holder = orbButton
+    end, ColorPicker)
 
     local panelRefs -- live widgets while the panel is open
 
     local function render()
         if not orb then return end
+        local hue, clear = ColorPicker.Hue, ColorPicker.Transparency
         orb.BackgroundColor3 = ColorPicker.Value
-        orb.BackgroundTransparency = ColorPicker.Transparency or 0
+        orb.BackgroundTransparency = clear
         if not panelRefs then return end
         panelRefs.Field.BackgroundColor3 = Color3.fromHSV(hue, 1, 1)
         panelRefs.Cursor.Color.BackgroundColor3 = ColorPicker.Value
-        panelRefs.Cursor.Position = UDim2.new(saturation, CURSOR - CURSOR * 2 * saturation, 1 - brightness, CURSOR * 2 * brightness - CURSOR)
+        panelRefs.Cursor.Position = UDim2.new(ColorPicker.Sat, CURSOR - CURSOR * 2 * ColorPicker.Sat, 1 - ColorPicker.Vib, CURSOR * 2 * ColorPicker.Vib - CURSOR)
         panelRefs.HueThumb.Position = UDim2.new(hue, 7 - 14 * hue, 0.5, 0)
         panelRefs.Preview.BackgroundColor3 = ColorPicker.Value
         if panelRefs.AlphaThumb then
-            panelRefs.AlphaThumb.Position = UDim2.new(ColorPicker.Transparency or 0, 7 - 14 * (ColorPicker.Transparency or 0), 0.5, 0)
+            panelRefs.AlphaThumb.Position = UDim2.new(clear, 7 - 14 * clear, 0.5, 0)
             panelRefs.AlphaGradient.Color = ColorSequence.new(ColorPicker.Value)
         end
         if not panelRefs.Hex:IsFocused() then
@@ -94,18 +96,18 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         end
     end
 
-    local function commit()
-        ColorPicker.Value = Color3.fromHSV(hue, saturation, brightness)
+    function ColorPicker:Display() -- after a script has set Hue, Sat or Vib itself
+        ColorPicker.Value = Color3.fromHSV(ColorPicker.Hue, ColorPicker.Sat, ColorPicker.Vib)
         render()
-        Library:SafeCallback(ColorPicker.Callback, ColorPicker.Value)
-        Library:SafeCallback(ColorPicker.Changed, ColorPicker.Value)
-        if Library._changed then Library._changed() end
+    end
+    function ColorPicker:Update()
+        ColorPicker:Display()
+        changed(ColorPicker)
     end
 
     function openPanel()
         container.Host:Build()
         W:ClosePopup() -- its own too, when it is opened twice
-        local hasAlpha = ColorPicker.Transparency ~= nil
         local height = 12 + 18 + 8 + PICKER_FIELD_HEIGHT + 12 + RAIL + (hasAlpha and RAIL + 8 or 0) + 12 + 30 + 12
         local panel = New("Frame", { Name = "ColorPanel", Size = UDim2.fromOffset(PICKER_WIDTH, 0), ClipsDescendants = true }, nil)
         PopupMaterial(panel, 12, 30)
@@ -165,7 +167,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
             alphaThumb = railThumb(alphaRail)
             handle(alphaRail, alphaThumb, function() return ColorPicker.Transparency end, function(x)
                 ColorPicker.Transparency = x
-                commit()
+                ColorPicker:Update()
             end, 7)
             y += RAIL + 8
         end
@@ -198,8 +200,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
         hex.FocusLost:Connect(function()
             local ok, color = pcall(Color3.fromHex, (hex.Text:gsub("#", "")))
             if ok and color then
-                hue, saturation, brightness = color:ToHSV()
-                commit()
+                ColorPicker:SetValueRGB(color)
             else
                 render()
             end
@@ -209,13 +210,13 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
             Field = field, Cursor = cursor, HueThumb = hueThumb, Preview = preview,
             AlphaThumb = alphaThumb, AlphaGradient = alphaGradient, Hex = hex,
         }
-        handle(field, cursor, function() return saturation, 1 - brightness end, function(x, fraction)
-            saturation, brightness = x, 1 - fraction
-            commit()
+        handle(field, cursor, function() return ColorPicker.Sat, 1 - ColorPicker.Vib end, function(x, fraction)
+            ColorPicker.Sat, ColorPicker.Vib = x, 1 - fraction
+            ColorPicker:Update()
         end, CURSOR)
-        handle(hueRail, hueThumb, function() return hue end, function(x)
-            hue = x
-            commit()
+        handle(hueRail, hueThumb, function() return ColorPicker.Hue end, function(x)
+            ColorPicker.Hue = x
+            ColorPicker:Update()
         end, 7)
         render()
 
@@ -227,23 +228,26 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
     end
     ColorPicker.Open = openPanel
 
+    local function settle(transparency)
+        if transparency then
+            ColorPicker.Transparency = transparency
+            hasAlpha = hasAlpha or transparency > 0
+        end
+        ColorPicker:Update()
+    end
     function ColorPicker:SetValueRGB(color, transparency)
-        hue, saturation, brightness = color:ToHSV()
-        if transparency ~= nil then ColorPicker.Transparency = transparency end
-        commit()
+        ColorPicker:SetHSVFromRGB(color)
+        settle(transparency)
     end
-
+    -- { hue, saturation, brightness }, or a Color3
     function ColorPicker:SetValue(hsv, transparency)
-        hue, saturation, brightness = hsv[1], hsv[2], hsv[3]
-        if transparency ~= nil then ColorPicker.Transparency = transparency end
-        commit()
+        if typeof(hsv) == "Color3" then return ColorPicker:SetValueRGB(hsv, transparency) end
+        ColorPicker.Hue, ColorPicker.Sat, ColorPicker.Vib = hsv[1], hsv[2], hsv[3]
+        settle(transparency)
     end
 
-    function ColorPicker:OnChanged(callback)
-        ColorPicker.Changed = callback
-    end
+    function ColorPicker._gone() if panelRefs then W:ClosePopup() end end
 
-    if idx then Library.Options[idx] = ColorPicker end
     return ColorPicker
 end
 end

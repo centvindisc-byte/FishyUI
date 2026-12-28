@@ -116,7 +116,7 @@ local function applyFonts()
     Fonts.Bold, Fonts.Medium = familyFont(entry, bold), familyFont(entry, weight)
     Fonts.Mono = if entry.Name == "Mono" then Fonts.Bold else FONT_MONO
     Fonts.Room = (entry.Room or 1) * (1 + math.max(0, bold - 700) / 200 * 0.08)
-    Library.Scheme.Font = Fonts.Bold
+    Library.Scheme.Font, Looks.Synced.Font = Fonts.Bold, Fonts.Bold
     return true
 end
 

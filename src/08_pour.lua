@@ -111,6 +111,7 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
         if not open and not pour.gone and math.abs(at[lead] - from) <= 3 then
             pour.gone = true
             task.defer(function()
+                if pour.Gone then pour.Gone() end
                 shell:Destroy()
                 -- What took it back gives a little.
                 if Library.Unloaded or not anchor.Parent or anchor:FindFirstChildOfClass("UIScale") then return end
@@ -121,10 +122,13 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
         end
     end
 
-    function pour.Fit(value) -- another height, while it is open
-        if value == tall then return end
+    -- Another height while it is open, and another place with `top`. Without one it grows from where it hangs, and keeps to the window.
+    function pour.Fit(value, top)
+        if not top then value = math.min(value, up and rest[4] - 8 or W.Holder.Size.Y.Offset - rest[2] - 8) end
+        if value == tall and (not top or top == rest[2]) then return end
         tall = value
-        if up then rest[2] = rest[4] - tall else rest[4] = rest[2] + tall end
+        if up and not top then rest[2] = rest[4] - tall else rest[4] = (top or rest[2]) + tall end
+        if top then rest[2] = top end
         far = math.clamp(math.abs(rest[lead] - from), 1, far) -- shorter or longer, it stays open
         Animator.Wake(pour)
     end

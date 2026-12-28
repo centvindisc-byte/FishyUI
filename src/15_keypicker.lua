@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------------------------------
--- KeyPicker: a glass keycap that sits on a label or toggle, and lights up when the bind fires. A click opens a
+-- KeyPicker: a glass keycap that sits on a label, a toggle or in a button, and lights up when the bind fires. A click opens a
 -- card that waits for the new key and has the mode (Toggle/Hold/Always) under it; a right click opens the same
 -- card without waiting for one.
 -- Active binds are listed in Library.KeybindFrame.
@@ -18,6 +18,13 @@ local function inputBindName(input)
     return MOUSE_BIND_NAMES[input.UserInputType]
 end
 
+-- Keys that may be held along with another one, by the names scripts and configs know them by.
+local MODIFIERS = { LAlt = "LeftAlt", RAlt = "RightAlt", LCtrl = "LeftControl", RCtrl = "RightControl", LShift = "LeftShift", RShift = "RightShift", Tab = "Tab", CapsLock = "CapsLock" }
+local function modifierName(key)
+    for name, code in pairs(MODIFIERS) do if code == key then return name end end
+    return nil
+end
+local function joined(modifiers, last) return table.concat(modifiers, " + ") .. (#modifiers > 0 and " + " or "") .. last end
 
 -- One row per listed bind, kept between updates and repainted in place. The list used to be torn down and
 -- rebuilt on every keypress and every new keypicker, which made each press cost a handful of new
@@ -67,8 +74,8 @@ local function refreshKeybindFrame()
     local rows = frame.Rows
     local listed, order, lit, capWidth, nameWidth = {}, 0, 0, 27, 0
     for _, picker in ipairs(KeybindEntries) do
-        if not picker.NoUI and picker.Value ~= "None" then
-            listed[picker] = keyDisplayName(picker.Value)
+        if not picker.NoUI and picker.MenuVisible and picker.Value ~= "None" then
+            listed[picker] = joined(picker.Modifiers, keyDisplayName(picker.Value))
             capWidth = math.max(capWidth, textWidth(listed[picker], 12, Enum.Font.GothamBold) + 14)
             nameWidth = math.max(nameWidth, textWidth(picker.Text, 13, Enum.Font.GothamMedium) * 1.06)
         end
@@ -103,7 +110,9 @@ local function refreshKeybindFrame()
         end
     end
     keybindPanel.Paint(keybindPanel.Count, "Text", lit > 0 and lit .. " on" or "")
-    keybindPanel.Resize(math.clamp(math.ceil(KEYS.Pad * 2 + capWidth + nameWidth + 64), KEYS.Width, KEYS.MaxWidth), order * KEYS.Row)
+    local folded = Library.KeybindMenu and Library.KeybindMenu.Collapsed
+    keybindPanel.Paint(rows, "Visible", not folded)
+    keybindPanel.Resize(math.clamp(math.ceil(KEYS.Pad * 2 + capWidth + nameWidth + 64), KEYS.Width, KEYS.MaxWidth), folded and 0 or order * KEYS.Row)
 end
 
 -- Several things can ask for an update in one go (a bind firing also flips its toggle, which fires
@@ -312,38 +321,62 @@ function Build.KeybindFrame(screenGui)
     settle()
     at.toY = screen.Y * 0.4
     rest()
-    return frame
+
+    -- Obsidian's object for the list. There is no settings panel here, so opening it does nothing.
+    local menu = { Frame = frame, Container = rows, Collapsed = false, VisibilityControl = false }
+    function menu:SetCollapsed(value)
+        menu.Collapsed = value == true
+        Library:UpdateKeybindFrame()
+    end
+    function menu:ToggleCollapsed() menu:SetCollapsed(not menu.Collapsed) end
+    function menu:SetVisibilityControl(value) menu.VisibilityControl = value == true end
+    for _, call in ipairs({ "SetSettingsOpen", "ToggleSettings", "RefreshSettings", "Destroy" }) do menu[call] = function() end end
+    Library.KeybindFrame, Library.KeybindContainer, Library.KeybindMenu = frame, rows, menu
 end
 
-Elements.KeyPicker = function(container, accessories, parent, idx, info)
+Elements.KeyPicker = function(container, parent, idx, info)
     info = info or {}
     local W, host = container.W, container.Host
+    local onToggle, onButton = parent.Type == "Toggle", parent.Type:find("Button") ~= nil
+    local press = onButton or info.Mode == "Press" -- each press runs it, and there is nothing to pick between
     local default = info.Default
     if typeof(default) == "EnumItem" then default = default.Name end
     local KeyPicker = container:Control({
         Type = "KeyPicker",
         Value = default or "None",
-        Mode = info.Mode or "Toggle",
-        Modes = info.Modes or { "Always", "Toggle", "Hold" },
-        Text = info.Text or (parent and parent.Text) or tostring(idx),
+        Mode = press and "Press" or info.Mode or "Toggle",
+        Modes = press and { "Press" } or info.Modes or { "Always", "Toggle", "Hold" },
+        Text = info.Text or parent.Text or tostring(idx),
         NoUI = info.NoUI == true,
-        SyncToggleState = info.SyncToggleState == true,
-        Callback = info.Callback,
+        MenuVisible = not info.NoUI,
+        SyncToggleState = info.SyncToggleState == true and not press,
+        Blacklisted = info.Blacklisted or {},
+        BlacklistedModifiers = info.BlacklistedModifiers or {},
+        Whitelisted = info.Whitelisted or {},
+        WhitelistedModifiers = info.WhitelistedModifiers or {},
         ChangedCallback = info.ChangedCallback,
-        Toggled = false,
-        Changed = nil,
-        Clicked = nil,
-    })
+        Clicked = info.Clicked,
+        Toggled = info.SyncToggleState == true and onToggle and parent.Value,
+    }, idx, info, Library.Options, parent)
 
     local cap, rim -- the view, once it is built
     local card, paintCard -- while it is open
     local listening, down = false, false -- down: its key is held and has switched it on
+    local pressed = {} -- the modifiers held so far while it listens
     local put = PropertyCache()
-    -- The cap: the key, and its mode where that isn't the usual one.
-    local function paint()
+    local function bindText() return listening and joined(pressed, "...") or joined(KeyPicker.Modifiers, keyDisplayName(KeyPicker.Value)) end
+    local function setModifiers(list)
+        KeyPicker.Modifiers = {}
+        for _, name in ipairs(list or {}) do if MODIFIERS[name] then table.insert(KeyPicker.Modifiers, name) end end
+        KeyPicker.DisplayValue = joined(KeyPicker.Modifiers, KeyPicker.Value)
+    end
+    setModifiers(info.DefaultModifiers)
+
+    -- The cap: the key, and its mode where that isn't the usual one. `text`: a script's own words, until it changes.
+    local function paint(text)
         if not cap then return end
-        local text = listening and "..." or keyDisplayName(KeyPicker.Value)
-        local mode = not listening and KeyPicker.Value ~= "None" and KeyPicker.Mode ~= "Toggle" and " " .. tostring(KeyPicker.Mode):lower() or ""
+        text = text or bindText()
+        local mode = not listening and KeyPicker.Value ~= "None" and KeyPicker.Mode ~= "Toggle" and KeyPicker.Mode ~= "Press" and " " .. tostring(KeyPicker.Mode):lower() or ""
         put(cap, "Text", (text:gsub("[<>&]", { ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;" })) .. (mode ~= "" and '<font transparency="0.4">' .. mode .. "</font>" or ""))
         put(cap, "Size", UDim2.fromOffset(math.max(32, textWidth(text .. mode, 11, Enum.Font.GothamBold) + 16), 24))
         rim.Color, rim.Transparency = listening and Glass.Accent or Glass.Rim, listening and 0.05 or 0.55
@@ -359,13 +392,13 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
     -- While a card waits, the key that opens and closes the menu is a key like any other. Not until the press that
     -- ends it is over: this file and the window hear of it in either order.
     local function listen(on)
-        listening = on
+        listening, pressed = on, {}
         if on then W.Listening = true elseif W.Listening then task.defer(function() W.Listening = listening end) end
         paint()
     end
 
     -- What a card can say about the modes it knows. A script may have others, or allow only some.
-    local SAYS = { Toggle = "Each press turns it on or off", Hold = "On only while you hold the key", Always = "Always on, no key needed" }
+    local SAYS = { Toggle = "Each press turns it on or off", Hold = "On only while you hold the key", Always = "Always on, no key needed", Press = "Each press runs it" }
     local function openCard(wait)
         W:ClosePopup()
         local modes = {}
@@ -411,7 +444,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
 
         card = panel
         function paintCard()
-            local text = listening and "Press a key" or keyDisplayName(KeyPicker.Value)
+            local text = listening and #pressed == 0 and "Press a key" or bindText()
             put(key, "Text", text)
             key.TextColor3 = listening and Glass.TextPrimary or onAccent()
             key.BackgroundTransparency = listening and 1 or 0
@@ -439,39 +472,58 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         end)
     end
 
-    local function build(accessories)
+    local function build()
         cap = Themed(New("TextButton", {
             Name = "Keycap",
             RichText = true,
             BackgroundTransparency = 0.84,
             TextSize = 11,
-            Visible = not (Library.IsMobile and parent and parent.Type == "Toggle"), -- no keys there, and the name needs the room
+            Visible = not (Library.IsMobile and (onToggle or onButton)), -- no keys there, and the name needs the room
             LayoutOrder = 500,
             ZIndex = 4,
-        }, accessories), { BackgroundColor3 = "LensTint", TextColor3 = "TextPrimary", FontFace = FONT_BOUND.Bold.FontFace })
+        }, parent:_strip()), { BackgroundColor3 = "LensTint", TextColor3 = "TextPrimary", FontFace = FONT_BOUND.Bold.FontFace })
         sized(cap)
         Corner(cap, 7)
         rim = Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.55 }, cap), { Color = "Rim" })
-        Shape.Bind(cap, paint)
+        Shape.Bind(cap, function() paint() end)
         cap.MouseButton1Click:Connect(function() openCard(true) end)
         cap.MouseButton2Click:Connect(function() openCard(false) end)
+        KeyPicker.Holder = cap
         paint()
     end
 
     function KeyPicker:GetState()
         if KeyPicker.Mode == "Always" then return true end
-        if KeyPicker.SyncToggleState and parent and parent.Type == "Toggle" then return parent.Value end
+        if KeyPicker.SyncToggleState and onToggle then return parent.Value end
         return KeyPicker.Toggled
     end
 
+    local running = 0 -- how many of a script's functions are still at it
+    local function call(callback, state)
+        if typeof(callback) ~= "function" then return end
+        running += 1
+        Library:SafeCallback(function()
+            local ok, err = pcall(callback, state)
+            running -= 1
+            if running == 0 and KeyPicker.Mode == "Press" then
+                KeyPicker.Toggled = false
+                Library:UpdateKeybindFrame()
+            end
+            if not ok then error(err, 0) end
+        end)
+    end
+
     local function fire(state)
+        if KeyPicker.Mode == "Press" and (info.WaitForCallback and running > 0 or onButton and parent.Disabled) then return end
         KeyPicker.Toggled = state
-        if KeyPicker.SyncToggleState and parent and parent.Type == "Toggle" and parent.Value ~= state then
+        if KeyPicker.SyncToggleState and onToggle and parent.Value ~= state then
             parent:SetValue(state)
         end
         tap()
-        Library:SafeCallback(KeyPicker.Callback, state)
-        Library:SafeCallback(KeyPicker.Clicked, state)
+        call(KeyPicker.Callback, state)
+        call(KeyPicker.Clicked, state)
+        if onButton then call(parent.Func, state) end
+        if running == 0 and KeyPicker.Mode == "Press" then KeyPicker.Toggled = false end
         Library:UpdateKeybindFrame()
     end
 
@@ -486,17 +538,52 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
     end
 
     function KeyPicker:SetValue(data)
-        local key, mode = data, nil
-        if typeof(data) == "table" then key, mode = data[1], data[2] end
+        local key, mode, modifiers = data, nil, nil
+        if typeof(data) == "table" then key, mode, modifiers = data[1], data[2], data[3] end
         if typeof(key) == "EnumItem" then key = key.Name end
         KeyPicker.Value = tostring(key or "None")
+        setModifiers(modifiers or KeyPicker.Modifiers)
         KeyPicker._mode(mode)
-        Library:SafeCallback(KeyPicker.ChangedCallback, KeyPicker.Value)
-        Library:SafeCallback(KeyPicker.Changed, KeyPicker.Value)
+        KeyPicker:RunChanged()
     end
 
+    function KeyPicker:RunChanged()
+        local codes = {}
+        for i, name in ipairs(KeyPicker.Modifiers) do codes[i] = Enum.KeyCode[MODIFIERS[name]] end
+        Library:SafeCallback(KeyPicker.ChangedCallback, KeyPicker.Value, codes)
+        Library:SafeCallback(KeyPicker.Changed, KeyPicker.Value, codes)
+    end
     function KeyPicker:OnClick(callback) KeyPicker.Clicked = callback end
-    function KeyPicker:OnChanged(callback) KeyPicker.Changed = callback end
+    -- What a press does, without one. The state stays, as nobody pressed.
+    function KeyPicker:DoClick()
+        if not listening and not parent.Disabled then fire(KeyPicker.Mode == "Press" or KeyPicker:GetState()) end
+        if Library.ToggleKeybind == KeyPicker then Library:Toggle() end
+    end
+    function KeyPicker:Display(text) paint(text) end
+    function KeyPicker:Update() -- after a script has set a field itself
+        if KeyPicker.SyncToggleState and onToggle and KeyPicker.Mode ~= "Always" and parent.Value ~= KeyPicker.Toggled then parent:SetValue(KeyPicker.Toggled) end
+        paint()
+        Library:UpdateKeybindFrame()
+    end
+    function KeyPicker:SetText(text)
+        KeyPicker.Text = text
+        Library:UpdateKeybindFrame()
+    end
+    function KeyPicker:SetMenuVisibility(visible)
+        KeyPicker.MenuVisible = visible
+        Library:UpdateKeybindFrame()
+    end
+
+    function KeyPicker._held()
+        for _, name in ipairs(KeyPicker.Modifiers) do if not UserInputService:IsKeyDown(Enum.KeyCode[MODIFIERS[name]]) then return false end end
+        return true
+    end
+    local function allowed(name, only, never) return (#only == 0 or table.find(only, name) ~= nil) and not table.find(never, name) end
+    local function bind(name)
+        local modifiers = pressed
+        listen(false)
+        KeyPicker:SetValue({ name, KeyPicker.Mode, modifiers })
+    end
 
     -- What a key or mouse button does here. Called by the shared listener for the pickers it concerns.
     function KeyPicker._began(name, input)
@@ -508,21 +595,37 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
                 if at.X < topLeft.X or at.Y < topLeft.Y or at.X > topLeft.X + size.X or at.Y > topLeft.Y + size.Y then W:ClosePopup() end
             elseif name == "Escape" then
                 W:ClosePopup()
+            elseif name == "Backspace" then
+                pressed = {}
+                bind("None")
             else
-                listen(false)
-                KeyPicker:SetValue({ name == "Backspace" and "None" or name, KeyPicker.Mode })
+                -- One that can be held with another waits for that one, or to be let go: then it is the key itself.
+                local modifier = modifierName(name)
+                if modifier and not table.find(pressed, modifier) and allowed(modifier, KeyPicker.WhitelistedModifiers, KeyPicker.BlacklistedModifiers) then
+                    table.insert(pressed, modifier)
+                    paint()
+                elseif not modifier and allowed(name, KeyPicker.Whitelisted, KeyPicker.Blacklisted) then
+                    bind(name)
+                end
             end
             return
         end
-        if W.Listening or UserInputService:GetFocusedTextBox() or KeyPicker.SyncToggleState and parent and parent.Disabled then return end
+        if W.Listening or UserInputService:GetFocusedTextBox() or not KeyPicker._held() or KeyPicker.SyncToggleState and parent.Disabled then return end
         if KeyPicker.Mode == "Toggle" then
             fire(not KeyPicker:GetState())
         elseif KeyPicker.Mode == "Hold" then
             down = true
             fire(true)
+        elseif KeyPicker.Mode == "Press" then
+            fire(true)
         end
     end
-    function KeyPicker._ended()
+    function KeyPicker._ended(name)
+        local modifier = name and modifierName(name)
+        if listening and modifier and modifier == pressed[#pressed] then
+            table.remove(pressed)
+            return bind(name)
+        end
         if not down then return end
         down = false
         fire(false)
@@ -543,7 +646,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
             local name = inputBindName(input)
             if not name then return end
             for _, picker in ipairs(table.clone(KeybindEntries)) do
-                if picker.Value == name then task.spawn(picker._ended) end
+                if picker.Value == name or picker._listening() or table.find(picker.Modifiers, modifierName(name) or "") then task.spawn(picker._ended, name) end
             end
         end))
         -- A key let go in another program is never heard of.
@@ -552,11 +655,17 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         end))
     end
 
-    host:Mount(function() build(accessories()) end)
-    if parent and KeyPicker.SyncToggleState then parent._synced = true end
+    function KeyPicker._gone()
+        KeyPicker._ended()
+        if card then W:ClosePopup() end
+        drop(KeybindEntries, KeyPicker)
+        Library:UpdateKeybindFrame()
+    end
+
+    container:Mount(build, KeyPicker)
+    if KeyPicker.SyncToggleState then parent._synced = true end
     table.insert(KeybindEntries, KeyPicker)
     Library:UpdateKeybindFrame()
-    if idx then Library.Options[idx] = KeyPicker end
     return KeyPicker
 end
 end

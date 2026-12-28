@@ -158,18 +158,9 @@ do
     function Looks.RingColor(color) return Looks.Luminance(color) > 0.8 and Color3.fromRGB(52, 52, 60) or WHITE end
 
     local function icon(parent, name, size, zIndex, tone)
-        local spot = sheetIcon(name, "")
-        if not spot then return nil end
-        return Themed(New("ImageLabel", {
-            Name = "Glyph",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            BackgroundTransparency = 1,
-            Image = sheet(),
-            ImageRectOffset = spot,
-            ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL),
-            Size = UDim2.fromOffset(size, size),
-            ZIndex = zIndex,
-        }, parent), { ImageColor3 = tone })
+        local glyph = Symbol(parent, name, nil, size, zIndex)
+        if glyph then glyph.ScaleType = Enum.ScaleType.Stretch end
+        return glyph and Themed(glyph, { ImageColor3 = tone })
     end
 
     function Build.Customize(W)
@@ -1498,13 +1489,11 @@ do
 end
 
 -- The header button's mark: the palette from the icon picture, or three dabs where there is no picture.
-local function CustomizeGlyph(parent, zIndex)
-    local spot = sheetIcon("palette", "")
-    if spot then
-        return Themed(New("ImageLabel", {
-            Name = "Glyph", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(17, 17),
-            BackgroundTransparency = 1, Image = sheet(), ImageRectOffset = spot, ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL), ZIndex = zIndex,
-        }, parent), { ImageColor3 = "TextPrimary" })
+function Build.CustomizeGlyph(parent, zIndex)
+    local glyph = Symbol(parent, "palette", nil, 17, zIndex)
+    if glyph then
+        glyph.Position, glyph.ScaleType = UDim2.fromScale(0.5, 0.5), Enum.ScaleType.Stretch
+        return Themed(glyph, { ImageColor3 = "TextPrimary" })
     end
     for i = -1, 1 do
         Corner(Themed(New("Frame", {
@@ -1537,16 +1526,17 @@ Looks.Relist()
 -------------------------------------------------------------------------------------------------------
 function Container:AddPalette(idx, info)
     info = info or {}
-    local W, order, visible, holder = self.W, self:NextOrder(), true, nil
-    local Palette = self:Control({ Type = "Palette", Text = info.Text or "Accent Gradient" })
+    local order = self:NextOrder()
+    local Palette = self:Control({ Type = "Palette", Text = info.Text or "Accent Gradient" }, idx, info, Library.Options)
+    Palette.Tooltip = info.Tooltip or "Change the accent"
 
     self:Mount(function()
-        holder = New("Frame", {
+        local holder = New("Frame", {
             Name = "Palette",
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 42), -- a slider's
             LayoutOrder = order,
-            Visible = visible,
+            Visible = Palette.Visible,
         })
         Themed(Text(holder, {
             Name = "Label",
@@ -1572,15 +1562,10 @@ function Container:AddPalette(idx, info)
         end)
         ramp.MouseLeave:Connect(function() Tween(rim, Motion.Leave, { Transparency = 0.6 }) end)
         ramp.MouseButton1Click:Connect(function() Palette:Open() end)
-        bindTooltip(W, ramp, function() return info.Tooltip or "Change the accent" end)
-        holder.Parent = self.Frame
-    end)
+        bindTooltip(ramp, function() return Palette:_says() end, self.W)
+        holder.Parent, Palette.Holder = self.Frame, holder
+    end, Palette)
 
     function Palette:Open() Library:OpenCustomize("Paint", "Accent") end
-    function Palette:SetVisible(value)
-        visible = value
-        if holder then holder.Visible = value end
-    end
-    if idx then Library.Options[idx] = Palette end
     return Palette
 end
