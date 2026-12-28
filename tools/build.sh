@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Bundles src/*.lua (in filename order) into the single-file Library.lua that loadstring() consumes, and writes
-# build/Library.map.lua, the same lines with readable names and where they come from (see tools/bundle.py). Then writes build/FishyUI_test.lua (library + examples/demo.lua) for pasting straight into an executor.
+# build/Library.map.lua, the same lines with readable names and where they come from (see tools/bundle.py). Then writes
+# build/FishyUI_test.lua (library + examples/demo.lua) for pasting straight into an executor.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -9,6 +10,7 @@ map=build/Library.map.lua
 
 command -v python3 >/dev/null || { echo "python3 not found: tools/bundle.py needs it"; exit 1; }
 mkdir -p build
+python3 tools/check_api.py
 python3 tools/bundle.py "$out" "$map"
 # The same program with short names, with its own names and as it stands in src/, or the build stops here. Function
 # listings leave line numbers out, which src/ has others of.

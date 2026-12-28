@@ -33,7 +33,8 @@ for part in library:Library.lua theme:addons/ThemeManager.lua save:addons/SaveMa
   wrap < "$root/${part#*:}" > "$run/now/${part%%:*}.luau"
 done
 for v in was now; do
-  echo 'return { library = require("./library"), theme = require("./theme"), save = require("./save"), demo = require("./demo") }' > "$run/$v/all.luau"
+  wrap < "$root/API.md" > "$run/$v/api.luau" # this checkout's for both: it only says what the calls do
+  echo 'return { library = require("./library"), theme = require("./theme"), save = require("./save"), demo = require("./demo"), api = require("./api") }' > "$run/$v/all.luau"
 done
 
 # Each part is a run of its own, so they go side by side.

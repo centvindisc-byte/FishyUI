@@ -13,7 +13,7 @@ local function start(sources, options)
 	options.images = options.images or "ok"
 	local C = Roblox.new(options)
 	C.out = function() end
-	local t = { C = C, env = C.env }
+	local t = { C = C, env = C.env, sources = sources }
 	function t.chunk(source, name) return assert(C.env.loadstring(source, "=" .. name)) end
 	-- Runs `fn` the way a script runs, so what it calls may wait. False when it hasn't come to its end by itself.
 	function t.script(fn)
@@ -313,6 +313,84 @@ check("a deep folder is made one step at a time", function(t)
 	t.env.isfolder = function(p) return made[p] == true end
 	t.window() t.addons("Hub/Game")
 	same(made["Hub/Game/settings"] == true and made["Hub/Game/themes"] == true, true, "made")
+end)
+
+------------------------------------------------------------------------------------------------ what API.md says
+check("API.md's template runs as it stands, twice", function(t)
+	local script = t.sources.api:match("```lua\n(.-)```")
+	local repo = script:match('local repo = "(.-)"')
+	for file, source in { ["Library.lua"] = t.sources.library, ["addons/ThemeManager.lua"] = t.sources.theme, ["addons/SaveManager.lua"] = t.sources.save } do t.C.opt.http[repo .. file] = source end
+	t.Library:Unload()
+	for _ = 1, 2 do
+		t.script(t.chunk(script, "template")) t.settle(2)
+		local L = t.env.getgenv().Library
+		same(L.Toggled, true, "the menu is open") same(#t.C.errors, 0, "errors")
+		L.Options.AutoFarmKey:SetValue("G")
+		t.C.key("G") t.settle(0.2)
+		same(L.Toggles.AutoFarm.Value, true, "its key turns it on") same(L.Options.Radius.Value, 45, "radius")
+		L.Toggles.AutoFarm:SetValue(false) t.settle(1)
+		same(L.Options.SaveManager_ConfigName ~= nil, true, "the config section is there")
+	end
+	local menus, gui = 0, t.env.getgenv().Library.ScreenGui
+	for _, other in gui.Parent:GetChildren() do if other.Name == gui.Name then menus += 1 end end
+	same(menus, 1, "menus")
+end)
+check("the defaults, values and returns in API.md", function(t)
+	local L, e, heard = t.Library, t.env, {}
+	local function hear(name) return function(v) heard[name] = v end end
+	local box = t.window({})
+	local W = L.Window._W.Info
+	for name, want in { Title = "", Footer = "", Brand = "Fishy Studios", AutoShow = true, Center = true, CornerRadius = 14, NotifySide = "Right", AlwaysOnTop = false, Bubble = true } do same(W[name], want, name) end
+	same(W.Size.X.Offset, 760, "width") same(W.Size.Y.Offset, 600, "height") same(L.ToggleKeybind.Name, "RightControl", "key")
+	local toggle = box:AddToggle("T", { Callback = hear("t"), Default = true })
+	same(L.Toggles.T, toggle, "Toggles") same(heard.t, nil, "a default is silent")
+	toggle:SetValue(true) same(heard.t, true, "SetValue runs the callback without a change")
+	same(box:AddCheckbox("C", {}).Value, false, "check box") same(L.Toggles.C.Text, "C", "text")
+	local slider = box:AddSlider("S", { Min = 5, Callback = hear("s") })
+	same(slider.Value, 5, "slider default") same(slider.Max, 100, "max") same(slider.Rounding, 0, "rounding")
+	slider:SetValue(5) same(heard.s, nil, "a slider that didn't change is silent")
+	slider:SetValue(7.6) same(heard.s, 8, "rounded") slider:SetMax(6) same(slider.Value, 6, "SetMax") slider:SetMin(6) same(slider.Min, 6, "SetMin")
+	local one = box:AddDropdown("D", { Values = { "a", "b" }, Default = 2, Callback = hear("d") })
+	same(one.Value, "b", "position") one:SetValue("a") same(heard.d, "a", "value") one:SetValues({ "b", "c" }) same(one.Value, nil, "gone from the list")
+	local many = box:AddDropdown("M", { Values = { "a", "b", "c" }, Multi = true, Default = { "a", "c" } })
+	same(many.Value.a and many.Value.c and not many.Value.b, true, "set") same(#many:GetActiveValues(), 2, "active") same(type(many:GetActiveValues()[1]), "string", "a list")
+	same(box:AddDropdown("Map", { Values = { x = "Shown" }, Default = "x" }).Value, "x", "map")
+	local input = box:AddInput("I", { Numeric = true, Default = 5 })
+	same(input.Value, "5", "always a string")
+	local clicked = 0
+	local button = box:AddButton({ Text = "Go", Func = function() clicked += 1 end })
+	same(button:AddButton("Two", function() end).Text, "Two", "second button")
+	t.settle(1) t.click(t.find("Go")) same(clicked, 1, "click")
+	local label = box:AddLabel("Words") same(label.Text, "Words", "label")
+	same(box:AddLabel("L", { Text = "x" }), L.Labels.L, "Labels") same(rawget(box:AddLabel("long", true), "AddKeyPicker"), nil, "wrapped")
+	same(box:AddDivider(), nil, "divider")
+	same(label:AddColorPicker("Col", { Callback = hear("c") }), label, "returns the parent")
+	local color = L.Options.Col
+	same(color.Value:ToHex(), "ffffff", "white") color:SetValue({ 0, 1, 1 }, 0.5) same(heard.c:ToHex(), "ff0000", "hsv") same(color.Transparency, 0.5, "alpha")
+	color:SetValueRGB(e.Color3.new(0, 0, 1)) same(color.Value:ToHex(), "0000ff", "rgb")
+	same(toggle:AddKeyPicker("K", { Callback = hear("k"), ChangedCallback = hear("changed"), SyncToggleState = true }), toggle, "returns the parent")
+	local key = L.Options.K
+	same(key.Value, "None", "no key") same(key.Mode, "Toggle", "mode") key:SetValue({ "F", "Hold" }) same(heard.changed, "F", "changed") same(key.Mode, "Hold", "mode set")
+	key:SetValue({ "F", "Toggle" }) toggle:SetValue(false) t.C.key("F") t.settle(0.1) same(toggle.Value, true, "synced") same(heard.k, true, "active") same(key:GetState(), true, "state")
+	local stats = box:AddStats({ Suffix = "k" }) stats:Set("Honey", 12) t.settle(0.5) same(t.find('12<font transparency="0.35">k</font>') ~= nil or t.find("12k") ~= nil, true, "stats") stats:Remove("Honey") stats:Clear()
+	box:AddPalette("P", {}):SetVisible(false)
+	local deps = box:AddDependencyBox() deps:AddLabel("In") deps:SetupDependencies({ { toggle, true }, { one, "c" } })
+	same(deps.Frame.Visible, false, "one doesn't match") one:SetValue("c") same(deps.Frame.Visible, true, "all match")
+	local tabs = t.Tab:AddRightTabbox() tabs:AddTab("A"):AddToggle("InTab", {}) tabs:AddTab("B")
+	t.Tab:UpdateWarningBox({ Text = "Careful" }) t.settle(0.2) same(t.find("Notice") ~= nil and t.find("Careful") ~= nil, true, "banner")
+	local other = t.Window:AddTab("Other", "map", "Words") other:Show() same(t.Window.ActiveTab, other, "Show")
+	same(table.concat(t.Window:GetTabOrder(), " "), "Main Other", "order") t.Window:SetTabOrder({ "Other" }) same(t.Window:GetTabOrder()[1], "Other", "reordered")
+	for _, theme in ("Dusk Slate Sand Amethyst Glacier Sakura Aurora Onyx Frost Neon Ember Midnight Smoke"):split(" ") do
+		same(t.sources.api:find(theme, 1, true) ~= nil and L:SetTheme(theme), true, theme) same(L.Theme, theme, "theme")
+	end
+	for _, font in ("Gotham Builder Roboto Nunito Ubuntu Source Titillium Josefin Oswald Merriweather Fredoka Mono"):split(" ") do
+		L:SetFontFamily(font) same(L.FontFamily, font, "font")
+	end
+	L:Notify({ Title = "Hi", Type = "Error" }):Destroy()
+	L.KeybindFrame.Visible = true
+	L:SetDPIScale(125) L:SetNotifySide("Left") L:OpenCustomize("Glass") t.settle(0.5) L:CloseCustomize() t.settle(1)
+	local left L:OnUnload(function() left = true end) L:Unload() t.settle(0.5) same(left, true, "OnUnload") same(L.Unloaded, true, "Unloaded")
+	same(#t.C.errors, 0, "errors")
 end)
 
 return function(sources, only)

@@ -1,5 +1,5 @@
 -- Compare the default looks. Run it after the library:
---   local base = "https://raw.githubusercontent.com/centvindisc-byte/FishyUI/claude/default-look/"
+--   local base = "https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/"
 --   getgenv().Library = loadstring(game:HttpGet(base .. "Library.lua"))()
 --   loadstring(game:HttpGet(base .. "examples/default_look.lua"))()
 -- Trying a look here is saved like picking one, so "Dusk" at the end leaves the new default in place.
