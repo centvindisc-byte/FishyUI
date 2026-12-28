@@ -1281,7 +1281,7 @@ do
                 table.clear(tabLabels)
                 local side = box.kind == "side"
                 local function cross(x, y)
-                    local close = glassKey(Head, "Close", x - 15, y - 15, 30, 30, function() W.Customizing.Close() end)
+                    local close = glassKey(Head, "Close", x - 15, y - 15, 30, 30, function() Library:CloseCustomize() end)
                     for _, turn in ipairs({ 45, -45 }) do
                         local bar = Themed(New("Frame", {
                             AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(13, 2), Rotation = turn, BorderSizePixel = 0, ZIndex = 9,
@@ -1371,7 +1371,7 @@ do
                 words(done, "Done", 13, 0, 0, wide, onAccent, { Bold = true, Align = Enum.TextXAlignment.Center, Height = 38, Z = 9 })
                 done.MouseButton1Click:Connect(function()
                     playSound("Close")
-                    W.Customizing.Close()
+                    Library:CloseCustomize()
                 end)
             end
 
@@ -1438,7 +1438,7 @@ do
                 Close = function(instant)
                     if closed then return end
                     closed = true
-                    W.Customizing, pageRender = nil, nil
+                    W.Customizing, pageRender = nil, function() end -- a last press may land while it slides away
                     if step then -- closed in the middle of a drag
                         step:Disconnect()
                         step = nil

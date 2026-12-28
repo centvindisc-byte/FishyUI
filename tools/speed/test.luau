@@ -836,6 +836,15 @@ check("a script may set a theme while a color is being dragged", function(t)
 	t.C.move(x + 20, y) t.C.step() t.C.up(x + 20, y) t.settle(1)
 	same(#t.C.errors, 0, "errors")
 end)
+check("a press on the look editor while it slides away does no harm", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Accent")
+	local x, y = t.middle(seen(pane, "Done"))
+	for _ = 1, 2 do t.C.move(x, y) t.C.down(x, y) t.C.up(x, y) end -- in one slow frame
+	x, y = t.middle(seen(pane, "Ramp"))
+	t.C.move(x, y) t.C.down(x, y) t.C.up(x, y) t.settle(1)
+	same(#t.C.errors, 0, "errors")
+end)
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

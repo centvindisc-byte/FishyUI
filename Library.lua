@@ -5484,7 +5484,7 @@ table.clear(dB)
 local dG=dh.kind=="side"
 local function dH(dI,dJ)
 local dK=dc(df,"Close",dI-15,dJ-15,30,30,function()
-z.Customizing.Close()end)
+g:CloseCustomize()end)
 for dL,dM in ipairs{45,-45}do
 local dN=f(a("Frame",{AnchorPoint=ab(.5,.5),Position=ag(.5,.5),Size=b(13,2),Rotation=dM,BorderSizePixel=0,ZIndex=9},dK),{BackgroundColor3="TextPrimary"})
 al(dN,1)end end
@@ -5548,7 +5548,7 @@ f(a("UIGradient",{},dQ),{Color=a0})
 da(dQ,"Done",13,0,0,dP,aC,{Bold=true,Align=an.Center,Height=38,Z=9})
 dQ.MouseButton1Click:Connect(function()
 ar"Close"
-z.Customizing.Close()end)end
+g:CloseCustomize()end)end
 function T(dG)
 local dH,dI=aW(),cz()
 local dJ,dK=B.Size.X.Offset,B.Size.Y.Offset
@@ -5599,7 +5599,7 @@ cR.Edge.SliceScale=ad(dG,1)/aa.SliceBaseRadius end,Close=function(dG)
 if R then
 return end
 R=true
-z.Customizing,L=nil,nil
+z.Customizing,L=nil,function()end
 if N then
 N:Disconnect()
 N=nil
