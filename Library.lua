@@ -4844,7 +4844,19 @@ notifyStack = New("Frame", { Name = "Notifications", BackgroundTransparency = 1,
 New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, notifyStack)
 return notifyStack
 end
+local function inHeader()
+local W = Library.IsMobile and Library.Window and Library.Window._W
+return W and W.Shape == "side" and W.Holder.Visible and not W.Customizing and W or nil
+end
 local function placeStack(stack)
+local menu = inHeader()
+if menu then
+local corner = menu.Holder.AbsolutePosition - Library.ScreenGui.AbsolutePosition
+stack.AnchorPoint, stack.Size = Vector2.new(1, 0), UDim2.new(0, NOTIFY_WIDTH, 1, -8)
+stack.Position = UDim2.fromOffset(corner.X + menu.Holder.AbsoluteSize.X - L.HeaderReserve * menu.Scale.Scale - 4, corner.Y + 5)
+stack.UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+return 0.5, true
+end
 local side = if Library.NotifySide == "Left" then 0 else 1
 local low = not Library.IsMobile
 if not low then side = 0.5 end
@@ -4866,7 +4878,7 @@ end
 local notifyOrder = 0
 local function showToast(self, info, lifetime, notification)
 local stack = getNotifyStack()
-local side = placeStack(stack)
+local side, slim = placeStack(stack)
 local away = side == 0.5 and UDim2.fromOffset(0, -160) or UDim2.fromOffset((side * 2 - 1) * (NOTIFY_WIDTH + 40), 0)
 local kind = NOTIFY_KINDS[tostring(info.Type):lower()]
 local color = Glass[kind and kind[2] or "Accent"]
@@ -4896,10 +4908,10 @@ local icon = Symbol(toast, info.Icon, nil, 19, 5) or Symbol(toast, kind and kind
 or Symbol(toast, "bell", nil, 19, 5)
 if icon then
 local plate = New("Frame", {
-Name = "Plate", Position = UDim2.fromOffset(13, 13), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = color, BackgroundTransparency = 0.82,
+Name = "Plate", Position = UDim2.fromOffset(slim and 8 or 13, slim and 6 or 13), Size = UDim2.fromOffset(slim and 28 or 36, slim and 28 or 36), BackgroundColor3 = color, BackgroundTransparency = 0.82,
 BorderSizePixel = 0, ZIndex = 4,
 }, toast)
-Corner(plate, 10)
+Corner(plate, slim and 8 or 10)
 icon.Position, icon.ImageColor3, icon.Parent = UDim2.fromScale(0.5, 0.5), color, plate
 end
 local body = New("Frame", {
@@ -4910,18 +4922,18 @@ AutomaticSize = Enum.AutomaticSize.Y,
 ZIndex = 3,
 }, toast)
 New("UIPadding", {
-PaddingTop = UDim.new(0, hasTitle and 13 or 22),
-PaddingBottom = UDim.new(0, hasTitle and 22 or 32),
-PaddingLeft = UDim.new(0, icon and 60 or 14),
+PaddingTop = UDim.new(0, if slim then (hasTitle and 4 or 12) elseif hasTitle then 13 else 22),
+PaddingBottom = UDim.new(0, if slim then (hasTitle and 11 or 18) elseif hasTitle then 22 else 32),
+PaddingLeft = UDim.new(0, if not icon then 14 elseif slim then 46 else 60),
 PaddingRight = UDim.new(0, 14),
 }, body)
 New("UIListLayout", { Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder }, body)
 if hasTitle then
 Text(body, {
 Text = info.Title,
-TextSize = 14,
+TextSize = slim and 13 or 14,
 TextColor3 = Glass.TextPrimary,
-Size = UDim2.new(1, 0, 0, hasText and 18 or 36),
+Size = UDim2.new(1, 0, 0, if hasText then (slim and 16 or 18) elseif slim then 32 else 36),
 LayoutOrder = 1,
 ZIndex = 3,
 })
@@ -4930,7 +4942,7 @@ if hasText then
 Text(body, {
 Text = info.Description,
 FontFace = FONT_MEDIUM,
-TextSize = 13,
+TextSize = slim and 12 or 13,
 RichText = true,
 TextColor3 = Glass.TextSecondary,
 TextWrapped = true,
@@ -4943,7 +4955,7 @@ ZIndex = 3,
 })
 end
 local fuse, light = PixelTimer(toast, color, 4)
-fuse.AnchorPoint, fuse.Position = Vector2.new(0, 1), UDim2.new(0, 13, 1, -9)
+fuse.AnchorPoint, fuse.Position = Vector2.new(0, 1), UDim2.new(0, 13, 1, slim and -4 or -9)
 local closed = false
 local born, held = os.clock(), false
 local left, pace, tick = TIMER_CELLS, math.clamp(lifetime / TIMER_CELLS, 0, 86400), nil -- pixels still lit, seconds each lasts
@@ -5007,7 +5019,7 @@ end
 local lifetime = tonumber(info.Time or duration) or 4
 self:Log(info.Title ~= nil and info.Title ~= "" and info.Title or info.Description)
 local notification = {}
-if #toastsShown < NOTIFY_MAX and #toastsWaiting == 0 then
+if #toastsShown < (inHeader() and 1 or NOTIFY_MAX) and #toastsWaiting == 0 then
 showToast(self, info, lifetime, notification)
 return notification
 end
@@ -6841,6 +6853,10 @@ W.EnterPill("Right", origin)
 return
 end
 end
+if phone then
+Tween(Holder, Motion.Drop, { Position = origin })
+return
+end
 if center.X - half.X < L.WindowEdgeMagnet then
 x = half.X + L.WindowMargin
 elseif ss.X - (center.X + half.X) < L.WindowEdgeMagnet then
@@ -6919,6 +6935,7 @@ end
 Scale.Scale = W:FitScale()
 W.Shape = shape
 BrandHeader.Visible = not up
+local indent = 0
 if up then
 local bar = 60
 Sidebar.Position, Sidebar.Size = UDim2.new(0, 10, 1, -bar - 4), UDim2.new(1, -20, 0, bar - 4)
@@ -6942,7 +6959,9 @@ Sidebar.Position, Sidebar.Size = UDim2.fromOffset(L.SidebarInset, head), UDim2.n
 Sidebar.ScrollingDirection = Enum.ScrollingDirection.Y
 SidePlate.Position, SidePlate.Size = UDim2.fromOffset(8, 8), UDim2.new(0, L.SidebarWidth - 12, 1, -16)
 Content.Position, Content.Size = UDim2.fromOffset(L.SidebarWidth, 0), UDim2.new(1, -L.SidebarWidth, 1, 0)
+indent = math.max(0, math.ceil((free.Min.X - left) / phoneScale) - L.SidebarWidth - L.PagePadding)
 end
+W.TitleIndent = indent
 if Grabber then Grabber.Visible = up end
 for _, button in ipairs({ W.MinimizeButton, W.CustomizeButton }) do
 button.Position = UDim2.new(1, button.Position.X.Offset, 0, up and 14 or 6)
@@ -7017,6 +7036,9 @@ if W.OnViewportChanged then W.OnViewportChanged() end
 end))
 end
 Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() Window:_rescale() end))
+if phone then
+Library:GiveSignal(GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(function() Window:_rescale() end))
+end
 Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
 if not Library.PlayerActed and Holder.Visible and isPointer(input) then
 local at, topLeft, extent = input.Position, Holder.AbsolutePosition, Holder.AbsoluteSize
@@ -7530,13 +7552,15 @@ Size = UDim2.new(1, 0, 0, L.PageHeaderHeight),
 ZIndex = 5,
 }, Page)
 W:BindDrag(PageHeader)
-Themed(Text(PageHeader, {
+Tab.PageTitle = Themed(Text(PageHeader, {
+Name = "Title",
 Text = name,
 TextSize = 20,
 Position = UDim2.fromOffset(L.PagePadding + 4, description and 12 or 0),
 Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, description and 24 or L.PageHeaderHeight),
 ZIndex = 6,
 }), { TextColor3 = "TextPrimary" })
+if W.Phone then W.PlaceTitle(Tab) end
 if description then
 Themed(Text(PageHeader, {
 Text = description,
@@ -7963,6 +7987,11 @@ column.Size = up and UDim2.fromScale(1, 0) or UDim2.new(0.5, -L.ColumnGap / 2, 0
 column.Position = up and UDim2.new() or UDim2.new(order == 1 and 0 or 0.5, order == 1 and 0 or L.ColumnGap / 2, 0, 0)
 end
 end
+function W.PlaceTitle(tab)
+local x = L.PagePadding + 4 + (W.TitleIndent or 0)
+tab.PageTitle.Position = UDim2.fromOffset(x, 0)
+tab.PageTitle.Size = UDim2.new(1, -(x + L.HeaderReserve), 0, L.PageHeaderHeight)
+end
 function W.ArrangeTabs()
 if TabDrag then W.EndTabDrag() end
 local up = W.Shape == "up"
@@ -7971,6 +8000,7 @@ if dots then dots.Visible = up end
 for _, tab in ipairs(Window.Tabs) do
 W.DressTab(tab)
 if rawget(tab, "Columns") then W.ArrangeColumns(tab) end
+if rawget(tab, "PageTitle") then W.PlaceTitle(tab) end
 end
 layout(false)
 end

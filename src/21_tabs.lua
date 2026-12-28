@@ -563,7 +563,8 @@ BuildTabs = function(W)
                 ZIndex = 5,
             }, Page)
             W:BindDrag(PageHeader)
-            Themed(Text(PageHeader, {
+            Tab.PageTitle = Themed(Text(PageHeader, {
+                Name = "Title",
                 Text = name,
                 TextSize = 20,
                 Position = UDim2.fromOffset(L.PagePadding + 4, description and 12 or 0),
@@ -571,6 +572,7 @@ BuildTabs = function(W)
                 Size = UDim2.new(1, -(L.PagePadding + L.HeaderReserve), 0, description and 24 or L.PageHeaderHeight),
                 ZIndex = 6,
             }), { TextColor3 = "TextPrimary" })
+            if W.Phone then W.PlaceTitle(Tab) end
             if description then
                 Themed(Text(PageHeader, {
                     Text = description,
@@ -1037,6 +1039,12 @@ BuildTabs = function(W)
             column.Position = up and UDim2.new() or UDim2.new(order == 1 and 0 or 0.5, order == 1 and 0 or L.ColumnGap / 2, 0, 0)
         end
     end
+    function W.PlaceTitle(tab)
+        local x = L.PagePadding + 4 + (W.TitleIndent or 0)
+        tab.PageTitle.Position = UDim2.fromOffset(x, 0)
+        tab.PageTitle.Size = UDim2.new(1, -(x + L.HeaderReserve), 0, L.PageHeaderHeight)
+    end
+
     function W.ArrangeTabs()
         if TabDrag then W.EndTabDrag() end
         local up = W.Shape == "up"
@@ -1045,6 +1053,7 @@ BuildTabs = function(W)
         for _, tab in ipairs(Window.Tabs) do
             W.DressTab(tab)
             if rawget(tab, "Columns") then W.ArrangeColumns(tab) end
+            if rawget(tab, "PageTitle") then W.PlaceTitle(tab) end
         end
         layout(false)
     end
