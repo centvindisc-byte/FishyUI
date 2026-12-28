@@ -33,7 +33,7 @@ function Library:CreateLoading(info)
     local Loading = merge(LoadingDefaults, info)
     Loading.BaseWindowHeight, Loading.WindowErrorHeight = Loading.WindowHeight, Loading.WindowHeight
 
-    local W = { Info = Loading, Window = {} }
+    local W = { Info = Loading, Window = {}, Found = {} }
     local gui, Holder, Scale, Main = newShell(W, "Loading", Looks.Current.set.WindowCorner or self.CornerRadius, Loading.AlwaysOnTop)
     Loading.ScreenGui = gui
     Holder.Position, Holder.Visible, Main.Active, Scale.Scale = UDim2.fromScale(0.5, 0.5), true, true, 0.9
@@ -94,6 +94,7 @@ function Library:CreateLoading(info)
     -- What turns while it waits: a ring of light, or the picture a script gives.
     local turn
     local function spin()
+        if Loading.Destroyed then return end
         if turn then turn:Cancel() end
         place:ClearAllChildren()
         local color = Loading.LoadingIconColor
@@ -223,7 +224,7 @@ function Library:CreateLoading(info)
         W:ClosePopup()
         if turn then turn:Cancel() end
         gui:Destroy()
-        table.remove(ThemeScopes, table.find(ThemeScopes, scope))
+        host:Drop()
         task.defer(pruneRegistry)
         if not Library.Toggled then Library:Toggle(true) end
     end
@@ -233,7 +234,10 @@ function Library:CreateLoading(info)
     self.ActiveLoading = Loading
     mountGui(gui)
     Loading:UpdateLayout()
-    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(Loading.UpdateLayout)
+    gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() -- a phone was turned: where it lay may be off the screen now
+        Holder.Position = UDim2.fromScale(0.5, 0.5)
+        Loading:UpdateLayout()
+    end)
     return Loading
 end
 end

@@ -109,7 +109,7 @@ function Container:AddUIPassthrough(idx, info)
     local Passthrough, home = merge({ Type = "UIPassthrough", Height = 24 }, info), nil
     Passthrough.Instance.Parent = nil
     function Passthrough:SetInstance(instance)
-        Passthrough.Instance.Parent = nil
+        if Passthrough.Instance.Parent then Passthrough.Instance.Parent = nil end -- the script may have destroyed it
         Passthrough.Instance, instance.Parent = instance, home
     end
     return Block(self, idx, Passthrough, function(holder) home, Passthrough.Instance.Parent = holder, holder end, "Instance")

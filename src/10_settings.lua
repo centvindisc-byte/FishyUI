@@ -61,7 +61,7 @@ Elements.Settings = function(container, parent, info)
 
     function Settings:Open()
         container.Host:Build()
-        if pour or not gear or parent.Disabled then return end
+        if pour or not (gear and gear.Parent) or parent.Disabled then return end
         host.Scope.hidden = false
         host:Build()
         lay(true)
@@ -97,7 +97,7 @@ Elements.Settings = function(container, parent, info)
         Settings:Close()
         for _, item in ipairs(table.clone(Settings.Elements)) do item:Destroy() end
         drop(parent.Addons, Settings)
-        drop(ThemeScopes, host.Scope)
+        host:Drop()
         if gear then gear:Destroy() end
         if content then content:Destroy() end
     end

@@ -228,6 +228,8 @@ local function look(C, W, roots, long, tucked)
 	local vw, vh = C.viewport()
 	for _, root in roots do
 		local all = drawn(C, root)
+		local shell = root:FindFirstChild("Loading")
+		scale = (shell or W._W.Holder).UIScale.Scale -- the loading screen has one of its own
 		-- How much of `r`, drawn as number i, is still seen: false when something solid was drawn over its middle.
 		local function seen(i, r)
 			local x, y = (r[1] + r[3]) / 2, (r[2] + r[4]) / 2
@@ -325,8 +327,11 @@ local function look(C, W, roots, long, tucked)
 		for _, item in all do
 			local u = item.u
 			local content = u:FindFirstChild("Content") or u.Name:sub(1, 4) == "Tab_" and u.Parent and u.Parent.Name == "Tabbox" and u
-			if content and (u.Name:sub(1, 9) == "Groupbox_" or content == u) then
+			if u.Name == "SideBar" and u.Parent.Parent.Name == "Loading" then content = u:FindFirstChildWhichIsA("ScrollingFrame", true) end
+			if content and (u.Name:sub(1, 9) == "Groupbox_" or u.Name == "SettingsCard" or u.Name == "SideBar" or content == u) then
 				local x0, x1 = content.AbsolutePosition.X, content.AbsolutePosition.X + content.AbsoluteSize.X
+				local pad = content.ClassName == "ScrollingFrame" and content:FindFirstChildOfClass("UIPadding")
+				if pad then x0, x1 = x0 + pad.PaddingLeft.Offset * scale, x1 - pad.PaddingRight.Offset * scale end
 				rhythm(content, bad, scale)
 				for _, row in content:GetChildren() do
 					if row:IsA("GuiObject") and row.Visible and row.AbsoluteSize.Y > 0.5 and row.Name ~= "Divider" then
@@ -350,6 +355,43 @@ local function look(C, W, roots, long, tucked)
 	local out = {}
 	for text in found do table.insert(out, text) end
 	table.sort(out)
+	return out
+end
+
+-- The pieces outside the menu: one below the other at the left, evenly apart, and whole on the screen.
+local function pieces(C, L)
+	local out, low = {}, nil
+	local vw, vh = C.viewport()
+	for i, u in L.DraggableElements do
+		local p, s = u.AbsolutePosition, u.AbsoluteSize
+		if p.X < -0.1 or p.X + s.X > vw + 0.1 or p.Y < -0.1 or p.Y + s.Y > vh - C.opt.inset + 0.1 then table.insert(out, `off screen: piece {i}`) end
+		if low and math.abs(p.Y - low - 6) > 0.6 then table.insert(out, `uneven pieces: {i} is {string.format("%.1f", p.Y - low)} under the one before, not 6`) end
+		low = p.Y + s.Y
+		local icon = u:FindFirstChild("Icon")
+		if icon and math.abs(icon.AbsolutePosition.Y + icon.AbsoluteSize.Y / 2 - p.Y - s.Y / 2) > 0.6 then table.insert(out, `not level: the icon of piece {i}`) end
+	end
+	return out
+end
+
+-- The loading screen: what stands in its middle does, and what is in its bar shares one.
+local function middles(shell)
+	local out, scale = {}, shell.UIScale.Scale
+	local function off(u, axis, of) return (u.AbsolutePosition[axis] + u.AbsoluteSize[axis] / 2 - of.AbsolutePosition[axis] - of.AbsoluteSize[axis] / 2) / scale end
+	local bar = shell:FindFirstChild("TopBar", true)
+	for _, u in bar:GetChildren() do
+		if (u.ClassName == "TextLabel" or u.Name == "Icon") and math.abs(off(u, "Y", bar)) > 0.6 then table.insert(out, `not level: {u.Name} in the title`) end
+	end
+	local page = shell:FindFirstChild("IconHolder", true).Parent
+	if not page.Visible then return out end
+	local first, last = math.huge, -math.huge
+	for _, u in page:GetChildren() do
+		if u:IsA("GuiObject") and u.Visible then
+			if math.abs(off(u, "X", page)) > 0.6 then table.insert(out, `not in the middle: {u.Name} "{u.ClassName == "TextLabel" and u.Text:sub(1, 20) or ""}"`) end
+			first, last = math.min(first, u.AbsolutePosition.Y), math.max(last, u.AbsolutePosition.Y + u.AbsoluteSize.Y)
+		end
+	end
+	local above, below = (first - page.AbsolutePosition.Y) / scale, (page.AbsolutePosition.Y + page.AbsoluteSize.Y - last) / scale
+	if math.abs(above - below) > 1.1 or below < 4 then table.insert(out, `not in the middle: {string.format("%.1f above it, %.1f below", above, below)}`) end
 	return out
 end
 
@@ -470,18 +512,23 @@ local function run(sources, case)
 	C.move(x, y) settle(0.5) C.down(x, y) settle(0.8) check("pill list") C.up(x, y) C.move(5, 5) settle(1)
 	C.key("Escape") C.down(20, 60) C.up(20, 60) settle(1.5)
 	L:Toggle(true) settle(1.5) check("back")
+	local function say(text) return case.long and text .. ", " .. LONG or text end
 	L:SetWatermark(case.long and LONG or "Watermark") L:SetWatermarkVisibility(true)
 	L:AddDraggableLabel(case.long and LONG or "Label", "zap") L:AddDraggableButton(case.long and LONG or "Button", function() end) L:AddDraggableImageButton("zap", 24, function() end)
-	settle(1) check("pieces")
-	local function say(text) return case.long and text .. ", " .. LONG or text end
-	local Loading = L:CreateLoading({ Title = say("Hub"), TotalSteps = 3, AutoResizeHeight = true })
+	local _, players = L:AddDraggableMenu(say("Players"))
+	for _ = 1, 2 do local row = E.Instance.new("Frame") row.Size, row.Parent = E.UDim2.fromOffset(150, 24), players end
+	local function also(where, list) for _, text in list do table.insert(out, where .. "  " .. text) end end
+	settle(1) check("pieces") also("pieces", pieces(C, L))
+	for _, percent in { 150, 75 } do L:SetDPIScale(percent) settle(1) also(`pieces at {percent}`, pieces(C, L)) end
+	L:SetDPIScale(case.scale or 100) settle(1)
+	local Loading = L:CreateLoading({ Title = say("Hub"), Icon = "zap", TotalSteps = 3, AutoResizeHeight = true })
 	Loading:SetMessage(say("Loading")) Loading:SetDescription(say("Finding the game")) Loading:SetCurrentStep(1)
 	local side = Loading.Sidebar
 	side:AddToggle("Skip", { Text = say("Skip") }) side:AddSlider("Wait", { Text = say("Wait") }) side:AddInput("Key5", { Text = say("Key") })
-	settle(1.5) check("loading")
-	Loading:ShowSidebarPage(true) settle(1.5) check("loading, side page")
+	settle(1.5) check("loading") also("loading", middles(Loading.ScreenGui.Loading))
+	Loading:ShowSidebarPage(true) settle(1.5) check("loading, side page") also("loading, side page", middles(Loading.ScreenGui.Loading))
 	Loading:SetErrorMessage(say("It didn't load")) Loading:SetErrorButtons({ Retry = { Title = say("Retry") }, Leave = { Title = say("Leave"), Variant = "Destructive" }, Later = { Variant = "Ghost" } })
-	Loading:ShowErrorPage(true) settle(1.5) check("loading, error")
+	Loading:ShowErrorPage(true) settle(1.5) check("loading, error") also("loading, error", middles(Loading.ScreenGui.Loading))
 	Loading:Destroy() settle(1.5)
 	for _, e in C.errors do table.insert(out, "ERROR " .. tostring(e.error):gsub("%s+", " ")) end
 	return out
