@@ -332,6 +332,10 @@ local function run(sources, case)
 	local L = assert(E.loadstring(sources.library, "=Library"))()
 	local function settle(s) local stop = C.time + s while C.time < stop do C.step(1 / 30) end end
 	local W = menu(L, case.long)
+	local Theme, Save = assert(E.loadstring(sources.theme, "=ThemeManager"))(), assert(E.loadstring(sources.save, "=SaveManager"))()
+	local setup = W:AddTab("Setup", "settings")
+	Theme:SetLibrary(L) Theme:SetFolder("Fit") Theme:ApplyToTab(setup)
+	Save:SetLibrary(L) Save:SetFolder("Fit") Save:BuildConfigSection(setup)
 	if case.size then W._W.Holder.Size = E.UDim2.fromOffset(case.size[1], case.size[2]) W:_rescale() end
 	if case.scale then L:SetDPIScale(case.scale) end
 	if case.theme then L:SetTheme(case.theme) end
@@ -397,12 +401,17 @@ local function run(sources, case)
 		local o = L.Options[key]
 		if o.Open then o.Open() settle(1) check("popup " .. key) W._W:ClosePopup() settle(0.6) end
 	end
+	for _, key in { "Whole", "Small" } do -- a slider's number, being typed
+		click(L.Options[key].Holder:FindFirstChild("Type", true)) settle(0.5) check("typing " .. key) C.key("Escape") settle(0.5)
+	end
 	W._W:OpenSearch() settle(0.5) check("search empty")
 	C.enter("s") settle(1) check("search") C.enter("zzzz") settle(0.5) check("search nothing") W._W:ClosePopup() settle(0.6)
 	W:AddDialog({ Title = case.long and LONG or "Sure?", Description = case.long and LONG .. ". " .. LONG .. "." or "It can't be undone.",
 		Buttons = { { Text = case.long and LONG or "Cancel" }, { Text = case.long and LONG or "Delete", Risky = true } } })
 	settle(1) check("dialog") W._W:ClosePopup() settle(0.6)
 	L:Notify({ Title = case.long and LONG or "Working", Description = "3 of 10", Steps = 10, Step = 3 })
+	local told = L:Notify({ Title = "Short", Time = 60 })
+	settle(1) told:ChangeDescription(case.long and LONG .. " " .. LONG or "And then some") settle(1) check("notification changed") told:Destroy()
 	for _, kind in { "Success", "Warning", "Error" } do L:Notify({ Title = case.long and LONG or kind, Description = case.long and LONG .. " " .. LONG or "Something happened", Type = kind, Time = 60 }) end
 	L:Notify("Only words", 60)
 	settle(1.5) check("notifications")

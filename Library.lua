@@ -3130,7 +3130,7 @@ local dd=a("TextButton",{Name="Type",BackgroundTransparency=1,AnchorPoint=ab(1,1
 dd.MouseButton1Click:Connect(function()
 if n.Disabled or dc then
 return end
-dc=a("TextBox",{Name="Number",BackgroundTransparency=1,TextXAlignment=an.Right,TextSize=12*aQ(),FontFace=aw.Bold,TextColor3=bb(),Text=string.format("%."..n.Rounding.."f",n.Value),ClearTextOnFocus=false,AnchorPoint=C.AnchorPoint,Position=C.Position,Size=c(ad(64,O),18),ZIndex=12},u)
+dc=a("TextBox",{Name="Number",BackgroundTransparency=1,TextXAlignment=an.Right,TextSize=12*aQ(),FontFace=aw.Bold,TextColor3=bb(),Text=string.format("%."..n.Rounding.."f",n.Value),ClearTextOnFocus=false,AnchorPoint=C.AnchorPoint,Position=C.Position,Size=c(ad(t and y-10 or 64,O),18),ZIndex=12},u)
 a("Frame",{BackgroundColor3=bb(),AnchorPoint=ab(1,1),Position=ag(1,1),Size=c(ad(28,O),1),ZIndex=12},dc)
 C.Visible=false
 dc.FocusLost:Connect(function()

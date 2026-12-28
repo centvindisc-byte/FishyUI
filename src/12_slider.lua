@@ -362,7 +362,7 @@ local function buildSlider(container, Slider, info, order, format)
         box = New("TextBox", {
             Name = "Number", BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Right, TextSize = 12 * textScale(), FontFace = Fonts.Bold,
             TextColor3 = solidAccent(), Text = string.format("%." .. Slider.Rounding .. "f", Slider.Value), ClearTextOnFocus = false,
-            AnchorPoint = chip.AnchorPoint, Position = chip.Position, Size = UDim2.fromOffset(math.max(64, chipWidth), 18), ZIndex = 12,
+            AnchorPoint = chip.AnchorPoint, Position = chip.Position, Size = UDim2.fromOffset(math.max(compact and trackRight - 10 or 64, chipWidth), 18), ZIndex = 12, -- clear of a compact track
         }, holder)
         New("Frame", {
             BackgroundColor3 = solidAccent(), AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1),
