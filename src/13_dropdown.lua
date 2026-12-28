@@ -155,7 +155,8 @@ function Container:AddDropdown(idx, info)
                 TextXAlignment = Enum.TextXAlignment.Left,
                 ClearTextOnFocus = false,
                 ZIndex = 3,
-            }, panel), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted" })
+            }, panel), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
+            sized(search)
         end
 
         local scroller = New("ScrollingFrame", {
@@ -317,10 +318,11 @@ function Container:AddDropdown(idx, info)
         if footHeight > 0 then
             local function link(text, side, act)
                 local button = Themed(New("TextButton", {
-                    Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 1, FontFace = FONT_BOLD, TextSize = 13,
+                    Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 1, TextSize = 13,
                     TextXAlignment = side == 0 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right,
                     AnchorPoint = Vector2.new(side, 1), Position = UDim2.new(side, 16 - 32 * side, 1, -4), Size = UDim2.new(0.5, -16, 0, footHeight - 4), ZIndex = 4,
-                }, panel), { TextColor3 = "Accent" })
+                }, panel), { TextColor3 = "Accent", FontFace = FONT_BOUND.Bold.FontFace })
+                sized(button)
                 button.MouseButton1Click:Connect(act)
             end
             -- Only what the search shows, so a filtered list picks just that.
@@ -507,6 +509,7 @@ function Container:AddDropdown(idx, info)
                 fieldWidth = width / W.Scale.Scale
                 return refreshDisplay
             end)
+            Shape.Bind(display, function() if fieldWidth > 0 then refreshDisplay() end end)
         end
         refreshDisplay()
         Themed(display, { TextColor3 = function()

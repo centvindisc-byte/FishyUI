@@ -5,7 +5,6 @@
 -- pages, magnetic tabs) and BuildPill (what it minimises into), which are defined in the next files.
 -------------------------------------------------------------------------------------------------------
 -- assigned in 21_tabs.lua, 22_pill.lua, 24_themeselect.lua
--- (BuildAmbient is a plain local from 08, already in scope by the time we get here)
 local BuildTabs, BuildPill, BuildSetupFlow
 
 local WindowDefaults = {
@@ -40,12 +39,12 @@ function Library:CreateWindow(info)
     self.ShowCustomCursor = info.ShowCustomCursor
     self.ToggleKeybind = info.ToggleKeybind
 
-    applyPrefs() -- language and font chosen on a previous run, before anything is built
+    loadPrefs() -- the font chosen on a previous run, before anything is built
     applySoundPrefs()
     local look = Looks.Load()
     Looks.Relist()
     if info.Theme and rawget(Themes, info.Theme) and not (look and look.mine) then
-        look = { base = info.Theme, paint = {}, set = {} }
+        look = { base = info.Theme, paint = {}, set = {}, name = info.Theme }
         self.Theme = info.Theme
     end
     if look then
@@ -54,6 +53,7 @@ function Library:CreateWindow(info)
         Looks.Painted = painted
         for key, value in pairs(tokens) do Glass[key] = value end
     end
+    applyFonts()
     info.OwnCornerRadius = info.CornerRadius
     info.CornerRadius = Looks.Current.set.WindowCorner or info.CornerRadius
     self.CornerRadius = info.CornerRadius
@@ -403,7 +403,7 @@ function Library:CreateWindow(info)
         if not windowResize then paintGrip(false) end
     end)
     ResizeGrip.InputBegan:Connect(function(input)
-        if not isPointer(input) then return end
+        if not isPointer(input) or W.Customizing then return end
         windowResize = { start = input.Position, size = Holder.Size, pos = Holder.Position }
         paintGrip(true)
         local connection
@@ -417,7 +417,7 @@ function Library:CreateWindow(info)
     Library:GiveSignal(UserInputService.InputChanged:Connect(function(input)
         if not windowResize or not isMove(input) then return end
         local scale = Scale.Scale
-        local vp = viewportSize()
+        local vp = screenArea()
         local delta = input.Position - windowResize.start
         local startW, startH = windowResize.size.X.Offset, windowResize.size.Y.Offset
         local w = math.clamp(startW + delta.X / scale, L.MinWindow.X, math.max(L.MinWindow.X, vp.X * L.ViewportFill / scale))
@@ -469,7 +469,8 @@ function Library:CreateWindow(info)
 
     function W:BindDrag(handle)
         handle.InputBegan:Connect(function(input)
-            if not isPointer(input) then return end
+            -- The editor holds the window in place next to itself.
+            if not isPointer(input) or W.Customizing then return end
             if W.Shape == "up" then return W.PullSheet(input) end
             local start, origin = input.Position, Holder.Position
             local moved = false
@@ -520,8 +521,7 @@ function Library:CreateWindow(info)
 
     function W.Arrange()
         if not phone then return end
-        local room = ScreenGui.AbsoluteSize -- what the notch and the home bar leave
-        if room.X < 50 then room = viewportSize() end
+        local room = screenArea()
         local up = room.Y > room.X
         local shape = up and "up" or "side"
         if up then
@@ -608,16 +608,33 @@ function Library:CreateWindow(info)
 
     function W:FitScale()
         if phone then return phoneScale * Library.DPIScale end
-        local vp = viewportSize()
+        local vp = screenArea()
         local s = Holder.Size
         local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)
         return math.max(0.4, fit) * Library.DPIScale
+    end
+
+    -- `position` moved as little as it takes for the whole window to be on screen at `scale`.
+    function W:KeepOnScreen(position, scale)
+        if phone then return position end -- W.Arrange has put it where it belongs
+        local area, top = screenArea(), screenTop()
+        local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * scale / 2
+        local function fit(at, share, low, high, size)
+            local center = share * size + at
+            if low > high then return at end -- no room to be choosy
+            return at + math.clamp(center, low, high) - center
+        end
+        return UDim2.new(
+            position.X.Scale, fit(position.X.Offset, position.X.Scale, half.X, area.X - half.X, area.X),
+            position.Y.Scale, fit(position.Y.Offset, position.Y.Scale, math.min(top + half.Y, area.Y - half.Y), area.Y - half.Y, area.Y)
+        )
     end
 
     function Window:_rescale()
         W.Arrange()
         if W.Customizing then return W.Customizing.Place(true) end
         Scale.Scale = W:FitScale()
+        Holder.Position = W:KeepOnScreen(Holder.Position, Scale.Scale)
     end
 
     Telemetry.Start()
@@ -628,7 +645,6 @@ function Library:CreateWindow(info)
     W.OpenAttachments = function() end
     W.PinControl = function() end
     BuildCustomize(W)
-    BuildAmbient(W) -- wraps W.OnThemeChanged, so it has to come after that is defined
     W.OpenCursors = function() end
 
     mountGui(ScreenGui)
@@ -641,10 +657,8 @@ function Library:CreateWindow(info)
             if W.OnViewportChanged then W.OnViewportChanged() end
         end))
     end
-    -- A phone that is turned gets its safe area a moment after its size.
-    if phone then
-        Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() Window:_rescale() end))
-    end
+    -- A phone's notch moves to another side when it is turned, which the camera doesn't say.
+    Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() Window:_rescale() end))
 
     Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)
         if not Library.PlayerActed and Holder.Visible and isPointer(input) then
@@ -666,8 +680,6 @@ function Library:CreateWindow(info)
         MainPane.Edge.SliceScale = math.max(radius, 1) / L.SliceBaseRadius
         SheenCorner.CornerRadius = UDim.new(0, radius)
         if W.Customizing then W.Customizing.Corner(radius) end
-        -- The ambient layer clips its particles to this same corner.
-        if W.AmbientCorner then W.AmbientCorner.CornerRadius = UDim.new(0, radius) end
     end
 
     function Window:SetFooter(text)

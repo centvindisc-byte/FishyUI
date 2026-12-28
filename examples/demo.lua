@@ -242,18 +242,12 @@ AppearanceBox:AddDropdown("ThemePick", {
 AppearanceBox:AddButton({ Text = "Customize", Func = function() Library:OpenCustomize() end })
 AppearanceBox:AddLabel("Paint any part of the menu in one colour or a gradient, change the glass and the corners, save your looks and share them with a code.", true)
 
-local TypographyBox = Interface:AddLeftGroupbox("Language and type")
+local TypographyBox = Interface:AddLeftGroupbox("Font")
 TypographyBox:AddDropdown("FontPick", {
     Text = "Font",
-    Values = { "Gotham", "Roboto", "Nunito", "Ubuntu", "Josefin", "Oswald", "Merriweather", "Mono" },
+    Values = { "Gotham", "Builder", "Roboto", "Nunito", "Ubuntu", "Source", "Titillium", "Josefin", "Oswald", "Merriweather", "Fredoka", "Mono" },
     Default = Library.FontFamily,
     Callback = function(value) Library:SetFontFamily(value) end,
-})
-TypographyBox:AddDropdown("LanguagePick", {
-    Text = "Language",
-    Values = { "en", "es", "pt", "fr", "de", "ru", "tr", "ja", "ko", "zh" },
-    Default = Library.Language,
-    Callback = function(value) Library:SetLanguage(value) end,
 })
 
 local FeelBox = Interface:AddRightGroupbox("Feel")
@@ -297,7 +291,7 @@ ResetBox:AddButton({
     Text = "Factory reset",
     Risky = true,
     DoubleClick = true,
-    Tooltip = "Clears language, font and look, then reopens first-run setup",
+    Tooltip = "Clears the font and the look, then reopens first-run setup",
     Func = function() Library:FactoryReset() end,
 })
 ResetBox:AddButton({

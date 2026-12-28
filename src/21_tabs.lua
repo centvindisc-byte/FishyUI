@@ -695,7 +695,6 @@ BuildTabs = function(W)
             layout(true)
             if previous then paintTab(previous) end
             paintTab(Tab)
-            if W.WakeAmbient then W.WakeAmbient() end
         end
 
         Button.MouseEnter:Connect(function()
@@ -1013,7 +1012,8 @@ BuildTabs = function(W)
         local icon, label = tab.Button:FindFirstChild("Icon"), tab.Label
         tab.Button.Size = up and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 0, L.TabHeight)
         if icon then icon.Position = up and UDim2.new(0.5, 0, 0, 17) or UDim2.new(0, L.RailX, 0.5, 0) end
-        label.TextSize = up and 11 or 14
+        Sized[label], label.TextSize = nil, up and 11 or 14
+        if not up then sized(label) end
         label.TextXAlignment = up and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
         label.Position = up and UDim2.fromOffset(1, 29) or UDim2.fromOffset(L.IconX + L.IconSize + 12, 0)
         label.Size = up and UDim2.new(1, -2, 0, 15) or UDim2.new(1, -(L.IconX + L.IconSize + 12 + 20), 1, 0)

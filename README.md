@@ -54,7 +54,7 @@ Beyond API parity, FishyUI adds a set of things most Roblox UI libraries don't h
 - **Liquid glass throughout** — a nine-sliced lensed edge, specular highlights and spring-driven motion.
   Every animation runs on one shared `Heartbeat` driver that sleeps when nothing is moving.
 - **Customize** — an editor of the same glass opens beside the menu. Tap any part of the menu to paint it, in
-  one colour or a gradient of up to eight at any angle; change the glass, corners, borders, backdrop and font;
+  one colour or a gradient of up to eight at any angle; change the glass, corners, borders, font, boldness and text size;
   save looks by name and share them with a code. Text colours follow what is behind them, so they stay readable.
 - **Magnetic tabs** — hold a sidebar tab and pull to carry it anywhere; the others part to leave a gap
   and it flies back on release.
@@ -66,7 +66,7 @@ Beyond API parity, FishyUI adds a set of things most Roblox UI libraries don't h
 - **Pixel sliders and switches** — small pixels move in the filled part of a slider while it is used,
   then rest. A menu nobody touches redraws nothing.
 - **Tab icons** — picked from the tab's name when a script gives none. A script's own icon always wins.
-- An ambient backdrop, and a first-run language → colour → font flow.
+- A first-run colour → font flow.
 
 ## API
 
@@ -123,7 +123,7 @@ Every element registers into `Library.Options` / `Library.Toggles` and exposes `
 name from the tab icons; both optional), `Library:Toggle(bool)`, `Library:Unload()`,
 `Library:OnUnload(fn)`, `Library:SetTheme(name)`, `Library:SetAccentGradient(sequence)`,
 `Library:ApplyScheme(table)`, `Library:GetScheme()`, `Library:SetDPIScale(percent)`,
-`Library:SetNotifySide(side)`, `Library:SetLanguage(code)`, `Library:SetFontFamily(name)`,
+`Library:SetNotifySide(side)`, `Library:SetFontFamily(name)`,
 `Library:SetSoundEnabled(bool)`, `Library:SetSoundVolume(0-1)`,
 `Library:FactoryReset()`, `Library:OpenCustomize(page, part)`, `Library:CloseCustomize()`.
 

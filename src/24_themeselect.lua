@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------------------------------
--- Setup flow: language, then a colour, then font — shown before the window opens.
+-- Setup flow: a colour, then a font — shown before the window opens.
 --
 -- Every step carries a "Don't show this again" box; ticking it and continuing means that step is skipped
 -- on later runs, so a returning user drops straight into the interface. A factory reset clears the lot
@@ -14,7 +14,6 @@ BuildSetupFlow = function(W, onDone)
 
     -- Only the steps that haven't been dismissed.
     local steps = {}
-    if not Prefs.SkipLanguage then table.insert(steps, "language") end
     if not Prefs.SkipTheme then table.insert(steps, "theme") end
     if not Prefs.SkipFont then table.insert(steps, "font") end
     if #steps == 0 then
@@ -47,7 +46,7 @@ BuildSetupFlow = function(W, onDone)
     PopupMaterial(panel, 20, 560)
 
     local function fitScale()
-        local vp = viewportSize()
+        local vp = screenArea()
         return math.min(1, vp.X * 0.92 / designW, vp.Y * 0.92 / designH)
     end
     panelScale.Scale = fitScale() * 0.96
@@ -192,51 +191,6 @@ BuildSetupFlow = function(W, onDone)
         return card
     end
 
-    local function buildLanguage()
-        local rings = {}
-        local cardW, cardH = 148, 68
-        local function paint()
-            for code, ring in pairs(rings) do
-                local on = Library.Language == code
-                Tween(ring, Motion.Hover, { Thickness = on and 2 or 1, Transparency = on and 0 or 0.6 })
-            end
-        end
-        for i, entry in ipairs(Languages) do
-            local column, row = (i - 1) % SETUP_COLUMNS, math.floor((i - 1) / SETUP_COLUMNS)
-            local card = selectable(column * (cardW + SETUP_GAP), row * (cardH + SETUP_GAP + 8), cardW, cardH, function()
-                Library:SetLanguage(entry.Code)
-                paint()
-                refreshLabels()
-            end)
-            local plate = Themed(New("Frame", {
-                Size = UDim2.fromScale(1, 1),
-                BackgroundTransparency = 0.88,
-                BorderSizePixel = 0,
-                ZIndex = 503,
-            }, card), { BackgroundColor3 = "LensTint" })
-            Corner(plate, 12)
-            rings[entry.Code] = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.6 }, plate), { Color = "Accent" })
-            Themed(Text(plate, {
-                Text = entry.Native,
-                TextSize = 15,
-                TextXAlignment = Enum.TextXAlignment.Center,
-                Position = UDim2.fromOffset(0, 14),
-                Size = UDim2.new(1, 0, 0, 20),
-                ZIndex = 504,
-            }), { TextColor3 = "TextPrimary" })
-            Themed(Text(plate, {
-                Text = entry.Name,
-                FontFace = FONT_MEDIUM,
-                TextSize = 11,
-                TextXAlignment = Enum.TextXAlignment.Center,
-                Position = UDim2.fromOffset(0, 36),
-                Size = UDim2.new(1, 0, 0, 16),
-                ZIndex = 504,
-            }), { TextColor3 = "TextMuted" })
-        end
-        paint()
-    end
-
     -- One tap colours the window, and everything else follows from it. The rest is in the Customize editor.
     local function buildTheme()
         local knob
@@ -266,7 +220,7 @@ BuildSetupFlow = function(W, onDone)
 
     local function buildFont()
         local rings = {}
-        local cardW, cardH = 180, 84
+        local cardW, cardH = 180, 74
         local columns = 4
         local function paint()
             for name, ring in pairs(rings) do
@@ -290,24 +244,23 @@ BuildSetupFlow = function(W, onDone)
             }, card), { BackgroundColor3 = "LensTint" })
             Corner(plate, 12)
             rings[entry.Name] = Themed(New("UIStroke", { Thickness = 1, Transparency = 0.6 }, plate), { Color = "Accent" })
-            local base = Font.fromEnum(entry.Font)
             New("TextLabel", {
                 BackgroundTransparency = 1,
                 Text = "Aa",
-                FontFace = Font.new(base.Family, Enum.FontWeight.Bold),
-                TextSize = 28,
+                FontFace = familyFont(entry, 700),
+                TextSize = 24,
                 TextColor3 = Glass.TextPrimary,
-                Position = UDim2.fromOffset(0, 10),
-                Size = UDim2.new(1, 0, 0, 34),
+                Position = UDim2.fromOffset(0, 9),
+                Size = UDim2.new(1, 0, 0, 30),
                 ZIndex = 504,
             }, plate)
             New("TextLabel", {
                 BackgroundTransparency = 1,
                 Text = entry.Name,
-                FontFace = Font.new(base.Family, Enum.FontWeight.Medium),
+                FontFace = familyFont(entry, 500),
                 TextSize = 12,
                 TextColor3 = Glass.TextMuted,
-                Position = UDim2.fromOffset(0, 50),
+                Position = UDim2.fromOffset(0, 44),
                 Size = UDim2.new(1, 0, 0, 18),
                 ZIndex = 504,
             }, plate)
@@ -333,9 +286,7 @@ BuildSetupFlow = function(W, onDone)
         skipFill.BackgroundTransparency = 1
         skipCheck(false, true)
         local step = steps[index]
-        if step == "language" then
-            buildLanguage()
-        elseif step == "theme" then
+        if step == "theme" then
             buildTheme()
         else
             buildFont()
@@ -363,8 +314,7 @@ BuildSetupFlow = function(W, onDone)
         if closed then return end
         local step = steps[index]
         if skipChecked then
-            if step == "language" then Prefs.SkipLanguage = true
-            elseif step == "theme" then Prefs.SkipTheme = true
+            if step == "theme" then Prefs.SkipTheme = true
             else Prefs.SkipFont = true end
         end
         if index < #steps then

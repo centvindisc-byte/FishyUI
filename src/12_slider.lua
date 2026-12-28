@@ -27,11 +27,13 @@ local function buildSlider(container, Slider, info, idx, order, format)
     -- A compact slider is one line: name, track, value. The name and the value keep the room their
     -- longest text needs, so the value never sits on the track and the track doesn't move while dragged.
     local trackLeft, trackRight = 0, 0
-    if compact then
+    local function measure()
+        if not compact then return end
         local longest = math.max(textWidth(format(first), 12, Enum.Font.GothamBold), textWidth(format(last), 12, Enum.Font.GothamBold))
         trackLeft = math.max(62, textWidth(info.Text or tostring(idx), 13, Enum.Font.GothamMedium) + 10)
         trackRight = longest + 16 + 8
     end
+    measure()
 
     local label = Themed(Text(holder, {
         Name = "Label",
@@ -85,7 +87,9 @@ local function buildSlider(container, Slider, info, idx, order, format)
                 ZIndex = 5,
             }, tube)
             Corner(tick, 1)
-            table.insert(ticks, { Frame = tick, Pct = pct })
+            local entry = { Frame = tick, Pct = pct }
+            Themed(tick, { BackgroundColor3 = function() return entry.Lit and Glass.Knob or Glass.Rim end })
+            table.insert(ticks, entry)
         end
     end
 
@@ -155,6 +159,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
         if bubble then bubble.Position = UDim2.new(level, inset - thick / 2, 0, -5) end
         for _, tick in ipairs(ticks) do
             local lit = tick.Pct <= level + 0.001
+            tick.Lit = lit
             paintTick(tick.Frame, "BackgroundColor3", lit and Glass.Knob or Glass.Rim)
             paintTick(tick.Frame, "BackgroundTransparency", lit and 0.35 or 0.7)
         end
@@ -163,24 +168,40 @@ local function buildSlider(container, Slider, info, idx, order, format)
         tubeWidth = width
         return draw
     end)
+    local placeCompact
     if compact then
         -- In a narrow card the name gives way first, so there is always a track to drag.
         host:Track(holder, function(width)
             local room = width / W.Scale.Scale
-            local left = math.floor(math.clamp(room - trackRight - 56, 0, trackLeft))
-            return function()
+            placeCompact = function()
+                local left = math.floor(math.clamp(room - trackRight - 56, 0, trackLeft))
                 label.Size = UDim2.new(0, math.max(0, left - 8), 1, 0)
                 tube.Position = UDim2.new(0, left, 0.5, 0)
                 tube.Size = UDim2.new(1, -left - trackRight, 0, thick)
             end
+            return placeCompact
         end, true)
     end
 
+    local drawn = thick
+    local measured = Fonts.Room * textScale()
     Shape.Bind(holder, function()
         thick = sliderHeight()
         holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 26 + thick)
-        if tube.Size.Y.Offset == thick then return end
+        if measured ~= Fonts.Room * textScale() then -- the look's text has grown or shrunk
+            measured = Fonts.Room * textScale()
+            measure()
+            if placeCompact then placeCompact() end
+            local text = shownText
+            if text then
+                shownText = nil
+                showValue(text)
+            end
+        end
+        if thick == drawn then return end
+        drawn = thick
         tube.Size = UDim2.new(1, tube.Size.X.Offset, 0, thick)
+        for _, tick in ipairs(ticks) do tick.Frame.Position = UDim2.new(tick.Pct, thick * (0.5 - tick.Pct), 0.5, 0) end
         draw()
     end)
 

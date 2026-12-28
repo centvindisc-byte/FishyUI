@@ -368,6 +368,11 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         Size = UDim2.fromScale(1, 1),
         ZIndex = 6,
     }), { TextColor3 = "TextPrimary" })
+    Shape.Bind(capLabel, function()
+        local text = shownKey
+        shownKey = nil
+        if text then showKey(text) end
+    end)
 
     -- Listening: the rim breathes until a key or mouse button arrives. Escape cancels, Backspace clears.
     cap.MouseButton1Click:Connect(function()

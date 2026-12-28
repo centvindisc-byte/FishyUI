@@ -83,7 +83,8 @@ function Container:AddInput(idx, info)
             TextTruncate = Enum.TextTruncate.AtEnd,
             ClearTextOnFocus = info.ClearTextOnFocus == true,
             ZIndex = 3,
-        }, field), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted" })
+        }, field), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
+        sized(box)
 
         -- The light along the bottom lip, made the first time the field is focused.
         local focusLine, focusGlow

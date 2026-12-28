@@ -180,11 +180,12 @@ local Looks = {
         Shadow = { 0, 100, "e" }, Popups = { 0, 40, "f" },
         WindowCorner = { 0, 28, "g" }, CardCorner = { 0, 20, "h" }, ButtonCorner = { 0, 16, "i" },
         SwitchCorner = { 0, 12, "j" }, SliderHeight = { 12, 28, "k" }, Border = { 0, 3, "l" },
+        Weight = { 100, 900, "m" }, TextSize = { 85, 120, "n" },
     },
-    Effects = { "none", "motes", "snow", "petals", "stars", "aurora", "embers", "scanlines" },
 
     Current = { base = "Amethyst", paint = {}, set = {} },
     Saved = {}, -- { name, look }
+    Fonts = {}, -- the font families by name, filled in by 06_prefs
     Painted = {}, -- live: part -> { Sequence, Angle, Color }
 }
 for i, part in ipairs(Looks.Parts) do
@@ -203,7 +204,7 @@ function Looks.Contrast(a, b)
 end
 
 function Looks.Copy(look)
-    local copy = { base = look.base, paint = {}, set = table.clone(look.set), effect = look.effect, still = look.still, raw = look.raw, mine = look.mine, name = look.name }
+    local copy = { base = look.base, paint = {}, set = table.clone(look.set), font = look.font, still = look.still, raw = look.raw, mine = look.mine, name = look.name }
     copy.tokens = look.tokens and table.clone(look.tokens)
     for key, paint in pairs(look.paint) do
         local stops = {}
@@ -350,12 +351,12 @@ function Looks.Resolve(look)
         tokens.Deep = light and tokens.PaneMid:Lerp(black, 0.68) or white
     end
     local pane = tokens.PaneMid:Lerp(game, through())
-    surface("Sidebar", tokens.TextSecondary, pane, 0.8)
+    surface("Sidebar", tokens.TextMuted, pane, 0.8)
     surface("Cards", tokens.TextSecondary, pane, math.max(0.4, tokens.CardFill))
     surface("Buttons", tokens.TextPrimary, pane, 0.8)
     surface("Fields", tokens.TextPrimary, pane, 0.85)
     surface("Tabs", tokens.TextPrimary, pane, 0.7)
-    surface("Popups", tokens.TextSecondary, game, 1 - tokens.PopupClear)
+    surface("Popups", tokens.TextMuted, game, 1 - tokens.PopupClear)
     surface("Accent")
     surface("Toggles")
     surface("Sliders")
@@ -379,12 +380,13 @@ end
 function Looks.Setting(key)
     local set = Looks.Current.set[key]
     if set then return set end
+    local tokens = Looks.Resolve(Looks.Current) -- not the palette, which may be on its way to another look
     local percent = {
-        Clear = Glass.WindowClear, Cards = Glass.CardFill, Edge = 1 - Glass.EdgeTransparency,
-        Shine = 1 - Glass.SheenTransparency, Shadow = 1 - Glass.ShadowTransparency, Popups = Glass.PopupClear,
+        Clear = tokens.WindowClear, Cards = tokens.CardFill, Edge = 1 - tokens.EdgeTransparency,
+        Shine = 1 - tokens.SheenTransparency, Shadow = 1 - tokens.ShadowTransparency, Popups = tokens.PopupClear,
     }
     if percent[key] then return math.floor(percent[key] * 100 + 0.5) end
-    return ({ CardCorner = 12, ButtonCorner = 9, SwitchCorner = 8, SliderHeight = 20, Border = 1 })[key]
+    return ({ CardCorner = 12, ButtonCorner = 9, SwitchCorner = 8, SliderHeight = 20, Border = 1, Weight = 500, TextSize = 100 })[key]
 end
 
 -------------------------------------------------------------------------------------------------------
@@ -416,7 +418,7 @@ function Looks.Encode(look)
     end
     table.sort(fields)
     for _, field in ipairs(fields) do table.insert(out, field) end
-    if look.effect then table.insert(out, "e" .. look.effect) end
+    if look.font then table.insert(out, "f" .. look.font) end
     if look.still then table.insert(out, "x") end
     if look.raw then table.insert(out, "r") end
     return table.concat(out, ".")
@@ -459,8 +461,8 @@ function Looks.Decode(code)
                 look.tokens = look.tokens or {}
                 look.tokens[key] = math.clamp(tonumber(value) / 1000, 0, 1)
             end
-        elseif kind == "e" and table.find(Looks.Effects, rest) then
-            look.effect = rest
+        elseif kind == "f" and Looks.Fonts[rest] then
+            look.font = rest
         elseif field == "x" then
             look.still = true
         elseif field == "r" then
@@ -474,6 +476,16 @@ function Looks.CleanName(name)
     name = tostring(name or ""):gsub("%c", ""):gsub("^%s+", ""):gsub("%s+$", "")
     local ok, cut = pcall(function() return utf8.offset(name, 25) end)
     return if ok and cut then name:sub(1, cut - 1) else name:sub(1, 96)
+end
+
+-- A name nothing else has: "Blue", then "Blue 2". The library's own themes keep theirs, since scripts ask for them.
+function Looks.FreeName(name)
+    local free, n = name, 1
+    while free == Looks.DEFAULT_NAME or rawget(Themes, free) or Looks.Find(free) do
+        n += 1
+        free = name .. " " .. n
+    end
+    return free
 end
 
 -- "Blue to purple"
