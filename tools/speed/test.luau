@@ -1126,6 +1126,15 @@ check("a card made again under its name is as the player left it", function(t)
 	box:Destroy() make()
 	same(box.Collapsed, true, "folded still")
 end)
+check("a label dragged to the edge comes along when the screen gets smaller", function(t)
+	t.window() local C = t.C
+	local label = t.Library:AddDraggableLabel("Hello").Label t.settle(1)
+	local x, y = t.middle(label)
+	C.move(x, y) C.step() C.down(x, y) C.step() C.move(1500, 800) C.step() C.up(1500, 800) t.settle(0.5)
+	C.resize(700, 400) t.settle(1)
+	local at = label.AbsolutePosition + label.AbsoluteSize
+	same(at.X <= 700 and at.Y <= 400, true, `{at} is on the screen`)
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", function(t)

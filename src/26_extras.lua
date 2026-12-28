@@ -18,6 +18,10 @@ function getFloats()
     if not floats then
         floats = New("ScreenGui", { Name = "FishyUIFloats", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 1001 })
         if not Library.Unloaded then mountGui(floats) end
+        -- A smaller screen, or a phone that is turned: none stays outside.
+        floats:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+            for _, ui in ipairs(Library.DraggableElements) do if ui.Parent then hold(ui)(Vector2.zero) end end
+        end)
         Library:GiveSignal({ Disconnect = function() floats:Destroy() end })
     end
     return floats
