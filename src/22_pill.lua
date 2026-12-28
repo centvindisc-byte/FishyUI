@@ -388,7 +388,7 @@ BuildPill = function(W)
         function self:Step(dt)
             local moving = false
             -- `slack` is how far it still is from the hand after a turn around a corner; let go, it glides to `sGoal`.
-            local gap, rate = self.s - self.sGoal, press and Feel.Quick or self.glide or Feel.Glide
+            local gap, rate = self.s - self.sGoal, press and Feel.Grip or self.glide or Feel.Glide
             if math.abs(gap) > 0.3 or math.abs(self.sSpeed) > 4 then
                 carryTo(function() self.s, self.sSpeed = Animator.Solve(self.s, self.sSpeed, self.sGoal, rate, 1, dt) end)
                 moving = true

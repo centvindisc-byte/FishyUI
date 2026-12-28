@@ -91,7 +91,7 @@ BuildTabs = function(W)
         function mover:Step(dt)
             if TabDrag and TabDrag.tab == tab then return false end -- in the hand
             self.at, self.speed = Animator.Solve(self.at, self.speed, self.to, Feel.Move, 1, dt)
-            self.drawer, self.pace = Animator.Solve(self.drawer, self.pace, self.drawerTo, 260, 1, dt)
+            self.drawer, self.pace = Animator.Solve(self.drawer, self.pace, self.drawerTo, Feel.Move, 1, dt)
             if math.abs(self.at - self.to) + math.abs(self.drawer - self.drawerTo) > 0.3 or math.abs(self.speed) + math.abs(self.pace) > 6 then return true end
             self.at, self.speed, self.drawer, self.pace = self.to, 0, self.drawerTo, 0
             return false

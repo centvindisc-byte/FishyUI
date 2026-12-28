@@ -6,7 +6,7 @@
     Target : Roblox client, Luau, any executor. Also previews in Studio edit mode.
     Load   : loadstring(game:HttpGet("https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/Library.lua"))()
 ]]
-local d,b,ag,aq,ab,ap,ad,ai,af,ae,ah,aj,an,as=UDim2.new,UDim2.fromOffset,UDim2.fromScale,UDim.new,Vector2.new,Color3.new,math.max,math.min,math.clamp,math.floor,math.abs,table.insert,Enum.TextXAlignment,task.delay
+local d,b,ag,aq,ab,ap,ad,ai,af,ae,ah,aj,an,at=UDim2.new,UDim2.fromOffset,UDim2.fromScale,UDim.new,Vector2.new,Color3.new,math.max,math.min,math.clamp,math.floor,math.abs,table.insert,Enum.TextXAlignment,task.delay
 local function aH(i)
 local j=game:GetService(i)
 return typeof(cloneref)=="function"and cloneref(j)or j end
@@ -404,7 +404,7 @@ local aa={ViewportFill=.94,MinWindow=ab(600,400),FooterHeight=28,ResizeGrip=18,H
 aa.RailX=aa.IconX+aa.IconSize/2
 aa.SubLabelX=aa.RailX+14
 aa.HeaderReserve=14+aa.HeaderButtons*aa.HeaderButton+14
-local at={Quick=900,Move=520,Glide=150,Give=.9}
+local as={Grip=1400,Quick=900,Move=520,Glide=150,Give=.9}
 local bJ={TabLens={Height=aa.TabHeight,MaxStretch=22,StretchPerSpeed=.045,Squash=5,PressX=4,PressY=2,FlareRest=.62,FlarePeak=.24},Bead={Height=aa.BeadHeight,MaxStretch=9,StretchPerSpeed=.035,Squash=1,PressX=0,PressY=0},Slot={Height=aa.TabHeight,MaxStretch=12,StretchPerSpeed=.04,Squash=3,PressX=0,PressY=0},ListLens={Height=28,MaxStretch=10,StretchPerSpeed=.03,Squash=3,PressX=0,PressY=0}}
 local h={LocalPlayer=aT.LocalPlayer,IsMobile=aF.TouchEnabled and not aF.KeyboardEnabled,ScreenGui=nil,Window=nil,KeybindFrame=nil,Toggled=false,Unloaded=false,Options={},Toggles={},Labels={},Buttons={},DependencyBoxes={},Signals={},UnloadSignals={},Icons={},Themes=aI,ThemeOrder=bI,Theme=c.DEFAULT_NAME,StartTheme=c.START,Language="en",FontFamily="Gotham",AccentGradient=nil,Registry={},ActivityLog={},ActivityListeners={},CornerRadius=14,DPIScale=1,NotifySide="Right",ShowCustomCursor=true,Cursor="Default",CursorStyles={"Default"},ForceCheckbox=false,ShowToggleFrameInKeybinds=true,ToggleKeybind=Enum.KeyCode.RightControl,Scheme={BackgroundColor=e.PaneMid,MainColor=e.PaneTop,AccentColor=e.AccentDeep,OutlineColor=e.PaneTop,FontColor=e.TextPrimary,RedColor=e.Danger,DarkColor=e.PaneBottom,WhiteColor=ap(1,1,1),Font=bf}}
 local function a(i,j,k)
@@ -1045,7 +1045,7 @@ local k=ad(i.AbsoluteSize.X,i.AbsoluteSize.Y)
 local l=f(a("Frame",{Name="Pulse",AnchorPoint=ab(.5,.5),Position=ag(.5,.5),Size=b(0,0),BackgroundTransparency=.72,BorderSizePixel=0,ZIndex=j or 5},i),{BackgroundColor3="Accent"})
 al(l,999)
 ac(l,g.Move,{Size=b(k*1.3,k*1.3),BackgroundTransparency=1})
-as(g.Move.Time,function()
+at(g.Move.Time,function()
 l:Destroy()end)end
 local function cb(i,j,k)
 local l=a("TextButton",{Name=j,Text="",AutoButtonColor=false,BackgroundTransparency=1,AnchorPoint=ab(1,0),Position=d(1,k,0,13),Size=b(aa.HeaderButton,aa.HeaderButton),ZIndex=20},i)
@@ -1117,8 +1117,8 @@ function p:Step(v)
 if t~=ak.frame then
 t,u=ak.frame,q()end
 local w=u
-self.value,self.velocity=ak.Solve(self.value,self.velocity,w,at.Move,at.Give,v)
-self.press,self.pressVelocity=ak.Solve(self.press,self.pressVelocity,self.pressTarget,at.Quick,at.Give,v)
+self.value,self.velocity=ak.Solve(self.value,self.velocity,w,as.Move,as.Give,v)
+self.press,self.pressVelocity=ak.Solve(self.press,self.pressVelocity,self.pressTarget,as.Quick,as.Give,v)
 if os.clock()>=self.holdUntil and ah(w-self.value)<.05 and ah(self.velocity)<.5 and ah(self.pressTarget-self.press)<.002 and ah(self.pressVelocity)<.02 then
 self.value,self.velocity=w,0
 self.press,self.pressVelocity=self.pressTarget,0
@@ -1191,7 +1191,7 @@ aj(ax.New,i)
 if ax.Due then
 return end
 ax.Due=true
-as(0,ax.Sort)end
+at(0,ax.Sort)end
 local function cF(i,j)
 local k=a("Frame",{Name="Chevron",AnchorPoint=ab(.5,.5),BackgroundTransparency=1,Size=b(10,10),ZIndex=j},i)
 local l={}
@@ -1217,7 +1217,7 @@ m.Size=b(p and 9 or 0,2)
 return end
 if p then
 ac(l,g.Press,{Size=b(4.5,2)})
-as(.08,function()
+at(.08,function()
 if r==n then
 ac(m,g.Exit,{Size=b(9,2)})end end)else
 ac(m,g.Exit,{Size=b(0,2)})
@@ -1265,7 +1265,7 @@ local function j()
 if h.Unloaded then
 return end
 i()
-au.Timer=as(1,j)end
+au.Timer=at(1,j)end
 task.defer(j)end
 local cc,a3={},nil
 function au.CountFrames(i,j)
@@ -1435,7 +1435,7 @@ local Z=false
 for _=1,4 do
 local az=T[_]-R[_]
 if ah(az)>.12 or ah(S[_])>3 then
-R[_],S[_]=ak.Solve(R[_],S[_],T[_],U and _%2==0 and at.Move or at.Quick,1,W)
+R[_],S[_]=ak.Solve(R[_],S[_],T[_],U and _%2==0 and as.Move or as.Quick,1,W)
 Z=true else
 R[_],S[_]=T[_],0 end end
 return Z and(U or ah(R[P]-A)>3)end
@@ -1469,7 +1469,7 @@ if h.Unloaded or not n.Parent or n:FindFirstChildOfClass"UIScale"then
 return end
 local aS=a("UIScale",{Scale=1.025},n)
 ac(aS,g.Move,{Scale=1})
-as(g.Move.Time,function()
+at(g.Move.Time,function()
 aS:Destroy()end)end)end end
 function V.Close()
 U,m.Interactable=false,false
@@ -1843,7 +1843,7 @@ q.ImageRectOffset=ab((table.find(k,r and"chevron-up"or"chevron-down")-1)*aG,0)en
 if u or not h.Toggled then
 return w()end
 ac(q,g.Press,{Size=b(15,1)})
-as(g.Press.Time,function()
+at(g.Press.Time,function()
 w()
 if v~=s then
 return end
@@ -1959,7 +1959,7 @@ local v=ah(s.Width-t)
 if v<1 and s.Scale~=u and not n then
 s.Width=t
 if next(l)==nil then
-as(.12,function()
+at(.12,function()
 for w in pairs(l)do
 k[w]=true end
 l={}
@@ -2137,7 +2137,7 @@ E(M==1,L)
 if not K then
 I.Padding=aq()
 a("UIPadding",{PaddingTop=aq(0,9)},G)
-K=bt(at.Move,1,1-M,function(N)
+K=bt(as.Move,1,1-M,function(N)
 G.Visible=N>0
 G.ClipsDescendants=N<1
 G.AutomaticSize=N<1 and Enum.AutomaticSize.None or Enum.AutomaticSize.Y
@@ -2506,7 +2506,7 @@ if not S then
 if U==0 then
 return end
 local V=a("UIScale",{},L)
-S=bt(at.Quick,at.Give,0,function(W)
+S=bt(as.Quick,as.Give,0,function(W)
 V.Scale=1-W*.035 end,.004)end
 S:Set(U)
 if U==1 then
@@ -2555,7 +2555,7 @@ ac(G,g.Hover,{TextColor3=e.Warning})
 R=R or f(a("Frame",{Name="Fuse",AnchorPoint=ab(.5,1),Position=d(.5,0,1,0),BorderSizePixel=0,ZIndex=4},L),{BackgroundColor3="Warning"})
 R.Size=d(1,0,0,2)
 ac(R,TweenInfo.new(q,Enum.EasingStyle.Linear),{Size=d(0,0,0,2)})
-as(q,function()
+at(q,function()
 if I==V then
 U()end end)
 return end
@@ -2621,7 +2621,7 @@ local I=j/2
 local J=I+(i-j)*z+(.5-af(z,0,1))*B*5
 C(t,"Position",b(J,j/2))
 C(t,"Size",b(G,H))end
-local E=bt(520,at.Give,z,function(E,F)
+local E=bt(as.Move,as.Give,z,function(E,F)
 z,A=E,F
 D()end,.002)
 local F
@@ -2666,7 +2666,7 @@ function I.press(K)
 if not F then
 if K==0 then
 return end
-F=bt(at.Quick,at.Give,0,function(L)
+F=bt(as.Quick,as.Give,0,function(L)
 if L==B then
 return end
 B=L
@@ -2977,17 +2977,17 @@ local cR,c7=cM(n.Value),0
 if U then
 cR=cN(af(U,0,1))
 Y+=((cR-W+Z)*cQ/cP-Y)*(1-math.exp(-cP/.04))
-Z,_=ak.Solve(Z,_,0,1400,1,cP)
+Z,_=ak.Solve(Z,_,0,as.Grip,1,cP)
 W,X=cR+Z,Y+_*cQ
 c7=ai(1,ad(-U,U-1,0)*cQ/40)else
 local c8
-W,c8=ak.Solve(W,X/cQ,cR,at.Move,at.Give,cP)
+W,c8=ak.Solve(W,X/cQ,cR,as.Move,as.Give,cP)
 X=c8*cQ
 if W<0 or W>1 then
 W,a4,X=af(W,0,1),a4+ai(8,ah(X)/40),0 end end
 local c8=T and 1 or S and.4 or 0
-aA,aP=ak.Solve(aA,aP,c8,T and at.Quick or at.Move,at.Give,cP)
-aZ,a4=ak.Solve(aZ,a4,c7,at.Quick,at.Give,cP)
+aA,aP=ak.Solve(aA,aP,c8,T and as.Quick or as.Move,as.Give,cP)
+aZ,a4=ak.Solve(aZ,a4,c7,as.Quick,as.Give,cP)
 if ah(W-cR)*cQ>.15 or ah(X)>3 or ah(_)*cQ>3 or ah(aA-c8)+ah(aZ-c7)>.02 or ah(aP)+ah(a4)>.4 then
 return true end
 W,X,Z,_,aA,aP,aZ,a4=cR,0,0,0,c8,0,c7,0
@@ -3601,7 +3601,7 @@ u.TextEditable=not l.Disabled
 B()end
 local C
 local function D()
-C=C or bt(at.Quick,.35,0,function(E)
+C=C or bt(as.Quick,.35,0,function(E)
 t.Position=d(t.AnchorPoint.X,ae(E+.5),1,0)end,.4)
 C.velocity=-200
 ak.Wake(C)end
@@ -3789,7 +3789,7 @@ D.toY=G==a2 and 0 or B.Y-C.Y
 D.toX=af(D.toX,H,ad(H,B.X-C.X-H))end end
 function D:Step(G)
 local H=ah(self.toX-self.x)+ah(self.toY-self.y)>.3 or ah(self.vx)+ah(self.vy)>6
-local I=self.held and at.Quick or at.Glide
+local I=self.held and as.Grip or as.Glide
 if H then
 self.x,self.vx=ak.Solve(self.x,self.vx,self.toX,I,1,G)
 self.y,self.vy=ak.Solve(self.y,self.vy,self.toY,I,1,G)else
@@ -3889,7 +3889,7 @@ if not M then
 return end
 local O=D.side
 D.vx,D.vy=O~=aL and O~=aX and N.X or 0,O~=a2 and O~=bk and N.Y or 0
-local P=1/math.sqrt(at.Glide)
+local P=1/math.sqrt(as.Glide)
 D.toX,D.toY=D.toX+D.vx*P,D.toY+D.vy*P
 D.side=O or H(D.toX,D.toY,22)
 if D.side~=O then
@@ -3925,7 +3925,7 @@ local function K()
 if not C or not z:Seen()then
 return end
 ac(C,g.Press,{BackgroundTransparency=.5})
-as(.1,function()
+at(.1,function()
 ac(C,g.Enter,{BackgroundTransparency=.84})end)end
 local function L(M)
 G=M
@@ -4370,7 +4370,7 @@ local W=af((tonumber(u.Step)or 0)/ad(1,T),0,1)
 M(ae(aS*W+.5))
 if W==1 and not w._done then
 w._done=true
-S=as(ai(v,4),function()
+S=at(ai(v,4),function()
 w:Destroy()end)end end end
 function w:Destroy()
 if N then
@@ -4382,14 +4382,14 @@ table.remove(a4,W)end
 if S then
 pcall(task.cancel,S)end
 ac(E,g.Leave,{Position=A})
-as(g.Exit.Time,function()
+at(g.Exit.Time,function()
 ac(D,g.Move,{Size=d(1,0,0,0)})
 local X=table.remove(aZ,1)
 if X then
 X()end
 if#aZ>0 then
 q()end
-as(g.Move.Time,function()
+at(g.Move.Time,function()
 D:Destroy()end)end)end
 task.defer(function()
 if N then
@@ -4400,7 +4400,7 @@ U=ac(E,g.Move,{Position=d()})
 local function W()
 if T then
 return end
-S=as(R,function()
+S=at(R,function()
 Q-=1
 M(ad(0,Q))
 if Q<=0 then
@@ -4647,7 +4647,7 @@ b3()
 h:UpdateKeybindFrame()
 O={}
 local cO=O
-as(.5,function()
+at(.5,function()
 if O~=cO then
 return end
 O=nil
@@ -4725,7 +4725,7 @@ dm=false
 dn+=1
 local dq=dn
 ac(dl,g.Exit,{Transparency=1})
-as(g.Exit.Time,function()
+at(g.Exit.Time,function()
 if dq==dn then
 dj.Visible=false end end)end
 local function dq(dr)
@@ -5063,7 +5063,7 @@ return z.Customizing.Close()end
 for el,em in ipairs(D.Tabs)do
 if em~=D.ActiveTab and s(em.Button,ek)and s(z.Sidebar,ek)then
 em:Show()
-as(g.Move.Time,function()
+at(g.Move.Time,function()
 if not R and M==1 then
 dq(dr(dM.Key))end end)
 return end end
@@ -5365,7 +5365,7 @@ local function dL(dM,dN)
 dJ[dM]=dJ[dM]or dM.Text
 local dO={}
 dK[dM],dM.Text=dO,dN
-as(1.6,function()
+at(1.6,function()
 if dK[dM]==dO and dM.Parent then
 dM.Text=dJ[dM]end end)end
 dI(10,"NewName","Name this look","Save",function(dM,dN)
@@ -5449,7 +5449,7 @@ dK.Interactable,dK.ScrollingEnabled=false,false
 dJ=dK.Position.X.Scale
 dD(dK,1,g.Press)
 ac(dK,g.Move,{Position=d(-dI,0,0,dK.Position.Y.Offset)})
-as(g.Move.Time,function()
+at(g.Move.Time,function()
 dK:Destroy()end)end end
 M,E=dF,dF
 dq(nil)
@@ -5462,7 +5462,7 @@ if not dH then
 K.Position=d(dJ+dI,0,0,dK)
 local dM=K
 dD(dM,1)
-as(g.Move.Time*.7,function()
+at(g.Move.Time*.7,function()
 if dM.Parent then
 dD(dM,0,g.Hover)end end)
 ac(K,g.Move,{Position=b(0,dK)})end
@@ -5621,14 +5621,14 @@ ac(C,g.Now,{Scale=dH})
 B.Position,C.Scale=dI,dH
 cO:Destroy()
 return end
-as(g.Move.Time,function()
+at(g.Move.Time,function()
 if not z.Customizing then
 z.CustomizeHome=nil end end)
 z.GoingHome=ac(B,g.Move,{Position=dI})
 ac(C,g.Move,{Scale=dH})
 ac(cP,g.Exit,{Scale=cP.Scale*.9})
 ac(cO,g.Exit,{Position=cO.Position+(dh.kind=="tall"and b(0,dh.height+40)or b(dh.width+60,0))})
-as(g.Exit.Time,function()
+at(g.Exit.Time,function()
 cO:Destroy()end)end}
 M=w[G]and G or nil
 if typeof(G)=="string"then
@@ -5640,7 +5640,7 @@ F=H end
 ar"Open"
 T(false)
 dj.Visible=false
-as(g.Move.Time,function()
+at(g.Move.Time,function()
 if not R and M==1 then
 dq(dr(F))end end)end end end
 local function c7(i,j)
@@ -5800,7 +5800,7 @@ function l:ShowTooltip(K,L)
 H=K
 I+=1
 local M=I
-as(os.clock()-J<.3 and.05 or.35,function()
+at(os.clock()-J<.3 and.05 or.35,function()
 if M~=I or H~=K or not K.Parent or next(bM)then
 return end
 if z and not K:IsDescendantOf(z.Frame)then
@@ -5833,7 +5833,7 @@ local L=I
 J=os.clock()
 F(0,g.Exit)
 ac(E,g.Exit,{Scale=.95})
-as(g.Exit.Time,function()
+at(g.Exit.Time,function()
 if L==I then
 C.Visible=false end end)end
 local K=a("Frame",{Name="BrandHeader",BackgroundTransparency=1,Position=b(aa.SidebarInset+8,14),Size=d(0,aa.SidebarWidth-aa.SidebarInset*2-8,0,aa.BrandHeight-14),ZIndex=6},t)
@@ -5928,7 +5928,7 @@ de=ab(af(de.X,-750,750),af(de.Y,-750,750))
 local di=l.KeepInReach(r.Position+b(de.X*.08,de.Y*.08),s.Scale)
 di=d(di.X.Scale,ae(di.X.Offset+.5),di.Y.Scale,ae(di.Y.Offset+.5))
 db,l.RestAt=di,di
-c9(di,de,at.Glide)end
+c9(di,de,as.Glide)end
 function l:BindDrag(dd)
 dd.InputBegan:Connect(function(de)
 if not aK(de)or l.Customizing then
@@ -5965,7 +5965,7 @@ if dj.Y>-200 and(di>90 or di>12 and dj.Y>700)then
 l.AfterPour=function()
 r.Position=dg end
 h:Toggle(false)elseif di~=0 then
-c9(dg,dj,at.Move)end end)end
+c9(dg,dj,as.Move)end end)end
 function l.Arrange()
 if not n then
 return end
@@ -6171,8 +6171,8 @@ local E={Whole=true,at=0,speed=0,to=0,drawer=0,pace=0,drawerTo=0}
 function E:Step(F)
 if p and p.tab==D then
 return false end
-self.at,self.speed=ak.Solve(self.at,self.speed,self.to,at.Move,1,F)
-self.drawer,self.pace=ak.Solve(self.drawer,self.pace,self.drawerTo,260,1,F)
+self.at,self.speed=ak.Solve(self.at,self.speed,self.to,as.Move,1,F)
+self.drawer,self.pace=ak.Solve(self.drawer,self.pace,self.drawerTo,as.Move,1,F)
 if ah(self.at-self.to)+ah(self.drawer-self.drawerTo)>.3 or ah(self.speed)+ah(self.pace)>6 then
 return true end
 self.at,self.speed,self.drawer,self.pace=self.to,0,self.drawerTo,0
@@ -6271,12 +6271,12 @@ for N,O in ipairs(L.Sections)do
 local P=O.Label
 P.TextTransparency=1
 P.Position=b(aa.SubLabelX+8,0)
-as(.06+N*.035,function()
+at(.06+N*.035,function()
 if L.EffectToken~=M then
 return end
 ac(P,g.Enter,{TextTransparency=0,Position=b(aa.SubLabelX,0)})end)end
 L.BeadBody.BackgroundTransparency=1
-as(.14,function()
+at(.14,function()
 if L.EffectToken~=M then
 return end
 ac(L.BeadBody,g.Enter,{BackgroundTransparency=r()})end)end
@@ -6312,8 +6312,8 @@ M.lag,M.lagSpeed=V and 0 or 1,0
 M:Render()
 ak.Wake(M)end
 function M:Step(O)
-self.at,self.speed=ak.Solve(self.at,self.speed,0,at.Move,1,O)
-self.lag,self.lagSpeed=ak.Solve(self.lag,self.lagSpeed,0,at.Glide,1,O)
+self.at,self.speed=ak.Solve(self.at,self.speed,0,as.Move,1,O)
+self.lag,self.lagSpeed=ak.Solve(self.lag,self.lagSpeed,0,as.Glide,1,O)
 if ah(self.at)>.4 or self.lag>.01 or ah(self.speed)>8 then
 return true end
 self.at,self.speed,self.lag,self.lagSpeed=0,0,0,0
@@ -6383,8 +6383,8 @@ return false end
 local W,X=V.tab,i.Shape=="up"
 if V.releasing then
 local Y=Q(W.SlotY)
-self.x,self.vx=ak.Solve(self.x,self.vx,Y.X,at.Move,1,U)
-self.y,self.vy=ak.Solve(self.y,self.vy,Y.Y,at.Move,1,U)
+self.x,self.vx=ak.Solve(self.x,self.vx,Y.X,as.Move,1,U)
+self.y,self.vy=ak.Solve(self.y,self.vy,Y.Y,as.Move,1,U)
 if ah(Y.X-self.x)+ah(Y.Y-self.y)>.4 or ah(self.vx)+ah(self.vy)>8 then
 return true end
 V.releasing()
@@ -6615,9 +6615,9 @@ local dv=a("Frame",{Name="Mark",BackgroundTransparency=1,Position=b(-6,-3),Size=
 al(dv,8)
 local dw=f(a("UIStroke",{Thickness=1.5,Transparency=1},dv),{Color="Accent"})
 ac(dw,g.Enter,{Transparency=.1})
-as(1.2,function()
+at(1.2,function()
 ac(dw,g.Move,{Transparency=1})end)
-as(1.2+g.Move.Time,function()
+at(1.2+g.Move.Time,function()
 dv:Destroy()end)end
 function da:Show()
 if p then
@@ -6691,7 +6691,7 @@ return end
 dt,da.SuppressClick=true,true
 U(da)end
 if dr then
-dv=as(aa.DragHold,dw)end
+dv=at(aa.DragHold,dw)end
 aR(dq,function(dx)
 local dy=dx-ds
 if not dt and not du and dy.Magnitude>=aa.DragSlop then
@@ -7011,10 +7011,10 @@ if dj.Tween then
 dj.Tween:Cancel()end
 dj.Scale.Scale,dj.Frame.Visible=dg and 1 or dj.Small,dg elseif not dg then
 dj.Tween=ac(dj.Scale,g.Press,{Scale=dj.Small})
-as(g.Press.Time,function()
+at(g.Press.Time,function()
 if dk==dj.Token then
 dj.Frame.Visible=false end end)else
-as(dh and g.Press.Time or 0,function()
+at(dh and g.Press.Time or 0,function()
 if dk~=dj.Token then
 return end
 dj.Frame.Visible=true
@@ -7193,7 +7193,7 @@ local dI=false
 E.Whole=true
 function E:Step(dJ)
 local dK=false
-local dL,dM=self.s-self.sGoal,dF and at.Quick or self.glide or at.Glide
+local dL,dM=self.s-self.sGoal,dF and as.Grip or self.glide or as.Glide
 if ah(dL)>.3 or ah(self.sSpeed)>4 then
 dH(function()
 self.s,self.sSpeed=ak.Solve(self.s,self.sSpeed,self.sGoal,dM,1,dJ)end)
@@ -7208,7 +7208,7 @@ for dO=1,4 do
 local dP=dA[dO]-dy[dO]
 if ah(dP)>.15 or ah(dz[dO])>3 then
 local dQ=if dO<=2 then dP<0 else dP>0
-dy[dO],dz[dO]=ak.Solve(dy[dO],dz[dO],dA[dO],dQ and not dN and at.Quick or at.Move,1,dJ)
+dy[dO],dz[dO]=ak.Solve(dy[dO],dz[dO],dA[dO],dQ and not dN and as.Quick or as.Move,1,dJ)
 dK=true else
 dy[dO],dz[dO]=dA[dO],0 end end
 if ah(dC-dB)>.1 then
@@ -7334,7 +7334,7 @@ E.Layout=dQ
 local dR
 local function dS()
 dN(dL)
-dL=as(z.TuckAfter,function()
+dL=at(z.TuckAfter,function()
 if not h.Unloaded and E.mode=="Rest"and E.docked and not E.press and not E.near then
 dR"Tuck"end end)end
 dR=function(dT)
@@ -7527,10 +7527,10 @@ E.pull=0 end)
 local d2=dY[dr(E.s)]:Dot(d1)
 local d3=du(E.s+af(d2*r,-520,520))
 local d4=d3-E.s
-E.glide=at.Glide
+E.glide=as.Glide
 E.sSpeed,E.sGoal=0,d3
 if d4*d2>0 then
-local d5=af(ah(d2/d4),1/r,math.sqrt(at.Move))
+local d5=af(ah(d2/d4),1/r,math.sqrt(as.Move))
 E.glide,E.sSpeed=d5*d5,af(d2,-ah(d5*d4),ah(d5*d4))end
 ar"Drop"else
 local d2=d1*r
@@ -7572,7 +7572,7 @@ E.sGoal,E.sSpeed=E.s,0
 dK()
 dN(dM)
 if not d2 then
-dM=as(q,function()
+dM=at(q,function()
 if dF~=d5 or d5.moved or h.Unloaded then
 return end
 E.OpenList()
@@ -7672,7 +7672,7 @@ d3()
 d2(0)
 G.Visible=true end
 d2(1,g.Press)
-as(g.Press.Time,d5)end
+at(g.Press.Time,d5)end
 function E:Shrink()
 d2(1)
 dR"Drag"
@@ -7691,7 +7691,7 @@ self.opening=nil
 d5()
 d2(0,g.Hover)
 local ea=B
-as(g.Hover.Time,function()
+at(g.Hover.Time,function()
 if ea~=B or self.mode~="Window"then
 return end
 self:Hide()end)end end
@@ -8003,7 +8003,7 @@ ar(m.Risky and"Warning"or"Ask")
 k:OpenPopup(x.Shell,function()
 z=false
 if t~=n then
-as(g.Move.Time,function()
+at(g.Move.Time,function()
 t:Destroy()end)end
 ac(y,g.Exit,{BackgroundTransparency=1})
 x.Close()end,m.Dismissable==false)

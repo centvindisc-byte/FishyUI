@@ -64,10 +64,11 @@ L.SubLabelX = L.RailX + 14
 -- Width a page header must leave clear on the right so its title never runs under the header buttons.
 L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + 14
 
--- How the controls move. Everything a hand holds is on the pointer; what springs does so at one of three paces, and
+-- How the controls move. Everything a hand holds is on the pointer; what springs does so at one of four paces, and
 -- none of them wobbles.
 local Feel = {
-    Quick = 900, -- a press, a grip, a soft end
+    Grip = 1400, -- what is taken hold of comes to the hand
+    Quick = 900, -- a press, a soft end
     Move = 520, -- a knob, a tab, a card going to its place
     Glide = 150, -- the window
     Give = 0.9, -- their damping

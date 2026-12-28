@@ -171,7 +171,7 @@ function BuildKeybindFrame(screenGui)
     function at:Step(dt)
         -- On the springs is only what is left of a jump: taking hold of an edge, letting go of it, a throw.
         local moving = math.abs(self.toX - self.x) + math.abs(self.toY - self.y) > 0.3 or math.abs(self.vx) + math.abs(self.vy) > 6
-        local stiffness = self.held and Feel.Quick or Feel.Glide
+        local stiffness = self.held and Feel.Grip or Feel.Glide
         if moving then
             self.x, self.vx = Animator.Solve(self.x, self.vx, self.toX, stiffness, 1, dt)
             self.y, self.vy = Animator.Solve(self.y, self.vy, self.toY, stiffness, 1, dt)
