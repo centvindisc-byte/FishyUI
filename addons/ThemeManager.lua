@@ -250,7 +250,7 @@ function ThemeManager:CreateThemeManager(groupbox)
     end
 
     groupbox:AddButton({
-        Text = "Save custom",
+        Text = "Save",
         Func = function()
             -- Signs that can't be in a file name would make the write fail or land in another folder.
             local name = tostring(self.Options.CustomName.Value or ""):gsub('[%c\\/:*?"<>|]', " "):match("^%s*(.-)%s*$")
@@ -279,7 +279,7 @@ function ThemeManager:CreateThemeManager(groupbox)
     })
 
     groupbox:AddButton({
-        Text = "Delete custom",
+        Text = "Delete",
         Risky = true,
         DoubleClick = true,
         Func = function()
@@ -294,7 +294,7 @@ function ThemeManager:CreateThemeManager(groupbox)
             })
         end,
     }):AddButton({
-        Text = "Refresh list",
+        Text = "Refresh",
         Func = refreshList,
     })
 

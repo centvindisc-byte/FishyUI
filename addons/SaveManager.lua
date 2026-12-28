@@ -409,7 +409,7 @@ function SaveManager:BuildConfigSection(tab, icon)
         end,
     })
     autosave = groupbox:AddToggle("SaveManager_Autosave", {
-        Text = "Save changes by itself",
+        Text = "Autosave",
         Callback = function(on)
             if quiet then return end
             if not self:SetAutosave(on) then say("This executor can't save files.") end
