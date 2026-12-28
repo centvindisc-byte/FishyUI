@@ -45,11 +45,11 @@ function Library:CreateLoading(info)
     end
     -- A picture as it is, or one of the library's icons in the accent.
     local function picture(parent, icon, size, color)
-        local image, spot = Looks.Picture(icon)
-        return image and Themed(New("ImageLabel", {
-            BackgroundTransparency = 1, Image = image, ImageRectOffset = spot, ImageRectSize = spot and Vector2.new(ICON_CELL, ICON_CELL), ScaleType = Enum.ScaleType.Fit,
+        local found = findIcon(icon)
+        return found and Library:CreateIcon(found, {
             AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = size,
-        }, parent), { ImageColor3 = function() return color or spot and Glass.Accent or Color3.new(1, 1, 1) end })
+            ImageColor3 = function() return color or found.IconName and Glass.Accent or Color3.new(1, 1, 1) end,
+        }, false, parent)
     end
 
     -- The title, which is what it is dragged by.

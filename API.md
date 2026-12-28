@@ -57,12 +57,34 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 - `SetTheme(name)`: Dusk (default) Slate Sand Amethyst Glacier Sakura Aurora Onyx Frost Neon Ember Midnight Smoke. A look the player made wins over it.
 - `SetAccentGradient(ColorSequence?)`, `ApplyScheme({ BackgroundColor?, MainColor?, AccentColor?, OutlineColor?, FontColor?, RedColor?, DarkColor? })` (Color3s), `GetScheme()`
 - `SetFontFamily(name)`: Gotham Builder Roboto Nunito Ubuntu Source Titillium Josefin Oswald Merriweather Fredoka Mono
+- `SetFont(Font or Enum.Font)`: any other family. `SetBackgroundImage(image)`: behind the window's content.
 - `SetDPIScale(percent)`, `SetNotifySide("Left"|"Right")`, `SetSoundEnabled(bool)`, `SetSoundVolume(0..1)`, `PlaySound(name)`, `FactoryReset()`
 - `OpenCustomize(page?, part?)` (page "Paint" "Glass" "Shape" "Fonts" "Looks"), `CloseCustomize()`: the player's look editor
-- `GiveSignal(connection)`: disconnected on Unload. `SafeCallback(fn, ...)`: runs fn in its own thread, errors become warnings.
 - `CreateLoading(info)`: a loading screen, also before CreateWindow; the menu stays shut until it is done. See Loading screen.
-- Fields: `Toggles Options Labels` (by idx), `Unloaded`, `Toggled` (menu open), `IsMobile`, `Theme`, `ThemeOrder` (the player's looks), `ToggleKeybind`
+- `GiveSignal(connection)`: disconnected on Unload. `SafeCallback(fn, ...)`: runs fn in its own thread, errors become warnings
+  (notifications too with `NotifyOnError=true`); returns what fn returned unless it waited.
+- `SetIconModule({ GetAsset = function(name) })`: every icon name goes to it first (tabs, cards, notifications, pieces), so call it before them. No set comes with FishyUI.
+- Fields: `Toggles Options Labels` (by idx), `Tabs` (by name), `ActiveTab`, `Unloaded`, `Toggled` (menu open), `IsMobile`, `Theme`, `ThemeOrder` (the player's looks), `ToggleKeybind`
   (KeyCode, key name or KeyPicker), `KeybindFrame` (the list of keybinds; set `.Visible`, only after CreateWindow), `ForceCheckbox=false`
+
+## Outside the menu
+
+All of it works before CreateWindow too and goes on Unload.
+
+- Glass pieces on the screen the player can drag. Each returns an object with `Connections`, `Destroyed`, `Destroy()`:
+  `AddDraggableLabel(text, icon?, "left"|"right")` or `({ Text, Icon?, IconPosition? })`: `.Label`, `SetText(s)`, `SetVisible(bool)`, `SetIcon(icon)`, `SetIconPosition(side)`.
+  `AddDraggableButton(text, fn, excludeScaling?, excludeDragging?)` or `({ Text, Callback?, ExcludeScaling?, ExcludeDragging? })`: `.Button`, `SetText(s)`; fn gets the object.
+  `AddDraggableImageButton(icon, size=24, fn, ...)` or `({ Icon, IconSize=24, Callback? })`: `.Button`, `.IconImage`, `SetIcon(icon)`, `SetIconSize(n)`.
+  `AddDraggableMenu(title)` returns `frame, container, titleLabel, line, padding` instead: put your own instances in `container`, it grows with them.
+- `SetWatermark(s)`, `SetWatermarkVisibility(bool)` (hidden at first): one such label.
+- `AddTooltip(text, disabledText?, instance)`: only while the menu is open. Returns `.Disabled`, `Destroy()`.
+- For your own frames: `MakeDraggable(frame, handle, whileMenuClosed=false)`, `MakeResizable(frame, handle, fn?)` (down to `Library.MinSize`),
+  `AddOutline(frame)`, `MakeOutline(frame, corner?, zIndex?)`, `MakeLine(frame, { Position, Size })`.
+- Colors that follow the look: `AddToRegistry(instance, { BackgroundColor3 = "MainColor" })` (or a function giving the value), `RemoveFromRegistry(instance)`.
+  `Library.Scheme` holds the colors now: BackgroundColor MainColor AccentColor OutlineColor FontColor RedColor DestructiveColor DarkColor WhiteColor Font. Change them there, then `UpdateColorsUsingRegistry()`.
+  `GetLighterColor(c)`, `GetDarkerColor(c)`, `GetBetterColor(c, add)`.
+- Icons as images: `GetIcon(name)` or `GetCustomIcon(name or id)` gives `{ Url, ImageRectOffset, ImageRectSize }` or nil, `CreateIcon(icon, props?, isButton?)`, `ApplyIcon(image, icon)`, `ApplyLucideIcon(image, icon, rotation?)`.
+- Small helpers: `GetTextBounds(text, font, size, width?)` (waits; width, height), `GetKeyString(KeyCode)`, `MouseIsOverFrame(frame, Vector2)`, `Validate(table, defaults)`.
 
 ## Window, tabs, cards
 

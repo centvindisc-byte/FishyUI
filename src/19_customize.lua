@@ -151,18 +151,9 @@ do
     function Looks.RingColor(color) return Looks.Luminance(color) > 0.8 and Color3.fromRGB(52, 52, 60) or WHITE end
 
     local function icon(parent, name, size, zIndex, tone)
-        local spot = sheetIcon(name, "")
-        if not spot then return nil end
-        return Themed(New("ImageLabel", {
-            Name = "Glyph",
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            BackgroundTransparency = 1,
-            Image = sheet(),
-            ImageRectOffset = spot,
-            ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL),
-            Size = UDim2.fromOffset(size, size),
-            ZIndex = zIndex,
-        }, parent), { ImageColor3 = tone })
+        local glyph = Symbol(parent, name, nil, size, zIndex)
+        if glyph then glyph.ScaleType = Enum.ScaleType.Stretch end
+        return glyph and Themed(glyph, { ImageColor3 = tone })
     end
 
     function BuildCustomize(W)
@@ -1490,12 +1481,10 @@ end
 
 -- The header button's mark: the palette from the icon picture, or three dabs where there is no picture.
 local function CustomizeGlyph(parent, zIndex)
-    local spot = sheetIcon("palette", "")
-    if spot then
-        return Themed(New("ImageLabel", {
-            Name = "Glyph", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(17, 17),
-            BackgroundTransparency = 1, Image = sheet(), ImageRectOffset = spot, ImageRectSize = Vector2.new(ICON_CELL, ICON_CELL), ZIndex = zIndex,
-        }, parent), { ImageColor3 = "TextPrimary" })
+    local glyph = Symbol(parent, "palette", nil, 17, zIndex)
+    if glyph then
+        glyph.Position, glyph.ScaleType = UDim2.fromScale(0.5, 0.5), Enum.ScaleType.Stretch
+        return Themed(glyph, { ImageColor3 = "TextPrimary" })
     end
     for i = -1, 1 do
         Corner(Themed(New("Frame", {

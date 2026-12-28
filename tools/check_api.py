@@ -13,7 +13,7 @@ SKIP_CALLS = set("""SetLanguage T SetCursor Log ShowSetup UpdateDependencyBoxes 
 ConfigFolder BuildFolderTree CheckFolderTree Flush UpdateLayout RecalculateLoadingHeight RecalculateErrorHeight ThemeUpdate CreateThemeManager""".split())
 SKIP_OPTIONS = set("ShowCustomCursor ThemeSelect Blur Satellites Icon OwnCornerRadius Checkbox".split())
 
-PUBLIC = "Library Window Tab tabbox tab box Container element Toggle Slider Dropdown Input Button Label Stats Palette KeyPicker ColorPicker notification groupbox SaveManager ThemeManager Extras Dialog Loading Watermark Sub Image Viewport Video Media Passthrough".split()
+PUBLIC = "Library Window Tab tabbox tab box Container element Toggle Slider Dropdown Input Button Label Stats Palette KeyPicker ColorPicker notification groupbox SaveManager ThemeManager Extras Dialog Loading Watermark Sub Image Viewport Video Media Passthrough Piece tip".split()
 calls = {}
 for name, text in {**src, **addons}.items():
     for owner, call in re.findall(r"^\s*function (\w+)[:.]([A-Z]\w*)\(", text, re.M):
@@ -22,6 +22,8 @@ for name, text in {**src, **addons}.items():
     for owner, keys in re.findall(r"^\s*Looks\.Setters\((\w+), \{(.*?)\}", text, re.M):
         for key in re.findall(r"\w+", keys):
             calls.setdefault("Set" + key, set()).add(f"{owner}:Set{key}")
+    for call in re.findall(r"^Library\.([A-Z]\w*) = (?:function|Library\.)", text, re.M):  # one under another name
+        calls.setdefault(call, set()).add(f"Library:{call}")
 options = {}
 for name, text in {**src, "Extras": addons.get("Extras", "")}.items():
     if name == "Extras" or name[:2] in ("10", "11", "12", "13", "14", "15", "16", "17") or name.startswith("19"):

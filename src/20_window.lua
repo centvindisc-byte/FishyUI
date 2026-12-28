@@ -155,9 +155,10 @@ local function newShell(W, name, radius, onTop)
     end
 
     -- The part of the window that is on the screen, in the window's own pixels: left, top, right, bottom.
-    local function inView()
+    local function inView(all) -- `all`: of the screen, whatever the window covers
         local from = W:ToLocal(ScreenGui.AbsolutePosition)
         local to = from + screenArea() / Scale.Scale
+        if all then return from.X, from.Y, to.X, to.Y end
         return math.max(0, from.X), math.max(0, from.Y), math.min(Holder.Size.X.Offset, to.X), math.min(Holder.Size.Y.Offset, to.Y)
     end
 
@@ -233,7 +234,7 @@ local function newShell(W, name, radius, onTop)
             TooltipText.Size = UDim2.fromOffset(math.min(240, textWidth(text, 12, Enum.Font.GothamMedium) * 1.05 + 2), 0)
             local topLeft = W:ToLocal(target.AbsolutePosition)
             local targetSize = target.AbsoluteSize / Scale.Scale
-            local left, _, right, bottom = inView()
+            local left, _, right, bottom = inView(not target:IsDescendantOf(Holder))
             local under = topLeft.Y + targetSize.Y + 6
             local above = under + 44 > bottom + 60 -- it may stick out of the window, not of the screen
             Tooltip.AnchorPoint = Vector2.new(0, above and 1 or 0)
@@ -541,7 +542,7 @@ function Library:CreateWindow(info)
     function W:BindDrag(handle)
         handle.InputBegan:Connect(function(input)
             -- The editor holds the window in place next to itself.
-            if not isPointer(input) or W.Customizing then return end
+            if not isPointer(input) or W.Customizing or Library.CantDragForced then return end
             if W.Shape == "up" then return W.PullSheet(input) end
             if W.GoingHome then W.GoingHome:Cancel() end
             coast.seen = nil -- caught
@@ -703,8 +704,9 @@ function Library:CreateWindow(info)
     -- Keybind list and scale
     ---------------------------------------------------------------------------------------------------
     -- Most menus never show the keybind list, so it is built when a script first reaches for it.
+    local other = getmetatable(self).__index
     setmetatable(self, { __index = function(library, key)
-        if key ~= "KeybindFrame" or library.Unloaded then return nil end
+        if key ~= "KeybindFrame" or library.Unloaded then return other(library, key) end
         library.KeybindFrame = BuildKeybindFrame(ScreenGui)
         return rawget(library, "KeybindFrame")
     end })

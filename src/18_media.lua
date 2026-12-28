@@ -71,9 +71,9 @@ function Container:AddImage(idx, info)
         Themed(label, { ImageColor3 = function() return spot and Image.Color == WHITE and Glass.TextPrimary or Image.Color end })
     end
     local function load(icon, offset, size)
-        picture, spot = Looks.Picture(icon)
-        Image.RectOffset = offset or spot or Vector2.zero
-        Image.RectSize = size or spot and Vector2.new(ICON_CELL, ICON_CELL) or Vector2.zero
+        local found = findIcon(icon) or {}
+        picture, spot = found.Url, found.IconName
+        Image.RectOffset, Image.RectSize = offset or found.ImageRectOffset or Vector2.zero, size or found.ImageRectSize or Vector2.zero
     end
     load(Image.Image, Image.RectOffset, Image.RectSize)
 
