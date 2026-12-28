@@ -24,14 +24,15 @@ local function buildSlider(container, Slider, info, order, format)
     })
     local thick, grip = sliderHeight(), sliderGrip()
 
-    -- A compact slider is one line: name, track, value. The name and the value keep the room their
-    -- longest text needs, so the value never sits on the track and the track doesn't move while dragged.
-    local trackLeft, trackRight = 0, 0
+    -- A compact slider is one line: name, track, value. The value keeps the room its longest text needs, so it never
+    -- sits on the track or the name, and neither moves while dragged. No room is less than a usual text needs: the
+    -- tracks of a few short ones end at the same place.
+    local trackLeft, trackRight, valueRoom = 0, 0, 0
     local function measure()
+        valueRoom = math.max(textWidth(format(Slider.Min), 12, Enum.Font.GothamBold), textWidth(format(Slider.Max), 12, Enum.Font.GothamBold)) + 14
         if not compact then return end
-        local longest = math.max(textWidth(format(Slider.Min), 12, Enum.Font.GothamBold), textWidth(format(Slider.Max), 12, Enum.Font.GothamBold))
         trackLeft = math.max(62, textWidth(Slider.Text, 13, Enum.Font.GothamMedium) + 10)
-        trackRight = longest + 16 + 8
+        trackRight = math.max(46, valueRoom)
     end
     measure()
 
@@ -40,7 +41,7 @@ local function buildSlider(container, Slider, info, order, format)
         Text = Slider.Text,
         FontFace = FONT_MEDIUM,
         TextSize = 13,
-        Size = compact and UDim2.new(0, trackLeft, 1, 0) or UDim2.new(1, -90, 0, 18),
+        Size = compact and UDim2.new(0, trackLeft, 1, 0) or UDim2.new(1, -valueRoom, 0, 18),
         ZIndex = 2,
     }), { TextColor3 = "TextSecondary" })
 
@@ -187,7 +188,7 @@ local function buildSlider(container, Slider, info, order, format)
         -- In a narrow card the name gives way first, so there is always a track to drag.
         host:Track(holder, function(room)
             placeCompact = function()
-                local left = math.floor(math.clamp(room - trackRight - 56, 0, trackLeft))
+                local left = math.floor(math.clamp(room - trackRight - 52, 0, trackLeft))
                 put(label, "Size", UDim2.new(0, math.max(0, left - 8), 1, 0))
                 put(tube, "Position", UDim2.new(0, left, 0.5, 0))
                 tube.Size = UDim2.new(1, -left - trackRight, 0, thick)
@@ -196,19 +197,19 @@ local function buildSlider(container, Slider, info, order, format)
         end, true)
     end
 
-    local function fitCompact()
+    local function refit()
         measure()
-        if placeCompact then placeCompact() end
+        if placeCompact then placeCompact() elseif not compact then put(label, "Size", UDim2.new(1, -valueRoom, 0, 18)) end
     end
 
     local drawn = thick
     local measured = Fonts.Room * textScale()
     Shape.Bind(holder, function()
         thick, grip = sliderHeight(), sliderGrip()
-        holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 26 + thick)
+        holder.Size = UDim2.new(1, 0, 0, compact and math.max(L.RowHeight, thick) or 22 + thick)
         if measured ~= Fonts.Room * textScale() then -- the look's text has grown or shrunk
             measured = Fonts.Room * textScale()
-            fitCompact()
+            refit()
             local text = shownText
             if text then
                 shownText = nil
@@ -357,8 +358,8 @@ local function buildSlider(container, Slider, info, order, format)
     -- A click on the number turns it into a box to type in.
     local box
     local typing = New("TextButton", {
-        Name = "Type", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5),
-        Position = UDim2.new(1, 4, 0.5, 0), Size = UDim2.new(1, 12, 1, 6), ZIndex = 11,
+        Name = "Type", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1),
+        Position = UDim2.new(1, 4, 1, 0), Size = UDim2.new(1, 12, 1, 3), ZIndex = 11, -- the track's own reach begins right under it
     }, chip)
     typing.MouseButton1Click:Connect(function()
         if Slider.Disabled or box then return end
@@ -382,9 +383,9 @@ local function buildSlider(container, Slider, info, order, format)
         box.CursorPosition, box.SelectionStart = #box.Text + 1, 1
     end)
 
-    local view = { Holder = holder, Label = label, Refit = fitCompact }
+    local view = { Holder = holder, Label = label, Refit = refit }
     function view.range() -- the script gave it another one
-        fitCompact()
+        refit()
         layTicks()
         draw()
     end
@@ -482,12 +483,18 @@ function Container:AddSlider(idx, info)
 
     function Slider:SetPrefix(prefix)
         Slider.Prefix = tostring(prefix or "")
-        if view then view.show(false) end
+        if view then
+            view.Refit()
+            view.show(false)
+        end
     end
 
     function Slider:SetSuffix(suffix)
         Slider.Suffix = tostring(suffix or "")
-        if view then view.show(false) end
+        if view then
+            view.Refit()
+            view.show(false)
+        end
     end
 
     function Slider:SetText(text)

@@ -57,13 +57,14 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
 
     local put = PropertyCache()
     local lead, tail = up and 2 or 4, up and 4 or 2 -- the end that runs ahead, and the one that lets go last
+    local far, tall = math.abs(rest[lead] - from), height -- how far the first runs to open, and the height it has now
     local at = { middle - neck / 2, from, middle + neck / 2, from }
     local speed, goal = { 0, 0, 0, 0 }, { at[1], from, at[3], from }
     local open = true
     local pour = { Shell = shell }
 
     function pour:Step(dt)
-        local run = (at[lead] - from) / (rest[lead] - from)
+        local run = math.abs(at[lead] - from) / far
         goal[lead], goal[tail] = open and rest[lead] or from, open and run > 0.86 and rest[tail] or from
         -- It widens as it fills, and narrows as it empties.
         local fill = math.clamp(if not open then run * 1.1 - 0.25 elseif small then run * 1.1 else run * 1.25 - 0.12, 0, 1)
@@ -96,9 +97,9 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
         put(panel, "Position", UDim2.fromOffset(x0 + ox, top + oy))
         put(panel, "Size", UDim2.fromOffset(w, h + over))
         put(corner, "CornerRadius", UDim.new(0, r))
-        local late = math.floor(math.clamp(1 - math.abs(at[lead] - from) / height, 0, 1) * 18 + 0.5)
+        local late = math.floor(math.clamp(1 - math.abs(at[lead] - from) / far, 0, 1) * 18 + 0.5)
         put(inner, "Position", UDim2.fromOffset(0, rest[2] - top - way * late))
-        put(inner, "Size", UDim2.fromOffset(stiff and width or w, height))
+        put(inner, "Size", UDim2.fromOffset(stiff and width or w, tall))
         put(inner, "Visible", h > 26)
         put(shadow, "Position", UDim2.fromOffset(x0 - 20 + ox, top - 20 + oy))
         put(shadow, "Size", UDim2.fromOffset(w + 40, h + over + 40))
@@ -120,6 +121,12 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
         end
     end
 
+    function pour.Fit(value) -- another height, while it is open
+        if value == tall then return end
+        tall = value
+        if up then rest[2] = rest[4] - tall else rest[4] = rest[2] + tall end
+        Animator.Wake(pour)
+    end
     function pour.Close()
         open, panel.Interactable = false, false
         Animator.Wake(pour)

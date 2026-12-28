@@ -41,7 +41,7 @@ function Container:AddInput(idx, info)
         holder = New("Frame", {
             Name = "Input",
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, titled and 56 or 34),
+            Size = UDim2.new(1, 0, 0, titled and L.RowHeight + 22 or L.RowHeight),
             LayoutOrder = order,
             Visible = visible,
         })
@@ -50,25 +50,15 @@ function Container:AddInput(idx, info)
                 Text = Input.Text,
                 FontFace = FONT_MEDIUM,
                 TextSize = 13,
-                Size = UDim2.new(1, -50, 0, 18),
+                Size = UDim2.new(1, 0, 0, 18),
             }), { TextColor3 = "TextSecondary" })
-        end
-        if Input.MaxLength then
-            counter = Themed(Text(holder, {
-                TextSize = 11,
-                FontFace = FONT_MEDIUM,
-                TextXAlignment = Enum.TextXAlignment.Right,
-                AnchorPoint = Vector2.new(1, 0),
-                Position = UDim2.new(1, 0, 0, 0),
-                Size = UDim2.fromOffset(50, 18),
-            }), { TextColor3 = "TextMuted" })
         end
 
         field = New("Frame", {
             Name = "Field",
             AnchorPoint = Vector2.new(0, 1),
             Position = UDim2.new(0, 0, 1, 0),
-            Size = UDim2.new(1, 0, 0, 34),
+            Size = UDim2.new(1, 0, 0, L.RowHeight),
             ClipsDescendants = true,
             ZIndex = 2,
         }, holder)
@@ -87,6 +77,16 @@ function Container:AddInput(idx, info)
             ZIndex = 3,
         }, field), { TextColor3 = "TextPrimary", PlaceholderColor3 = "TextMuted", FontFace = FONT_BOUND.Medium.FontFace })
         sized(box)
+        if Input.MaxLength then
+            counter = Themed(Text(field, {
+                TextSize = 11,
+                FontFace = FONT_MEDIUM,
+                TextXAlignment = Enum.TextXAlignment.Right,
+                AnchorPoint = Vector2.new(1, 0),
+                Position = UDim2.new(1, -12, 0, 0),
+                ZIndex = 3,
+            }), { TextColor3 = "TextMuted" })
+        end
         local sink = LockField(field, fieldStroke, Input, box)
         function lock()
             box.TextEditable = not Input.Disabled
@@ -134,11 +134,19 @@ function Container:AddInput(idx, info)
         end)
         updateCounter()
         if Input.Disabled then lock() end
-        if titled and not Input.MaxLength then
-            refit = FieldRow(self, holder, label, field, 32, function()
-                return math.max(110, textWidth(info.Placeholder or "", 13, Enum.Font.GothamMedium) + 28)
-            end)
+        local count = 0 -- the room the count of letters takes
+        local fit = titled and FieldRow(self, holder, label, field, function()
+            local longest = Input.MaxLength and textWidth(("n"):rep(math.min(Input.MaxLength, 60)), 13, Enum.Font.GothamMedium) or 0
+            return math.max(110, longest + count + 28, textWidth(info.Placeholder or "", 13, Enum.Font.GothamMedium) + count + 28)
+        end)
+        function refit()
+            if counter then
+                count = textWidth(("0"):rep(#tostring(Input.MaxLength) * 2) .. "/", 11, Enum.Font.GothamMedium) + 8
+                counter.Size, box.Size = UDim2.new(0, count, 1, 0), UDim2.new(1, -24 - count, 1, 0)
+            end
+            if fit then fit() end
         end
+        Shape.Bind(holder, refit) -- another text size needs another width
         holder.Parent, Input.Holder = self.Frame, holder
     end)
 

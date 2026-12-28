@@ -53,6 +53,7 @@ local L = {
     CardPadding = 12,
     CardRadius = 12,
     ElementGap = 8,
+    RowHeight = 30, -- of everything that takes one line in a card, so their middles are evenly apart
 
     Grip = 72, -- how much of a header stays on the screen, to drag the window back by
     TapSlop = 6,
