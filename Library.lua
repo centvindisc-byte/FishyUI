@@ -4068,7 +4068,7 @@ y:ClosePopup()else
 L(false)
 B:SetValue{Q=="Backspace"and"None"or Q,B.Mode}end
 return end
-if aF:GetFocusedTextBox()or B.SyncToggleState and v and v.Disabled then
+if y.Listening or aF:GetFocusedTextBox()or B.SyncToggleState and v and v.Disabled then
 return end
 if B.Mode=="Toggle"then
 P(not B:GetState())elseif B.Mode=="Hold"then

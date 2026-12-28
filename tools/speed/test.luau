@@ -791,6 +791,17 @@ check("the key of a locked toggle does nothing", function(t)
 	toggle:SetDisabled(false) t.C.key("F") t.settle(0.2)
 	same(toggle.Value, true, "value after that")
 end)
+check("picking a key sets no other keybind off", function(t)
+	local box, ran = t.window(), 0
+	box:AddLabel("A"):AddKeyPicker("A", { Default = "G" })
+	box:AddLabel("B"):AddKeyPicker("B", { Default = "F", Callback = function() ran += 1 end })
+	t.settle(1)
+	t.click(named(box.Card, "Keycap")) t.settle(0.5)
+	t.C.key("F") t.settle(0.2)
+	same(t.Library.Options.A.Value, "F", "the key picked") same(ran, 0, "the other one ran")
+	t.C.key("F") t.settle(0.2)
+	same(ran, 1, "and after that")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

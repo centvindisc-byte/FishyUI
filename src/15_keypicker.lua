@@ -495,7 +495,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
             end
             return
         end
-        if UserInputService:GetFocusedTextBox() or KeyPicker.SyncToggleState and parent and parent.Disabled then return end
+        if W.Listening or UserInputService:GetFocusedTextBox() or KeyPicker.SyncToggleState and parent and parent.Disabled then return end
         if KeyPicker.Mode == "Toggle" then
             fire(not KeyPicker:GetState())
         elseif KeyPicker.Mode == "Hold" then
