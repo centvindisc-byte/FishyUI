@@ -2180,12 +2180,12 @@ self:Mount(function()
 if self.Fit then
 return self.Fit()end
 local p=self.Frame
-local q=f(a("ScrollingFrame",{BackgroundTransparency=1,LayoutOrder=3,CanvasSize=d(),AutomaticCanvasSize=az.Y,ScrollBarThickness=3,ScrollingDirection=Enum.ScrollingDirection.Y},p.Parent),{ScrollBarImageColor3="Glyph"})
-a("UIPadding",{PaddingLeft=ao(0,5),PaddingRight=ao(0,5),PaddingTop=ao(0,1)},q)
+local q=f(a("ScrollingFrame",{BackgroundTransparency=1,LayoutOrder=3,CanvasSize=d(),AutomaticCanvasSize=az.Y,ScrollBarThickness=3,ScrollBarImageTransparency=.6,ScrollingDirection=Enum.ScrollingDirection.Y},p.Parent),{ScrollBarImageColor3="Glyph"})
+a("UIPadding",{PaddingLeft=ao(0,8),PaddingRight=ao(0,8),PaddingTop=ao(0,1)},q)
 p.Parent=q
 function self.Fit()
 q.Visible=p.Visible
-q.Size=d(1,10,0,math.ceil(ai(p.AbsoluteSize.Y/self.W.Scale.Scale+2,ae(40,(self.MaxHeight or 9999)-(self.Tabbox and 65 or 55)))))end
+q.Size=d(1,16,0,math.ceil(ai(p.AbsoluteSize.Y/self.W.Scale.Scale+2,ae(40,(self.MaxHeight or 9999)-(self.Tabbox and 65 or 55)))))end
 for r,s in ab{"AbsoluteSize","Visible"}do
 p:GetPropertyChangedSignal(s):Connect(self.Fit)end
 self.Fit()end)end
@@ -7981,9 +7981,9 @@ dF(dH.Value)end)end elseif dn then
 local dF=ch(i,dl,function()
 return dv end,2,{},true)
 dl:Mount(function()
-dF.Track.Position,dF.Track.Size=c(g.PagePadding,g.PageHeaderHeight),d(1,-g.PagePadding*2,0,30)
+dF.Track.Position,dF.Track.Size=c(g.PagePadding,g.PageHeaderHeight+2),d(1,-g.PagePadding*2,0,30)
 dF.Track.Parent=du
-dv.Position,dv.Size=c(0,g.PageHeaderHeight+40),d(1,-4,1,-g.PageHeaderHeight-40)end)
+dv.Position,dv.Size=c(0,g.PageHeaderHeight+44),d(1,-4,1,-g.PageHeaderHeight-44)end)
 dm:Hold(dF)
 dm.SubTabs=dF.Tabs
 local function dG()
@@ -9487,26 +9487,29 @@ return dc.AbsoluteContentSize.Y/s.Scale end
 function o:UpdateLayout()
 if o.Destroyed then
 return end
-local dc=o.ShowSidebar
-local dd=dc and o.ContentWidth or o.WindowWidth
-local de=dd-j*2
-w.Size,L.Size=c(dd,i),c(de,0)
+local dc,dd=o.ShowSidebar,bp()
+local de=e.IsMobile and dd.X<dd.Y
+local df=dc and o.ContentWidth or o.WindowWidth
+if de then
+df=ai(df,dd.X-24)end
+local dg=df-j*2
+w.Size,L.Size=c(df,i),c(dg,0)
 if o.IsError then
 o:RecalculateErrorHeight()end
-local df=o.IsError and o.WindowErrorHeight or o.WindowHeight
-A.Size=c(de,df-i)
-G.Size=c(af(de*.7//bc,1,a2)*bc,4)
+local dh=o.IsError and o.WindowErrorHeight or o.WindowHeight
+A.Size=c(dg,dh-i)
+G.Size=c(af(dg*.7//bc,1,a2)*bc,4)
 Z()
-local dg,dh=bp(),ad(dd,df)
-if e.IsMobile and dg.X<dg.Y then
-S.Position,S.Size=c(8,df),c(dd-8,k)
+local di=ad(df,dh)
+if de then
+S.Position,S.Size=c(8,dh),c(df-8,k)
 if dc then
-dh+=ad(0,k)end else
-S.Position,S.Size=c(dd,0),c(o.SidebarWidth,df)
+di+=ad(0,k)end else
+S.Position,S.Size=c(df,0),c(o.SidebarWidth,dh)
 if dc then
-dh+=ad(o.SidebarWidth,0)end end
-ac(s,h.Move,{Scale=ai(e.IsMobile and.8 or 1,dg.X*g.ViewportFill/dh.X,dg.Y*g.ViewportFill/dh.Y)*b.ScaleFor(dh.X,dh.Y)})
-ac(r,r.Size.X.Offset>0 and h.Move or h.Now,{Size=c(dh.X,dh.Y)})
+di+=ad(o.SidebarWidth,0)end end
+ac(s,h.Move,{Scale=ai(1,(de and 1 or g.ViewportFill)*dd.X/di.X,dd.Y*g.ViewportFill/di.Y)*b.ScaleFor(di.X,di.Y)})
+ac(r,r.Size.X.Offset>0 and h.Move or h.Now,{Size=c(di.X,di.Y)})
 if dc==not X.hidden then
 return end
 X.hidden=not dc
@@ -9542,13 +9545,19 @@ o:ShowSidebarPage(o.ShowSidebar and not dd)end
 function o:SetErrorButtons(dd)
 P:ClearAllChildren()
 a("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,HorizontalAlignment=Enum.HorizontalAlignment.Right,Padding=ao(0,8),Wraps=true},P)
-for de,df in pairs(dd)do
-local dg=tostring(df.Title or de)
-local dh=b.Answer(P,dg,b.Variant(df.Variant))
-dh.Size=c(aD(dg,13,Enum.Font.GothamBold)+30,30)
-dh.MouseButton1Click:Connect(function()
+local de={}
+for df in pairs(dd)do
+ak(de,df)end
+table.sort(de,function(df,dg)
+return tostring(df)<tostring(dg)end)
+for df,dg in ab(de)do
+local dh=dd[dg]
+local di=tostring(dh.Title or dg)
+local dj=b.Answer(P,di,b.Variant(dh.Variant))
+dj.Size=c(aD(di,13,Enum.Font.GothamBold)+30,30)
+dj.MouseButton1Click:Connect(function()
 at"Press"
-e:SafeCallback(df.Callback,o)end)end
+e:SafeCallback(dh.Callback,o)end)end
 o:UpdateLayout()end
 function o:Destroy()
 if o.Destroyed then
@@ -9779,7 +9788,7 @@ r:Disconnect()end
 table.remove(n,table.find(n,self._ui)or#n+1)
 self._ui:Destroy()end
 local function q(r,s,t)
-local u=a(r,{Name="Float",TextSize=14,RichText=true,TextTruncate=aH.AtEnd,Text=tostring(s.Text or"")})
+local u=a(r,{Name="Float",BackgroundTransparency=0,TextSize=14,RichText=true,TextTruncate=aH.AtEnd,Text=tostring(s.Text or"")})
 local v,w=l(a6(f(u,{FontFace=a8.Bold.FontFace,TextColor3="TextPrimary"})))
 a("UIPadding",{PaddingLeft=ao(0,m),PaddingRight=ao(0,m)},u)
 w.Position,w.Size=c(-m,0),d(1,m*2,1,0)

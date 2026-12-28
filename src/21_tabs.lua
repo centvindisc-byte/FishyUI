@@ -1142,9 +1142,9 @@ function Build.Tabs(W)
             -- Its page has a bar of segments under the header, and each sub-tab has a sheet and a host of its own.
             local bar = newTabbox(W, host, function() return Scroller end, 2, {}, true)
             host:Mount(function()
-                bar.Track.Position, bar.Track.Size = UDim2.fromOffset(L.PagePadding, L.PageHeaderHeight), UDim2.new(1, -L.PagePadding * 2, 0, 30)
+                bar.Track.Position, bar.Track.Size = UDim2.fromOffset(L.PagePadding, L.PageHeaderHeight + 2), UDim2.new(1, -L.PagePadding * 2, 0, 30)
                 bar.Track.Parent = Page
-                Scroller.Position, Scroller.Size = UDim2.fromOffset(0, L.PageHeaderHeight + 40), UDim2.new(1, -4, 1, -L.PageHeaderHeight - 40)
+                Scroller.Position, Scroller.Size = UDim2.fromOffset(0, L.PageHeaderHeight + 44), UDim2.new(1, -4, 1, -L.PageHeaderHeight - 44)
             end)
             Tab:Hold(bar)
             Tab.SubTabs = bar.Tabs

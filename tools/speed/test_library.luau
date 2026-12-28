@@ -36,6 +36,7 @@ return function(check, same, keys)
 	check("library: a label outside the menu, before there is a window", function(t)
 		local L = t.Library
 		local label = L:AddDraggableLabel("Hello there")
+		same(label.Label.BackgroundTransparency, 0, "its words lie on glass, not on the game")
 		t.settle(0.5)
 		local ui = label.Label
 		same(ui.ClassName, "TextLabel", "Label")

@@ -277,7 +277,7 @@ return function(check, same, keys)
 			local holder, w, h = Loading.ScreenGui:FindFirstChild("Loading"), t.C.viewport()
 			local at, size = holder.AbsolutePosition, holder.AbsoluteSize
 			same(at.X >= 0 and at.X + size.X <= w and size.Y <= h, true, "on the screen")
-			same(holder.UIScale.Scale > 0.6, true, "big enough to read")
+			same(holder.UIScale.Scale > 0.9, true, "big enough to read")
 			local words = t.find("Skip", Loading.ScreenGui)
 			same(words.AbsolutePosition.X + words.AbsoluteSize.X <= at.X + size.X and words.AbsolutePosition.Y + words.AbsoluteSize.Y <= at.Y + size.Y, true, "the side page in it")
 		end, screen)

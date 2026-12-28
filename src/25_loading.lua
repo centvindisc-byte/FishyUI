@@ -139,8 +139,10 @@ function Library:CreateLoading(info)
     local function measured(list) return list.AbsoluteContentSize.Y / Scale.Scale end
     function Loading:UpdateLayout()
         if Loading.Destroyed then return end
-        local shown = Loading.ShowSidebar
+        local shown, screen = Loading.ShowSidebar, viewportSize()
+        local upright = Library.IsMobile and screen.X < screen.Y
         local wide = shown and Loading.ContentWidth or Loading.WindowWidth
+        if upright then wide = math.min(wide, screen.X - 24) end
         local words = wide - PAD * 2
         bar.Size, failed.Size = UDim2.fromOffset(wide, TOP), UDim2.fromOffset(words, 0)
         if Loading.IsError then Loading:RecalculateErrorHeight() end
@@ -150,15 +152,15 @@ function Library:CreateLoading(info)
         progress()
 
         -- A phone held upright has no room beside it, so there the other page goes below.
-        local screen, size = viewportSize(), Vector2.new(wide, high)
-        if Library.IsMobile and screen.X < screen.Y then
+        local size = Vector2.new(wide, high)
+        if upright then
             side.Position, side.Size = UDim2.fromOffset(8, high), UDim2.fromOffset(wide - 8, BELOW)
             if shown then size += Vector2.new(0, BELOW) end
         else
             side.Position, side.Size = UDim2.fromOffset(wide, 0), UDim2.fromOffset(Loading.SidebarWidth, high)
             if shown then size += Vector2.new(Loading.SidebarWidth, 0) end
         end
-        Tween(Scale, Motion.Move, { Scale = math.min(Library.IsMobile and 0.8 or 1, screen.X * L.ViewportFill / size.X, screen.Y * L.ViewportFill / size.Y) * Looks.ScaleFor(size.X, size.Y) })
+        Tween(Scale, Motion.Move, { Scale = math.min(1, (upright and 1 or L.ViewportFill) * screen.X / size.X, screen.Y * L.ViewportFill / size.Y) * Looks.ScaleFor(size.X, size.Y) })
         Tween(Holder, Holder.Size.X.Offset > 0 and Motion.Move or Motion.Now, { Size = UDim2.fromOffset(size.X, size.Y) })
         if shown == not scope.hidden then return end
         scope.hidden = not shown
@@ -198,7 +200,11 @@ function Library:CreateLoading(info)
     function Loading:SetErrorButtons(buttons)
         answers:ClearAllChildren()
         New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), Wraps = true }, answers)
-        for key, button in pairs(buttons) do
+        local keys = {}
+        for key in pairs(buttons) do table.insert(keys, key) end
+        table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+        for _, key in ipairs(keys) do
+            local button = buttons[key]
             local text = tostring(button.Title or key)
             local answer = Looks.Answer(answers, text, Looks.Variant(button.Variant))
             answer.Size = UDim2.fromOffset(textWidth(text, 13, Enum.Font.GothamBold) + 30, 30)

@@ -285,15 +285,15 @@ function Container:SetMaxHeight(height)
         local frame = self.Frame
         local scroll = Themed(New("ScrollingFrame", {
             BackgroundTransparency = 1, LayoutOrder = 3, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            ScrollBarThickness = 3, ScrollingDirection = Enum.ScrollingDirection.Y,
+            ScrollBarThickness = 3, ScrollBarImageTransparency = 0.6, ScrollingDirection = Enum.ScrollingDirection.Y,
         }, frame.Parent), { ScrollBarImageColor3 = "Glyph" })
         -- It cuts off what is outside it: the outlines get room, and its bar stands in the card's own padding.
-        New("UIPadding", { PaddingLeft = UDim.new(0, 5), PaddingRight = UDim.new(0, 5), PaddingTop = UDim.new(0, 1) }, scroll)
+        New("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 1) }, scroll)
         frame.Parent = scroll
         function self.Fit()
             scroll.Visible = frame.Visible
             -- Less the card's padding and its header.
-            scroll.Size = UDim2.new(1, 10, 0, math.ceil(math.min(frame.AbsoluteSize.Y / self.W.Scale.Scale + 2, math.max(40, (self.MaxHeight or 9999) - (self.Tabbox and 65 or 55)))))
+            scroll.Size = UDim2.new(1, 16, 0, math.ceil(math.min(frame.AbsoluteSize.Y / self.W.Scale.Scale + 2, math.max(40, (self.MaxHeight or 9999) - (self.Tabbox and 65 or 55)))))
         end
         for _, property in ipairs({ "AbsoluteSize", "Visible" }) do frame:GetPropertyChangedSignal(property):Connect(self.Fit) end
         self.Fit()

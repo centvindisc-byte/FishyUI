@@ -258,7 +258,7 @@ function Piece:Destroy()
 end
 
 local function newPiece(class, info, size)
-    local ui = New(class, { Name = "Float", TextSize = 14, RichText = true, TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(info.Text or "") })
+    local ui = New(class, { Name = "Float", BackgroundTransparency = 0, TextSize = 14, RichText = true, TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(info.Text or "") })
     local border, edge = glass(sized(Themed(ui, { FontFace = FONT_BOUND.Bold.FontFace, TextColor3 = "TextPrimary" })))
     New("UIPadding", { PaddingLeft = UDim.new(0, SIDE), PaddingRight = UDim.new(0, SIDE) }, ui) -- the light on the glass goes all the way round
     edge.Position, edge.Size = UDim2.fromOffset(-SIDE, 0), UDim2.new(1, SIDE * 2, 1, 0)
