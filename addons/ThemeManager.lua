@@ -46,17 +46,22 @@ end
 -------------------------------------------------------------------------------------------------------
 -- Colour serialisation. Color3 has no JSON form, so every colour travels as a hex string.
 -------------------------------------------------------------------------------------------------------
-local function encodeValue(value)
-    if typeof(value) == "Color3" then return "#" .. value:ToHex() end
-    return value
+local HttpService = game:GetService("HttpService")
+
+local function encode(scheme)
+    local encoded = {}
+    for key, value in pairs(scheme) do encoded[key] = if typeof(value) == "Color3" then "#" .. value:ToHex() else value end
+    return HttpService:JSONEncode(encoded)
 end
 
-local function decodeValue(value)
-    if typeof(value) == "string" and value:sub(1, 1) == "#" then
-        local ok, color = pcall(Color3.fromHex, value:sub(2))
-        if ok then return color end
+-- Obsidian's themes leave the # out.
+local function decode(theme)
+    local decoded = {}
+    for key, value in pairs(theme) do
+        local hex = typeof(value) == "string" and #value:gsub("^#", "") == 6 and value:match("^#?(%x+)$")
+        decoded[key] = hex and Color3.fromHex(hex) or value
     end
-    return value
+    return decoded
 end
 
 -------------------------------------------------------------------------------------------------------
@@ -100,7 +105,7 @@ function ThemeManager:ApplyTheme(theme)
     end
 
     if typeof(theme) == "table" then
-        library:ApplyScheme(theme)
+        library:ApplyScheme(decode(theme))
         return true
     end
     return false
@@ -117,27 +122,30 @@ function ThemeManager:GetCustomTheme(name)
     local path = string.format("%s/themes/%s.json", self.Folder, name)
     if not isfile(path) then return nil end
     local ok, decoded = pcall(function()
-        return game:GetService("HttpService"):JSONDecode(readfile(path))
+        return HttpService:JSONDecode(readfile(path))
     end)
     if not ok or typeof(decoded) ~= "table" then return nil end
-    local theme = {}
-    for key, value in pairs(decoded) do theme[key] = decodeValue(value) end
-    return theme
+    return decode(decoded)
 end
 
 function ThemeManager:SaveCustomTheme(name)
     if not fileSupport or not name or name == "" then return false, "no file access" end
     local library = self.Library
     if not library then return false, "no library" end
-    local scheme = library:GetScheme()
-    local encoded = {}
-    for key, value in pairs(scheme) do encoded[key] = encodeValue(value) end
     self:BuildFolderTree()
-    local ok, err = pcall(function()
-        writefile(string.format("%s/themes/%s.json", self.Folder, name),
-            game:GetService("HttpService"):JSONEncode(encoded))
-    end)
-    return ok, err
+    return pcall(function() writefile(string.format("%s/themes/%s.json", self.Folder, name), encode(library:GetScheme())) end)
+end
+
+-- The look in use as text, and back.
+function ThemeManager:SaveJSON()
+    if not self.Library then return "", false, "no library" end
+    return encode(self.Library:GetScheme()), true
+end
+
+function ThemeManager:LoadJSON(text)
+    local ok, decoded = pcall(HttpService.JSONDecode, HttpService, text)
+    if not ok or typeof(decoded) ~= "table" then return false, "decode failed" end
+    return self:ApplyTheme(decoded)
 end
 
 function ThemeManager:Delete(name)
@@ -172,13 +180,27 @@ function ThemeManager:SaveDefault(name)
     return ok
 end
 
-function ThemeManager:LoadDefault()
-    if not fileSupport then return false end
+-- The colors a script starts with, until the player has a look of their own.
+function ThemeManager:SetDefaultTheme(theme)
+    return self:ApplyTheme(theme)
+end
+
+-- The name SaveDefault wrote and true, or "none" and false.
+function ThemeManager:GetDefaultTheme()
     local path = self.Folder .. "/settings/theme.txt"
-    if not isfile(path) then return false end
-    local ok, name = pcall(readfile, path)
-    if not ok or typeof(name) ~= "string" or name == "" then return false end
-    return self:ApplyTheme(name)
+    local ok, name = pcall(function() return isfile(path) and readfile(path) end)
+    if ok and typeof(name) == "string" and name ~= "" then return name, true end
+    return "none", false, "default theme is not set"
+end
+
+function ThemeManager:DeleteDefaultTheme()
+    if not select(2, self:GetDefaultTheme()) then return false, "default theme is not set" end
+    return self:SaveDefault("")
+end
+
+function ThemeManager:LoadDefault()
+    local name, set = self:GetDefaultTheme()
+    return set and self:ApplyTheme(name)
 end
 
 -------------------------------------------------------------------------------------------------------
@@ -297,8 +319,12 @@ function ThemeManager:ApplyToGroupbox(groupbox)
     self:CreateThemeManager(groupbox)
 end
 
-function ThemeManager:ApplyToTab(tab)
-    self:CreateThemeManager(tab:AddLeftGroupbox("Themes"))
+function ThemeManager:CreateGroupBox(tab, icon)
+    return tab:AddLeftGroupbox("Themes", icon)
+end
+
+function ThemeManager:ApplyToTab(tab, icon)
+    self:CreateThemeManager(self:CreateGroupBox(tab, icon))
 end
 
 return ThemeManager
