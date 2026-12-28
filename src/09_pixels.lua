@@ -56,7 +56,7 @@ function carriedPicture(file, data)
                 if typeof(isfolder) == "function" and typeof(makefolder) == "function" and not isfolder(THEME_FILE_FOLDER) then
                     makefolder(THEME_FILE_FOLDER)
                 end
-                writefile(file, decodeBase64(data))
+                writefile(file, typeof(data) == "function" and data() or decodeBase64(data))
             end
             local id = getcustomasset(file)
             if typeof(id) == "string" and id ~= "" then image = id end
