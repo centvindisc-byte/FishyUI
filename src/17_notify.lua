@@ -46,6 +46,13 @@ local function inHeader()
     return W and W.Shape == "side" and W.Holder.Visible and not W.Customizing and W or nil
 end
 
+-- Upright two fit above an open menu.
+local function roomFor()
+    local W = Library.IsMobile and Library.Window and Library.Window._W
+    if inHeader() then return 1 end
+    return W and W.Shape == "up" and W.Holder.Visible and 2 or NOTIFY_MAX
+end
+
 local function placeStack(stack)
     local menu = inHeader()
     if menu then
@@ -83,7 +90,7 @@ local function showToast(self, info, lifetime, notification)
     -- Off to its side, or up and out of the top where it stands in the middle.
     local away = side == 0.5 and UDim2.fromOffset(0, -160) or UDim2.fromOffset((side * 2 - 1) * (NOTIFY_WIDTH + 40), 0)
     local kind = NOTIFY_KINDS[tostring(info.Type):lower()]
-    local color = Glass[kind and kind[2] or "Accent"]
+    local color = if kind and kind[2] ~= "Accent" then Glass[kind[2]] else solidAccent()
     local hasTitle, hasText = info.Title and info.Title ~= "", info.Description and info.Description ~= ""
     notifyOrder += 1
 
@@ -105,7 +112,7 @@ local function showToast(self, info, lifetime, notification)
     }, slot)
     Corner(toast, 14)
     New("UIGradient", { Rotation = 90, Color = solidGlass() }, toast)
-    New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Glass.Rim, Transparency = SOLID_RIM, Thickness = 1 }, toast)
+    New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Glass.Rim, Transparency = solidRim(), Thickness = 1 }, toast)
     GlassEdge(toast, 14, 0.8, 3)
 
     -- The icon: the one asked for, else the one for its type, else one that fits its words.
@@ -231,7 +238,7 @@ function Library:Notify(info, duration)
     local lifetime = tonumber(info.Time or duration) or 4
     self:Log(info.Title ~= nil and info.Title ~= "" and info.Title or info.Description)
     local notification = {}
-    if #toastsShown < (inHeader() and 1 or NOTIFY_MAX) and #toastsWaiting == 0 then
+    if #toastsShown < roomFor() and #toastsWaiting == 0 then
         showToast(self, info, lifetime, notification)
         return notification
     end

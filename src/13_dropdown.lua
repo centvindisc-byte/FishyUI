@@ -224,7 +224,7 @@ function Container:AddDropdown(idx, info)
                 rim = New("UIStroke", { Color = Glass.Rim, Thickness = 1, Transparency = 1 }, plate)
                 check = Symbol(item, "check", nil, 16, 4) or New("Frame", { Size = UDim2.fromOffset(6, 6), AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0 }, item)
                 check.Position = UDim2.new(1, -16, 0.5, 0)
-                check[check:IsA("ImageLabel") and "ImageColor3" or "BackgroundColor3"] = Glass.Accent
+                check[check:IsA("ImageLabel") and "ImageColor3" or "BackgroundColor3"] = solidAccent()
             end
             local chosen
             local function reveal(snap)
@@ -321,7 +321,7 @@ function Container:AddDropdown(idx, info)
                     Name = text, Text = text, AutoButtonColor = false, BackgroundTransparency = 1, TextSize = 13,
                     TextXAlignment = side == 0 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right,
                     AnchorPoint = Vector2.new(side, 1), Position = UDim2.new(side, 16 - 32 * side, 1, -4), Size = UDim2.new(0.5, -16, 0, footHeight - 4), ZIndex = 4,
-                }, panel), { TextColor3 = "Accent", FontFace = FONT_BOUND.Bold.FontFace })
+                }, panel), { TextColor3 = solidAccent, FontFace = FONT_BOUND.Bold.FontFace })
                 sized(button)
                 button.MouseButton1Click:Connect(act)
             end

@@ -85,7 +85,7 @@ local function refreshKeybindFrame()
             paint(entry.Label, "Text", picker.Text)
             paint(entry.Label, "TextColor3", active and Glass.TextPrimary or Glass.TextSecondary)
             paint(entry.Mode, "Text", if active then "On" elseif picker.Mode == "Toggle" then "Off" else picker.Mode)
-            paint(entry.Mode, "TextColor3", active and Glass.Accent or Glass.TextMuted)
+            paint(entry.Mode, "TextColor3", active and solidAccent() or Glass.TextMuted)
         end
     end
     for picker, entry in pairs(keybindRows) do
@@ -121,7 +121,7 @@ function BuildKeybindFrame(screenGui)
     local body = New("TextButton", { Name = "Body", Text = "", AutoButtonColor = false, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0 }, frame)
     Corner(body, KEYS.Radius)
     Themed(New("UIGradient", { Rotation = 90 }, body), { Color = solidGlass })
-    Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = SOLID_RIM }, body), { Color = "Rim" })
+    Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1 }, body), { Color = "Rim", Transparency = solidRim })
     GlassEdge(body, KEYS.Radius, 0.8, 2)
     local shadow = GlassShadow(body, 21, "ShadowTransparency", 0)
     shadow.Parent = frame
@@ -340,10 +340,9 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
     local base = Themed(New("Frame", {
         Name = "Depth",
         Size = UDim2.fromScale(1, 1),
-        BackgroundTransparency = 0.45,
         BorderSizePixel = 0,
         ZIndex = 4,
-    }, cap), { BackgroundColor3 = "Shadow" })
+    }, cap), { BackgroundColor3 = "Ink", BackgroundTransparency = function() return 0.45 + 0.4 * paleness() end })
     Corner(base, 6)
     face = Themed(New("Frame", {
         Name = "Face",

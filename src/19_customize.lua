@@ -180,6 +180,13 @@ do
         return color
     end
 
+    -- A thin line round a sample of color, for a white one on a white card and a black one on black.
+    function Looks.Hairline(sample)
+        return Themed(New("UIStroke", { Transparency = 0.72, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, sample), { Color = "Glyph" })
+    end
+    -- What rings a color on the field: white, or dark around the palest ones.
+    function Looks.RingColor(color) return Looks.Luminance(color) > 0.8 and Color3.fromRGB(52, 52, 60) or WHITE end
+
     local function icon(parent, name, size, zIndex, tone)
         local spot = sheetIcon(name, "")
         if not spot then return nil end
@@ -356,7 +363,7 @@ do
             }, W.Overlay)
             local Ring = New("Frame", { Name = "PaintRing", BackgroundTransparency = 1, Visible = false, ZIndex = 6 }, W.Overlay)
             local ringCorner = Corner(Ring, 12)
-            New("UIStroke", { Color = WHITE, Thickness = 2 }, Ring)
+            Themed(New("UIStroke", { Thickness = 2 }, Ring), { Color = "TextPrimary" })
 
             local function moveRing(target)
                 ringTarget = target
@@ -513,12 +520,14 @@ do
                 }, editor)
                 Corner(ramp, 9)
                 local rampGradient = New("UIGradient", {}, ramp)
+                Looks.Hairline(ramp)
                 local tile = New("TextButton", {
                     Name = "Direction", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(14 + inner - tileSize, rampY),
                     Size = UDim2.fromOffset(tileSize, tileSize), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 4,
                 }, editor)
                 Corner(tile, 11)
                 local tileGradient = New("UIGradient", {}, tile)
+                Looks.Hairline(tile)
                 local arrow = New("Frame", {
                     Name = "Arrow", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5),
                     Size = UDim2.fromOffset(18, 18), ZIndex = 5,
@@ -668,7 +677,7 @@ do
                         playSound("Press")
                         pick(entry.Key)
                     end)
-                    swatches[entry] = { Dab = dab, Name = name }
+                    swatches[entry] = { Dab = dab, Name = name, Line = Looks.Hairline(dab) }
                 end
 
                 pageRender = function()
@@ -708,10 +717,10 @@ do
                         if not knobs[i] then
                             knobs[i] = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0, ZIndex = 9 }, field)
                             Corner(knobs[i], 9)
-                            New("UIStroke", { Color = WHITE, Thickness = 3 }, knobs[i])
+                            New("UIStroke", { Thickness = 3 }, knobs[i])
                             chips[i] = New("Frame", { Name = "Stop", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(18, 18), BorderSizePixel = 0, ZIndex = 6 }, ramp)
                             Corner(chips[i], 6)
-                            chipStrokes[i] = New("UIStroke", { Color = WHITE }, chips[i])
+                            chipStrokes[i] = New("UIStroke", {}, chips[i])
                         end
                         local on = i == selected
                         local x, y = fieldPlace(stop.color)
@@ -719,6 +728,8 @@ do
                         local knob, chip = knobs[i], chips[i]
                         put(knob, "BackgroundColor3", stop.color)
                         put(chip, "BackgroundColor3", stop.color)
+                        put(chipStrokes[i], "Color", Looks.RingColor(stop.color))
+                        put(knob:FindFirstChildOfClass("UIStroke"), "Color", Looks.RingColor(stop.color))
                         put(knob, "Position", UDim2.fromScale(x, y))
                         put(knob, "Size", on and UDim2.fromOffset(30, 30) or UDim2.fromOffset(22, 22))
                         put(knob, "ZIndex", on and 10 or 9)
@@ -739,6 +750,7 @@ do
                         picked = part
                         pickRing.Parent = swatches[part].Dab
                         for entry, bits in pairs(swatches) do
+                            bits.Line.Enabled = part ~= entry
                             bits.Name.TextColor3 = part == entry and Glass.TextPrimary or Glass.TextMuted
                         end
                     end
@@ -1022,7 +1034,7 @@ do
                 end)
                 dot = New("Frame", { Name = "Knob", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 24), BorderSizePixel = 0, ZIndex = 9 }, field)
                 Corner(dot, 8)
-                New("UIStroke", { Color = WHITE, Thickness = 3 }, dot)
+                local dotRing = New("UIStroke", { Thickness = 3 }, dot)
                 local foot = 46 + math.floor(fieldRows * cell + 0.5) + 4
                 local reset = link(color, "Reset", 13, 14 + inner - 44, foot, 44, "TextMuted", function()
                     remember()
@@ -1035,7 +1047,7 @@ do
                 -- Keeping text readable, as a small switch beside its words
                 local readable = New("TextButton", { Name = "Readable", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(14, foot), Size = UDim2.fromOffset(206, 30), ZIndex = 9 }, color)
                 local mark = New("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(32, 18), ZIndex = 9 }, readable)
-                FieldMaterial(mark, 7)
+                FieldMaterial(mark, 7, true)
                 local markFill = AccentFill(mark, 10, toggleSequence, "Toggles")
                 markFill.Size = UDim2.fromScale(1, 1)
                 Shape.Corner(markFill, 7, "SwitchCorner", 8)
@@ -1071,6 +1083,7 @@ do
                     local x, y = fieldPlace(tone)
                     if dragged then x, y = dragged[1], dragged[2] end
                     dot.Position, dot.BackgroundColor3 = UDim2.fromScale(x, y), tone
+                    dotRing.Color = Looks.RingColor(tone)
                     local painted = false
                     for i, part in ipairs(TEXT_PARTS) do
                         if (chosen == 1 or chosen == i + 1) and Looks.Current.paint[part] then painted = true end
@@ -1357,6 +1370,7 @@ do
                 }, Foot), { FontFace = function() return Fonts.Bold end })
                 done.Text = ""
                 Shape.Corner(done, 12, "ButtonCorner", 9)
+                Looks.Hairline(done)
                 Themed(New("UIGradient", {}, done), { Color = accentSequence })
                 words(done, "Done", 14, 0, 0, 124, onAccent, { Bold = true, Align = Enum.TextXAlignment.Center, Height = 38, Z = 9 })
                 done.MouseButton1Click:Connect(function()

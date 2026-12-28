@@ -142,7 +142,7 @@ for _, theme in pairs(Themes) do
     theme.Ink = theme.PaneBottom:Lerp(Color3.new(), dark and 0.3 or 0.8)
     theme.WindowClear = math.min(theme.PaneTransparency * 0.5, 0.16)
     theme.CardFill = dark and 0.5 or 0.64
-    theme.PopupClear = math.min(theme.PaneTransparency, 0.04)
+    theme.PopupClear = 0 -- the menu's words are right behind a popup
 end
 
 -- Live palette: the current look's tokens. A new look morphs it in place.
@@ -269,11 +269,23 @@ function Looks.Resolve(look)
         local function tint(s, v) return Color3.fromHSV(hue, s * grey, v) end
         local dark = 0.3 * mean.R + 0.59 * mean.G + 0.11 * mean.B < 0.6
         if dark then
-            tokens.Rim, tokens.EdgeMid, tokens.EdgeLow = tint(0.14, 1), tint(0.09, 1), tint(0.32, 0.96)
+            -- Borders and the light along the edge follow the window. White lines are glass on a blue window and a
+            -- frame drawn around a black one, so they dim with it, led by the darker of the colors in a gradient.
+            local least, sum = 1, 0
+            for i = 0, 4 do
+                local c = Looks.Sample(window, i / 4)
+                local shine = 0.3 * c.R + 0.59 * c.G + 0.11 * c.B
+                least, sum = math.min(least, shine), sum + shine / 5
+            end
+            local lit = math.clamp((least + sum) / 2 / 0.38, 0, 1)
+            lit = lit * lit * (3 - 2 * lit)
+            local function follow(from, to) return from + (to - from) * lit end
+            tokens.Rim, tokens.EdgeMid, tokens.EdgeLow = tint(0.26, follow(0.58, 1)), tint(0.2, follow(0.5, 1)), tint(0.4, follow(0.45, 0.96))
             tokens.LensTint, tokens.Field, tokens.Glyph = tint(0.16, 1), tint(0.6, 0.02), tint(0.14, 0.88)
             tokens.TextPrimary, tokens.TextSecondary, tokens.TextMuted = tint(0.03, 1), tint(0.08, 0.95), tint(0.11, 0.9)
-            tokens.PaneTransparency, tokens.EdgeTransparency, tokens.BorderTransparency = 0.3, 0.6, 0.46
-            tokens.SheenTransparency, tokens.FieldTransparency, tokens.ShadowTransparency = 0.88, 0.72, 0.55
+            tokens.PaneTransparency, tokens.EdgeTransparency = 0.3, paint.Edge and 0.6 or follow(0.8, 0.6)
+            tokens.BorderTransparency = follow(0.66, 0.5)
+            tokens.SheenTransparency, tokens.FieldTransparency, tokens.ShadowTransparency = follow(0.95, 0.88), 0.72, 0.55
             tokens.Shadow, tokens.Ink, tokens.Deep = tint(0.6, 0.03), tint(0.7, 0.08), mean:Lerp(black, 0.8)
             tokens.CardFill = 0.5
         else
@@ -285,7 +297,7 @@ function Looks.Resolve(look)
             tokens.Shadow, tokens.Ink, tokens.Deep = tint(0.6, 0.28), tint(0.5, 0.1), white
             tokens.CardFill = 0.64
         end
-        tokens.WindowClear, tokens.PopupClear = dark and 0.15 or 0.08, 0.04
+        tokens.WindowClear, tokens.PopupClear = dark and 0.15 or 0.08, 0
         tokens.Knob = white
     end
 
@@ -304,6 +316,8 @@ function Looks.Resolve(look)
         tokens.Accent = stops[#stops].color
         tokens.AccentDeep = #stops > 1 and stops[1].color or stops[1].color:Lerp(black, 0.2)
     end
+
+    if paint.Borders then tokens.BorderTransparency = 0.12 end -- a picked color shows as picked
 
     if set.Clear then tokens.WindowClear = set.Clear / 100 end
     if set.Cards then tokens.CardFill = set.Cards / 100 end
@@ -371,6 +385,23 @@ function Looks.Resolve(look)
                     tokens[token] = tokens[token]:Lerp(bright, 0.08)
                 end
             end
+        end
+    end
+    -- Red for danger on a red window, or pink on a white one, gives way like the rest of the text.
+    if guard then
+        local card = painted.Cards and painted.Cards.Color or tokens.PaneMid:Lerp(tokens.Deep, tokens.CardFill)
+        for _, token in ipairs({ "Danger", "Warning", "Success" }) do
+            for _ = 1, 30 do
+                local on = painted.Buttons and painted.Buttons.Color or card
+                if math.min(Looks.Contrast(tokens[token], card), Looks.Contrast(tokens[token], on)) >= Looks.READABLE then break end
+                tokens[token] = tokens[token]:Lerp(light and white or black, 0.08)
+            end
+        end
+        -- The accent as a mark (a tick by a title, the open tab's icon, the ring round a choice) has to show on
+        -- the card it sits on. Filled controls keep it exactly.
+        for _ = 1, 30 do
+            if Looks.Contrast(tokens.Accent, card) >= (light and 3 or 2) and Looks.Contrast(tokens.Accent, tokens.PaneMid) >= 1.8 then break end
+            tokens.Accent = tokens.Accent:Lerp(light and white or black, 0.08)
         end
     end
     return tokens, painted
@@ -586,7 +617,7 @@ end
 
 local function edgeGradientColor()
     return ColorSequence.new({
-        ColorSequenceKeypoint.new(0.00, Color3.new(1, 1, 1)),
+        ColorSequenceKeypoint.new(0.00, Looks.Current.paint.Edge and Glass.EdgeMid or Color3.new(1, 1, 1)),
         ColorSequenceKeypoint.new(0.40, Glass.EdgeMid),
         ColorSequenceKeypoint.new(1.00, Glass.EdgeLow),
     })
