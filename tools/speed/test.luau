@@ -807,6 +807,19 @@ check("the pill shows after the menu was closed again while it opened", function
 		same(bubble.Visible and bubble:FindFirstChild("Body").BackgroundTransparency, 0, `the glass, closed after {frames} frames`)
 	end
 end)
+for name, screen in { up = Screens.up, side = Screens.side } do
+	check("a menu scale of its own keeps the menu on a phone's screen, " .. name, function(t)
+		t.window() t.settle(1)
+		local W, inset = t.Window._W, t.C.opt.inset
+		for _, percent in { 200, 125, 50 } do
+			t.Library:SetDPIScale(percent) t.settle(1)
+			local _, high = t.C.viewport()
+			local top, bar = W.MinimizeButton.AbsolutePosition.Y + inset, W.Sidebar.AbsolutePosition.Y + inset
+			same(top >= 0, true, `the header at {percent}%, {top}`)
+			if name == "up" then same(bar + W.Sidebar.AbsoluteSize.Y <= high, true, `the tabs at {percent}%, {bar}`) end
+		end
+	end, screen)
+end
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 

@@ -590,15 +590,16 @@ function Library:CreateWindow(info)
         local up = room.Y > room.X
         local shape = up and "up" or "side"
         if up then
-            phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
-            local height = math.min(room.Y * 0.72, 640)
-            Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / phoneScale), math.floor(height / phoneScale))
+            -- The sheet keeps its place on the screen at every menu scale; what is on it grows, for as long as it fits.
+            phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25) * math.min(1, 1.25 / Library.DPIScale)
+            local height, scale = math.min(room.Y * 0.72, 640), W:FitScale()
+            Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / scale), math.floor(height / scale))
             Holder.Position = UDim2.new(0.5, 0, 1, -math.floor(height / 2) - 4)
         else
             phoneScale = math.clamp((room.X - 16) / 636, 1, 1.25)
             local width, height = math.min(room.X - 16, 820), room.Y - 12
             Holder.Size = UDim2.fromOffset(math.floor(width / phoneScale), math.floor(height / phoneScale))
-            Holder.Position = movedTo and W.KeepInReach(movedTo, W:FitScale()) or UDim2.fromScale(0.5, 0.5)
+            Holder.Position = W.KeepInReach(movedTo or UDim2.fromScale(0.5, 0.5), W:FitScale())
         end
         W.RestAt = Holder.Position
         Scale.Scale = W:FitScale()
