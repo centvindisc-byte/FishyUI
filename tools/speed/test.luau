@@ -742,6 +742,28 @@ end)
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
+local function editor(t, page, part) t.Library:OpenCustomize(page, part) t.settle(1) return t.Library.ScreenGui.Customize end
+local function savedLook(t) t.settle(1) return t.env.isfile("FishyUI/looks.json") and t.env.readfile("FishyUI/looks.json"):match('"current":"(.-)"') or "" end
+local function seen(root, name) -- the one of that name that is on show
+	for _, d in root:GetDescendants() do
+		local q = d.Name == name and d
+		while q and q ~= root and q.Visible ~= false do q = q.Parent end
+		if q == root then return d end
+	end
+	return nil
+end
+local function turn(t)
+	local v = t.env.workspace.CurrentCamera.ViewportSize
+	t.C.option("notch", v.X < v.Y and { 59, 0, 59, 21 } or { 0, 59, 0, 34 })
+	t.C.resize(v.Y, v.X)
+end
+check("the look editor keeps nothing of the pages it has shown", function(t)
+	t.window():AddToggle("T", {}) t.settle(1)
+	local had = #t.Window._W.Found
+	for _ = 1, 3 do for _, page in { "Glass", "Shape", "Fonts" } do editor(t, page) end end
+	t.Library:CloseCustomize() t.settle(1)
+	same(#t.Window._W.Found, had, "controls the search looks through")
+end)
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

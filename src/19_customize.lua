@@ -272,7 +272,7 @@ do
             Themed(New("UIGradient", { Rotation = 90 }, Sheen), { Transparency = sheenTransparency })
 
             -- Controls on the pane are the library's own. They get the window's context with the pane's scale.
-            local context = setmetatable({ Scale = PaneScale, Holder = Pane, PinControl = false }, { __index = W })
+            local context = setmetatable({ Scale = PaneScale, Holder = Pane, PinControl = false, Found = false }, { __index = W })
             function context:ShowTooltip() end
             function context:HideTooltip() end
 
@@ -816,7 +816,8 @@ do
             -- The library's own controls in `frame`: collected first and built in one go by Host:Build().
             local function hosted(frame)
                 local host = newHost(context)
-                host.Scope.hidden, host.Attach, host.Schedule = false, function() end, function() end
+                host.Scope, host.Attach, host.Schedule = Loose, function() end, function() end
+                table.remove(ThemeScopes) -- its own would outlive the page
                 local container = newContainer(context, host)
                 container.Frame = frame
                 return container
