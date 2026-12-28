@@ -950,6 +950,13 @@ check("a question that has to be answered comes back with the menu", function(t)
 	same(t.find("Agree?"), nil, "taken back while the menu was away")
 	same(#t.C.errors, 0, "errors")
 end)
+check("autosave keeps up with a script that never stops changing a control", function(t)
+	local toggles, options = hub(t)
+	toggles.SaveManager_Autosave:SetValue(true)
+	options.B:SetValue(42)
+	for i = 1, 60 do toggles.A:SetValue(i % 2 == 0) t.settle(0.5) end
+	same(t.env.readfile("Test/settings/default.json"):find('"42"') ~= nil, true, "saved")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 

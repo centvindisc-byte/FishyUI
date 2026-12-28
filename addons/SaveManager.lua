@@ -322,14 +322,18 @@ end
 
 -- Notes every change from now on.
 local function watch(self)
-    local library, latest = self.Library, 0
+    local library, latest, since = self.Library, 0, nil
     library._changed = function()
         if self.Loading or library.Unloaded then return end -- a script that undoes its changes on Unload isn't the player
         self.Dirty = true
         latest += 1
+        since = since or os.clock()
         local mine = latest
         task.delay(0.8, function()
-            if mine == latest then self:Flush() end
+            if mine ~= latest and os.clock() - since < 10 then return end -- a script may never stop changing something
+            since = os.clock()
+            self:Flush()
+            if mine == latest then since = nil end
         end)
     end
     if not self.Watched then
