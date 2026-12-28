@@ -599,7 +599,7 @@ do
                     if closed or not hexBox.Parent or current ~= 1 then return end
                     local hex = hexBox.Text:gsub("[#%s]", "")
                     if #hex == 3 then hex = hex:gsub("%x", "%0%0") end
-                    if #hex == 6 and not hex:find("%X") then
+                    if #hex == 6 and not hex:find("%X") and hex:lower() ~= stopsOf()[selected].color:ToHex() then
                         remember()
                         own()[selected].color = Color3.fromHex(hex)
                         settle()

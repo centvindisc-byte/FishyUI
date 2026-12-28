@@ -800,6 +800,14 @@ check("the look editor fits on the screen at any interface scale", function(t)
 		t.Library:CloseCustomize() t.settle(1)
 	end
 end, { viewport = { 1366, 768 } })
+check("a look at the hex field changes nothing", function(t)
+	t.window() t.settle(1)
+	local pane = editor(t, "Paint", "Cards")
+	t.click(seen(pane, "Hex")) t.click(seen(pane, "Mark"))
+	same(savedLook(t), "", "look")
+	t.click(seen(pane, "Hex")) t.C.erase(9) t.C.enter("#f0f") t.C.key("Return")
+	same(savedLook(t), "FISHY1.bDusk.p3_90_FF00FF00", "look with a color typed in")
+end)
 
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}

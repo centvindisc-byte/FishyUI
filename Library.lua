@@ -4910,7 +4910,7 @@ return end
 local eb=d4.Text:gsub("[#%s]","")
 if#eb==3 then
 eb=eb:gsub("%x","%0%0")end
-if#eb==6 and not eb:find"%X"then
+if#eb==6 and not eb:find"%X"and eb:lower()~=dO()[dL].color:ToHex()then
 Y()
 dP()[dL].color=Color3.fromHex(eb)
 Z()end
