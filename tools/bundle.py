@@ -323,7 +323,7 @@ class Scopes:
 
 # What the engine and Luau call often enough that a local of its own is shorter. Luau still sees through these.
 OFTEN = """UDim2.new UDim2.fromOffset UDim2.fromScale UDim.new Vector2.new Color3.new math.max math.min math.clamp math.floor math.abs table.insert
-Enum.TextXAlignment task.delay""".split()
+Enum.TextXAlignment task.delay ColorSequenceKeypoint.new ColorSequence.new Enum.AutomaticSize Enum.UserInputType Enum.TextTruncate Enum.ApplyStrokeMode Enum.Font""".split()
 
 
 def alias(tokens):
