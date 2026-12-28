@@ -6,27 +6,27 @@
     Target : Roblox client, Luau, any executor. Also previews in Studio edit mode.
     Load   : loadstring(game:HttpGet("https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/Library.lua"))()
 ]]
-local d,c,ah,ao,ad,as,ae,ai,af,ag,al,ak,ap,au,ab,aj,az,aG,aO,aH,aB,aP=UDim2.new,UDim2.fromOffset,UDim2.fromScale,UDim.new,Vector2.new,Color3.new,math.max,math.min,math.clamp,math.floor,math.abs,table.insert,Enum.TextXAlignment,task.delay,ipairs,typeof,Enum.AutomaticSize,Enum.UserInputType,ColorSequenceKeypoint.new,Enum.TextTruncate,table.clear,ColorSequence.new
+local d,c,ah,ao,ad,as,ae,ai,af,ag,al,aj,aq,au,ab,ak,az,aG,aO,aH,aB,aP=UDim2.new,UDim2.fromOffset,UDim2.fromScale,UDim.new,Vector2.new,Color3.new,math.max,math.min,math.clamp,math.floor,math.abs,table.insert,Enum.TextXAlignment,task.delay,ipairs,typeof,Enum.AutomaticSize,Enum.UserInputType,ColorSequenceKeypoint.new,Enum.TextTruncate,table.clear,ColorSequence.new
 local function aR(i)
 local j=game:GetService(i)
-return aj(cloneref)=="function"and cloneref(j)or j end
-local bz=aR"GuiService"
+return ak(cloneref)=="function"and cloneref(j)or j end
+local by=aR"GuiService"
 local b2=aR"HttpService"
 local a5=aR"Players"
-local bj=aR"RunService"
+local bi=aR"RunService"
 local b3=aR"TextService"
 local cC=aR"TweenService"
 local aN=aR"UserInputService"
-local bL=aR"Workspace"
+local bK=aR"Workspace"
 local function aX(...)
 local i,j={},{...}
 for k=1,#j,2 do
-ak(i,NumberSequenceKeypoint.new(j[k],j[k+1]))end
+aj(i,NumberSequenceKeypoint.new(j[k],j[k+1]))end
 return NumberSequence.new(i)end
-local bk=Font.fromEnum(Enum.Font.GothamBold)
-local aw=Font.new(bk.Family,Enum.FontWeight.Medium)
+local bj=Font.fromEnum(Enum.Font.GothamBold)
+local aw=Font.new(bj.Family,Enum.FontWeight.Medium)
 local b4=Font.fromEnum(Enum.Font.RobotoMono)
-local aA={Bold=bk,Medium=aw,Mono=b4,Room=1}
+local aA={Bold=bj,Medium=aw,Mono=b4,Room=1}
 local aS={Dusk={"323337 292A2E 232427 B2B5C0 AAADB8 8C8F9A D6D9E4 0E0E11 9DB3E0 7B93C8 F4F5F9 A8ABB6 060609 F1F2F6 BABDC7 9497A2","0.04 0.88 0.72 0.97 0.94 0.62 0.62",Deep="191A1D",CardFill=.66,Calm=.6},Slate={"242933 1A1E26 14171E 96A4BC 92A0B8 74829C C8D6EE 06080C 86AAD2 6A8FBB F2F6FB 98A4B8 020408 EEF2F8 B0BACA 8893A6","0.04 0.88 0.72 0.97 0.94 0.62 0.62",Deep="0F1218",CardFill=.66,Calm=.6},Sand={"353332 2A2827 222120 BEB8B0 B6B0A8 98928A E6DFD6 100F0E D6BA96 BFA079 FAF7F3 B4AEA6 080706 F5F3F0 C5C0B9 A09A92","0.04 0.88 0.72 0.97 0.94 0.62 0.62",Deep="1B1A19",CardFill=.66,Calm=.6},Amethyst={"261642 0F091B 07030F E2D2FF E8E0FF C0A6F8 DECEFF 000000 CD91FF 9D5BFF FFFFFF B2A0CD 030108 F8F6FD C0B7D8 968BB4","0.3 0.66 0.5 0.9 0.94 0.72 0.55"},Glacier={"183250 0A1526 040712 CEEAFF DEF0FF 94C6F4 C8E6FF 000814 7CD0FF 3E96EE FFFFFF 9AB8D2 01040A F4FAFF B4CCE2 809AB4","0.44 0.46 0.34 0.82 0.93 0.66 0.62",Clear=.09},Sakura={"4E1E38 1C0A18 0B040C FFD8EA FFE4F0 F6A2CC FFD2E6 0A0006 FF8EC2 E85298 FFFFFF D6AAC0 080206 FFF7FB E6C0D2 B28A9E","0.3 0.62 0.48 0.9 0.94 0.72 0.55"},Aurora={"10423E 091822 0D0618 C6FFEC D6FFF2 96CEEE BEFAE4 000808 62F2C2 26C696 FFFFFF 9ACEC0 010606 F2FFFA B0DED0 7CAA9E","0.3 0.6 0.45 0.88 0.94 0.72 0.55",Clear=.09},Onyx={"24221F 131211 0A0A09 96886E D2C4AA 968468 ECD4A4 000000 EAC278 C69646 FCF6EA ACA292 000000 F6F1E8 C0B7A8 8A8276","0.04 0.9 0.7 1 0.95 0.6 0.35"},Frost={"FCFDFF EAEFF8 D6DEEE A0AECC FFFFFF CED8EC 2E4074 2E4074 4070F0 2852D6 FFFFFF 606A84 1E2848 161A28 465068 7A8498","0.16 0.3 0.42 0.78 0.95 0.93 0.72"},Neon={"240836 0D0419 04020C FF54CC FF8CDE 5CDEFF FF7ADE 000000 48ECFF FF48C0 FFFFFF CC98E0 961496 FFF4FC DEB6E8 A27AB2","0.2 0.42 0.08 1 0.95 0.58 0.62"},Ember={"522610 1F0E08 0C0604 FFD6B2 FFE4CC F0A064 FFD0A2 080200 FF9E4A E86A28 FFFAF4 D6B092 0A0402 FFF8F0 E8C4A8 B08A6E","0.28 0.62 0.5 0.88 0.94 0.72 0.55"},Midnight={"08080A 030304 000000 484854 787882 50505A FFFFFF FFFFFF 8EA2FF 6270F2 F2F2F8 8E8E98 000000 EEEEF4 A2A2AC 666670","0.02 1 0.25 1 0.965 0.95 0.3"},Smoke={"303036 151518 08080A ECECF2 F0F0F6 B2B2BE F0F0F8 000000 EEEEF6 AAAAB8 1C1C20 AAAAB2 000000 F8F8FA C0C0C6 8C8C94","0.34 0.6 0.55 0.88 0.94 0.72 0.55",Clear=.1}}
 for i,j in pairs(aS)do
 local k={"PaneTop PaneMid PaneBottom Rim EdgeMid EdgeLow LensTint Field Accent AccentDeep Knob Glyph Shadow TextPrimary TextSecondary TextMuted","PaneTransparency EdgeTransparency BorderTransparency SheenTransparency CardTransparency FieldTransparency ShadowTransparency"}
@@ -88,9 +88,9 @@ local k=0
 for l,m in ab(i)do
 local n=af(m.position,0,1)
 if n>k+.001 and n<.998 then
-ak(j,aO(n,m.color))
+aj(j,aO(n,m.color))
 k=n end end
-ak(j,aO(1,i[#i].color))
+aj(j,aO(1,i[#i].color))
 return aP(j)end
 function b.Readable(i,j,k,l)
 local m=b.Luminance(j)>.4 and as()or as(1,1,1)
@@ -251,26 +251,26 @@ if m then
 local n=string.format("p%d_%d_",l.Index,(m.angle or 90)%360)
 for o,p in ab(m.stops)do
 n..=p.color:ToHex():upper()..string.format("%02X",ag(p.position*100+.5))end
-ak(j,n)end end
+aj(j,n)end end
 local k={}
 for l,m in pairs(i.set)do
-ak(k,"s"..b.Settings[l][3]..string.format("%d",ag(m+.5)))end
+aj(k,"s"..b.Settings[l][3]..string.format("%d",ag(m+.5)))end
 for l,m in pairs(i.tokens or{})do
-if aj(m)=="Color3"then
-ak(k,"t"..l.."_"..m:ToHex():upper())else
-ak(k,"n"..l.."_"..string.format("%d",ag(m*1000+.5)))end end
+if ak(m)=="Color3"then
+aj(k,"t"..l.."_"..m:ToHex():upper())else
+aj(k,"n"..l.."_"..string.format("%d",ag(m*1000+.5)))end end
 table.sort(k)
 for l,m in ab(k)do
-ak(j,m)end
+aj(j,m)end
 if i.font then
-ak(j,"f"..i.font)end
+aj(j,"f"..i.font)end
 if i.still then
-ak(j,"x")end
+aj(j,"x")end
 if i.raw then
-ak(j,"r")end
+aj(j,"r")end
 return table.concat(j,".")end
 function b.Decode(i)
-if aj(i)~="string"or#i>6000 then
+if ak(i)~="string"or#i>6000 then
 return nil end
 i=i:gsub("%s","")
 if not i:match"^FISHY1%."then
@@ -288,7 +288,7 @@ if r and#q%8==0 then
 local s={}
 for t=1,ai(#q/8,r.Fill and b.MAX_STOPS or 1)do
 local u=(t-1)*8
-ak(s,{color=k(q:sub(u+1,u+6)),position=af(tonumber(q:sub(u+7,u+8),16)/100,0,1)})end
+aj(s,{color=k(q:sub(u+1,u+6)),position=af(tonumber(q:sub(u+7,u+8),16)/100,0,1)})end
 table.sort(s,function(t,u)
 return t.position<u.position end)
 j.paint[r.Key]={stops=s,angle=tonumber(p)%360}end elseif m=="s"then
@@ -298,9 +298,9 @@ if r[3]==o then
 j.set[q]=af(tonumber(p),r[1],r[2])end end elseif m=="t"or m=="n"then
 local o,p=n:match"^(%a+)_(%x+)$"
 local q=o and aa[o]
-if m=="t"and aj(q)=="Color3"and#p==6 then
+if m=="t"and ak(q)=="Color3"and#p==6 then
 j.tokens=j.tokens or{}
-j.tokens[o]=k(p)elseif m=="n"and aj(q)=="number"and tonumber(p)then
+j.tokens[o]=k(p)elseif m=="n"and ak(q)=="number"and tonumber(p)then
 j.tokens=j.tokens or{}
 j.tokens[o]=af(tonumber(p)/1000,0,1)end elseif m=="f"and b.Fonts[n]then
 j.font=n elseif l=="x"then
@@ -334,17 +334,17 @@ return"Red"end
 local k,l=j(i[1].color),j(i[#i].color)
 return k==l and k or k.." to "..l:lower()end
 function b.Save()
-if aj(writefile)~="function"then
+if ak(writefile)~="function"then
 return end
 local i={}
 for j,k in ab(b.Saved)do
 i[j]={name=k.name,code=b.Encode(k.look)}end
 pcall(function()
-if aj(isfolder)=="function"and aj(makefolder)=="function"and not isfolder(aT)then
+if ak(isfolder)=="function"and ak(makefolder)=="function"and not isfolder(aT)then
 makefolder(aT)end
 writefile(b.FILE,b2:JSONEncode{version=2,current=b.Encode(b.Current),mine=b.Current.mine==true,saved=i})end)end
 function b.Load()
-if aj(readfile)~="function"or aj(isfile)~="function"then
+if ak(readfile)~="function"or ak(isfile)~="function"then
 return nil end
 local i
 pcall(function()
@@ -356,11 +356,11 @@ i.mine=j.mine==true end
 if not j.version and j.current=="FISHY1.bAmethyst"and not i.mine then
 i=nil end
 aB(b.Saved)
-for k,l in ab(aj(j.saved)=="table"and j.saved or{})do
-local m=aj(l)=="table"and b.Decode(l.code)
+for k,l in ab(ak(j.saved)=="table"and j.saved or{})do
+local m=ak(l)=="table"and b.Decode(l.code)
 local n=m and b.FreeName(b.CleanName(l.name))
 if m and n~=""and#b.Saved<24 then
-ak(b.Saved,{name=n,look=m})end end elseif isfile(b5)then
+aj(b.Saved,{name=n,look=m})end end elseif isfile(b5)then
 local j=readfile(b5)
 if j~="Amethyst"and rawget(aS,j)then
 i={base=j,paint={},set={}}end end end)
@@ -373,15 +373,15 @@ return k,j end end
 return nil end
 function b.Relist()
 aB(b6)
-ak(b6,b.DEFAULT_NAME)
+aj(b6,b.DEFAULT_NAME)
 for i,j in ab(b.Saved)do
-ak(b6,j.name)end end
+aj(b6,j.name)end end
 setmetatable(aS,{__index=function(i,j)
 if j==b.DEFAULT_NAME or j==b.Current.name then
 return aa end
 local k=b.Find(j)
 return k and(b.Resolve(k.look))or nil end})
-local function aJ()
+local function aI()
 local i=aa.Accent
 local j=.3*i.R+.59*i.G+.11*i.B>.55
 return j and aa.Ink or as(1,1,1)end
@@ -398,9 +398,9 @@ local function cE()
 local i=aa.SheenTransparency
 return aX(0,i,.55,i+(1-i)*.65,1,1)end
 local cF={GlassEdge="rbxassetid://108437916503362",GlassGlow="rbxassetid://99623734860368",Spark="rbxassetid://86707188750389"}
-local function bl(i,j)
+local function bk(i,j)
 return TweenInfo.new(i,Enum.EasingStyle[j],Enum.EasingDirection.Out)end
-local h={Now=bl(0,"Quad"),Press=bl(.1,"Quad"),Hover=bl(.18,"Quart"),Leave=bl(.32,"Quart"),Enter=bl(.26,"Quint"),Exit=bl(.16,"Quad"),Move=bl(.4,"Quint")}
+local h={Now=bk(0,"Quad"),Press=bk(.1,"Quad"),Hover=bk(.18,"Quart"),Leave=bk(.32,"Quart"),Enter=bk(.26,"Quint"),Exit=bk(.16,"Quad"),Move=bk(.4,"Quint")}
 local aU={}
 local g={ViewportFill=.94,MinWindow=ad(600,400),FooterHeight=28,ResizeGrip=18,HeaderButton=32,HeaderButtons=3,SliceBaseRadius=18,GlowRingInset=28,SidebarWidth=208,SidebarInset=12,SidebarPad=4,BrandHeight=56,TabHeight=38,TabGap=4,TabRadius=10,IconX=12,IconSize=16,SubHeight=28,DrawerPadTop=2,DrawerPadBottom=6,BeadHeight=24,DragHold=.22,DragSlop=8,LiftScale=1.03,PageHeaderHeight=60,PagePadding=14,ColumnGap=12,CardPadding=12,CardRadius=12,ElementGap=8,RowHeight=30,Grip=72,TapSlop=6,PingGood=100,PingFair=200}
 g.RailX=g.IconX+g.IconSize/2
@@ -415,15 +415,15 @@ return aa.Danger end,WhiteColor=function()
 return as(1,1,1)end,Red="Danger",Dark="PaneBottom",Font=function()
 return aA.Bold end}
 b.Synced={}
-local bM={TextButton={Text="",AutoButtonColor=false},TextLabel={BackgroundTransparency=1,TextSize=14,TextXAlignment=ap.Left,TextTruncate=aH.AtEnd}}
+local bL={TextButton={Text="",AutoButtonColor=false},TextLabel={BackgroundTransparency=1,TextSize=14,TextXAlignment=aq.Left,TextTruncate=aH.AtEnd}}
 for i,j in ab{"Frame","TextButton","ImageLabel","TextLabel","TextBox","ScrollingFrame"}do
 local k=Instance.new(j)
 k.BorderSizePixel=0
-for l,m in pairs(bM[j]or{})do
+for l,m in pairs(bL[j]or{})do
 k[l]=m end
-bM[j]=k end
+bL[j]=k end
 local function a(i,j,k)
-local l=bM[i]and bM[i]:Clone()or Instance.new(i)
+local l=bL[i]and bL[i]:Clone()or Instance.new(i)
 for m,n in pairs(j)do
 l[m]=n end
 if k then
@@ -435,55 +435,55 @@ l:Play()
 return l end
 local function an(i,j)
 return a("UICorner",{CornerRadius=ao(0,j)},i)end
-local aq={Bound={},Corners={}}
-function aq.Get(i,j)
+local ap={Bound={},Corners={}}
+function ap.Get(i,j)
 return b.Current.set[i]or j end
-function aq.Bind(i,j)
-aq.Bound[i]=j
+function ap.Bind(i,j)
+ap.Bound[i]=j
 j(i)
 return i end
-function aq.Corner(i,j,k,l)
+function ap.Corner(i,j,k,l)
 local m=k..j
-local n=aq.Corners[m]
+local n=ap.Corners[m]
 if not n then
 n=function(o)
-o.CornerRadius=ao(0,ag(j*aq.Get(k,l)/l+.5))end
-aq.Corners[m]=n end
-return aq.Bind(a("UICorner",{},i),n)end
+o.CornerRadius=ao(0,ag(j*ap.Get(k,l)/l+.5))end
+ap.Corners[m]=n end
+return ap.Bind(a("UICorner",{},i),n)end
 local function cG(i)
-i.Thickness=aq.Get("Border",1)end
-function aq.Border(i,j)
+i.Thickness=ap.Get("Border",1)end
+function ap.Border(i,j)
 local k=a("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Transparency=j},i)
-aq.Bound[k]=cG
-if aq.Get("Border",1)~=1 then
+ap.Bound[k]=cG
+if ap.Get("Border",1)~=1 then
 cG(k)end
 return k end
-local bm={}
+local bl={}
 local function a0()
-return aq.Get("TextSize",100)/100 end
+return ap.Get("TextSize",100)/100 end
 local function a6(i)
 local j=i.TextSize
-bm[i]=j
+bl[i]=j
 if a0()~=1 then
 i.TextSize=j*a0()end
 return i end
-function aq.Apply()
+function ap.Apply()
 local i=a0()
-for j,k in pairs(bm)do
+for j,k in pairs(bl)do
 if j.Parent==nil then
-bm[j]=nil else
+bl[j]=nil else
 j.TextSize=k*i end end
-for j,k in pairs(aq.Bound)do
+for j,k in pairs(ap.Bound)do
 if j.Parent==nil then
-aq.Bound[j]=nil else
+ap.Bound[j]=nil else
 k(j)end end end
 local at
-local function bA(i)
-if aj(i)=="function"then
+local function bz(i)
+if ak(i)=="function"then
 return i()end
 local j=aa[i]
 if j==nil and b.Scheme[i]then
-return bA(b.Scheme[i])end
+return bz(b.Scheme[i])end
 return j end
 local function cH(i)
 for j,k in ab(i)do
@@ -492,49 +492,49 @@ k[3]=k[3]or l and l[k[2]]or k[1][k[2]]end
 return function(j,k)
 for l,m in ab(i)do
 local n=m[3]
-if aj(n)~="number"then
-n=bA(n)end
+if ak(n)~="number"then
+n=bz(n)end
 local o=1-(1-n)*j
 if m[4]then
 m[4]:Cancel()end
 m[4]=k and ac(m[1],k,{[m[2]]=o})
 if not k then
 m[1][m[2]]=o end end end end
-local bB={}
+local bA={}
 local be=nil
 local b9={}
-local bn={Members={}}
-local bf={bn}
+local bm={Members={}}
+local bM={bm}
 local function c0(i)
 local j={hidden=i,stale=false,Members={}}
-ak(bf,j)
+aj(bM,j)
 return j end
 local function bN(i)
-local j=b9[i]or bn
-j.Members[i],b9[i],bB[i],e.Registry[i]=nil,nil,nil,nil end
+local j=b9[i]or bm
+j.Members[i],b9[i],bA[i],e.Registry[i]=nil,nil,nil,nil end
 setmetatable(e.Registry,{__newindex=function(i,j,k)
 rawset(i,j,k)
-bn.Members[j]=k end})
+bm.Members[j]=k end})
 local ca=0
 local function cI()
 local i=e.Registry
 for j in pairs(i)do
 if j.Parent==nil then
 bN(j)end end
-for j in pairs(aq.Bound)do
+for j in pairs(ap.Bound)do
 if j.Parent==nil then
-aq.Bound[j]=nil end end
-for j in pairs(bm)do
+ap.Bound[j]=nil end end
+for j in pairs(bl)do
 if j.Parent==nil then
-bm[j]=nil end end end
+bl[j]=nil end end end
 local function f(i,j)
 local k=e.Registry[i]
-local l=bB[i]
+local l=bA[i]
 if not k then
 k={}
 rawset(e.Registry,i,k)
 b9[i]=be
-local m=be or bn
+local m=be or bm
 m.Members[i]=k
 ca+=1
 if ca>=1000 then
@@ -545,9 +545,9 @@ if not e.Unloaded then
 cI()end end)end end
 if not l then
 l={}
-bB[i]=l end
+bA[i]=l end
 for m,n in pairs(j)do
-local o=bA(n)
+local o=bz(n)
 k[m]=n
 l[m]=o
 i[m]=o end
@@ -555,18 +555,18 @@ return i end
 local function cJ(i,j,k)
 if not k and i.Parent==nil then
 return bN(i)end
-local l=bB[i]
+local l=bA[i]
 if not l then
 l={}
-bB[i]=l end
+bA[i]=l end
 for m,n in pairs(j)do
-local o=bA(n)
+local o=bz(n)
 if o~=nil and(l[m]~=o or not(k or m=="Rotation"))then
 l[m]=o
 i[m]=o end end end
-local function bo(i,j,k)
-for l,m in ab(bf)do
-if m.hidden or(j and m~=bn)then
+local function bn(i,j,k)
+for l,m in ab(bM)do
+if m.hidden or(j and m~=bm)then
 m.stale=true else
 for n,o in pairs(m.Members)do
 if not(k and k[n])then
@@ -602,7 +602,7 @@ return end
 i.stale=false
 for j,k in pairs(i.Members)do
 cJ(j,k,false)end end
-local function aK()
+local function aJ()
 local i={}
 return function(j,k,l)
 local m=i[j]
@@ -631,22 +631,22 @@ return k and k()or cl end,Rotation=function()
 local l=b.Painted[i]
 return l and l.Angle or j end}end
 function e:Log(i)
-ak(self.ActivityLog,1,{time=os.date"%H:%M:%S",title=tostring(i)})
+aj(self.ActivityLog,1,{time=os.date"%H:%M:%S",title=tostring(i)})
 while#self.ActivityLog>20 do
 table.remove(self.ActivityLog)end
 for j,k in ab(self.ActivityListeners)do
 self:SafeCallback(k)end end
-local function bC()
+local function bB()
 for i,j in pairs(b.Scheme)do
-local k=bA(j)
+local k=bz(j)
 e.Scheme[i],b.Synced[i]=k,k end end
-bC()
+bB()
 local a8={Bold={FontFace=function()
 return aA.Bold end},Medium={FontFace=function()
 return aA.Medium end},Mono={FontFace=function()
 return aA.Mono end}}
 local function ar(i,j,k)
-local l=bM.TextLabel:Clone()
+local l=bL.TextLabel:Clone()
 for m,n in pairs(j)do
 if m~="FontFace"then
 l[m]=n end end
@@ -677,7 +677,7 @@ local j=i and i.Parent and i.AbsoluteSize
 if j and j.X>0 then
 bO=j
 return j end
-local k=bL.CurrentCamera
+local k=bK.CurrentCamera
 return k and k.ViewportSize or ad(1280,720)end
 function b.ScaleFor(i,j)
 local k=a1()
@@ -685,16 +685,16 @@ return ai(e.DPIScale,e.IsMobile and 1 or ae(1,ai(k.X/i,k.Y/j)))end
 local function cM()
 local i=e.ScreenGui
 if not(i and i.Parent)then
-return bz:GetGuiInset().Y end
+return by:GetGuiInset().Y end
 bP=bP or ae(0,-i.AbsolutePosition.Y)
 return bP end
-local function bp()
-local i=bL.CurrentCamera
+local function bo()
+local i=bK.CurrentCamera
 return i and i.ViewportSize or ad(1280,720)end
 local function cb(i)
-if aj(i)=="number"then
+if ak(i)=="number"then
 return"rbxassetid://"..i end
-if aj(i)=="string"then
+if ak(i)=="string"then
 if i:match"^%w+://"then
 return i end
 if tonumber(i)then
@@ -702,12 +702,12 @@ return"rbxassetid://"..i end
 return e.Icons[i]end
 return nil end
 local function c2(i)
-if aj(i)=="EnumItem"then
+if ak(i)=="EnumItem"then
 return i end
 local j=i
-if aj(i)=="table"then
+if ak(i)=="table"then
 j=(not i._held or i._held())and i.Value end
-if aj(j)=="string"then
+if ak(j)=="string"then
 local k,l=pcall(function()
 return Enum.KeyCode[j]end)
 if k then
@@ -781,27 +781,27 @@ k(q(v))end,l)end)end
 local function c3()
 local i,j=pcall(function()
 return aR"Stats".Network.ServerStatsItem["Data Ping"]:GetValue()end)
-if i and aj(j)=="number"and j>0 then
+if i and ak(j)=="number"and j>0 then
 return j end
 local k=a5.LocalPlayer
 if k then
 local l,m=pcall(k.GetNetworkPing,k)
-if l and aj(m)=="number"and m>0 then
+if l and ak(m)=="number"and m>0 then
 return m*1000 end end
 return nil end
 local function bQ(i)
 if e.Unloaded then
 return end
 local j={}
-if bj:IsStudio()and not bj:IsRunning()then
-ak(j,aR"StarterGui")else
-if aj(gethui)=="function"then
+if bi:IsStudio()and not bi:IsRunning()then
+aj(j,aR"StarterGui")else
+if ak(gethui)=="function"then
 local k,l=pcall(gethui)
-if k and aj(l)=="Instance"then
-ak(j,l)end end
-ak(j,aR"CoreGui")
+if k and ak(l)=="Instance"then
+aj(j,l)end end
+aj(j,aR"CoreGui")
 if a5.LocalPlayer then
-ak(j,a5.LocalPlayer:WaitForChild"PlayerGui")end end
+aj(j,a5.LocalPlayer:WaitForChild"PlayerGui")end end
 for k,l in ab(j)do
 if pcall(function()
 i.Parent=l end)and i.Parent==l then
@@ -809,10 +809,10 @@ return end end end
 function e:GiveSignal(i)
 if self.Unloaded then
 i:Disconnect()else
-ak(self.Signals,i)end
+aj(self.Signals,i)end
 return i end
 function e:SafeCallback(i,...)
-if aj(i)~="function"then
+if ak(i)~="function"then
 return end
 local j
 task.spawn(function(...)
@@ -840,12 +840,12 @@ if e.Unloaded then
 return end
 if am.stepping then
 i.Again=true
-ak(am.pending,i)elseif not i.Awake then
+aj(am.pending,i)elseif not i.Awake then
 i.Awake=true
-ak(am.active,i)end
+aj(am.active,i)end
 if am.connection then
 return end
-am.connection=bj.RenderStepped:Connect(function(j)
+am.connection=bi.RenderStepped:Connect(function(j)
 j=ai(j,.25)
 local k=ai(j,1/20)
 local l=ae(1,math.ceil(k*240))
@@ -869,11 +869,11 @@ am.stepping=false
 local n={}
 for o,p in ab(am.active)do
 if p.Awake then
-ak(n,p)end end
+aj(n,p)end end
 for o,p in ab(am.pending)do
 if p.Again and not p.Awake then
 p.Awake=true
-ak(n,p)end
+aj(n,p)end
 p.Again=nil end
 am.active=n
 aB(am.pending)
@@ -907,7 +907,7 @@ l(o,0)end
 l(k,0)
 return n end
 local function cN(i,j,k)
-if aj(k)=="number"then
+if ak(k)=="number"then
 i[j]=k else
 f(i,{[j]=k})end end
 local function bS(i,j,k,l)
@@ -916,7 +916,7 @@ return b.Current.paint.Edge and as(1,1,1)or aa.Rim end})
 cN(m,"ImageTransparency",k)
 f(a("UIGradient",{Rotation=104,Transparency=aX(0,0,.50,.30,1,.08)},m),{Color=c_})
 return m end
-local function bD(i,j,k,l)
+local function bC(i,j,k,l)
 local m=f(a("ImageLabel",{Name="Shadow",AnchorPoint=ad(.5,.5),Position=ah(.5,.5),Size=d(1,j*2,1,j*2),BackgroundTransparency=1,Image=cF.GlassGlow,ScaleType=Enum.ScaleType.Slice,SliceCenter=Rect.new(50,50,78,78),SliceScale=j/g.GlowRingInset,ZIndex=l or 0},i),{ImageColor3="Shadow"})
 cN(m,"ImageTransparency",k)
 return m end
@@ -925,16 +925,16 @@ local m=f(a("Frame",{Name="Specular",AnchorPoint=ad(.5,0),Position=d(.5,0,0,1),S
 return 1-(1-k)*(1-aa.Calm)end})
 a("UIGradient",{Transparency=aX(0,1,.5,0,1,1)},m)
 return m end
-local function bE()
+local function bD()
 local i=aa.PaneMid
 return af((i.R*.3+i.G*.6+i.B*.1-.35)/.3,0,1)end
-local function bg(i)
+local function bf(i)
 local j,k=b.Painted.Popups,b.Painted.Window
 if j then
 return b.Sample(j.Stops,i)end
 local l=if k and#k.Stops>1 then.3 else 1
 local m=aa.LensTint
-local n=(1-bE())*(.2+.8*af((ae(aa.Rim.R,aa.Rim.G,aa.Rim.B)-.58)/.42,0,1))*(1-.7*aa.Calm)
+local n=(1-bD())*(.2+.8*af((ae(aa.Rim.R,aa.Rim.G,aa.Rim.B)-.58)/.42,0,1))*(1-.7*aa.Calm)
 local o=as(m.R*.54,m.G*.56,m.B*(.76-.2*aa.Calm))
 local p,q=aa.PaneMid:Lerp(aa.PaneTop,l):Lerp(o,.42*n),aa.PaneMid:Lerp(o,.3*n)
 local r=aa.PaneMid:Lerp(aa.PaneBottom,l):Lerp(o,.2*n):Lerp(aa.AccentDeep,.08)
@@ -942,15 +942,15 @@ if i<.5 then
 return p:Lerp(q,i*2)end
 return q:Lerp(r,i*2-1)end
 local function cd()
-return aP{aO(0,bg(0)),aO(.5,bg(.5)),aO(1,bg(1))}end
-local function bq()
-local i,j=bg(.5),aa.Accent
+return aP{aO(0,bf(0)),aO(.5,bf(.5)),aO(1,bf(1))}end
+local function bp()
+local i,j=bf(.5),aa.Accent
 for k=1,20 do
 if b.Contrast(j,i)>=b.READABLE then
 break end
 j=j:Lerp(aa.TextPrimary,.1)end
 return j end
-local function br()
+local function bq()
 return ae(0,aa.BorderTransparency-.12)end
 local function cp(i,j,k,l)
 i.BackgroundColor3=as(1,1,1)
@@ -960,7 +960,7 @@ local n=f(a("UIGradient",{Rotation=115},i),l and a4("Window",115,b7)or a4("Popup
 if l then
 f(n,{Transparency=function()
 return aX(0,.05*(1-aa.Calm),1,.08*(1-aa.Calm))end})end
-local o=f(aq.Border(i),{Color="Rim",Transparency="BorderTransparency"})
+local o=f(ap.Border(i),{Color="Rim",Transparency="BorderTransparency"})
 a("UIGradient",{Rotation=110,Transparency=aX(0,0,.45,.72,1,.4)},o)
 local p=c4(i,j*4,.35,k-1)
 local q=bS(i,j,"EdgeTransparency",k)
@@ -969,17 +969,17 @@ local function cO(i)
 return function()
 return b.Painted[i]and as(1,1,1)or aa.Deep end end
 local function cP()
-return.5+.28*ae(bE(),aa.Field.G)end
+return.5+.28*ae(bD(),aa.Field.G)end
 local function c5()
-local i=not b.Painted.Window and ae(bE(),af(aa.Field.G*2-1,0,1))or 0
+local i=not b.Painted.Window and ae(bD(),af(aa.Field.G*2-1,0,1))or 0
 return aa.Glyph:Lerp(aa.Deep,.4*(1-i))end
 local function bT()
-return if b.Current.paint.Borders then aa.Rim else aa.Rim:Lerp(aa.LensTint,ae(bE(),.85))end
-local function bs(i,j,k)
+return if b.Current.paint.Borders then aa.Rim else aa.Rim:Lerp(aa.LensTint,ae(bD(),.85))end
+local function br(i,j,k)
 local l=cp(i,j,k)
 f(i,{BackgroundTransparency="PopupClear"})
 return l end
-local bh,a9,bF,aZ=1,2,3,4
+local bg,a9,bE,aZ=1,2,3,4
 local function bU(i,j)
 local k={t=-1}
 k.Clip=a("Frame",{Name="Join",BackgroundTransparency=1,ClipsDescendants=true,Visible=false,ZIndex=j},i)
@@ -989,9 +989,9 @@ local o=a("Frame",{BackgroundTransparency=1,Position=c(n,n),Size=d(1,-n*2,1,-n*2
 a("UICorner",{CornerRadius=ao(.5,0)},o)
 return a("UIStroke",{},o)end
 k.GlassStroke,k.RimStroke=l(1,0),l(2,1)
-f(k.RimStroke,{Color="Rim",Transparency=br})
+f(k.RimStroke,{Color="Rim",Transparency=bq})
 f(k.GlassStroke,{Color=function()
-return bg(ae(0,k.t))end})
+return bf(ae(0,k.t))end})
 function k.Place(m,n,o,p,q,r,s,t,u)
 m(k.Clip,"Visible",p>=1)
 if p<1 then
@@ -1000,8 +1000,8 @@ local v=3
 local w=if n<=a9 then not o else o
 local x,y,z,A
 if n%2==1 then
-x,y=w and q-p or s-v,n==bh and r or t-p
-z,A=w and 0 or p+v,n==bh and p or 0
+x,y=w and q-p or s-v,n==bg and r or t-p
+z,A=w and 0 or p+v,n==bg and p or 0
 m(k.Clip,"Size",c(p+v,p))else
 x,y=n==aZ and q or s-p,w and r-p or t-v
 z,A=n==aZ and p or 0,w and 0 or p+v
@@ -1013,19 +1013,19 @@ m(k.GlassStroke,"Thickness",math.ceil(p*.45)+v+2)
 local B=ag(af((y+p/2)/ae(1,u),0,1)*20+.5)/20
 if B~=k.t then
 k.t=B
-k.GlassStroke.Color=bg(B)end end
+k.GlassStroke.Color=bf(B)end end
 return k end
-local bG
+local bF
 do
 local function i()
 return 1-aa.CardFill end
 local function j()
 return b.Current.paint.Borders and.4 or.68+aa.BorderTransparency*.3 end
-function bG(k,l)
+function bF(k,l)
 f(k,{BackgroundColor3=cO"Cards",BackgroundTransparency=i})
-aq.Corner(k,l,"CardCorner",12)
+ap.Corner(k,l,"CardCorner",12)
 f(a("UIGradient",{},k),a4("Cards",90))
-return f(aq.Border(k),{Color="Rim",Transparency=j})end end
+return f(ap.Border(k),{Color="Rim",Transparency=j})end end
 local function ba(i,j,k)
 local function l()
 return not k and b.Painted.Fields end
@@ -1033,12 +1033,12 @@ f(i,{BackgroundColor3=function()
 return l()and as(1,1,1)or aa.Field end,BackgroundTransparency=function()
 if l()then
 return.12 end
-return ai(aa.FieldTransparency,.5+.4*ae(bE(),aa.Field.G))end})
-aq.Corner(i,j,"ButtonCorner",9)
+return ai(aa.FieldTransparency,.5+.4*ae(bD(),aa.Field.G))end})
+ap.Corner(i,j,"ButtonCorner",9)
 local m=a("UIGradient",{Transparency=aX(0,0,1,.35),Rotation=90},i)
 if not k then
 f(m,a4("Fields",90))end
-return f(aq.Border(i,.78),{Color=bT})end
+return f(ap.Border(i,.78),{Color=bT})end
 local function cQ(i,j,k,l)
 local m=e.Registry[i].BackgroundTransparency
 local function n()
@@ -1074,7 +1074,7 @@ f(a("UIGradient",{Transparency=NumberSequence.new(0,m and 0 or.63)},n),a4("Tabs"
 if l then
 f(a("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Transparency=.6},n),{Color="Accent"})end
 return n end
-local function bH(i,j,k,l,m)
+local function bG(i,j,k,l,m)
 local n=a("Frame",{Name="Tile",AnchorPoint=ad(.5,.5),Size=c(k,l),BackgroundColor3=as(1,1,1),ZIndex=j},i)
 an(n,m or 8)
 f(a("UIGradient",{Rotation=45},n),{Color=a7})
@@ -1125,7 +1125,7 @@ ac(m,h.Leave,{Size=c(9,2),BackgroundColor3=aa.TextSecondary})end)
 k.MouseButton1Click:Connect(function()
 j:ClosePopup()end)
 return k end
-local function bI(i,j,k,l)
+local function bH(i,j,k,l)
 local m=k.Axis~="X"
 local n,o=m and i.Position.X or i.Position.Y,m and i.Size.X or i.Size.Y
 local p={Whole=true,Late=true,value=0,velocity=0,target=0,targetFn=nil,length=k.Height or k.Width,press=0,pressVelocity=0,pressTarget=0,holdUntil=0}
@@ -1133,7 +1133,7 @@ local function q()
 if p.targetFn then
 return p.targetFn()end
 return p.target end
-local r=aK()
+local r=aJ()
 local function s()
 local t=al(p.velocity)
 local u=ai(k.MaxStretch,t*k.StretchPerSpeed)
@@ -1165,7 +1165,7 @@ return false end
 return true end
 p.Render=s
 function p:SetTarget(v)
-if aj(v)=="function"then
+if ak(v)=="function"then
 self.targetFn=v else
 self.targetFn,self.target=nil,v end
 t=-1
@@ -1220,13 +1220,13 @@ for p,q in ab{"CanvasPosition","AbsoluteSize","AbsoluteCanvasSize"}do
 m:GetPropertyChangedSignal(q):Connect(o)end
 m.Destroying:Connect(function()
 aC.Lists[m]=nil end)end
-ak(n,l)
+aj(n,l)
 i[m]=true elseif l.Parent and not l:FindFirstAncestorWhichIsA"ScreenGui"then
-ak(j,l)end end
+aj(j,l)end end
 aC.New=j
 aC.Look(i)end
 function aC.Add(i)
-ak(aC.New,i)
+aj(aC.New,i)
 if aC.Due then
 return end
 aC.Due=true
@@ -1240,8 +1240,8 @@ aC.Add(l[m])end
 return k,l end
 local function c8(i,j)
 local k=a("Frame",{Name="Check",AnchorPoint=ad(.5,.5),Position=ah(.5,.5),BackgroundTransparency=1,Size=c(12,12),ZIndex=j},i)
-local l=f(a("Frame",{AnchorPoint=ad(.5,.5),Position=c(2.9,7.3),Size=c(0,2),Rotation=45,ZIndex=j},k),{BackgroundColor3=aJ})
-local m=f(a("Frame",{AnchorPoint=ad(.5,.5),Position=c(7.3,5.6),Size=c(0,2),Rotation=-50,ZIndex=j},k),{BackgroundColor3=aJ})
+local l=f(a("Frame",{AnchorPoint=ad(.5,.5),Position=c(2.9,7.3),Size=c(0,2),Rotation=45,ZIndex=j},k),{BackgroundColor3=aI})
+local m=f(a("Frame",{AnchorPoint=ad(.5,.5),Position=c(7.3,5.6),Size=c(0,2),Rotation=-50,ZIndex=j},k),{BackgroundColor3=aI})
 an(l,1)
 an(m,1)
 aC.Add(l)
@@ -1281,7 +1281,7 @@ function ax.Clock(i)
 i=ae(0,ag(i))
 return string.format("%02d:%02d:%02d",ag(i/3600),ag(i%3600/60),i%60)end
 function ax.OnTick(i)
-ak(ax.Listeners,i)end
+aj(ax.Listeners,i)end
 function ax.Tell()
 for i,j in ab(ax.Listeners)do
 e:SafeCallback(j)end end
@@ -1295,7 +1295,7 @@ if not i then
 return end
 local j,k=pcall(function()
 return aR"LocalizationService":GetCountryRegionForPlayerAsync(i)end)
-if j and aj(k)=="string"and k~=""then
+if j and ak(k)=="string"and k~=""then
 ax.Region=k end end)
 local function i()
 ax.Ping=c3()
@@ -1315,7 +1315,7 @@ if j then
 j:Disconnect()end
 j=nil elseif not j then
 local m,n,o=0,0,.25
-j=bj.Heartbeat:Connect(function(p)
+j=bi.Heartbeat:Connect(function(p)
 m+=1
 n+=p
 if n<o then
@@ -1335,34 +1335,34 @@ task.cancel(ax.Timer)end
 ax.Timer=nil end end
 local bV=aT.."/setup.json"
 local aE={TabOrder={},Folds={},FontFamily="Gotham",Pill=""}
-local function bt()
-if aj(writefile)~="function"then
+local function bs()
+if ak(writefile)~="function"then
 return end
 pcall(function()
-if aj(isfolder)=="function"and aj(makefolder)=="function"and not isfolder(aT)then
+if ak(isfolder)=="function"and ak(makefolder)=="function"and not isfolder(aT)then
 makefolder(aT)end
 writefile(bV,b2:JSONEncode(aE))end)end
 local function c9()
-if aj(readfile)~="function"or aj(isfile)~="function"then
+if ak(readfile)~="function"or ak(isfile)~="function"then
 return end
 pcall(function()
 if not isfile(bV)then
 return end
 local i=b2:JSONDecode(readfile(bV))
-if aj(i)~="table"then
+if ak(i)~="table"then
 return end
 for j,k in pairs(i)do
-if aj(k)==aj(aE[j])then
+if ak(k)==ak(aE[j])then
 aE[j]=k end end end)end
 local function da()
 aE.FontFamily,aE.Pill,aE.SoundEnabled,aE.SoundVolume,aE.TabOrder,aE.Folds="Gotham","",true,.6,{},{}
-if aj(delfile)=="function"and aj(isfile)=="function"then
+if ak(delfile)=="function"and ak(isfile)=="function"then
 pcall(function()
 if isfile(bV)then
 delfile(bV)end
 if isfile(b5)then
 delfile(b5)end end)else
-bt()end end
+bs()end end
 function e:SetLanguage()
 return true end
 function e:T(i)
@@ -1380,14 +1380,14 @@ if i.Learned then
 return true end
 local j,k=pcall(function()
 return b3:GetFamilyInfoAsync(i.Family)end)
-if not j or aj(k)~="table"or aj(k.Faces)~="table"then
+if not j or ak(k)~="table"or ak(k.Faces)~="table"then
 return false end
 local l,m={},{}
 for n,o in pairs(k.Faces)do
-local p=aj(o.Weight)=="EnumItem"and o.Weight.Value or tonumber(o.Weight)
+local p=ak(o.Weight)=="EnumItem"and o.Weight.Value or tonumber(o.Weight)
 if p and ct[p]and not l[p]then
 l[p]=true
-ak(m,p)end end
+aj(m,p)end end
 if#m==0 then
 return false end
 table.sort(m)
@@ -1413,13 +1413,13 @@ local j=b.Current
 if j.font and not self:_mayRestyle()then
 return true end
 aE.FontFamily=(b.Fonts[i]or bW[1]).Name
-bt()
+bs()
 if j.font then
 j.font=nil
 b.Save()end
 if cf()then
-aq.Apply()end
-bo()
+ap.Apply()end
+bn()
 return true end
 do
 local i,j,k=12,124,15
@@ -1454,10 +1454,10 @@ a("TextButton",{Name="Catcher",BackgroundTransparency=1,Size=ah(1,1),ZIndex=0},m
 a("Folder",{Name="PopupCatcher"},H)
 m.AnchorPoint,m.ZIndex,m.ClipsDescendants=Vector2.zero,2,true
 m.Parent=I
-local M=bD(I,20,"ShadowTransparency",0)
+local M=bC(I,20,"ShadowTransparency",0)
 M.AnchorPoint=Vector2.zero
 local N=z and{bU(I,3),bU(I,3)}or{}
-local O=aK()
+local O=aJ()
 local P,Q=t and 2 or 4,t and 4 or 2
 local R,S=ae(1,al(w[P]-A)),p
 local T={F-E/2,A,F+E/2,A}
@@ -1474,8 +1474,8 @@ V[1]=F-E/2+(w[1]-F+E/2)*_
 V[3]=F+E/2+(w[3]-F-E/2)*_
 local ay=false
 for aF=1,4 do
-local aI=V[aF]-T[aF]
-if al(aI)>.12 or al(U[aF])>3 then
+local aK=V[aF]-T[aF]
+if al(aK)>.12 or al(U[aF])>3 then
 T[aF],U[aF]=am.Solve(T[aF],U[aF],V[aF],W and aF%2==0 and av.Move or av.Quick,1,Y)
 ay=true else
 T[aF],U[aF]=V[aF],0 end end
@@ -1483,25 +1483,25 @@ return ay and(W or al(T[P]-A)>3)end
 function X:Render()
 local Y,Z=ag(T[1]+.5),ag(T[2]+.5)
 local _,ay=ae(Y+2,ag(T[3]+.5)),ae(Z+1,ag(T[4]+.5))
-local aF,aI=_-Y,ay-Z
+local aF,aK=_-Y,ay-Z
 local aL=al((t and ay or Z)-A)
-local aM=W and ai(28,aF*.34)*af(1.3-2*aI/p,0,1)or 0
-local aW=ag(ai(ae(s,aM),aF/2,ae(aI,4))+.5)
+local aM=W and ai(28,aF*.34)*af(1.3-2*aK/p,0,1)or 0
+local aW=ag(ai(ae(s,aM),aF/2,ae(aK,4))+.5)
 local a_=z and ag(aW*af(1-aL/6,0,1)+.5)or 0
 local a2=t and Z or Z-a_
 O(m,"Position",c(Y+J,a2+K))
-O(m,"Size",c(aF,aI+a_))
+O(m,"Size",c(aF,aK+a_))
 O(r,"CornerRadius",ao(0,aW))
 local a3=ag(af(1-al(T[P]-A)/R,0,1)*18+.5)
 O(L,"Position",c(0,w[2]-a2-B*a3))
 O(L,"Size",c(q and o or aF,S))
-O(L,"Visible",aI>26)
+O(L,"Visible",aK>26)
 O(M,"Position",c(Y-20+J,a2-20+K))
-O(M,"Size",c(aF+40,aI+a_+40))
+O(M,"Size",c(aF+40,aK+a_+40))
 for bc,bd in ab(N)do
-local bi=if bc==2 then y.X-_ else Y-x.X
-local bu=ag(af(ai(bi,aI*.5,k*(1-aL/4)),0,k)+.5)
-bd.Place(O,t and bF or bh,(bc==2)~=t,bu,Y+J,Z+K,_+J,ay+K,t and 4000 or aI+a_)end
+local bh=if bc==2 then y.X-_ else Y-x.X
+local bt=ag(af(ai(bh,aK*.5,k*(1-aL/4)),0,k)+.5)
+bd.Place(O,t and bE or bg,(bc==2)~=t,bt,Y+J,Z+K,_+J,ay+K,t and 4000 or aK+a_)end
 if not W and not X.gone and al(T[P]-A)<=3 then
 X.gone=true
 task.defer(function()
@@ -1533,12 +1533,12 @@ am.Wake(X)end
 X:Render()
 am.Wake(X)
 return X end end
-local bu,bY,bZ,cS,cT,cU,aL,cu
+local bt,bY,bZ,cS,cT,cU,aK,cu
 do
 local i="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"
 local j=aT.."/sheet1.png"
 local k,l,m
-k,l,m,bu=1024,6,40,40
+k,l,m,bt=1024,6,40,40
 local n={"house","sprout","scroll","hexagon","globe","user","settings","swords","eye","crosshair","zap","coins","shopping","gift","map","gauge","timer","bug","sparkles","activity","shield","wrench","palette","gamepad"}
 local o={{"house","home main dashboard welcome"},{"sprout","farm field garden plant grow harvest"},{"scroll","quest mission task"},{"hexagon","hive honey"},{"eye","esp visual render wallhack see"},{"crosshair","aim target silent gun weapon"},{"swords","combat fight kill boss mob pvp battle"},{"shield","defen protect safe anti"},{"shopping","shop store buy market sell"},{"gift","reward gift code redeem event"},{"coins","money cash coin token currency gem"},{"map","teleport travel location warp"},{"globe","world map server island"},{"user","player character local self"},{"bug","bee pet debug"},{"zap","boost power speed exploit"},{"timer","timer time cooldown"},{"gauge","performance fps stat"},{"activity","status live info log"},{"sparkles","auto feature egg"},{"palette","theme colour color appearance"},{"settings","setting config option interface ui"},{"gamepad","game mode mini"},{"wrench","misc tool other util extra"}}
 local p
@@ -1555,14 +1555,14 @@ t[#t+1]=s[y]and A or A:sub(1,s[x]and 2 or 1)end
 return table.concat(t)end
 function bY(r,s)
 local t=false
-if aj(getcustomasset)=="function"and aj(writefile)=="function"and aj(isfile)=="function"then
+if ak(getcustomasset)=="function"and ak(writefile)=="function"and ak(isfile)=="function"then
 pcall(function()
 if not isfile(r)then
-if aj(isfolder)=="function"and aj(makefolder)=="function"and not isfolder(aT)then
+if ak(isfolder)=="function"and ak(makefolder)=="function"and not isfolder(aT)then
 makefolder(aT)end
-writefile(r,aj(s)=="function"and s()or q(s))end
+writefile(r,ak(s)=="function"and s()or q(s))end
 local u=getcustomasset(r)
-if aj(u)=="string"and u~=""then
+if ak(u)=="string"and u~=""then
 t=u end end)end
 return t end
 local r=aT.."/cell1.png"
@@ -1585,7 +1585,7 @@ function cS(u,v)
 if not bZ()then
 return nil end
 local w
-if aj(u)=="string"and u~=""then
+if ak(u)=="string"and u~=""then
 local x=u:lower()
 for y,z in ab(n)do
 if x=="home"or x:sub(1,#z)==z then
@@ -1602,7 +1602,7 @@ if w then
 break end end end
 if not w then
 return nil end
-return ad((w-1)*bu,l*m)end
+return ad((w-1)*bt,l*m)end
 function b.Initial(u)
 return(u:match"^%s*([%z\1-\127\194-\244][\128-\191]*)"or"?"):upper()end
 function b.ShowTab(u,v,w,x,y)
@@ -1623,16 +1623,16 @@ function cT()
 return u"Toggles"end
 function cU()
 return u"Sliders"end
-aL={live={},connection=nil}
+aK={live={},connection=nil}
 local v=12
 local w=.42
-function aL.Stop()
-if aL.connection then
-aL.connection:Disconnect()end
-aL.connection=nil
-aB(aL.live)end
-function aL.Release()
-for x in pairs(aL.live)do
+function aK.Stop()
+if aK.connection then
+aK.connection:Disconnect()end
+aK.connection=nil
+aB(aK.live)end
+function aK.Release()
+for x in pairs(aK.live)do
 x.hovered,x.held=false,false end end
 function b.Grain(x,y,z,A,B,C,D)
 local E=bZ()
@@ -1667,7 +1667,7 @@ for H=0,8 do
 G[H+1]=NumberSequenceKeypoint.new(H/8,H%2==0 and 1 or.55+B*.45)end
 E=a("UIGradient",{Transparency=NumberSequence.new(G)},D)end
 local G={Label=D,width=0,height=m/2,from=0,restAt=0,held=false,hovered=false,soft=false,phase=0,pace=0,glow=0,shown=1,showing=true}
-local H=aK()
+local H=aJ()
 function G:Draw()
 if not C then
 H(E,"Offset",ad(self.phase%l/l*.25,0))
@@ -1724,20 +1724,20 @@ D.Visible=self.showing
 return false end
 return true end
 local function I()
-if aL.live[G]then
+if aK.live[G]then
 return end
-aL.live[G]=true
-if aL.connection then
+aK.live[G]=true
+if aK.connection then
 return end
-aL.connection=bj.Heartbeat:Connect(function(J)
+aK.connection=bi.Heartbeat:Connect(function(J)
 J=ai(J,.1)
 local K=os.clock()
-for L in pairs(aL.live)do
+for L in pairs(aK.live)do
 if not L:Step(J,K)then
-aL.live[L]=nil end
+aK.live[L]=nil end
 L:Draw()end
-if next(aL.live)==nil then
-aL.Stop()end end)end
+if next(aK.live)==nil then
+aK.Stop()end end)end
 function G:Wake(J)
 if e.Unloaded or b.Current.still or not self.showing then
 return end
@@ -1854,11 +1854,11 @@ e.SoundVolume=.6
 function e:SetSoundEnabled(p)
 self.SoundEnabled=p==true
 aE.SoundEnabled=self.SoundEnabled
-bt()end
+bs()end
 function e:SetSoundVolume(p)
 self.SoundVolume=af(tonumber(p)or.6,0,1)
 aE.SoundVolume=self.SoundVolume
-bt()end
+bs()end
 function e:PlaySound(p)
 at(p)end
 function cw()
@@ -1886,9 +1886,9 @@ if t and u and u.Url then
 return u end end
 local t=table.find(k,o)
 if t then
-q,r=m(),ad((t-1)*bu,0)else
+q,r=m(),ad((t-1)*bt,0)else
 q,r=bZ(),cS(o,p or"")end
-return q and r and{Url=q,IconName=o,ImageRectOffset=r,ImageRectSize=ad(bu,bu)}or nil end
+return q and r and{Url=q,IconName=o,ImageRectOffset=r,ImageRectSize=ad(bt,bt)}or nil end
 function e:SetIconModule(o)
 n=o end
 function e:ApplyIcon(o,p)
@@ -1898,7 +1898,7 @@ return o end
 function e:CreateIcon(o,p,q,r)
 local s=self:ApplyIcon(a(q and"ImageButton"or"ImageLabel",{BackgroundTransparency=1,ScaleType=Enum.ScaleType.Fit}),o)
 for t,u in pairs(p or{})do
-if aj(u)=="function"or aj(u)=="string"and t~="Name"and bA(u)then
+if ak(u)=="function"or ak(u)=="string"and t~="Name"and bz(u)then
 f(s,{[t]=u})else
 s[t]=u end end
 s.Parent=r or s.Parent
@@ -1926,7 +1926,7 @@ s=u
 t+=1
 local w=t
 local function x()
-r.ImageRectOffset=ad((table.find(k,s and"chevron-up"or"chevron-down")-1)*bu,0)end
+r.ImageRectOffset=ad((table.find(k,s and"chevron-up"or"chevron-down")-1)*bt,0)end
 if v or not e.Toggled then
 ac(r,h.Now,{Size=c(15,15)})
 return x()end
@@ -1942,7 +1942,7 @@ if not q then
 local r,s=c8(o,p)
 return s end
 q.Position,q.ImageTransparency=ah(.5,.5),1
-f(q,{ImageColor3=aJ})
+f(q,{ImageColor3=aI})
 return function(r,s)
 if s then
 q.ImageTransparency=r and 0 or 1 else
@@ -1952,7 +1952,7 @@ function b.Bar(o,p,q,r)
 local s=m()
 local t=a(s and"ImageLabel"or"Frame",{Name="Bar",BackgroundTransparency=1,ZIndex=p},o)
 if s then
-t.Image,t.ImageRectOffset=s,ad(0,bu)end
+t.Image,t.ImageRectOffset=s,ad(0,bt)end
 f(t,{[s and"ImageColor3"or"BackgroundColor3"]=q})
 return function(u,v,w,x,y)
 r(t,"Visible",v>0)
@@ -1962,17 +1962,17 @@ if s then
 r(t,"ImageRectSize",ad((v*bc-2)*2,8))end
 r(t,s and"ImageTransparency"or"BackgroundTransparency",y)end end
 function cW(o,p,q)
-local r,s=a2*bc,aK()
+local r,s=a2*bc,aJ()
 local t=a("Frame",{Name="Fuse",BackgroundTransparency=1,Size=c(r,4),ZIndex=q},o)
 local u,v=b.Bar(t,q,"TextMuted",s),b.Bar(t,q,function()
 return p end,s)
 u(0,a2,a2,r-2,.78)
 return t,function(w)
 v(0,w,a2,r-2,0)end end end
-local bv,aW,bJ,cx,ay,bd,a3,b1,cy,cX,ch,bw,aI
+local bu,aW,bI,cx,ay,bd,a3,b1,cy,cX,ch,bv,aL
 do
-bv={}
-function aI(i,j)
+bu={}
+function aL(i,j)
 local k=i and table.find(i,j)
 if k then
 table.remove(i,k)end end
@@ -1980,7 +1980,7 @@ aW={}
 aW.__index=aW
 local i={Frame=true,Card=true,Container=true,Instance=true,Holder=true,Page=true,Scroller=true,Sides=true,Button=true,Label=true,TextLabel=true,ImageLabel=true,TextLabel=true,VideoFrame=true,ViewportFrame=true}
 local j={}
-function bJ(k)
+function bI(k)
 local l=setmetatable({W=k,Built=false,Queue={},Tracks={},Scope=c0(true)},aW)
 l.Meta={__index=function(m,n)
 if not i[n]or l.Built then
@@ -1999,7 +1999,7 @@ be=l
 if not m then
 error(n,0)end
 return end
-ak(self.Queue,k)
+aj(self.Queue,k)
 if not self.Scope.hidden then
 self:Schedule()end end
 function aW:Schedule()
@@ -2030,7 +2030,7 @@ local p={}
 for q,r in ab(m)do
 if r.Early==o then
 r:Measure()
-ak(p,r.Read(r.Width))end end
+aj(p,r.Read(r.Width))end end
 for q,r in ab(p)do
 r()end end end
 local k={}
@@ -2060,7 +2060,7 @@ l[x]=true end
 m={}
 n()end)end
 m[t]=true elseif w>.01 then
-ak(s,t.Read(t.Width))else
+aj(s,t.Read(t.Width))else
 t.Width=u end end end
 for t,u in ab(s)do
 u()end end end
@@ -2077,7 +2077,7 @@ if next(l)==nil then
 task.defer(n,false)end
 l[r]=true end)
 if self.Building then
-ak(self.Tracks,r)else
+aj(self.Tracks,r)else
 r:Measure()
 p(r.Width)()end end
 function aW:CatchUp()
@@ -2095,7 +2095,7 @@ n(true)end end
 function aW:Shown(o)
 if self.Scope.hidden then
 self.Waiting=self.Waiting or{}
-ak(self.Waiting,o)else
+aj(self.Waiting,o)else
 task.defer(o)end end
 function aW:Open()
 self.Scope.hidden=false
@@ -2104,7 +2104,7 @@ ck(self.Scope)
 self:CatchUp()end
 function aW:Drop()
 self.Built,self.Scope.hidden=true,true
-aI(bf,self.Scope)
+aL(bM,self.Scope)
 for o in pairs(table.clone(self.Scope.Members))do
 bN(o)end end
 function aW:Seen()
@@ -2127,7 +2127,7 @@ if not self.Destroyed and not(p and p.Destroyed)then
 o()end end)end
 function ay:Hold(o)
 o.List=self.Elements
-ak(self.Elements,o)end
+aj(self.Elements,o)end
 function ay:View(o,p)
 self.Card,self.Holder,self.Frame,self.Container=o,o,p,p
 if not self.Visible then
@@ -2163,8 +2163,8 @@ local o=self.W.Found
 for p=#o,1,-1 do
 if o[p][2]==self then
 table.remove(o,p)end end
-aI(self.List,self)
-aI(e.DependencyBoxes,self)
+aL(self.List,self)
+aL(e.DependencyBoxes,self)
 self:Update()
 if self.Own then
 self.Own:Drop()end
@@ -2189,7 +2189,7 @@ q.Size=d(1,10,0,math.ceil(ai(p.AbsoluteSize.Y/self.W.Scale.Scale+2,ae(40,(self.M
 for r,s in ab{"AbsoluteSize","Visible"}do
 p:GetPropertyChangedSignal(s):Connect(self.Fit)end
 self.Fit()end)end
-function bw(o)
+function bv(o)
 e:SafeCallback(o.Callback,o.Value)
 e:SafeCallback(o.Changed,o.Value)
 e:UpdateDependencyBoxes()end
@@ -2200,18 +2200,18 @@ p=q.Idx end
 o.Idx,o.Parent,o.Addons,o.Disabled,o.Visible=p,s or self,{},q.Disabled==true,q.Visible~=false
 o.Callback,o.Changed,o.Tooltip,o.DisabledTooltip=q.Callback,q.Changed,q.Tooltip,q.DisabledTooltip
 o._box,o._list=self,r
-ak(s and s.Addons or self.Elements,o)
+aj(s and s.Addons or self.Elements,o)
 if p~=nil and r then
 r[p]=o elseif r==e.Labels or r==e.Buttons then
-ak(r,o)end
+aj(r,o)end
 if self.W.Found and o.Type~="Label"and o.Type~="Stats"and o.Type~="Divider"then
-ak(self.W.Found,{o,self})end
+aj(self.W.Found,{o,self})end
 return setmetatable(o,self.Host.Shared)end
 function j:OnChanged(o)
 self.Changed=o end
 function j:RunChanged()
 if not self.Disabled then
-bw(self)end end
+bv(self)end end
 function j:Display()
 if self._paint then
 self._paint()end end
@@ -2245,9 +2245,9 @@ t:Destroy()end
 if r then
 q:HideTooltip()
 r:Destroy()end
-aI(self.Parent.Addons or self.Parent.Elements,self)
+aL(self.Parent.Addons or self.Parent.Elements,self)
 if o and p==nil then
-aI(o,self)elseif o and o[p]==self then
+aL(o,self)elseif o and o[p]==self then
 o[p]=nil end
 for s,t in ab(q.Found or{})do
 if t[1]==self then
@@ -2265,13 +2265,13 @@ local p=self:_says()
 if p and p~=""then
 self._box.W:ShowTooltip(o,p)end end
 function j:AddKeyPicker(o,p)
-bv.KeyPicker(self._box,self,o,p)
+bu.KeyPicker(self._box,self,o,p)
 return self end
 function j:AddColorPicker(o,p)
-bv.ColorPicker(self._box,self,o,p)
+bu.ColorPicker(self._box,self,o,p)
 return self end
 function j:AddSettings(o)
-return self.Settings or bv.Settings(self._box,self,o or{})end
+return self.Settings or bu.Settings(self._box,self,o or{})end
 local function o(p,q,r,s,t)
 local u=a("Frame",{Name="Accessories",BackgroundTransparency=1,AnchorPoint=ad(1,.5),Position=d(1,0,.5,0),Size=ah(0,1),AutomaticSize=az.X,ZIndex=3})
 a("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,HorizontalAlignment=Enum.HorizontalAlignment.Right,VerticalAlignment=Enum.VerticalAlignment.Center,SortOrder=Enum.SortOrder.LayoutOrder,Padding=ao(0,5)},u)
@@ -2320,7 +2320,7 @@ if rawget(self,"Button")then
 q()else
 self:Mount(q)end end
 function cx(p,q,r,s,t)
-local u,v=0,aK()
+local u,v=0,aJ()
 local function w()
 if u==0 then
 return end
@@ -2371,7 +2371,7 @@ local function q(r,s,t,u)
 local v=a("Frame",{Name=s,Size=d(1,0,0,0),AutomaticSize=az.Y,LayoutOrder=t},r)
 if u then
 v.BackgroundTransparency=1 else
-bG(v,g.CardRadius)
+bF(v,g.CardRadius)
 a("UIPadding",{PaddingTop=ao(0,g.CardPadding),PaddingBottom=ao(0,g.CardPadding),PaddingLeft=ao(0,g.CardPadding),PaddingRight=ao(0,g.CardPadding)},v)end
 a3(v,9)
 return v,v end
@@ -2440,7 +2440,7 @@ local N=a("TextButton",{Name="Fold",BackgroundTransparency=1,Position=c(-g.CardP
 N.MouseButton1Click:Connect(function()
 w:SetCollapsed(not w.Collapsed)
 aE.Folds[z]=if w.Collapsed==y then nil else w.Collapsed
-bt()
+bs()
 at(w.Collapsed and"ToggleOff"or"ToggleOn")end)end
 D.Parent=t()end)
 if v.Description then
@@ -2462,7 +2462,7 @@ return end
 local F={}
 for G,H in ab(x.Tabs)do
 if H.Visible then
-ak(F,H)end end
+aj(F,H)end end
 local G,H=(C-6)/ae(1,#F),nil
 for I,J in ab(F)do
 local K,L=rawget(J,"Button"),3+(I-1)*G
@@ -2491,14 +2491,14 @@ F,z=q(nil,"Tabbox",u,w)
 y=a("Frame",{Name="Segments",Size=d(1,0,0,g.RowHeight),LayoutOrder=1},z)
 ba(y,9)
 A=a("Frame",{Name="Lens",BackgroundTransparency=1,Position=d(0,0,0,3),Size=d(0,0,1,-6),ZIndex=3},y)
-B=bI(A,bb(A,7,3,false,true),{Axis="X",Width=0,MaxStretch=16,StretchPerSpeed=.04,Squash=2,PressX=0,PressY=0})
+B=bH(A,bb(A,7,3,false,true),{Axis="X",Width=0,MaxStretch=16,StretchPerSpeed=.04,Squash=2,PressX=0,PressY=0})
 x:View(F)
 x.Track=y
 F.Parent=t()
 s:Track(y,function(G)
 C=G
 return E end)
-aq.Bind(y,E)end)
+ap.Bind(y,E)end)
 local function F(G)
 local H=x.ActiveTab
 x.ActiveTab=G
@@ -2563,7 +2563,7 @@ if not J.Visible then
 J.Button.Visible=false end
 local function M()
 return x.ActiveTab==J and aa.TextPrimary or aa.TextMuted end
-J.Label=f(ar(J.Button,{Text=G,TextSize=12,TextXAlignment=ap.Center,Position=c(4,0),Size=d(1,-8,1,0),ZIndex=5}),{TextColor3=M})
+J.Label=f(ar(J.Button,{Text=G,TextSize=12,TextXAlignment=aq.Center,Position=c(4,0),Size=d(1,-8,1,0),ZIndex=5}),{TextColor3=M})
 J.Sign=H and aF(J.Button,H,nil,14,5)
 if J.Sign then
 f(J.Sign,{ImageColor3=M})end
@@ -2578,7 +2578,7 @@ return J,K end
 return x end
 function ay:AddTabbox(r)
 local s=ch(self.W,self.Host,function()
-return self.Frame end,self:NextOrder(),aj(r)=="table"and r or{},true)
+return self.Frame end,self:NextOrder(),ak(r)=="table"and r or{},true)
 s.Within=self
 self:Hold(s)
 return s end
@@ -2591,7 +2591,7 @@ return false end
 for w,x in pairs(v.Dependencies)do
 local y,z=x[1],x[2]
 local A=y and y.Value
-if aj(A)=="table"then
+if ak(A)=="table"then
 A=A[z]and z end
 if y and A~=z then
 return false end end
@@ -2602,7 +2602,7 @@ v:Update()end
 v:Mount(function()
 v:View(t())end)
 s:Hold(v)
-ak(e.DependencyBoxes,v)
+aj(e.DependencyBoxes,v)
 return v end
 function ay:AddDependencyBox()
 local s=self:NextOrder()
@@ -2621,8 +2621,8 @@ self._changed()end
 for s,t in ab(self.DependencyBoxes)do
 t:Update()end end
 local function s(t,u,v,w)
-if aj(u)=="table"then
-return u elseif aj(v)=="table"then
+if ak(u)=="table"then
+return u elseif ak(v)=="table"then
 return v,u end
 return{Text=u,[t]=v},w end
 function ay:AddLabel(...)
@@ -2649,20 +2649,20 @@ y.Text=z end end
 return v end
 function ay:AddStats(t,u)
 local v,w=nil,t
-if aj(t)~="table"then
+if ak(t)~="table"then
 v,w=t,u end
 w=w or{}
 local x,y=self.Host,self.W
 local z=self:Control({Type="Stats",Text=w.Text,Values={}},v,nil,v and e.Labels)
 local A,B,C={},0,{}
 local D,E,F=self:NextOrder(),false,0
-local G=aK()
+local G=aJ()
 local H,I
 local function J(K)
 local L=C[K]
 if L then
 return L end
-L={Name=f(ar(H,{Name="Name",FontFace=aw,TextSize=13}),{TextColor3="TextSecondary"}),Value=f(ar(H,{Name="Value",TextSize=13,TextXAlignment=ap.Right,TextTruncate=aH.None}),{TextColor3="TextPrimary"})}
+L={Name=f(ar(H,{Name="Name",FontFace=aw,TextSize=13}),{TextColor3="TextSecondary"}),Value=f(ar(H,{Name="Value",TextSize=13,TextXAlignment=aq.Right,TextTruncate=aH.None}),{TextColor3="TextPrimary"})}
 C[K]=L
 return L end
 local function K(L)
@@ -2707,7 +2707,7 @@ local W=N>0 and Q.Amount>0 and af(ag(O*Q.Amount/N+.5),1,O)or 0
 if w.Max then
 R.Rest=R.Rest or b.Bar(H,2,"TextMuted",G)
 R.Rest(M+21,O,O,F,.78)end
-R.Bar=R.Bar or b.Bar(H,3,bq,G)
+R.Bar=R.Bar or b.Bar(H,3,bp,G)
 R.Bar(M+21,W,O,F,w.Max and 0 or ai(.6,(P-1)*.2))else
 K(R)end
 M+=V and 33 or 25 end
@@ -2729,7 +2729,7 @@ z.Instance,z.Holder=H,H
 x:Track(H,function(N)
 F=N
 return L end)
-aq.Bind(H,M)end,z)
+ap.Bind(H,M)end,z)
 function z:Set(N,O,P)
 N=tostring(N)
 local Q
@@ -2741,13 +2741,13 @@ if O==nil then
 if Q then
 table.remove(A,Q)end
 return M()end
-local R=aj(O)=="number"and O==O and al(O)<math.huge and O or nil
+local R=ak(O)=="number"and O==O and al(O)<math.huge and O or nil
 P=tostring(P or(R and ag(R*100+.5)/100 ..(w.Suffix or""))or O)
 local S=A[Q]
 if not S then
 B+=1
 S={Name=N,Added=B}
-ak(A,S)elseif S.Amount==R and S.Shown==P then
+aj(A,S)elseif S.Amount==R and S.Shown==P then
 return end
 S.Amount,S.Shown=R,P
 M()end
@@ -2771,7 +2771,7 @@ w[y]=z end
 w.Parent=t
 if u then
 x=aD(u,12,Enum.Font.GothamMedium)/2+9
-f(ar(w,{Text=u,FontFace=aw,TextSize=12,TextXAlignment=ap.Center,Size=ah(1,1),ZIndex=3}),{TextColor3="TextMuted"})end
+f(ar(w,{Text=u,FontFace=aw,TextSize=12,TextXAlignment=aq.Center,Size=ah(1,1),ZIndex=3}),{TextColor3="TextMuted"})end
 for y=0,1 do
 local z=f(a("Frame",{AnchorPoint=ad(y,.5),Position=d(y,0,.5,0),Size=d(.5,-x,0,1),BackgroundTransparency=.55},w),{BackgroundColor3="Rim"})
 a("UIGradient",{Rotation=y==0 and 0 or 180,Transparency=aX(0,1,1,.3)},z)end
@@ -2781,7 +2781,7 @@ local y=f(a("Frame",{AnchorPoint=ad(.5,.5),Position=ah(.5,.5),Size=c(4,4),Backgr
 an(y,1)
 return w end
 function ay:AddDivider(t)
-local u=aj(t)=="table"and t or{Text=t}
+local u=ak(t)=="table"and t or{Text=t}
 local v,w,x=u.MarginTop or u.Margin or 0,u.MarginBottom or u.Margin or 0,self:NextOrder()
 local y=self:Control({Type="Divider",Text=u.Text,MarginTop=v,MarginBottom=w},nil,u)
 self:Mount(function()
@@ -2846,10 +2846,10 @@ a("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,SortOrder=Enum.Sor
 local L=f(a("TextButton",{Name="Button",LayoutOrder=E,ClipsDescendants=true,Visible=D.Visible}),{BackgroundColor3=function()
 return u.Color(D)end,BackgroundTransparency=function()
 return u.Clear(D)end})
-aq.Corner(L,9,"ButtonCorner",9)
+ap.Corner(L,9,"ButtonCorner",9)
 f(a("UIGradient",{Transparency=aX(0,0,1,.2)},L),a4("Buttons",90))
-G=f(aq.Border(L),{Color=D.Risky and"Danger"or"Rim"})
-F=f(ar(L,{Text=D.Text,TextSize=13,TextXAlignment=ap.Center,Size=d(1,-12,1,0),Position=c(6,0),ZIndex=4}),{TextColor3=function()
+G=f(ap.Border(L),{Color=D.Risky and"Danger"or"Rim"})
+F=f(ar(L,{Text=D.Text,TextSize=13,TextXAlignment=aq.Center,Size=d(1,-12,1,0),Position=c(6,0),ZIndex=4}),{TextColor3=function()
 return u.Text(D)end})
 local function M()
 F.TextTransparency=D.Disabled and.55 or 0
@@ -2877,11 +2877,11 @@ return end
 Q=S
 ac(L,h.Hover,{BackgroundColor3=S and u.Light(D)or u.Color(D)})
 ac(L,h.Hover,{BackgroundTransparency=S and 0 or u.Clear(D)-(P and.1 or 0)})
-ac(F,h.Hover,{TextColor3=S and aJ()or u.Text(D)})
+ac(F,h.Hover,{TextColor3=S and aI()or u.Text(D)})
 if I then
-ac(I,h.Hover,{ImageColor3=S and aJ()or u.Text(D)})end
+ac(I,h.Hover,{ImageColor3=S and aI()or u.Text(D)})end
 if N then
-N.ImageColor3=S and aJ()or u.Light(D)end end
+N.ImageColor3=S and aI()or u.Light(D)end end
 local S,T
 local function U(V)
 if not T then
@@ -2967,24 +2967,24 @@ function D:AddButton(...)
 D.SubButton=A(s("Func",...))
 return D.SubButton end
 function D._gone()
-aI(y,D)
+aL(y,D)
 if D.Type=="Button"then
 for L,M in ab(table.clone(y))do
 M:Destroy()end end
 if x and y[1]then
 z()elseif x then
 x:Destroy()end end
-ak(y,D)
+aj(y,D)
 self:Mount(K,D)
 return D end
 return A(s("Func",...))end end
-bv.Settings=function(i,j,k)
+bu.Settings=function(i,j,k)
 local l=i.W
 local m=(l.Level or 1)+1
 local n=setmetatable({Level=m,OpenPopup=function(n,o,p,q,r)
 l:OpenPopup(o,p,q,r or m)end,ClosePopup=function(n,o)
 l:ClosePopup(o or m)end},{__index=l,__newindex=l})
-local o=bJ(n)
+local o=bI(n)
 local p=bd(n,o)
 p.Type,p.Parent,p.Within,p.Width="Settings",j,i,k.Width
 local q,r,s,t,u
@@ -3025,7 +3025,7 @@ s.CanvasSize=c(0,w())
 u.Fit(w())end)end)
 function p:Open()
 i.Host:Build()
-if u or not q or j.Disabled then
+if u or not(q and q.Parent)or j.Disabled then
 return end
 o.Scope.hidden=false
 o:Build()
@@ -3035,7 +3035,7 @@ o:CatchUp()
 local x,y=s.Size.X.Offset,ai(w(),n.Holder.Size.Y.Offset-40)
 s.CanvasSize=c(0,w())
 local z=a("Frame",{Name="SettingsCard",Size=c(x,0),ClipsDescendants=true})
-bs(z,12,30)
+br(z,12,30)
 n:PlacePopup(z,q,8,y)
 s.Parent,s.Position,s.Size=z,d(),ah(1,1)
 local A=h.Pour(n,z,q,x,y,true)
@@ -3071,13 +3071,13 @@ p.Destroyed,j.Settings=true,nil
 p:Close()
 for x,y in ab(table.clone(p.Elements))do
 y:Destroy()end
-aI(j.Addons,p)
-aI(bf,o.Scope)
+aL(j.Addons,p)
+o:Drop()
 if q then
 q:Destroy()end
 if s then
 s:Destroy()end end
-ak(j.Addons,p)
+aj(j.Addons,p)
 j.Settings=p
 return p end
 do
@@ -3086,16 +3086,16 @@ local l=14
 local m,n=8,5
 local function o(p,q)
 local r=f(a("Frame",{Name="Switch",Size=c(i,j),LayoutOrder=1000,ZIndex=3}),{BackgroundColor3="Field",BackgroundTransparency=cP})
-aq.Corner(r,m,"SwitchCorner",m)
+ap.Corner(r,m,"SwitchCorner",m)
 local s=f(a("UIStroke",{},r),{Color=bT})
 local t=ce(r,k,nil,6)
-aq.Corner(t,n,"SwitchCorner",m)
+ap.Corner(t,n,"SwitchCorner",m)
 local u,v,w
 local x=b.Lit(q,cL)
 local function y()
 u=cq(r,4,x,"Toggles")
 v=u:FindFirstChildOfClass"UIGradient"
-aq.Corner(u,m,"SwitchCorner",m)
+ap.Corner(u,m,"SwitchCorner",m)
 u.Size=ah(1,1)
 u.BackgroundTransparency=1
 w=cu(u,5,cT,.1)
@@ -3104,7 +3104,7 @@ w.Label.Size=c(20,20)
 w:Fit(26)
 w:Draw()end
 local z,A,B=q.Value and 1 or 0,0,0
-local C=aK()
+local C=aJ()
 local function D()
 local E=ai(6,al(A)*1.2)+B*5
 local F=l+(k-l)*z
@@ -3207,7 +3207,7 @@ ba(s,7,true)
 local t=b.Lit(r,cL)
 local u=cq(s,4,t,"Toggles")
 u.AnchorPoint,u.Position=ad(.5,.5),ah(.5,.5)
-aq.Corner(u,7,"ButtonCorner",9)
+ap.Corner(u,7,"ButtonCorner",9)
 local v=u:FindFirstChildOfClass"UIGradient"
 local function w()
 return r.Value and(r.Disabled and.6 or 0)or 1 end
@@ -3297,7 +3297,7 @@ x.Label.TextColor3=z()end end
 for C,D in ab(u.Addons)do
 if D.SyncToggleState then
 D.Toggled=u.Value end end
-bw(u)
+bv(u)
 if u._synced then
 e:UpdateKeybindFrame()end end
 function u:SetText(B)
@@ -3310,7 +3310,7 @@ return self:AddToggle(q,aY(r or{},{Checkbox=true}))end end
 local ci
 do
 local function i()
-return aq.Get("SliderHeight",20)end
+return ap.Get("SliderHeight",20)end
 local function j()
 return ag(i()/2)end
 function ci(k)
@@ -3331,18 +3331,18 @@ x=ae(62,aD(n.Text,13,Enum.Font.GothamMedium)+10)
 y=ae(46,z)end
 A()
 local B=f(ar(u,{Name="Label",Text=n.Text,FontFace=aw,TextSize=13,Size=t and d(0,x,1,0)or d(1,-z,0,18),ZIndex=2}),{TextColor3="TextSecondary"})
-local C=f(ar(u,{Name="Value",TextSize=12,FontFace=bk,TextTruncate=aH.None,TextXAlignment=ap.Right,AnchorPoint=ad(1,t and.5 or 0),Position=t and d(1,0,.5,0)or d(1,0,0,0),ZIndex=2}),{TextColor3="TextPrimary"})
+local C=f(ar(u,{Name="Value",TextSize=12,FontFace=bj,TextTruncate=aH.None,TextXAlignment=aq.Right,AnchorPoint=ad(1,t and.5 or 0),Position=t and d(1,0,.5,0)or d(1,0,0,0),ZIndex=2}),{TextColor3="TextPrimary"})
 local D=f(a("Frame",{Name="Tube",AnchorPoint=ad(0,t and.5 or 1),Position=t and d(0,x,.5,0)or d(0,0,1,0),Size=d(1,-x-y,0,v),ZIndex=2},u),{BackgroundColor3="Field",BackgroundTransparency=cP})
-aq.Bind(a("UICorner",{},D),ci)
+ap.Bind(a("UICorner",{},D),ci)
 f(a("UIStroke",{Transparency=.78},D),{Color=bT})
 local E=b.Lit(n,c1)
 local F=cq(D,3,E,"Sliders")
-aq.Bind(a("UICorner",{},F),ci)
+ap.Bind(a("UICorner",{},F),ci)
 local G=cu(F,4,cU,.1)
 local H=ce(D,v-4,nil,6)
-aq.Bind(a("UICorner",{},H),k)
+ap.Bind(a("UICorner",{},H),k)
 local I,J
-local K=aK()
+local K=aJ()
 local L={}
 local function M()
 local N=n.Max-n.Min
@@ -3378,29 +3378,29 @@ local function Q(R)
 if not I then
 if not R then
 return end
-I=f(ar(D,{Name="Bubble",Text=N,TextSize=11,TextTruncate=aH.None,TextXAlignment=ap.Center,AnchorPoint=ad(.5,1),Size=c(O+12,20),BackgroundTransparency=0,ZIndex=8}),{BackgroundColor3="Accent",TextColor3=aJ})
+I=f(ar(D,{Name="Bubble",Text=N,TextSize=11,TextTruncate=aH.None,TextXAlignment=aq.Center,AnchorPoint=ad(.5,1),Size=c(O+12,20),BackgroundTransparency=0,ZIndex=8}),{BackgroundColor3="Accent",TextColor3=aI})
 an(I,6)
 J=a("UIScale",{Scale=0},I)end
 ac(J,R and h.Enter or h.Exit,{Scale=R and 1 or 0})end
 local R=a("TextButton",{Name="Hitbox",BackgroundTransparency=1,Position=c(0,-4),Size=d(1,0,1,8),ZIndex=10},D)
-local S=aK()
+local S=aJ()
 local T,U=false,false
 local V,W
 local X,Y=0,0
 local Z=0
 local _,aM=0,0
-local a_,bi=0,0
-local bx,by=0,0
-local bK=0
+local a_,bh=0,0
+local bw,bx=0,0
+local bJ=0
 local function cj()
 local cz=w+4
 local cA=ag(cz*(1-X)+.5)
 K(F,"Size",d(X,cA,1,0))
-G:Fit(X*bK+cA,v)
+G:Fit(X*bJ+cA,v)
 local cB=ai(4,al(Y)/160)
-local cY=(X>.5 and 1 or-1)*bx-math.sign(Y)*cB/2
+local cY=(X>.5 and 1 or-1)*bw-math.sign(Y)*cB/2
 K(H,"Position",d(X,cA-cz/2+cY,.5,0))
-K(H,"Size",c(w+a_*3+cB-bx*2,v-4+a_*2-cB*.3+bx))
+K(H,"Size",c(w+a_*3+cB-bw*2,v-4+a_*2-cB*.3+bw))
 if I then
 K(I,"Position",d(X,cA-cz/2,0,-5))end
 for cZ,dc in ab(L)do
@@ -3409,7 +3409,7 @@ dc.Lit=dd
 S(dc.Frame,"BackgroundColor3",dd and aa.Knob or aa.Glyph)
 S(dc.Frame,"BackgroundTransparency",dd and 1 or.6)end end
 s:Track(D,function(cz)
-bK=cz
+bJ=cz
 return cj end)
 local cz
 if t then
@@ -3427,7 +3427,7 @@ cz()elseif not t then
 K(B,"Size",d(1,-z,0,18))end end
 local cB=v
 local cY=aA.Room*a0()
-aq.Bind(u,function()
+ap.Bind(u,function()
 v,w=i(),j()
 u.Size=d(1,0,0,t and ae(g.RowHeight,v)or 22+v)
 if cY~=aA.Room*a0()then
@@ -3457,7 +3457,7 @@ local dg=(de-df)*2
 return(df+math.sign(dg)*al(dg)^2.2/2)/W end
 local dd={Whole=true}
 function dd:Step(de)
-local df=ae(1,bK-w-4)
+local df=ae(1,bJ-w-4)
 local dg,dh=cZ(n.Value),0
 if V then
 dg=dc(af(V,0,1))
@@ -3469,13 +3469,13 @@ local di
 X,di=am.Solve(X,Y/df,dg,av.Move,av.Give,de)
 Y=di*df
 if X<0 or X>1 then
-X,by,Y=af(X,0,1),by+ai(8,al(Y)/40),0 end end
+X,bx,Y=af(X,0,1),bx+ai(8,al(Y)/40),0 end end
 local di=U and 1 or T and.4 or 0
-a_,bi=am.Solve(a_,bi,di,U and av.Quick or av.Move,av.Give,de)
-bx,by=am.Solve(bx,by,dh,av.Quick,av.Give,de)
-if al(X-dg)*df>.15 or al(Y)>3 or al(aM)*df>3 or al(a_-di)+al(bx-dh)>.02 or al(bi)+al(by)>.4 then
+a_,bh=am.Solve(a_,bh,di,U and av.Quick or av.Move,av.Give,de)
+bw,bx=am.Solve(bw,bx,dh,av.Quick,av.Give,de)
+if al(X-dg)*df>.15 or al(Y)>3 or al(aM)*df>3 or al(a_-di)+al(bw-dh)>.02 or al(bh)+al(bx)>.4 then
 return true end
-X,Y,_,aM,a_,bi,bx,by=dg,0,0,0,di,0,dh,0
+X,Y,_,aM,a_,bh,bw,bx=dg,0,0,0,di,0,dh,0
 return false end
 function dd:Render()
 G.drive=U and 3+ai(15,al(Y)/40)or nil
@@ -3489,20 +3489,20 @@ local dj=(w+4)/2*r.Scale.Scale
 local dk=V
 V=(dg-de-dh-dj)/ae(1,di-dj*2)
 if dk and(V>=1 and dk<1 or V<=0 and dk>0)then
-by+=ai(8,al(Y)/40)
+bx+=ai(8,al(Y)/40)
 at"End"end
 n:SetValue(n.Min+(n.Max-n.Min)*af(V,0,1))
 am.Wake(dd)end
 local function dg(dh,di)
 local dj=ag((n.Max-n.Min)*10^n.Rounding+.5)
-W=dj>=1 and bK/dj>=10 and dj or nil
+W=dj>=1 and bJ/dj>=10 and dj or nil
 local dk=X
 V,Z=X,0
-de=dh-D.AbsolutePosition.X-((w+4)/2+X*(bK-w-4))*r.Scale.Scale
+de=dh-D.AbsolutePosition.X-((w+4)/2+X*(bJ-w-4))*r.Scale.Scale
 if not di then
 de=0
 df(dh)end
-_,aM=dk-dc(af(V,0,1)),di and 0 or Y/ae(1,bK-w-4)end
+_,aM=dk-dc(af(V,0,1)),di and 0 or Y/ae(1,bJ-w-4)end
 local function dh(di)
 U=di
 at(di and"Press"or"ToggleOff")
@@ -3526,7 +3526,7 @@ if not aQ(di)or n.Disabled or U then
 return end
 local dj=di.UserInputType==aG.Touch
 local dk,dl=di.Position,nil
-local dm=D.AbsolutePosition.X+((w+4)/2+X*(bK-w-4))*r.Scale.Scale
+local dm=D.AbsolutePosition.X+((w+4)/2+X*(bJ-w-4))*r.Scale.Scale
 local dn=al(dk.X-dm)<=(w/2+(dj and 14 or 3))*r.Scale.Scale
 local function dp(dq)
 dl=dj and R:FindFirstAncestorWhichIsA"ScrollingFrame"
@@ -3563,8 +3563,8 @@ local dj=a("TextButton",{Name="Type",BackgroundTransparency=1,AnchorPoint=ad(1,1
 dj.MouseButton1Click:Connect(function()
 if n.Disabled or di or o.AllowRightClickInput==false then
 return end
-di=a("TextBox",{Name="Number",BackgroundTransparency=1,TextXAlignment=ap.Right,TextSize=12*a0(),FontFace=aA.Bold,TextColor3=bq(),Text=string.format("%."..n.Rounding.."f",n.Value),ClearTextOnFocus=false,AnchorPoint=C.AnchorPoint,Position=C.Position,Size=c(ae(t and y-10 or 64,O),18),ZIndex=12},u)
-a("Frame",{BackgroundColor3=bq(),AnchorPoint=ad(1,1),Position=ah(1,1),Size=c(ae(28,O),1),ZIndex=12},di)
+di=a("TextBox",{Name="Number",BackgroundTransparency=1,TextXAlignment=aq.Right,TextSize=12*a0(),FontFace=aA.Bold,TextColor3=bp(),Text=string.format("%."..n.Rounding.."f",n.Value),ClearTextOnFocus=false,AnchorPoint=C.AnchorPoint,Position=C.Position,Size=c(ae(t and y-10 or 64,O),18),ZIndex=12},u)
+a("Frame",{BackgroundColor3=bp(),AnchorPoint=ad(1,1),Position=ah(1,1),Size=c(ae(28,O),1),ZIndex=12},di)
 C.Visible=false
 di.FocusLost:Connect(function()
 local dk=not n.Disabled and(tonumber(di.Text)or tonumber((di.Text:gsub("[^%d%.%-]",""))))
@@ -3634,7 +3634,7 @@ r.show(w)end
 if v then
 if r then
 r.changed(w)end
-bw(p)end end
+bv(p)end end
 function p:SetMin(u)
 p.Min=u
 if r then
@@ -3690,7 +3690,7 @@ local u,v={},q.FormatListValue or q.FormatValue
 local function w(x,y,z,A)
 z=tostring(if v then v(y)else z)
 local B=if v then z:gsub("<.->","")else z
-ak(u,{Key=x,Raw=y,Label=z,Plain=B,Image=q.ValueImages[x]or q.ValueImages[y]or A or nil})end
+aj(u,{Key=x,Raw=y,Label=z,Plain=B,Image=q.ValueImages[x]or q.ValueImages[y]or A or nil})end
 if q.SpecialType=="Player"then
 for x,y in ab(a5:GetPlayers())do
 if y~=a5.LocalPlayer or o.ExcludeLocalPlayer==false then
@@ -3698,12 +3698,12 @@ w(y.Name,y,y.DisplayName,o.EnablePlayerImages and"rbxthumb://type=AvatarHeadShot
 for x,y in ab(aR"Teams":GetTeams())do
 w(y.Name,y,y.Name)end elseif#q.Values>0 then
 for x,y in ab(q.Values)do
-if aj(y)=="table"and y.DropdownDivider then
-ak(u,{Divider=true,Title=y.Title and tostring(y.Title),Plain=""})else
+if ak(y)=="table"and y.DropdownDivider then
+aj(u,{Divider=true,Title=y.Title and tostring(y.Title),Plain=""})else
 w(y,y,y)end end else
 local x={}
 for y in pairs(q.Values)do
-ak(x,y)end
+aj(x,y)end
 table.sort(x,function(y,z)
 return tostring(y)<tostring(z)end)
 for y,z in ab(x)do
@@ -3719,7 +3719,7 @@ if w or q.Multi or q.SpecialType or#q.Values==0 or next(q.ValueImages)then
 local x,y={},nil
 for z,A in ab(t())do
 if not A.Divider and u(A.Key)then
-ak(x,w and tostring(w(if q.Multi then A.Raw else tostring(A.Raw)))or A.Label)
+aj(x,w and tostring(w(if q.Multi then A.Raw else tostring(A.Raw)))or A.Label)
 y=y or A.Image end end
 return x,y end
 local x=q.Value
@@ -3763,7 +3763,7 @@ local function L()
 J()
 if K then
 K()end
-bw(q)end
+bv(q)end
 local M=false
 local function N()
 if M or q.Disabled then
@@ -3794,34 +3794,34 @@ local aM=(ae(W.Y.Offset-U.Y-V.Y,U.Y)-15-_)//i
 if aM<l then
 aM=(W.Y.Offset-16-_)//i end
 aM=af(aM,1,o.MaxVisibleDropdownItems or k)
-local function a_(bi)
-return _+af(bi,1,aM)*i end
-local bi=a_(#O)
-local bx=a("Frame",{Name="DropdownDrawer",Size=c(T,0),ClipsDescendants=true,ZIndex=1},nil)
-bs(bx,12,40)
-p:PlacePopup(bx,z,6,bi)
+local function a_(bh)
+return _+af(bh,1,aM)*i end
+local bh=a_(#O)
+local bw=a("Frame",{Name="DropdownDrawer",Size=c(T,0),ClipsDescendants=true,ZIndex=1},nil)
+br(bw,12,40)
+p:PlacePopup(bw,z,6,bh)
 if Y then
-bx.Position=c(X-T,bx.Position.Y.Offset)end
-local by
-local bK
+bw.Position=c(X-T,bw.Position.Y.Offset)end
+local bx
+local bJ
 if P then
-local cj=aF(bx,"search",nil,15,3)
+local cj=aF(bw,"search",nil,15,3)
 if cj then
 cj.Position=c(21,22)
 f(cj,{ImageColor3="TextMuted"})end
-f(a("Frame",{Position=c(10,Q+1),Size=d(1,-20,0,1),BackgroundTransparency=.82,ZIndex=3},bx),{BackgroundColor3="Rim"})
-bK=f(a("TextBox",{BackgroundTransparency=1,Position=c(36,4),Size=d(1,-46,0,Q-2),Text="",PlaceholderText="Search",FontFace=aw,TextSize=13,TextXAlignment=ap.Left,ClearTextOnFocus=false,ZIndex=3},bx),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=a8.Medium.FontFace})
-a6(bK)end
-local cj=a("ScrollingFrame",{BackgroundTransparency=1,Position=c(0,6+Q),Size=d(1,0,1,-_),CanvasSize=d(),ScrollBarThickness=2,ScrollingDirection=Enum.ScrollingDirection.Y,ZIndex=2},bx)
+f(a("Frame",{Position=c(10,Q+1),Size=d(1,-20,0,1),BackgroundTransparency=.82,ZIndex=3},bw),{BackgroundColor3="Rim"})
+bJ=f(a("TextBox",{BackgroundTransparency=1,Position=c(36,4),Size=d(1,-46,0,Q-2),Text="",PlaceholderText="Search",FontFace=aw,TextSize=13,TextXAlignment=aq.Left,ClearTextOnFocus=false,ZIndex=3},bw),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=a8.Medium.FontFace})
+a6(bJ)end
+local cj=a("ScrollingFrame",{BackgroundTransparency=1,Position=c(0,6+Q),Size=d(1,0,1,-_),CanvasSize=d(),ScrollBarThickness=2,ScrollingDirection=Enum.ScrollingDirection.Y,ZIndex=2},bw)
 f(cj,{ScrollBarImageColor3="Accent"})
 local cz=a("Frame",{BackgroundTransparency=1,Position=c(6,0),Size=d(1,-12,0,i),Visible=false,ZIndex=2},cj)
 local cA=f(a("Frame",{AnchorPoint=ad(.5,.5),Position=ah(.5,.5),Size=ah(1,1),BackgroundTransparency=.92,ZIndex=2},cz),{BackgroundColor3="LensTint"})
 an(cA,8)
-local cB=bI(cz,cA,b8.ListLens)
+local cB=bH(cz,cA,b8.ListLens)
 local cY=cH{{cA,"BackgroundTransparency"}}
 cY(0)
 local cZ
-local dc=bi-_
+local dc=bh-_
 local dd,de,df,dg={},{},{},{}
 K=function()
 for dh,di in pairs(dg)do
@@ -3845,9 +3845,9 @@ local function dj(dk)
 local dl=de[dk]
 local dm=(dk-1)*i
 if dl.Divider then
-return ak(dd,(b.Divider(cj,dl.Title,{Position=c(12,dm),Size=d(1,-24,0,i),ZIndex=3})))end
+return aj(dd,(b.Divider(cj,dl.Title,{Position=c(12,dm),Size=d(1,-24,0,i),ZIndex=3})))end
 local dn=a("TextButton",{Name=dl.Label,BackgroundTransparency=1,Position=c(6,dm),Size=d(1,-12,0,i),ZIndex=3},cj)
-ak(dd,dn)
+aj(dd,dn)
 local dp=q.DisabledValues[dl.Key]
 local dq=dl.Image and w(dn,dl.Image,19)
 if dq and dp then
@@ -3857,11 +3857,11 @@ local ds,dt
 local function du()
 ds=bb(dn,8,2)
 ds.Size,ds.BackgroundTransparency=d(1,0,1,-2),1
-dt=bH(dn,4,20,20,6)
+dt=bG(dn,4,20,20,6)
 dt.Position=d(0,T-30,.5,0)
 local dv=aF(dt,"check",nil,14,5)
 if dv then
-dv.Position,dv.ImageColor3=ah(.5,.5),aJ()end end
+dv.Position,dv.ImageColor3=ah(.5,.5),aI()end end
 local dv
 local function dw(dx)
 local dy=u(dl.Key)
@@ -3939,27 +3939,27 @@ for dr,ds in ab(O)do
 if dp and ds.Divider then
 dq=ds elseif not dp or ds.Plain:lower():find(dp,1,true)then
 if dq then
-ak(de,dq)end
+aj(de,dq)end
 dq=nil
-ak(de,ds)end end
+aj(de,ds)end end
 cj.CanvasSize=c(0,#de*i)
 dk()
 if#de==0 and not dl then
-dl=f(ar(cj,{FontFace=aw,TextSize=13,TextXAlignment=ap.Center,Size=d(1,0,0,i),ZIndex=4}),{TextColor3="TextMuted"})end
+dl=f(ar(cj,{FontFace=aw,TextSize=13,TextXAlignment=aq.Center,Size=d(1,0,0,i),ZIndex=4}),{TextColor3="TextMuted"})end
 if dl then
 dl.Visible,dl.Text=#de==0,dp and"Nothing found"or"Nothing here yet"end
-if by then
-by.Fit(a_(#de))end end
+if bx then
+bx.Fit(a_(#de))end end
 cj:GetPropertyChangedSignal"CanvasPosition":Connect(dk)
 dm(nil)
-if bK then
-bK:GetPropertyChangedSignal"Text":Connect(function()
+if bJ then
+bJ:GetPropertyChangedSignal"Text":Connect(function()
 cz.Visible,cZ=false,nil
 cY(0)
-dm(bK.Text)end)end
+dm(bJ.Text)end)end
 if Z>0 then
 local function dn(dp,dq,dr)
-local ds=f(a("TextButton",{Name=dp,Text=dp,BackgroundTransparency=.88,TextSize=12,AnchorPoint=ad(dq,1),Position=d(dq,6-12*dq,1,-6),Size=d(.5,-9,0,Z-8),ZIndex=4},bx),{TextColor3="TextPrimary",BackgroundColor3="LensTint",FontFace=a8.Bold.FontFace})
+local ds=f(a("TextButton",{Name=dp,Text=dp,BackgroundTransparency=.88,TextSize=12,AnchorPoint=ad(dq,1),Position=d(dq,6-12*dq,1,-6),Size=d(.5,-9,0,Z-8),ZIndex=4},bw),{TextColor3="TextPrimary",BackgroundColor3="LensTint",FontFace=a8.Bold.FontFace})
 an(ds,8)
 f(a("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Transparency=.6},ds),{Color="Rim"})
 ds.MouseEnter:Connect(function()
@@ -3981,18 +3981,18 @@ dn("Clear",1,function()
 dp(false)end)end
 ac(A,h.Hover,{Transparency=.35})
 C(true)
-by=h.Pour(p,bx,z,T,bi)
-p:OpenPopup(by.Shell,function()
+bx=h.Pour(p,bw,z,T,bh)
+p:OpenPopup(bx.Shell,function()
 M,K=false,nil
 ac(A,h.Leave,{Transparency=q.Disabled and.9 or.78})
 C(false)
-by.Close()end)end
+bx.Close()end)end
 local function O(P)
 local Q={}
 if P==""then
 return Q end
-for R,S in pairs(aj(P)=="table"and P or{P})do
-if aj(R)=="number"and aj(S)~="boolean"then
+for R,S in pairs(ak(P)=="table"and P or{P})do
+if ak(R)=="number"and ak(S)~="boolean"then
 Q[S]=true elseif S then
 Q[R]=true end end
 return Q end
@@ -4019,11 +4019,11 @@ for R,S in ab(e.DependencyBoxes)do
 S:Update()end end
 function q:AddValues(P)
 local Q=table.clone(q.Values)
-for R,S in pairs(aj(P)=="table"and P or{P})do
-if aj(R)~="number"then
+for R,S in pairs(ak(P)=="table"and P or{P})do
+if ak(R)~="number"then
 Q[R]=S elseif#Q==0 and next(Q)then
 Q[S]=S else
-ak(Q,S)end end
+aj(Q,S)end end
 q:SetValues(Q)end
 function q:SetDisabledValues(P)
 q.DisabledValues=O(P)
@@ -4047,7 +4047,7 @@ if not q.Multi then
 return q.Value~=nil and 1 or 0 end
 local Q={}
 for R in pairs(q.Value)do
-ak(Q,R)end
+aj(Q,R)end
 return if P==true then#Q else Q end
 function q:SetText(P)
 q.Text=P
@@ -4056,7 +4056,7 @@ y.Text=P end
 if D then
 D()end end
 local P=o.Default
-if aj(P)=="number"and#q.Values>0 and(q.Values[P]~=nil or not table.find(q.Values,P))then
+if ak(P)=="number"and#q.Values>0 and(q.Values[P]~=nil or not table.find(q.Values,P))then
 P=q.Values[P]end
 q.Value=if q.Multi then O(P)else P
 q.DisabledValues,q.Default=O(o.DisabledValues or{}),P
@@ -4070,7 +4070,7 @@ p:ClosePopup()end end
 function q._gone()
 for R,S in ab(Q)do
 S:Disconnect()
-aI(e.Signals,S)end end
+aL(e.Signals,S)end end
 local R=self
 self:Mount(function()
 x=a("Frame",{Name="Dropdown",BackgroundTransparency=1,Size=d(1,0,0,s and g.RowHeight+22 or g.RowHeight),LayoutOrder=r,Visible=q.Visible})
@@ -4115,7 +4115,7 @@ if z:FindFirstChildOfClass"UIScale"then
 return function()end end
 F=U
 return J end)end
-aq.Bind(B,D or J)
+ap.Bind(B,D or J)
 f(B,{TextColor3=function()
 return B.Text==(o.Placeholder or"Select...")and aa.TextMuted or aa.TextPrimary end})
 local U=cQ(z,A,q,B)
@@ -4157,17 +4157,17 @@ if s then
 s.Text=string.format("%d/%d",utf8.len(u.Text)or#u.Text,k.MaxLength)end end
 local function z(A)
 k.Value=A
-bw(k)end
+bv(k)end
 self:Mount(function()
 q=a("Frame",{Name="Input",BackgroundTransparency=1,Size=d(1,0,0,m and g.RowHeight+22 or g.RowHeight),LayoutOrder=l,Visible=k.Visible})
 if m then
 r=f(ar(q,{Text=k.Text,FontFace=aw,TextSize=13,Size=d(1,0,0,18)}),{TextColor3="TextSecondary"})end
 t=a("Frame",{Name="Field",AnchorPoint=ad(0,1),Position=d(0,0,1,0),Size=d(1,0,0,g.RowHeight),ClipsDescendants=true,ZIndex=2},q)
 local A=ba(t,9)
-u=f(a("TextBox",{BackgroundTransparency=1,Position=c(12,0),Size=d(1,-24,1,0),Text=p,PlaceholderText=k.Placeholder,TextSize=13,FontFace=aw,TextXAlignment=ap.Left,TextTruncate=aH.AtEnd,ClearTextOnFocus=k.ClearTextOnFocus,ZIndex=3},t),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=a8.Medium.FontFace})
+u=f(a("TextBox",{BackgroundTransparency=1,Position=c(12,0),Size=d(1,-24,1,0),Text=p,PlaceholderText=k.Placeholder,TextSize=13,FontFace=aw,TextXAlignment=aq.Left,TextTruncate=aH.AtEnd,ClearTextOnFocus=k.ClearTextOnFocus,ZIndex=3},t),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=a8.Medium.FontFace})
 a6(u)
 if k.MaxLength then
-s=f(ar(t,{TextSize=11,FontFace=aw,TextXAlignment=ap.Right,AnchorPoint=ad(1,0),Position=d(1,-12,0,0),ZIndex=3}),{TextColor3="TextMuted"})end
+s=f(ar(t,{TextSize=11,FontFace=aw,TextXAlignment=aq.Right,AnchorPoint=ad(1,0),Position=d(1,-12,0,0),ZIndex=3}),{TextColor3="TextMuted"})end
 local B=cQ(t,A,k,u)
 function x()
 u.TextEditable=not k.Disabled
@@ -4223,7 +4223,7 @@ s.Size,u.Size=d(0,E,1,0),d(1,-24-E,1,0)
 k._inset=E+16 end
 if F then
 F()end end
-aq.Bind(q,v)
+ap.Bind(q,v)
 q.Parent,k.Holder=self.Frame,q end,k)
 function k:SetValue(A)
 A=o(n(tostring(A or"")))
@@ -4269,10 +4269,10 @@ local y=a("Frame",{BackgroundTransparency=1,Size=d(1,-4,0,p.Row),ZIndex=3},v)
 local z=a("Frame",{Name="Cap",AnchorPoint=ad(0,.5),Position=d(0,0,.5,0),ZIndex=3},y)
 an(z,6)
 local A=a("UIStroke",{},z)
-local B=ar(z,{TextSize=12,TextXAlignment=ap.Center,TextTruncate=aH.None,Size=ah(1,1),ZIndex=4})
+local B=ar(z,{TextSize=12,TextXAlignment=aq.Center,TextTruncate=aH.None,Size=ah(1,1),ZIndex=4})
 local C=ar(y,{FontFace=aw,TextSize=13,ZIndex=3})
-local D=ar(y,{FontFace=aw,TextSize=12,TextXAlignment=ap.Right,TextTruncate=aH.None,AnchorPoint=ad(1,0),Position=ah(1,0),Size=d(0,50,1,0),ZIndex=3})
-local E={Row=y,Cap=z,Rim=A,Key=B,Label=C,Mode=D,Paint=aK()}
+local D=ar(y,{FontFace=aw,TextSize=12,TextXAlignment=aq.Right,TextTruncate=aH.None,AnchorPoint=ad(1,0),Position=ah(1,0),Size=d(0,50,1,0),ZIndex=3})
+local E={Row=y,Cap=z,Rim=A,Key=B,Label=C,Mode=D,Paint=aJ()}
 local F={}
 function E.Glide(G,H,I)
 local J=F[G]or{}
@@ -4317,13 +4317,13 @@ I(G.Cap,"BackgroundTransparency",F and 0 or.88)
 H(G.Rim,"Color",aa.Rim)
 I(G.Rim,"Transparency",F and.4 or.7)
 H(G.Key,"Text",y[E])
-I(G.Key,"TextColor3",F and aJ()or aa.TextSecondary)
+I(G.Key,"TextColor3",F and aI()or aa.TextSecondary)
 H(G.Label,"Position",c(B+10,0))
 H(G.Label,"Size",d(1,-B-62,1,0))
 H(G.Label,"Text",E.Text)
 I(G.Label,"TextColor3",F and aa.TextPrimary or aa.TextSecondary)
 H(G.Mode,"Text",if F then"On"elseif E.Mode=="Toggle"then"Off"else E.Mode)
-I(G.Mode,"TextColor3",F and bq()or aa.TextMuted)end end
+I(G.Mode,"TextColor3",F and bp()or aa.TextMuted)end end
 for D,E in pairs(q)do
 if not y[D]then
 E.Row:Destroy()
@@ -4338,16 +4338,16 @@ return end
 s=true
 task.defer(v)end
 function aU.KeybindFrame(w)
-local x=aK()
+local x=aJ()
 local y=1
 local z=a("Frame",{Name="Keybinds",BackgroundTransparency=1,Position=d(0,0,.4,0),Size=c(p.Width,p.Head),Visible=false,ZIndex=150},w)
 local A=a("UIScale",{},z)
 local B=a("TextButton",{Name="Body",BackgroundColor3=as(1,1,1)},z)
 an(B,p.Radius)
 f(a("UIGradient",{Rotation=90},B),{Color=cd})
-f(a("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border},B),{Color="Rim",Transparency=br})
+f(a("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border},B),{Color="Rim",Transparency=bq})
 bS(B,p.Radius,.8,2)
-local C=bD(B,21,"ShadowTransparency",0)
+local C=bC(B,21,"ShadowTransparency",0)
 C.Parent=z
 local D={bU(z,2),bU(z,2)}
 local E=aF(z,"keyboard",nil,17,3)
@@ -4355,7 +4355,7 @@ if E then
 E.Position=c(p.Pad+8,20)
 f(E,{ImageColor3="TextMuted"})end
 f(ar(z,{Text="Keybinds",TextSize=14,Position=c(E and 39 or p.Pad,10),Size=d(1,-110,0,20),ZIndex=3}),{TextColor3="TextPrimary"})
-local F=f(ar(z,{FontFace=aw,TextSize=12,Text="",TextXAlignment=ap.Right,AnchorPoint=ad(1,0),Position=d(1,-p.Pad,0,10),Size=c(60,20),ZIndex=3}),{TextColor3="TextMuted"})
+local F=f(ar(z,{FontFace=aw,TextSize=12,Text="",TextXAlignment=aq.Right,AnchorPoint=ad(1,0),Position=d(1,-p.Pad,0,10),Size=c(60,20),ZIndex=3}),{TextColor3="TextMuted"})
 local G=a("ScrollingFrame",{Name="Rows",BackgroundTransparency=1,Active=false,ScrollingEnabled=false,ScrollingDirection=Enum.ScrollingDirection.Y,ScrollBarThickness=0,CanvasSize=d(),Position=c(p.Pad-2,p.Head),Size=d(1,-p.Pad*2+4,1,-p.Head-p.Foot),ZIndex=3},z)
 local H,I=Vector2.zero,ad(p.Width,p.Head)
 local J={x=0,y=0,vx=0,vy=0,toX=0,toY=0,Whole=true,join=p.Join,side=aZ}
@@ -4369,7 +4369,7 @@ local O=(p.Join+4)*y
 if N==aZ or N==a9 then
 J.toX=N==aZ and 0 or H.X-I.X
 J.toY=af(J.toY,O,ae(O,H.Y-I.Y-O))elseif N then
-J.toY=N==bh and 0 or H.Y-I.Y
+J.toY=N==bg and 0 or H.Y-I.Y
 J.toX=af(J.toX,O,ae(O,H.X-I.X-O))end end
 function J:Step(N)
 local O=al(self.toX-self.x)+al(self.toY-self.y)>.3 or al(self.vx)+al(self.vy)>6
@@ -4394,9 +4394,9 @@ local R,S=H.X/y-N,H.Y/y-O
 local T,U=I.X/y,I.Y/y
 local V=p.Radius+1+Q
 local W=P==aZ and N+V or 0
-local X=P==bh and O+V or 0
+local X=P==bg and O+V or 0
 local Y=P==a9 and R-T+V or 0
-local Z=P==bF and S-U+V or 0
+local Z=P==bE and S-U+V or 0
 x(B,"Position",c(-W,-X))
 x(B,"Size",d(1,W+Y,1,X+Z))
 x(C,"Position",d(.5,(Y-W)/2,.5,(Z-X)/2))
@@ -4404,13 +4404,13 @@ x(C,"Size",d(1,W+Y+42,1,X+Z+42))
 local _=ag(self.join+.5)
 if P then
 for aM,a_ in ab(D)do
-a_.Place(x,P,aM==2,_,P==aZ and-N-Q or 0,P==bh and-O-Q or 0,P==a9 and R+Q or T,P==bF and S+Q or U,U)end else
+a_.Place(x,P,aM==2,_,P==aZ and-N-Q or 0,P==bg and-O-Q or 0,P==a9 and R+Q or T,P==bE and S+Q or U,U)end else
 for aM,a_ in ab(D)do
 x(a_.Clip,"Visible",false)end end end
 local function N()
 M()
-local O,P=w.AbsolutePosition,bp()
-local Q=O.Y+bz:GetGuiInset().Y
+local O,P=w.AbsolutePosition,bo()
+local Q=O.Y+by:GetGuiInset().Y
 K={Q,P.X-O.X-H.X,P.Y-Q-H.Y,O.X}
 J.x,J.y,J.vx,J.vy=J.toX,J.toY,0,0
 J.join=J.side and p.Join or 0
@@ -4430,7 +4430,7 @@ return end
 I=U
 x(z,"Size",c(O,Q))
 if J.side==a9 then
-J.toX-=U.X-T.X elseif J.side==bF then
+J.toX-=U.X-T.X elseif J.side==bE then
 J.toY-=U.Y-T.Y end
 N()end}
 local function O(P,Q,R)
@@ -4452,7 +4452,7 @@ return end
 local P=z.AbsolutePosition-w.AbsolutePosition
 H=w.AbsoluteSize
 J.toX,J.toY,J.side=P.X,P.Y,O(P.X,P.Y,6)
-x=aK()
+x=aJ()
 N()end)
 w:GetPropertyChangedSignal"AbsoluteSize":Connect(function()
 if not z.Visible then
@@ -4488,7 +4488,7 @@ J.held=false
 if not T then
 return end
 local V=J.side
-J.vx,J.vy=V~=aZ and V~=a9 and U.X or 0,V~=bh and V~=bF and U.Y or 0
+J.vx,J.vy=V~=aZ and V~=a9 and U.X or 0,V~=bg and V~=bE and U.Y or 0
 local W=1/math.sqrt(av.Glide)
 J.toX,J.toY=J.toX+J.vx*W,J.toY+J.vy*W
 J.side=V or O(J.toX,J.toY,22)
@@ -4510,27 +4510,27 @@ P.VisibilityControl=Q==true end
 for Q,R in ab{"SetSettingsOpen","ToggleSettings","RefreshSettings","Destroy"}do
 P[R]=function()end end
 e.KeybindFrame,e.KeybindContainer,e.KeybindMenu=z,G,P end
-bv.KeyPicker=function(w,x,y,z)
+bu.KeyPicker=function(w,x,y,z)
 z=z or{}
 local A,B=w.W,w.Host
 local C,D=x.Type=="Toggle",x.Type:find"Button"~=nil
 local E=D or z.Mode=="Press"
 local F=z.Default
-if aj(F)=="EnumItem"then
+if ak(F)=="EnumItem"then
 F=F.Name end
 local G=w:Control({Type="KeyPicker",Value=F or"None",Mode=E and"Press"or z.Mode or"Toggle",Modes=E and{"Press"}or z.Modes or{"Always","Toggle","Hold"},Text=z.Text or x.Text or tostring(y),NoUI=z.NoUI==true,MenuVisible=not z.NoUI,SyncToggleState=z.SyncToggleState==true and not E,Blacklisted=z.Blacklisted or{},BlacklistedModifiers=z.BlacklistedModifiers or{},Whitelisted=z.Whitelisted or{},WhitelistedModifiers=z.WhitelistedModifiers or{},ChangedCallback=z.ChangedCallback,Clicked=z.Clicked,Toggled=z.SyncToggleState==true and C and x.Value},y,z,e.Options,x)
 local H,I
 local J,K
 local L,M=false,false
 local N={}
-local O=aK()
+local O=aJ()
 local function P()
 return L and o(N,"...")or o(G.Modifiers,cn(G.Value))end
 local function Q(R)
 G.Modifiers={}
 for S,T in ab(R or{})do
 if m[T]then
-ak(G.Modifiers,T)end end
+aj(G.Modifiers,T)end end
 G.DisplayValue=o(G.Modifiers,G.Value)end
 Q(z.DefaultModifiers)
 local function R(S)
@@ -4562,33 +4562,33 @@ A:ClosePopup()
 local X={}
 for Y,Z in ab{"Toggle","Hold","Always"}do
 if table.find(G.Modes,Z)then
-ak(X,Z)end end
+aj(X,Z)end end
 for Y,Z in ab(G.Modes)do
 if not table.find(X,Z)then
-ak(X,Z)end end
+aj(X,Z)end end
 local Y=#X>1
 local Z,_=236,Y and 196 or 150
 local aM=a("Frame",{Name="KeyCard",Size=c(Z,0),ClipsDescendants=true})
-bs(aM,12,30)
-local function a_(bi,bx,by,bK)
-return f(ar(aM,{FontFace=not bK and aw or nil,TextSize=bx,TextXAlignment=bK or ap.Center,Position=c(12,bi),Size=d(1,-24,0,16),ZIndex=3}),{TextColor3=by})end
-local function bi(bx,by,bK,cj,cz)
-local cA=a(by,{Name=bx,Position=c(12,bK),Size=d(1,-24,0,cj),ZIndex=2},aM)
+br(aM,12,30)
+local function a_(bh,bw,bx,bJ)
+return f(ar(aM,{FontFace=not bJ and aw or nil,TextSize=bw,TextXAlignment=bJ or aq.Center,Position=c(12,bh),Size=d(1,-24,0,16),ZIndex=3}),{TextColor3=bx})end
+local function bh(bw,bx,bJ,cj,cz)
+local cA=a(bx,{Name=bw,Position=c(12,bJ),Size=d(1,-24,0,cj),ZIndex=2},aM)
 return cA,ba(cA,cz)end
-a_(11,13,"TextPrimary",ap.Left).Text=G.Text
-local bx,by=bi("Well","TextButton",40,56,10)
-bx.Text,bx.AutoButtonColor="",false
-local bK=b.Grain(bx,3,198,45,328,b.ENDS,{ImageColor3="Accent"})
-if bK then
-bK.AnchorPoint,bK.Position=ad(.5,.5),ah(.5,.5)end
-local cj=f(ar(bx,{Name="Key",TextSize=16,TextXAlignment=ap.Center,AnchorPoint=ad(.5,.5),Position=ah(.5,.5),ZIndex=4}),{BackgroundColor3="Accent"})
+a_(11,13,"TextPrimary",aq.Left).Text=G.Text
+local bw,bx=bh("Well","TextButton",40,56,10)
+bw.Text,bw.AutoButtonColor="",false
+local bJ=b.Grain(bw,3,198,45,328,b.ENDS,{ImageColor3="Accent"})
+if bJ then
+bJ.AnchorPoint,bJ.Position=ad(.5,.5),ah(.5,.5)end
+local cj=f(ar(bw,{Name="Key",TextSize=16,TextXAlignment=aq.Center,AnchorPoint=ad(.5,.5),Position=ah(.5,.5),ZIndex=4}),{BackgroundColor3="Accent"})
 an(cj,9)
-bx.MouseButton1Click:Connect(function()
+bw.MouseButton1Click:Connect(function()
 T(not L)end)
 local cz=a_(102,11,"TextMuted")
 local cA,cB=nil,{}
 if Y then
-local cY=bi("Modes","Frame",130,32,9)
+local cY=bh("Modes","Frame",130,32,9)
 cA=bb(cY,7,3,false,true)
 cA.AnchorPoint,cA.Size=Vector2.zero,d(1/#X,-6,1,-6)
 for cZ,dc in ab(X)do
@@ -4602,12 +4602,12 @@ J=aM
 function K()
 local cZ=L and#N==0 and"Press a key"or P()
 O(cj,"Text",cZ)
-cj.TextColor3=L and aa.TextPrimary or aJ()
+cj.TextColor3=L and aa.TextPrimary or aI()
 cj.BackgroundTransparency=L and 1 or 0
 O(cj,"Size",c(af(aD(cZ,16,Enum.Font.GothamBold)+22,38,Z-40),36))
-by.Color,by.Transparency=L and aa.Accent or bT(),L and.1 or.78
-if bK then
-bK.ImageTransparency=L and b.Faint(.1)or.75 end
+bx.Color,bx.Transparency=L and aa.Accent or bT(),L and.1 or.78
+if bJ then
+bJ.ImageTransparency=L and b.Faint(.1)or.75 end
 cz.Text=if not L then(e.IsMobile and"Tap"or"Click").." the key to change it"elseif e.IsMobile then"Needs a keyboard"else"Esc cancels, Backspace clears it"
 local dc=table.find(X,G.Mode)
 if cA then
@@ -4631,7 +4631,7 @@ H=f(a("TextButton",{Name="Keycap",RichText=true,BackgroundTransparency=.84,TextS
 a6(H)
 an(H,7)
 I=f(a("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Transparency=.55},H),{Color="Rim"})
-aq.Bind(H,function()
+ap.Bind(H,function()
 R()end)
 H.MouseButton1Click:Connect(function()
 V(true)end)
@@ -4647,7 +4647,7 @@ return x.Value end
 return G.Toggled end
 local X=0
 local function Y(Z,_)
-if aj(Z)~="function"then
+if ak(Z)~="function"then
 return end
 X+=1
 e:SafeCallback(function()
@@ -4683,13 +4683,13 @@ if e._changed then
 e._changed()end
 e:UpdateKeybindFrame()end
 function G:SetValue(_)
-local aM,a_,bi=_,nil,nil
-if aj(_)=="table"then
-aM,a_,bi=_[1],_[2],_[3]end
-if aj(aM)=="EnumItem"then
+local aM,a_,bh=_,nil,nil
+if ak(_)=="table"then
+aM,a_,bh=_[1],_[2],_[3]end
+if ak(aM)=="EnumItem"then
 aM=aM.Name end
 G.Value=tostring(aM or"None")
-Q(bi or G.Modifiers)
+Q(bh or G.Modifiers)
 G._mode(a_)
 G:RunChanged()end
 function G:RunChanged()
@@ -4723,25 +4723,25 @@ for _,aM in ab(G.Modifiers)do
 if not aN:IsKeyDown(Enum.KeyCode[m[aM]])then
 return false end end
 return true end
-local function _(aM,a_,bi)
-return(#a_==0 or table.find(a_,aM)~=nil)and not table.find(bi,aM)end
+local function _(aM,a_,bh)
+return(#a_==0 or table.find(a_,aM)~=nil)and not table.find(bh,aM)end
 local function aM(a_)
-local bi=N
+local bh=N
 T(false)
-G:SetValue{a_,G.Mode,bi}end
-function G._began(a_,bi)
+G:SetValue{a_,G.Mode,bh}end
+function G._began(a_,bh)
 if L then
 if a_=="MB1"then
-local bx,by,bK=bi.Position,J.AbsolutePosition,J.AbsoluteSize
-if bx.X<by.X or bx.Y<by.Y or bx.X>by.X+bK.X or bx.Y>by.Y+bK.Y then
+local bw,bx,bJ=bh.Position,J.AbsolutePosition,J.AbsoluteSize
+if bw.X<bx.X or bw.Y<bx.Y or bw.X>bx.X+bJ.X or bw.Y>bx.Y+bJ.Y then
 A:ClosePopup()end elseif a_=="Escape"then
 A:ClosePopup()elseif a_=="Backspace"then
 N={}
 aM"None"else
-local bx=n(a_)
-if bx and not table.find(N,bx)and _(bx,G.WhitelistedModifiers,G.BlacklistedModifiers)then
-ak(N,bx)
-R()elseif not bx and _(a_,G.Whitelisted,G.Blacklisted)then
+local bw=n(a_)
+if bw and not table.find(N,bw)and _(bw,G.WhitelistedModifiers,G.BlacklistedModifiers)then
+aj(N,bw)
+R()elseif not bw and _(a_,G.Whitelisted,G.Blacklisted)then
 aM(a_)end end
 return end
 if A.Listening or aN:GetFocusedTextBox()or not G._held()or G.SyncToggleState and C and x.Disabled then
@@ -4752,8 +4752,8 @@ M=true
 Z(true)elseif G.Mode=="Press"then
 Z(true)end end
 function G._ended(a_)
-local bi=a_ and n(a_)
-if L and bi and bi==N[#N]then
+local bh=a_ and n(a_)
+if L and bh and bh==N[#N]then
 table.remove(N)
 return aM(a_)end
 if not M then
@@ -4765,32 +4765,32 @@ return L end
 if not j then
 j=true
 e:GiveSignal(aN.InputBegan:Connect(function(a_)
-local bi=l(a_)
-if not bi then
+local bh=l(a_)
+if not bh then
 return end
-for bx,by in ab(table.clone(i))do
-if by.Value==bi or by._listening()then
-task.spawn(by._began,bi,a_)end end end))
+for bw,bx in ab(table.clone(i))do
+if bx.Value==bh or bx._listening()then
+task.spawn(bx._began,bh,a_)end end end))
 e:GiveSignal(aN.InputEnded:Connect(function(a_)
-local bi=l(a_)
-if not bi then
+local bh=l(a_)
+if not bh then
 return end
-for bx,by in ab(table.clone(i))do
-if by.Value==bi or by._listening()or table.find(by.Modifiers,n(bi)or"")then
-task.spawn(by._ended,bi)end end end))
+for bw,bx in ab(table.clone(i))do
+if bx.Value==bh or bx._listening()or table.find(bx.Modifiers,n(bh)or"")then
+task.spawn(bx._ended,bh)end end end))
 e:GiveSignal(aN.WindowFocusReleased:Connect(function()
-for a_,bi in ab(table.clone(i))do
-task.spawn(bi._ended)end end))end
+for a_,bh in ab(table.clone(i))do
+task.spawn(bh._ended)end end))end
 function G._gone()
 G._ended()
 if J then
 A:ClosePopup()end
-aI(i,G)
+aL(i,G)
 e:UpdateKeybindFrame()end
 w:Mount(W,G)
 if G.SyncToggleState then
 x._synced=true end
-ak(i,G)
+aj(i,G)
 e:UpdateKeybindFrame()
 return G end end
 local cz
@@ -4803,7 +4803,7 @@ local m=13
 function cz()
 local n={}
 for o=0,6 do
-ak(n,aO(o/6,Color3.fromHSV(o/6,1,1)))end
+aj(n,aO(o/6,Color3.fromHSV(o/6,1,1)))end
 return aP(n)end
 local function n(o)
 local p=ce(o,14,4,6)
@@ -4815,7 +4815,7 @@ co(p,function(v,w)
 ac(u,h.Enter,{Scale=1.2})
 return r()end,s,function()
 ac(u,h.Leave,{Scale=1})end,t)end
-bv.ColorPicker=function(p,q,r,s)
+bu.ColorPicker=function(p,q,r,s)
 s=s or{}
 local t=p.W
 local u=p:Control({Type="ColorPicker",Value=s.Default or as(1,1,1),Transparency=s.Transparency or 0,Title=s.Title or q.Text or tostring(r)},r,s,e.Options,q)
@@ -4863,13 +4863,13 @@ u.Value=Color3.fromHSV(u.Hue,u.Sat,u.Vib)
 A()end
 function u:Update()
 u:Display()
-bw(u)end
+bv(u)end
 function y()
 p.Host:Build()
 t:ClosePopup()
 local B=12+18+8+k+12+l+(v and l+8 or 0)+12+30+12
 local C=a("Frame",{Name="ColorPanel",Size=c(i,0),ClipsDescendants=true},nil)
-bs(C,12,30)
+br(C,12,30)
 t:PlacePopup(C,w,8,B)
 f(ar(C,{Text=u.Title,TextSize=13,Position=c(12,10),Size=d(1,-42,0,18),ZIndex=2}),{TextColor3="TextPrimary"})
 c7(C,t)
@@ -4912,7 +4912,7 @@ an(M,8)
 f(a("UIStroke",{Transparency=.4},M),{Color="Rim"})
 local N=a("Frame",{Position=c(50,D),Size=c(j-38,30),ZIndex=2},C)
 ba(N,8)
-local O=f(a("TextBox",{BackgroundTransparency=1,Position=c(10,0),Size=d(1,-20,1,0),FontFace=b4,TextSize=13,TextXAlignment=ap.Left,ClearTextOnFocus=false,ZIndex=3},N),{TextColor3="TextPrimary"})
+local O=f(a("TextBox",{BackgroundTransparency=1,Position=c(10,0),Size=d(1,-20,1,0),FontFace=b4,TextSize=13,TextXAlignment=aq.Left,ClearTextOnFocus=false,ZIndex=3},N),{TextColor3="TextPrimary"})
 O.FocusLost:Connect(function()
 local P,Q=pcall(Color3.fromHex,(O.Text:gsub("#","")))
 if P and Q then
@@ -4942,7 +4942,7 @@ function u:SetValueRGB(C,D)
 u:SetHSVFromRGB(C)
 B(D)end
 function u:SetValue(C,D)
-if aj(C)=="Color3"then
+if ak(C)=="Color3"then
 return u:SetValueRGB(C,D)end
 u.Hue,u.Sat,u.Vib=C[1],C[2],C[3]
 B(D)end
@@ -4950,23 +4950,23 @@ function u._gone()
 if z then
 t:ClosePopup()end end
 return u end end
-local a_,bK,bi,bx
+local a_,bJ,bh,bw
 do
 local i=a2*bc+26
 local j=4
 local k=1.2
 local l={success={"check","Accent","Success"},warning={"triangle-alert","Warning","Warning"},error={"circle-x","Danger","Error"},info={"info","Accent"}}
-bi,bx={},{}
+bh,bw={},{}
 local function m()
 if a_ and a_.Parent then
 return a_ end
 local n=e.ScreenGui
 if not n then
-if bK and bK.Parent then
-n=bK else
+if bJ and bJ.Parent then
+n=bJ else
 n=a("ScreenGui",{Name="FishyUINotifications",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=1001},nil)
 bQ(n)
-bK=n end end
+bJ=n end end
 a_=a("Frame",{Name="Notifications",BackgroundTransparency=1,ZIndex=300},n)
 a("UIListLayout",{Padding=ao(0,8),SortOrder=Enum.SortOrder.LayoutOrder},a_)
 a("UIScale",{},a_)
@@ -4998,13 +4998,13 @@ local v=not e.IsMobile and not t:find"top"
 local w=e.Window and e.Window._W
 local x=r*if v and w and w.PillBeside(u==0 and aZ or a9,330)then 60 else 16
 q.AnchorPoint=ad(u,v and 1 or 0)
-q.Size=d(0,i,1/r,v and-32 or-(bz:GetGuiInset().Y/r+20))
-q.Position=d(u,x*(1-2*u),v and 1 or 0,v and-16*r or bz:GetGuiInset().Y+4*r)
+q.Size=d(0,i,1/r,v and-32 or-(by:GetGuiInset().Y/r+20))
+q.Position=d(u,x*(1-2*u),v and 1 or 0,v and-16*r or by:GetGuiInset().Y+4*r)
 q.UIListLayout.VerticalAlignment=v and Enum.VerticalAlignment.Bottom or Enum.VerticalAlignment.Top
 return u end
 local function q()
 local r
-for s,t in ab(bi)do
+for s,t in ab(bh)do
 if not t._steps then
 r=r or t
 if t._lifetime<=60 then
@@ -5013,14 +5013,14 @@ break end end end
 if r and r._hurry then
 r._hurry()end end
 local function r()
-while bx[1]do
+while bw[1]do
 local s=0
-for t,u in ab(bi)do
+for t,u in ab(bh)do
 if not u._steps then
 s+=1 end end
-if s>0 and#bi>=o()then
+if s>0 and#bh>=o()then
 return q()end
-table.remove(bx,1)()end end
+table.remove(bw,1)()end end
 local s=0
 local function t(u,v)
 local w=u
@@ -5028,7 +5028,7 @@ local x=m()
 local y,z=p(x)
 local A=y==.5 and c(0,-160)or c((y*2-1)*(i+40),0)
 local B=l[tostring(u.Type):lower()]
-local C=if B and B[2]~="Accent"then aa[B[2]]else bq()
+local C=if B and B[2]~="Accent"then aa[B[2]]else bp()
 if u.IconColor then
 C=e.Scheme[u.IconColor]or u.IconColor end
 s+=1
@@ -5036,7 +5036,7 @@ local D=a("Frame",{Name="Toast",BackgroundTransparency=1,Size=d(1,0,0,0),LayoutO
 local E=a("TextButton",{Size=d(1,0,0,0),AutomaticSize=az.Y,Position=A,BackgroundColor3=as(1,1,1),ZIndex=2},D)
 an(E,14)
 a("UIGradient",{Rotation=90,Color=cd()},E)
-a("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=aa.Rim,Transparency=br()},E)
+a("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Color=aa.Rim,Transparency=bq()},E)
 bS(E,14,.8,3)
 local F=aF(E,u.BigIcon or u.Icon,nil,19,5)or aF(E,B and B[1],not B and tostring((u.Title or"")~=""and u.Title or u.Description)or nil,19,5)or aF(E,"bell",nil,19,5)
 if F then
@@ -5068,7 +5068,7 @@ local P,Q,R=a2,af(v/a2,0,86400),nil
 local S,T=tonumber(u.Steps),nil
 local U=S or v==math.huge
 if v<math.huge then
-ak(bi,w)elseif not S then
+aj(bh,w)elseif not S then
 K.Visible=false end
 w._lifetime,w._steps=v,S
 local function V()
@@ -5088,9 +5088,9 @@ R=au(ai(v,4),function()
 w:Destroy"timer"end)end end end
 function w._close()
 M=true
-local W=table.find(bi,w)
+local W=table.find(bh,w)
 if W then
-table.remove(bi,W)end
+table.remove(bh,W)end
 if R then
 pcall(task.cancel,R)end
 ac(E,h.Leave,{Position=A})
@@ -5133,7 +5133,7 @@ if R then
 pcall(task.cancel,R)end
 Q=ai(Q,ae(.05,k-(os.clock()-N))/P)
 W()end
-if#bx>0 then
+if#bw>0 then
 q()end end)
 E.InputBegan:Connect(function(W)
 if not aQ(W)or M then
@@ -5143,27 +5143,27 @@ local Z,_=0,false
 aV(W,function(aM)
 if M then
 return end
-local by=(aM-X)/x.UIScale.Scale
-_=_ or ad(by.X,by.Y).Magnitude>g.TapSlop
+local bx=(aM-X)/x.UIScale.Scale
+_=_ or ad(bx.X,bx.Y).Magnitude>g.TapSlop
 if not _ then
 return end
-Z=by.X*Y.X+by.Y*Y.Y
+Z=bx.X*Y.X+bx.Y*Y.Y
 if Z<0 then
 Z=Z/(1-Z/24)end
 if T then
 T:Cancel()end
-E.Position=c(ag(Z*Y.X+.5),ag(Z*Y.Y+.5))end,function(aM,by)
-if M or by and not _ then
+E.Position=c(ag(Z*Y.X+.5),ag(Z*Y.Y+.5))end,function(aM,bx)
+if M or bx and not _ then
 return end
-if not _ or not by and(Z>90 or Z>8 and aM:Dot(Y)>500)then
+if not _ or not bx and(Z>90 or Z>8 and aM:Dot(Y)>500)then
 return w:Destroy"user"end
 T=ac(E,h.Move,{Position=d()})end)end)end
 function e:Notify(u,v,w,x)
-if aj(u)~="table"then
+if ak(u)~="table"then
 u={Title="",Description=tostring(u),Time=v,SoundId=w,Volume=x}end
 local y=table.clone(u)
 u=y
-local z,A=aj(u.Time)=="Instance"and u.Time,nil
+local z,A=ak(u.Time)=="Instance"and u.Time,nil
 local B=if z or u.Persist then math.huge else tonumber(u.Time or v)or 4
 self:Log(u.Title~=nil and u.Title~=""and u.Title or u.Description)
 y.Destroyed=false
@@ -5188,17 +5188,17 @@ return end
 y.Destroyed=true
 if A then
 A:Disconnect()
-aI(e.Signals,A)end
+aL(e.Signals,A)end
 if y._close then
 y._close()else
-aI(bx,D)end
+aL(bw,D)end
 e:SafeCallback(u.Callback,E or"script",y)end
 if z then
 A=self:GiveSignal(z.Destroying:Connect(function()
 y:Destroy"timer"end))end
 if u.SoundId and self.SoundEnabled then
 a("Sound",{SoundId=cb(u.SoundId),Volume=tonumber(u.Volume)or 3,PlayOnRemove=true},cv):Destroy()end
-ak(bx,D)
+aj(bw,D)
 r()
 return y end
 function e:SetNotifySide(u)
@@ -5289,7 +5289,8 @@ function ay:AddUIPassthrough(m,n)
 local o,p=aY({Type="UIPassthrough",Height=24},n),nil
 o.Instance.Parent=nil
 function o:SetInstance(q)
-o.Instance.Parent=nil
+if o.Instance.Parent then
+o.Instance.Parent=nil end
 o.Instance,q.Parent=q,p end
 return i(self,m,o,function(q)
 p,o.Instance.Parent=q,q end,"Instance")end
@@ -5394,11 +5395,11 @@ p:Zoom(C-x/ae(z,.05))end end)
 return function()
 v(false)end end,"Object")end end
 local cj,cA,aM=420,16,14
-local by=24
+local bx=24
 local cB
 do
 local i,j=as(1,1,1),as()
-local k,l,m=.88,.85,(by-1)/by
+local k,l,m=.88,.85,(bx-1)/bx
 local function n(o,p)
 if o>=m then
 return as(1-p,1-p,1-p)end
@@ -5409,7 +5410,7 @@ return Color3.fromHSV(q,1,1-l*(2*p-1))end
 local function o(p)
 local q,r,s=p:ToHSV()
 if r<.06 then
-return m+.5/by,1-s end
+return m+.5/bx,1-s end
 local t=if s>.97 then(1-(1-r)/k)/2 else.5+(1-s)/l/2
 return q*m,af(t,0,1)end
 local p=12
@@ -5417,7 +5418,7 @@ local function q(r,s,t)
 local u,v=p/r.Size.X.Offset,p/r.Size.Y.Offset
 return ah(af(s,u,1-u),af(t,v,1-v))end
 function cB(r,s,t,u,v,w,x,y,z)
-local A=u/by
+local A=u/bx
 local B=a("Frame",{Name="ColorField",Position=c(s,t),Size=c(u,ag(A*v+.5)),BackgroundColor3=i,ZIndex=w},r)
 a("UIGradient",{Color=cz()},B)
 local function C(D,E,F,G,H,I,J)
@@ -5427,7 +5428,7 @@ return K end
 C("Tint",i,d(),ah(1,.5),w+1,NumberSequence.new(1-k,1),cl)
 C("Shade",j,ah(0,.5),ah(1,.5),w+1,NumberSequence.new(1,1-l),cl)
 C("Greys",i,ah(m,0),ah(1-m,1),w+2,NumberSequence.new(0),aP(i,j))
-b.Cells(B,by,v,w+3)
+b.Cells(B,bx,v,w+3)
 B.Active=true
 co(B,function(D,E)
 return x(n(D,E),D,E)end,function(D,E)
@@ -5526,14 +5527,14 @@ local _,cY=b.Resolve(b.Current)
 b.Painted=cY
 for cZ,dc in pairs(_)do
 aa[cZ]=dc end
-bo(true,false,Z)
+bn(true,false,Z)
 if N then
 N()end end
 local Z
 local function _()
 if P then
 return end
-P=bj.Heartbeat:Connect(function()
+P=bi.Heartbeat:Connect(function()
 P:Disconnect()
 P=nil
 if T then
@@ -5544,7 +5545,7 @@ local function cY(cZ)
 if cZ and cZ==R and Q then
 return end
 R=cZ
-ak(L,b.Copy(b.Current))
+aj(L,b.Copy(b.Current))
 if#L>40 then
 table.remove(L,1)end end
 local function cZ()
@@ -5552,7 +5553,7 @@ if P then
 P:Disconnect()
 P=nil end
 if cf()then
-aq.Apply()end
+ap.Apply()end
 Z=nil
 Y()
 local dc=L[#L]
@@ -5562,7 +5563,7 @@ R=nil
 return end
 b.Current.mine,b.Current.name=true,nil
 e.Theme=b.DEFAULT_NAME
-bC()
+bB()
 e:UpdateKeybindFrame()
 Q={}
 local dd=Q
@@ -5579,7 +5580,7 @@ N(true)end
 b.Save()end
 local dd=a("Frame",{Name="Customize",AnchorPoint=ad(.5,.5),BackgroundTransparency=1,ZIndex=1},C)
 local de=a("UIScale",{Scale=1},dd)
-bD(dd,22,"ShadowTransparency",0)
+bC(dd,22,"ShadowTransparency",0)
 local df=a("Frame",{Name="Body",Size=ah(1,1),Active=true,ClipsDescendants=true,ZIndex=1},dd)
 local dg=cp(df,e.CornerRadius,50,true)
 local dh=a("Frame",{Name="Sheen",Size=d(1,0,.55,0),BackgroundColor3=i,ZIndex=2},df)
@@ -5590,11 +5591,11 @@ function dj:ShowTooltip()end
 function dj:HideTooltip()end
 local function dk(dl,dm,dn,dp,dq,dr,ds,dt)
 dt=dt or{}
-return f(ar(dl,{Text=dm,TextSize=dn,FontFace=dt.Bold and bk or aw,TextXAlignment=dt.Align or ap.Left,Position=c(dp,dq),Size=c(dr,dt.Height or 18),ZIndex=dt.Z or 8},true),{TextColor3=ds})end
+return f(ar(dl,{Text=dm,TextSize=dn,FontFace=dt.Bold and bj or aw,TextXAlignment=dt.Align or aq.Left,Position=c(dp,dq),Size=c(dr,dt.Height or 18),ZIndex=dt.Z or 8},true),{TextColor3=ds})end
 local function dl(dm,dn,dp,dq,dr,ds,dt,du,dv)
 dv=dv or{}
 local dw=dv.Medium and"Medium"or"Bold"
-local dx=f(a("TextButton",{Name="Link",Text=dn,TextSize=dp,BackgroundTransparency=1,TextXAlignment=dv.Align or ap.Left,TextTransparency=.08,Position=c(dq,dr),Size=c(ds,dv.Height or 28),ZIndex=9},dm),{TextColor3=dt,FontFace=function()
+local dx=f(a("TextButton",{Name="Link",Text=dn,TextSize=dp,BackgroundTransparency=1,TextXAlignment=dv.Align or aq.Left,TextTransparency=.08,Position=c(dq,dr),Size=c(ds,dv.Height or 28),ZIndex=9},dm),{TextColor3=dt,FontFace=function()
 return aA[dw]end})
 dx.MouseEnter:Connect(function()
 ac(dx,h.Hover,{TextTransparency=0})end)
@@ -5608,9 +5609,9 @@ local function dm(dn,dp,dq,dr,ds,dt,du)
 local dv=f(a("TextButton",{Name=dp,Position=c(dq,dr),Size=c(ds,dt),ZIndex=8},dn),{BackgroundColor3=function()
 return b.Button.Color{}end,BackgroundTransparency=function()
 return b.Button.Clear{}end})
-aq.Corner(dv,10,"ButtonCorner",9)
+ap.Corner(dv,10,"ButtonCorner",9)
 f(a("UIGradient",{},dv),a4("Buttons",90))
-local dw=f(aq.Border(dv,b.Button.Rim{}),{Color="Rim"})
+local dw=f(ap.Border(dv,b.Button.Rim{}),{Color="Rim"})
 dv.MouseEnter:Connect(function()
 ac(dv,h.Hover,{BackgroundTransparency=b.Button.Clear{}-.08})
 ac(dw,h.Hover,{Transparency=.5})
@@ -5624,7 +5625,7 @@ du()end)
 return dv end
 local function dn(dp,dq,dr)
 local ds=a("Frame",{Name="Card",Position=c(aM,dq),Size=c(X.width-aM*2,dr),ZIndex=3},dp)
-bG(ds,g.CardRadius)
+bF(ds,g.CardRadius)
 return ds end
 local function dp(dq,dr,ds,dt)
 ds,dt=ds or 14,dt or 12
@@ -5690,7 +5691,7 @@ local dO,dP={},1
 for dQ,dR in ab(dI)do
 local dS=a("TextButton",{Name="Segment",BackgroundTransparency=1,Position=c(3+(dQ-1)*dM,0),Size=d(0,dM,1,0),ZIndex=8},dL)
 dO[dQ]=dk(dS,dR,12,0,0,dM,function()
-return dP==dQ and aa.TextPrimary or aa.TextMuted end,{Align=ap.Center,Height=dH})
+return dP==dQ and aa.TextPrimary or aa.TextMuted end,{Align=aq.Center,Height=dH})
 if dJ then
 f(dO[dQ],{FontFace=function()
 return dJ(dQ)end})end
@@ -5714,7 +5715,7 @@ local dG=dF-28
 local dH=dE<330
 local dI=dH and 34 or 42
 local dJ=dI+(dH and 30 or 38)
-local dK=dG/by
+local dK=dG/bx
 local dL,dM,dN=dH and 42 or 46,dH and 8 or 12,dH and 28 or 36
 local dO=dL+dM+dN+(dH and 28 or 36)
 local dP=af(ag((dE-dJ-8-dO)/dK),4,14)
@@ -5724,7 +5725,7 @@ local dR=dp(dQ,"")
 local dS={}
 local dT=1
 local dU=b.PartNamed[H]
-local dV=aK()
+local dV=aJ()
 local function dW()
 local dX=b.Current.paint[dU.Key]
 return dX and dX.stops or w(dU.Key),dX end
@@ -5816,7 +5817,7 @@ _()end,cZ)
 local ec,ed,ee,ef,eg,eh
 local ei=d5+dN+(dH and 1 or 4)
 local ej=dG<350
-ec=f(a("TextBox",{Name="Hex",BackgroundTransparency=1,ClearTextOnFocus=false,Text="",TextSize=13,TextXAlignment=ap.Left,Position=c(14,ei),Size=c(74,26),ZIndex=9},dQ),{TextColor3="TextPrimary",FontFace=function()
+ec=f(a("TextBox",{Name="Hex",BackgroundTransparency=1,ClearTextOnFocus=false,Text="",TextSize=13,TextXAlignment=aq.Left,Position=c(14,ei),Size=c(74,26),ZIndex=9},dQ),{TextColor3="TextPrimary",FontFace=function()
 return aA.Bold end})
 ec.FocusLost:Connect(function()
 if T or not ec.Parent or O~=1 then
@@ -5843,7 +5844,7 @@ local ep=el[eo+1].position-el[eo].position
 if ep>en then
 em,en=(el[eo+1].position+el[eo].position)/2,ep end end
 local eo={color=b.Sample(el,em),position=em}
-ak(el,eo)
+aj(el,eo)
 table.sort(el,function(ep,eq)
 return ep.position<eq.position end)
 dT=table.find(el,eo)
@@ -5866,8 +5867,8 @@ eg=dl(dQ,"Reset",13,dG-138,ei,44,"TextMuted",function()
 cY()
 b.Current.paint[dU.Key],dS[dU.Key]=nil,nil
 dT=1
-cZ()end,{Height=26,Align=ap.Right})
-eh=dk(dQ,"",12,dG-84,ei,98,"TextMuted",{Align=ap.Right,Height=26})
+cZ()end,{Height=26,Align=aq.Right})
+eh=dk(dQ,"",12,dG-84,ei,98,"TextMuted",{Align=aq.Right,Height=26})
 local ek=dn(dD,dQ.Size.Y.Offset+8,dJ)
 local el=dF-14-dI/2
 local em=el//(el//56)
@@ -5900,7 +5901,7 @@ local eA=b.Painted[ew.Key]
 return eA and eA.Angle or 0 end})end
 an(ez,dI*.3)
 local eA=dk(ey,ew.Name,11,0,(dH and 9 or 13)+dI,em,function()
-return dU==ew and aa.TextPrimary or aa.TextMuted end,{Align=ap.Center,Height=16})
+return dU==ew and aa.TextPrimary or aa.TextMuted end,{Align=aq.Center,Height=16})
 ey.MouseButton1Click:Connect(function()
 at"Press"
 eu(ew.Key)end)
@@ -5998,7 +5999,7 @@ eu(ey or"Window",ex or D)end
 local ew=ds.InputBegan:Connect(function(ew)
 if aQ(ew)then
 ev(ew.Position)end end)
-ak(U,ew)
+aj(U,ew)
 ds.Visible=true
 N()
 task.defer(function()
@@ -6008,15 +6009,15 @@ return function()
 ew:Disconnect()
 ds.Visible=false end end
 local function dD(dE)
-local dF=bJ(dj)
-dF.Scope,dF.Attach,dF.Schedule=bn,function()end,function()end
-table.remove(bf)
+local dF=bI(dj)
+dF.Scope,dF.Attach,dF.Schedule=bm,function()end,function()end
+table.remove(bM)
 local dG=bd(dj,dF)
 dG.Frame=dE
 return dG end
 local function dE(dF,dG,dH)
 local dI=a("Frame",{Name="Card",Position=c(aM,0),Size=c(X.width-aM*2,0),AutomaticSize=az.Y,ZIndex=3},dF)
-bG(dI,g.CardRadius)
+bF(dI,g.CardRadius)
 a("UIPadding",{PaddingTop=ao(0,12),PaddingBottom=ao(0,14),PaddingLeft=ao(0,14),PaddingRight=ao(0,14)},dI)
 a3(dI,dH)
 local dJ=dD(dI)
@@ -6038,7 +6039,7 @@ b.Current.set[dR]=dU
 if dQ[4]then
 if dR=="WindowCorner"then
 F:SetCornerRadius(dU)end
-aq.Apply()end
+ap.Apply()end
 cZ()end})end
 local dP=dK and dK(dM)
 dM.Host:Build()
@@ -6084,13 +6085,13 @@ local dW=(dU-1)%dN
 local dX=dW*(dL+dO)//dN
 local dY=(dW+1)*(dL+dO)//dN-dO-dX
 local dZ=f(a("TextButton",{Name="Face",BackgroundTransparency=.92,Position=c(14+dX,40+(dU-1)//dN*(dP+dO)),Size=c(dY,dP),ZIndex=4},dR),{BackgroundColor3="LensTint"})
-aq.Corner(dZ,9,"ButtonCorner",9)
+ap.Corner(dZ,9,"ButtonCorner",9)
 dS[dV.Name]=f(a("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border},dZ),{Color=function()
 return e.FontFamily==dV.Name and aa.Accent or aa.Rim end})
-dT[dU]=dk(dZ,"Aa",18,0,3,dY,"TextPrimary",{Align=ap.Center,Height=22})
+dT[dU]=dk(dZ,"Aa",18,0,3,dY,"TextPrimary",{Align=aq.Center,Height=22})
 f(dT[dU],{FontFace=function()
 return bX(dV,ai(900,b.Setting"Weight"+200))end})
-local d_=dk(dZ,dV.Name,dV.Label or 10,0,25,dY,"TextMuted",{Align=ap.Center,Height=13})
+local d_=dk(dZ,dV.Name,dV.Label or 10,0,25,dY,"TextMuted",{Align=aq.Center,Height=13})
 f(d_,{FontFace=function()
 return bX(dV,500)end})
 dZ.MouseEnter:Connect(function()
@@ -6143,10 +6144,10 @@ if d0 or b.Setting"TextSize"==d3 then
 return end
 cY"TextSize"
 b.Current.set.TextSize=d3
-aq.Apply()
+ap.Apply()
 cZ()end})
 d2.Host:Build()
-local d4=dL/by
+local d4=dL/bx
 local d5=dR.Size.Y.Offset+82+16
 local d6=af(ag((dJ-d5-46-38)/d4),3,8)
 local d7=dn(dI,d5,ag(46+d6*d4+.5)+38)
@@ -6181,7 +6182,7 @@ cY()
 for ej,ek in ab(dH)do
 if d8==1 or d8==ej+1 then
 b.Current.paint[ek]=nil end end
-cZ()end,{Height=30,Align=ap.Right})
+cZ()end,{Height=30,Align=aq.Right})
 local ek=dD(a("Frame",{Name="Readable",BackgroundTransparency=1,Position=c(14,ei),Size=c(dL,30),ZIndex=8},d7))
 local el=dG(ek,"Keep text readable","raw")
 ek.Host:Build()
@@ -6225,7 +6226,7 @@ local dT=dP==0
 local dU=dS.Accent and dS.Accent.Sequence or aP(dR.AccentDeep,dR.Accent)
 local dV=c(aM+dP%2*(dK+12),dQ+dP//2*(dL+34))
 local dW=a("TextButton",{Name="Look",BackgroundColor3=i,Position=dV,Size=c(dK,dL),ZIndex=4},dI)
-aq.Corner(dW,12,"CardCorner",12)
+ap.Corner(dW,12,"CardCorner",12)
 local dX=a("UIGradient",{Rotation=dS.Window and dS.Window.Angle or 115,Color=dS.Window and dS.Window.Sequence or aP{aO(0,dR.PaneTop),aO(.5,dR.PaneMid),aO(1,dR.PaneBottom)}},dW)
 if dT then
 f(dX,{Color=b7,Rotation=a4("Window",115).Rotation})
@@ -6252,31 +6253,31 @@ f(d1,{Color=a7})end end
 for d_=0,1 do
 dY(.34,.5+d_*.16,.34-d_*.1,.06,"TextPrimary",.35,2)end
 local d_=dk(dI,dO.name,13,dV.X.Offset+2,dV.Y.Offset+dL+6,dK-62,"TextPrimary",{Bold=true})
-ak(dM,dW)
-ak(dM,d_)
+aj(dM,dW)
+aj(dM,d_)
 if dT then
-ak(dM,dk(dI,"In use",12,dV.X.Offset+dK-62,dV.Y.Offset+dL+6,60,z,{Align=ap.Right}))else
+aj(dM,dk(dI,"In use",12,dV.X.Offset+dK-62,dV.Y.Offset+dL+6,60,z,{Align=aq.Right}))else
 dW.MouseButton1Click:Connect(function()
 cY()
 at"Open"
 local d0=b.Copy(dO.look)
 d0.name,d0.mine=dO.name,true
 dc(d0)end)
-ak(dM,dl(dI,"Delete",12,dV.X.Offset+dK-62,dV.Y.Offset+dL+2,60,"TextMuted",function()
+aj(dM,dl(dI,"Delete",12,dV.X.Offset+dK-62,dV.Y.Offset+dL+2,60,"TextMuted",function()
 local d0,d1=b.Find(dO.name)
 if d1 then
 table.remove(b.Saved,d1)end
 b.Relist()
 b.Save()
-N(true)end,{Medium=true,Align=ap.Right,Height=26}))end end
+N(true)end,{Medium=true,Align=aq.Right,Height=26}))end end
 local dO=dn(dI,0,136)
 local dP=dJ-28
 local function dQ(dR,dS,dT,dU,dV)
-local dW=f(a("TextBox",{Name=dS,BackgroundTransparency=1,ClearTextOnFocus=false,Text="",PlaceholderText=dT,TextSize=13,TextXAlignment=ap.Left,ClipsDescendants=true,Position=c(14,dR),Size=c(dP-112,36),ZIndex=8},dO),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=function()
+local dW=f(a("TextBox",{Name=dS,BackgroundTransparency=1,ClearTextOnFocus=false,Text="",PlaceholderText=dT,TextSize=13,TextXAlignment=aq.Left,ClipsDescendants=true,Position=c(14,dR),Size=c(dP-112,36),ZIndex=8},dO),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=function()
 return aA.Medium end})
 local dX
 dX=dl(dO,dU,13,14+dP-108,dR,108,z,function()
-dV(dW,dX)end,{Align=ap.Right,Height=36})
+dV(dW,dX)end,{Align=aq.Right,Height=36})
 f(a("Frame",{Position=c(14,dR+37),Size=d(1,-28,0,1),BackgroundTransparency=.85,Visible=dR<80,ZIndex=5},dO),{BackgroundColor3="Rim"})
 return dW,dX end
 local dR,dS={},{}
@@ -6297,7 +6298,7 @@ local dY=b.Find(dX)
 if dY then
 dY.look=b.Copy(b.Current)elseif#b.Saved>=24 then
 return dT(dV,"Full, delete one")else
-ak(b.Saved,1,{name=dX,look=b.Copy(b.Current)})end
+aj(b.Saved,1,{name=dX,look=b.Copy(b.Current)})end
 dU.Text=""
 b.Relist()
 b.Save()
@@ -6305,7 +6306,7 @@ N(true)
 dT(dV,"Saved")end)
 dQ(50,"MyCode","Share this look with a code","Copy my code",function(dU,dV)
 local dW=b.Encode(b.Current)
-local dX=aj(setclipboard)=="function"and setclipboard or aj(toclipboard)=="function"and toclipboard
+local dX=ak(setclipboard)=="function"and setclipboard or ak(toclipboard)=="function"and toclipboard
 if dX and pcall(dX,dW)then
 dT(dV,"Copied")else
 dU.Text=dW end end)
@@ -6345,7 +6346,7 @@ return end
 dN[dO]=dQ
 ac(dN,h.Hover,{[dO]=dR})end
 function W(dN,dO,dP)
-if aj(dN)=="string"then
+if ak(dN)=="string"then
 for dQ,dR in ab(y)do
 if dR.Name==dN then
 dN=dQ end end end
@@ -6416,17 +6417,17 @@ local dR=dQ/#y
 local dS,dT=X.header+(X.header>0 and 0 or 8),X.tabs-(X.header>0 and 0 or 8)
 local dU=a("Frame",{Name="Lens",BackgroundTransparency=1,Position=c(aM,dS),Size=c(dR,dT),ZIndex=5},dq)
 local dV=bb(dU,g.TabRadius,5,true,true)
-dI=bI(dU,dV,{Axis="X",Width=dR,MaxStretch=26,StretchPerSpeed=.04,Squash=3,PressX=4,PressY=2})
+dI=bH(dU,dV,{Axis="X",Width=dR,MaxStretch=26,StretchPerSpeed=.04,Squash=3,PressX=4,PressY=2})
 for dW,dX in ab(y)do
 local dY=a("TextButton",{Name=dX.Name,BackgroundTransparency=1,Position=c(aM+(dW-1)*dR,dS),Size=c(dR,dT),ZIndex=8},dq)
 local dZ={Icon=dX.Icon and A(dY,dX.Icon,19,9,"TextMuted")}
 if not dX.Icon then
-dZ.Icon=dk(dY,"Aa",16,0,0,40,"TextMuted",{Align=ap.Center,Bold=true,Height=20,Z=9})
+dZ.Icon=dk(dY,"Aa",16,0,0,40,"TextMuted",{Align=aq.Center,Bold=true,Height=20,Z=9})
 dZ.Icon.AnchorPoint=ad(.5,.5)end
 if dZ.Icon then
 dZ.Icon.Position=d(.5,0,dO and.5 or 0,dO and 0 or 17)end
 if not(dO and dZ.Icon)then
-dZ.Label=dk(dY,dX.Name,12,0,0,dR,"TextMuted",{Align=ap.Center,Bold=true,Z=9})
+dZ.Label=dk(dY,dX.Name,12,0,0,dR,"TextMuted",{Align=aq.Center,Bold=true,Z=9})
 dZ.Label.Position=dZ.Icon and c(0,dT-21)or d(0,0,.5,-9)end
 dJ[dW]=dZ
 dY.MouseButton1Down:Connect(function()
@@ -6441,7 +6442,7 @@ return end
 at"Tab"
 W(dW)end)end
 local function dW(dX,dY,dZ,d_)
-dk(dm(dr,dX,aM+dY,6,dZ,38,d_),dX,13,0,0,dZ,"TextPrimary",{Bold=true,Align=ap.Center,Height=38,Z=9})end
+dk(dm(dr,dX,aM+dY,6,dZ,38,d_),dX,13,0,0,dZ,"TextPrimary",{Bold=true,Align=aq.Center,Height=38,Z=9})end
 dW("Undo",0,62,function()
 local dX=table.remove(L)
 if dX then
@@ -6460,10 +6461,10 @@ local dX=ai(124,X.width-aM*2-188)
 local dY=f(a("TextButton",{Name="Done",Text="Done",TextSize=14,BackgroundColor3=i,AnchorPoint=ad(1,0),Position=d(1,-aM,0,6),Size=c(dX,38),ZIndex=8},dr),{FontFace=function()
 return aA.Bold end})
 dY.Text=""
-aq.Corner(dY,10,"ButtonCorner",9)
+ap.Corner(dY,10,"ButtonCorner",9)
 b.Hairline(dY)
 f(a("UIGradient",{},dY),{Color=a7})
-dk(dY,"Done",13,0,0,dX,aJ,{Bold=true,Align=ap.Center,Height=38,Z=9})
+dk(dY,"Done",13,0,0,dX,aI,{Bold=true,Align=aq.Center,Height=38,Z=9})
 dY.MouseButton1Click:Connect(function()
 at"Close"
 e:CloseCustomize()end)end
@@ -6554,7 +6555,7 @@ ac(dd,h.Exit,{Position=dd.Position+(X.kind=="tall"and c(0,X.height+40)or c(X.wid
 au(h.Exit.Time,function()
 dd:Destroy()end)end}
 O=y[I]and I or nil
-if aj(I)=="string"then
+if ak(I)=="string"then
 for dO,dP in ab(y)do
 if dP.Name==I then
 O=dO end end end
@@ -6594,9 +6595,9 @@ self:Mount(function()
 local m=a("Frame",{Name="Palette",BackgroundTransparency=1,Size=d(1,0,0,42),LayoutOrder=k,Visible=l.Visible})
 f(ar(m,{Name="Label",Text=l.Text,FontFace=aw,TextSize=13,Size=d(1,0,0,18)}),{TextColor3="TextSecondary"})
 local n=a("TextButton",{Name="Ramp",AnchorPoint=ad(0,1),Position=d(0,0,1,0),Size=d(1,0,0,20),BackgroundColor3=as(1,1,1),ZIndex=2},m)
-aq.Bind(a("UICorner",{},n),ci)
+ap.Bind(a("UICorner",{},n),ci)
 f(a("UIGradient",{},n),{Color=a7})
-local o=f(aq.Border(n,.6),{Color="Rim"})
+local o=f(ap.Border(n,.6),{Color="Rim"})
 n.MouseEnter:Connect(function()
 ac(o,h.Hover,{Transparency=.25})
 at"Hover"end)
@@ -6624,14 +6625,14 @@ b.Painted=m
 for n,o in pairs(l)do
 aa[n]=o end end
 cf()
-bC()
+bB()
 if i.ActiveLoading then
-bo()end end
+bn()end end
 local function cZ(i,j,k,l)
 local m=a("ScreenGui",{Name="FishyUI",ResetOnSpawn=false,IgnoreGuiInset=true,ClipToDeviceSafeArea=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=l and 1000 or 100})
 local n=a("Frame",{Name=j,BackgroundTransparency=1,AnchorPoint=ad(.5,.5),Visible=false,ZIndex=1},m)
 local o=a("UIScale",{Scale=1},n)
-bD(n,22,"ShadowTransparency",0)
+bC(n,22,"ShadowTransparency",0)
 local p=a("Frame",{Name="Main",Size=ah(1,1),ClipsDescendants=true,ZIndex=1},n)
 local q=cp(p,k,50,true)
 local r=a("Frame",{Name="Sheen",Size=d(1,0,.55,0),BackgroundColor3=as(1,1,1),ZIndex=2},p)
@@ -6651,7 +6652,7 @@ w.Parent=t
 if not w:FindFirstChild"PopupCatcher"then
 a("TextButton",{Name="PopupCatcher",BackgroundTransparency=1,Size=ah(1,1),ZIndex=0},w)end
 u.Visible=true
-ak(v,{Frame=w,OnClose=x,Stays=y})end
+aj(v,{Frame=w,OnClose=x,Stays=y})end
 function i:ClosePopup(w)
 while#v>=(w or 1)do
 local x=table.remove(v)
@@ -6692,7 +6693,7 @@ return I-8-L end
 local x,y,z,A
 local function B()
 x=a("Frame",{Name="Tooltip",Size=c(0,0),AutomaticSize=az.XY,Visible=false,ZIndex=50},t)
-local C=bs(x,8,20)
+local C=br(x,8,20)
 C.Edge.Position,C.Edge.Size=c(-9,-6),d(1,18,1,12)
 C.Specular.Position=d(.5,0,0,-5)
 a("UIPadding",{PaddingTop=ao(0,6),PaddingBottom=ao(0,6),PaddingLeft=ao(0,9),PaddingRight=ao(0,9)},x)
@@ -6755,7 +6756,7 @@ self.CornerRadius=i.CornerRadius
 local j={AlwaysOnTop=i.AlwaysOnTop,Tabs={},ActiveTab=nil,OnTabOrderChanged=nil,OnThemeChanged=nil}
 local k={Info=i,Window=j,Found={}}
 self.Window=j
-local l=bp()
+local l=bo()
 local m=e.IsMobile and ai(l.X,l.Y)<600
 k.Phone,k.Flat=m,m
 k.Shape=m and(l.X>l.Y and"side"or"up")or"desk"
@@ -6765,7 +6766,7 @@ g.HeaderReserve-=g.HeaderButton end
 if m then
 g.SidebarWidth,g.HeaderButton,g.PageHeaderHeight,g.FooterHeight,g.PagePadding=172,36,48,0,10
 g.HeaderReserve=g.PagePadding+g.HeaderButtons*g.HeaderButton+8 end
-local n=bp()
+local n=bo()
 local o=ad(i.Size.X.Scale*n.X+i.Size.X.Offset,i.Size.Y.Scale*n.Y+i.Size.Y.Offset)
 o=ad(ae(o.X,g.MinWindow.X),ae(o.Y,g.MinWindow.Y))
 local p,q,r,s,t,u=cZ(k,"Window",i.CornerRadius,i.AlwaysOnTop)
@@ -6790,7 +6791,7 @@ local E=ao(0,g.SidebarPad)
 a("UIPadding",{PaddingTop=E,PaddingBottom=E,PaddingLeft=E,PaddingRight=E},D)
 local F=f(a("Frame",{Name="SidePlate",Position=c(8,8),Size=d(0,g.SidebarWidth-8,1,-16),ZIndex=1},s),{BackgroundColor3=cO"Sidebar",BackgroundTransparency=function()
 return b.Painted.Sidebar and.2 or 1-aa.CardFill*.84 end})
-aq.Corner(F,10,"CardCorner",12)
+ap.Corner(F,10,"CardCorner",12)
 f(a("UIGradient",{},F),a4("Sidebar",90))
 local G=a("Frame",{Name="Content",BackgroundTransparency=1,Position=c(g.SidebarWidth,0),Size=d(1,-g.SidebarWidth,1,-g.FooterHeight),ClipsDescendants=true,ZIndex=5},s)
 local H=a("Frame",{Name="DragLayer",BackgroundTransparency=1,Size=ah(1,1),ZIndex=100},q)
@@ -6801,7 +6802,7 @@ if m then
 return end
 local K=g.SidebarWidth-g.SidebarInset*2-12
 local L=aD(I.Text,11,Enum.Font.GothamMedium)<=K
-I.TextXAlignment=L and ap.Left or ap.Center
+I.TextXAlignment=L and aq.Left or aq.Center
 I.Position=L and d(0,g.SidebarInset+6,1,-14)or d(0,g.SidebarWidth,1,0)
 I.Size=L and c(K,18)or d(1,-g.SidebarWidth-30,0,g.FooterHeight)
 G.Size=d(1,-g.SidebarWidth,1,L and-15 or-g.FooterHeight)
@@ -6810,7 +6811,7 @@ J()
 local K=a("TextButton",{Name="ResizeGrip",BackgroundTransparency=1,AnchorPoint=ad(1,1),Position=d(1,-2,1,-2),Size=c(g.ResizeGrip,g.ResizeGrip),Visible=not m and i.Resizable~=false,ZIndex=25},s)
 local L={}
 for M,N in ab{{center=ad(9.5,9.5),size=ad(9,1.5),rotation=45},{center=ad(10.75,13),size=ad(5,1.5),rotation=0},{center=ad(13,10.75),size=ad(1.5,5),rotation=0}}do
-ak(L,f(a("Frame",{AnchorPoint=ad(.5,.5),Position=c(N.center.X,N.center.Y),Size=c(N.size.X,N.size.Y),Rotation=N.rotation,BackgroundTransparency=.35,ZIndex=26},K),{BackgroundColor3="Glyph"}))end
+aj(L,f(a("Frame",{AnchorPoint=ad(.5,.5),Position=c(N.center.X,N.center.Y),Size=c(N.size.X,N.size.Y),Rotation=N.rotation,BackgroundTransparency=.35,ZIndex=26},K),{BackgroundColor3="Glyph"}))end
 local M,N
 local function O(P)
 for Q,R in ab(L)do
@@ -6952,7 +6953,7 @@ G.Position,G.Size=c(0,8),d(1,0,1,-df-18)
 if not Z then
 Z=f(a("Frame",{Name="Grabber",AnchorPoint=ad(.5,0),Position=d(.5,0,0,6),Size=c(34,4),BackgroundTransparency=.5,ZIndex=22},s),{BackgroundColor3="Rim"})
 an(Z,2)end else
-local df=bz.TopbarInset
+local df=by.TopbarInset
 local dg,dh=(_.X-q.Size.X.Offset*Y)/2,6
 local di=if df.Min.X>dg+20 then ae(0,(df.Max.Y-dh)/Y-8)else 0
 local dj=g.BrandHeight+2+di
@@ -7039,12 +7040,12 @@ local function di()
 bO,bP=nil,nil
 j:_rescale()
 k.OnViewportChanged()end
-local dj=bL.CurrentCamera
+local dj=bK.CurrentCamera
 if dj then
 e:GiveSignal(dj:GetPropertyChangedSignal"ViewportSize":Connect(di))end
 e:GiveSignal(p:GetPropertyChangedSignal"AbsoluteSize":Connect(di))
 if m then
-e:GiveSignal(bz:GetPropertyChangedSignal"TopbarInset":Connect(di))end
+e:GiveSignal(by:GetPropertyChangedSignal"TopbarInset":Connect(di))end
 e:GiveSignal(aN.InputBegan:Connect(function(dk)
 if not e.PlayerActed and q.Visible and aQ(dk)then
 local dl,dm,dn=dk.Position,q.AbsolutePosition,q.AbsoluteSize
@@ -7140,27 +7141,27 @@ local function r()
 local s={}
 for t,u in ab(q)do
 if u.Visible then
-ak(s,u)end end
+aj(s,u)end end
 return s end
 local function s(t,u,v)
-aI(t,u)
+aL(t,u)
 u.Rank=v
 local w=#t+1
 for x=#t,1,-1 do
 if t[x].Rank>v then
 w=x end end
-ak(t,w,u)end
+aj(t,w,u)end
 local function t()
 return 1-(1-cr())*.6 end
 local u=a("Frame",{Name="Indicator",BackgroundTransparency=1,Size=d(1,0,0,g.TabHeight),Visible=false,ZIndex=6},k)
 local v=bb(u,g.TabRadius,6,true)
-bH(v,7,28,28).Position=d(0,g.RailX,.5,0)
+bG(v,7,28,28).Position=d(0,g.RailX,.5,0)
 local w=b.Grain(v,7,78,30,424,aX(0,1,.3,.9,1,.3),{ImageColor3="Accent",ImageTransparency=function()
 return b.Faint(.25)end})
 if w then
 w.AnchorPoint=ad(1,.5)
 w.Position=d(1,i.Phone and-6 or-30,.5,0)end
-local x=bI(u,v,b8.TabLens)
+local x=bH(u,v,b8.TabLens)
 x:SetTarget(function()
 local y=j.ActiveTab
 if not y then
@@ -7174,7 +7175,7 @@ local C=a("Frame",{Name="DropSlot",BackgroundTransparency=1,Size=d(1,0,0,g.TabHe
 y=f(a("Frame",{AnchorPoint=ad(.5,.5),Position=ah(.5,.5),Size=ah(1,1),BackgroundTransparency=1,ZIndex=5},C),{BackgroundColor3="LensTint"})
 an(y,g.TabRadius)
 z=f(a("UIStroke",{Transparency=1},y),{Color="Rim"})
-A=bI(C,y,b8.Slot)
+A=bH(C,y,b8.Slot)
 A:SetTarget(function()
 return p and p.tab.SlotY or 0 end)end
 local function C(D)
@@ -7194,7 +7195,7 @@ if al(self.at-self.to)+al(self.drawer-self.drawerTo)>.3 or al(self.speed)+al(sel
 return true end
 self.at,self.speed,self.drawer,self.pace=self.to,0,self.drawerTo,0
 return false end
-local H=aK()
+local H=aJ()
 function G:Render()
 if p and p.tab==F then
 return end
@@ -7211,7 +7212,7 @@ if K and(self.at~=I or self.drawer~=J)then
 return am.Wake(self)end
 self.at,self.speed,self.drawer,self.pace=I,0,J,0 end
 function G:Fresh()
-H=aK()end
+H=aJ()end
 return G end
 local F=nil
 local G
@@ -7234,7 +7235,7 @@ if G then
 G.Visible=false end
 return end
 if not G then
-G=bH(k,5,44,27)end
+G=bG(k,5,44,27)end
 G.Visible=true
 local O={Position=c(ag((N-.5)*H),19)}
 if J then
@@ -7272,7 +7273,7 @@ if not M or P[Q]~=R then
 ac(P,h.Hover,{[Q]=R})end end
 O(L.Label,"TextColor3",N and aa.TextPrimary or aa.TextSecondary)
 L.Label.FontFace=N and aA.Bold or aA.Medium
-O(L.Mark,L.MarkColor,N and aJ()or aa.Glyph)
+O(L.Mark,L.MarkColor,N and aI()or aa.Glyph)
 if L.MarkTile then
 O(L.MarkTile,"BackgroundTransparency",N and 1 or.9)end
 for P,Q in ab(L.ChevronParts)do
@@ -7324,7 +7325,7 @@ V=R*(S and N.full or ai(T,X and X.Tall or T))end
 for X,Y in ab(U)do
 Y.At-=V end
 if P then
-ak(U,{Tab=P,At=-V})end
+aj(U,{Tab=P,At=-V})end
 N.new,N.way,N.at=Q,R,N.at+V
 N.lag,N.lagSpeed=W and 0 or 1,0
 N:Render()
@@ -7421,11 +7422,11 @@ if di then
 k.CanvasPosition=(Y and ad(dh,0)or ad(0,dh))*n.Scale end
 local dj=Y and al(W.dy)>90 or not Y and self.x-Z.X.Offset>144
 local dk=table.clone(W.first)
-aI(dk,X)
+aL(dk,X)
 local dl=dj and W.slot0 or T(dc+dh,dk)
 if dl~=W.slot then
 W.slot=dl
-ak(dk,dl,X)
+aj(dk,dl,X)
 W.order=dk
 J(true,dk)
 at"Tick"end
@@ -7462,14 +7463,14 @@ W.Entry.Size=c(_,X and k.Size.Y.Offset-o*2 or g.TabHeight)
 W.Drawer.Size=d(1,0,0,0)
 W.Entry.Position=c(Z.X+_/2,Z.Y)
 W.EntryScale=W.EntryScale or a("UIScale",{Scale=1},W.Entry)
-W.LiftShadow=W.LiftShadow or bD(W.Entry,14,1,8)
+W.LiftShadow=W.LiftShadow or bC(W.Entry,14,1,8)
 ac(W.EntryScale,h.Enter,{Scale=g.LiftScale})
 ac(W.LiftShadow,h.Enter,{ImageTransparency=.35})
 W.LiftRim=W.LiftRim or f(a("UIStroke",{ApplyStrokeMode=Enum.ApplyStrokeMode.Border,Transparency=1},W.Button),{Color="Rim"})
 ac(W.LiftRim,h.Enter,{Transparency=.35})
 ac(W.Label,h.Hover,{TextColor3=aa.TextPrimary})
 ac(W.Mark,h.Hover,{[W.MarkColor]=aa.Accent})
-W.Button.BackgroundColor3=bg(.3)
+W.Button.BackgroundColor3=bf(.3)
 ac(W.Button,h.Press,{BackgroundTransparency=.04})
 x:SetPressed(false)
 k.ScrollingEnabled=false
@@ -7525,7 +7526,7 @@ local dg=j:GetTabOrder()
 if j.OnTabOrderChanged then
 return task.spawn(j.OnTabOrderChanged,dg)end
 aE.TabOrder[i.Info.Title]=dg
-bt()end
+bs()end
 if X then
 return dd()end
 if _.releasing then
@@ -7540,7 +7541,7 @@ W(true)end
 local X=false
 local function Y()
 local Z=aE.TabOrder[i.Info.Title]
-if X or aj(Z)~="table"then
+if X or ak(Z)~="table"then
 return end
 X=true
 task.defer(function()
@@ -7548,7 +7549,7 @@ X=false
 if not e.Unloaded and not j.OnTabOrderChanged and not j.Ordered then
 j:_order(Z)end end)end
 local function Z(_,dc,dd,de)
-if aj(_)=="table"then
+if ak(_)=="table"then
 return _ end
 return{Name=_,Icon=dc,Description=dd,Order=de}end
 local function _(dc)
@@ -7576,7 +7577,7 @@ df.Columns,df.Left,df.Right,df.Sides=dk,di,dj,{di,dj}
 i.ArrangeColumns(df)end)
 df.Groupboxes={}
 local function dk(dl)
-local dm=dl==2 or aj(dl)=="string"and dl:lower()=="right"
+local dm=dl==2 or ak(dl)=="string"and dl:lower()=="right"
 return function()
 return dm and dj or di end end
 local function dl(dm,dn,dp,dq,dr,ds)
@@ -7601,7 +7602,7 @@ local function ds()
 local dt={}
 for du,dv in ab(dn.Tabs)do
 if dv.Visible then
-ak(dt,dv.Name)end end
+aj(dt,dv.Name)end end
 dp.Title=table.concat(dt," / ")
 if dp.Label then
 dp.Label.Text=dp.Title end end
@@ -7620,12 +7621,12 @@ return df:AddTabbox{Side=2,Name=dm}end
 local dm,dn
 local function dp(dq)
 local function dr()
-return if dm.IsNormal then bq()else aa.Warning end
+return if dm.IsNormal then bp()else aa.Warning end
 if not dn then
 if dq.Visible==false then
 return end
 local ds=a("Frame",{Name="WarningBox",Size=d(1,0,0,0),AutomaticSize=az.Y,LayoutOrder=1,Visible=false},df.Frame)
-f(bG(ds,g.CardRadius),{Color=dr,Transparency=function()
+f(bF(ds,g.CardRadius),{Color=dr,Transparency=function()
 return.6 end})
 local dt=a("Frame",{BackgroundTransparency=1,Size=d(1,0,0,0),AutomaticSize=az.Y},ds)
 a("UIPadding",{PaddingTop=ao(0,11),PaddingBottom=ao(0,12),PaddingLeft=ao(0,52),PaddingRight=ao(0,14)},dt)
@@ -7644,7 +7645,7 @@ dn.Sign=aF(dn.Tile,ds,nil,17,4)
 if dn.Sign then
 dn.Sign.Position=ah(.5,.5)
 f(dn.Sign,{ImageColor3=dr})else
-dn.Sign=f(ar(dn.Tile,{Text=dq.IsNormal and"i"or"!",TextSize=15,TextXAlignment=ap.Center,Size=ah(1,1),ZIndex=4}),{TextColor3=dr})end
+dn.Sign=f(ar(dn.Tile,{Text=dq.IsNormal and"i"or"!",TextSize=15,TextXAlignment=aq.Center,Size=ah(1,1),ZIndex=4}),{TextColor3=dr})end
 dn.Tile.BackgroundColor3=dr()
 dn.Box:FindFirstChildOfClass"UIStroke".Color=dr()end
 dn.Box.Visible=dq.Visible~=false
@@ -7667,7 +7668,7 @@ local function df(dg,...)
 local dh=Z(...)
 local di,dj,dk=tostring(dh.Name or"Tab"),dh.Icon,dh.Description
 i.EndTabDrag()
-local dl=bJ(i)
+local dl=bI(i)
 dl.Name=di
 local dm=bd(i,dl)
 dl.Owner,dm.Own=dm,dl
@@ -7680,7 +7681,7 @@ local dq=a("Frame",{Name="Tab_"..di,AnchorPoint=ad(.5,0),BackgroundTransparency=
 local dr=f(a("TextButton",{Name="Button",BackgroundTransparency=1,Size=d(1,0,0,g.TabHeight),ZIndex=10},dq),{BackgroundColor3="LensTint"})
 an(dr,g.TabRadius)
 local function ds()
-return dp()and aJ()or aa.Glyph end
+return dp()and aI()or aa.Glyph end
 dm.IconImage=aF(dr,dj,di,g.IconSize+2,11)
 if dm.IconImage then
 dm.IconImage.Position=d(0,g.RailX,.5,0)
@@ -7689,7 +7690,7 @@ dm.Mark,dm.MarkColor=dm.IconImage,"ImageColor3"else
 dm.MarkTile=f(a("Frame",{Name="Icon",AnchorPoint=ad(.5,.5),Position=d(0,g.RailX,.5,0),Size=c(22,22),ZIndex=11},dr),{BackgroundColor3="LensTint",BackgroundTransparency=function()
 return dp()and 1 or.9 end})
 an(dm.MarkTile,7)
-dm.Mark,dm.MarkColor=f(ar(dm.MarkTile,{Text=b.Initial(di),TextSize=12,TextXAlignment=ap.Center,TextTruncate=aH.None,Size=ah(1,1),ZIndex=12},true),{TextColor3=ds}),"TextColor3"end
+dm.Mark,dm.MarkColor=f(ar(dm.MarkTile,{Text=b.Initial(di),TextSize=12,TextXAlignment=aq.Center,TextTruncate=aH.None,Size=ah(1,1),ZIndex=12},true),{TextColor3=ds}),"TextColor3"end
 dm.Label=f(ar(dr,{Name="Label",Text=di,TextSize=14,Position=c(g.LabelX,0),Size=d(1,-(g.LabelX+28),1,0),ZIndex=11}),{TextColor3=function()
 return dp()and aa.TextPrimary or aa.TextSecondary end,FontFace=function()
 return dp()and aA.Bold or aA.Medium end})
@@ -7780,7 +7781,7 @@ L(dm)end
 J(true)end
 return end
 local dA=j.ActiveTab
-aL.Release()
+aK.Release()
 if dA and rawget(dA,"Scroller")then
 dA.Tall=g.PageHeaderHeight+dA.Scroller.AbsoluteCanvasSize.Y/n.Scale+10 end
 dl:Open()
@@ -7828,7 +7829,7 @@ if not dA then
 dm:Hide()
 N:Finish()end
 if dm.Destroyed then
-aI(q,dm)
+aL(q,dm)
 e.Tabs[di]=nil end
 dd()
 dc()end
@@ -7914,7 +7915,7 @@ if dm.Bead then
 return end
 local dC,dD=dB()
 dm.BeadBody=dD
-dm.Bead=bI(dC,dm.BeadBody,b8.Bead)
+dm.Bead=bH(dC,dm.BeadBody,b8.Bead)
 for dE,dF in ab(dm.Sections)do
 dA(dF)end
 if dm.ActiveSection then
@@ -7927,7 +7928,7 @@ return end
 local dE={}
 for dF,dG in ab(dC)do
 if dG.Box.Visible then
-ak(dE,dG)
+aj(dE,dG)
 dG.Index=#dE end end
 dm.Sections=dE
 if not table.find(dE,dm.ActiveSection)then
@@ -7943,15 +7944,15 @@ J(true)end end
 local function dE(dF,dG)
 local dH=#dm.Sections+1
 local dI={Name=dF,Title=dF,Index=dH,Box=dG}
-ak(dC,dI)
+aj(dC,dI)
 dm:Hold(dG)
 function dG.Relist()
 if dG.Destroyed then
-aI(dC,dI)end
+aL(dC,dI)end
 dD()end
 if not dG.Visible then
 return dI end
-ak(dm.Sections,dI)
+aj(dm.Sections,dI)
 if dH==1 then
 dm.Chevron.Visible=not i.Flat end
 if not dm.ActiveSection then
@@ -7998,7 +7999,7 @@ dv.CanvasPosition=Vector2.zero
 dH.Own:Open()
 dG()end
 function dm:AddSubTab(...)
-local dH,dI=Z(...),bJ(i)
+local dH,dI=Z(...),bI(i)
 local dJ=dF:AddTab(dH.Name or"Tab",dH.Icon)
 dI.Name,dI.Owner=di.."/"..dJ.Name,dm
 dJ.Own,dJ.ParentTab,dJ.Sections,dJ.Description=dI,dm,{},dH.Description
@@ -8009,10 +8010,10 @@ de(dJ,function(dK,dL)
 local dM={Name=dK,Title=dK,Box=dL}
 dL.Within=dJ
 dJ:Hold(dL)
-ak(dJ.Sections,dM)
+aj(dJ.Sections,dM)
 function dL.Relist()
 if dL.Destroyed then
-aI(dJ.Sections,dM)end end
+aL(dJ.Sections,dM)end end
 return dM end)
 function dJ:_select(dK)
 dJ:Show()
@@ -8086,10 +8087,10 @@ local di,dj=dg.Button:FindFirstChild"Icon",dg.Label
 dg.Button.Size=dh and ah(1,1)or d(1,0,0,g.TabHeight)
 if di then
 di.Position=dh and d(.5,0,0,19)or d(0,g.RailX,.5,0)end
-bm[dj],dj.TextSize=nil,dh and 11 or 14
+bl[dj],dj.TextSize=nil,dh and 11 or 14
 if not dh then
 a6(dj)end
-dj.TextXAlignment=dh and ap.Center or ap.Left
+dj.TextXAlignment=dh and aq.Center or aq.Left
 dj.Position=dh and c(1,35)or c(g.LabelX,0)
 dj.Size=dh and d(1,-2,0,15)or d(1,-(g.LabelX+20),1,0)
 if not dh then
@@ -8144,17 +8145,17 @@ local dh={}
 for di,dj in ab(dg)do
 for dk,dl in ab(q)do
 if dl.Name==dj then
-aI(q,dl)
-ak(dh,dl)
+aL(q,dl)
+aj(dh,dl)
 break end end end
 for di,dj in ab(q)do
-ak(dh,dj)end
+aj(dh,dj)end
 q=dh
 dd()end end
 do
 local i={Tuck={Length=62,Depth=9,Radius=5,Join=9},Rest={Length=104,Depth=40,Radius=15,Join=13},ListWidth=188,ListHead=44,ListFoot=42,ListRow=34,ListRadius=18,ListJoin=16,FloatHeight=42,Magnet=72,Catch=30,Pull=74,TuckAfter=4}
 local j={Tuck={Length=66,Depth=11,Radius=6,Join=10},Rest={Length=110,Depth=44,Radius=16,Join=14},ListWidth=196,ListHead=46,ListFoot=38,ListRow=44,ListRadius=18,ListJoin=16,FloatHeight=46,Magnet=72,Catch=34,Pull=84,TuckAfter=4}
-local k,l,m,n=bh,a9,bF,aZ
+local k,l,m,n=bg,a9,bE,aZ
 local o={"Top","Right","Bottom","Left"}
 local p=ar
 local q=.35
@@ -8174,13 +8175,13 @@ local F=a("ScreenGui",{Name="FishyUIPill",ResetOnSpawn=false,IgnoreGuiInset=true
 local G=1
 local H=a("UIScale",{},a("Frame",{Name="Scaled",BackgroundTransparency=1},F))
 local I=a("Frame",{Name="Bubble",BackgroundTransparency=1,Visible=false},H.Parent)
-local J=bD(I,17,"ShadowTransparency",1)
+local J=bC(I,17,"ShadowTransparency",1)
 local K=a("Frame",{Name="Body",BackgroundColor3=as(1,1,1),Size=ah(1,1),ZIndex=2},I)
-local L=aK()
+local L=aJ()
 local M=an(K,z.Rest.Radius)
 f(a("UIGradient",{Rotation=90},K),{Color=cd})
 local N=bS(K,z.Rest.Radius,.8,3)
-local O=f(a("UIStroke",{Transparency=br()},K),{Color="Rim"})
+local O=f(a("UIStroke",{Transparency=bq()},K),{Color="Rim"})
 local P={}
 for Q=1,2 do
 P[Q]=bU(I,3)
@@ -8208,12 +8209,12 @@ local _=W~=nil and not Z
 W=Y
 X(_)end end
 local T=a("Frame",{Name="Face",BackgroundTransparency=1,AnchorPoint=ad(.5,.5),Position=ah(.5,.5),Size=ah(1,1),ZIndex=5},R)
-local U=bH(T,5,28,28)
-local V=f(a("ImageLabel",{Name="Icon",BackgroundTransparency=1,AnchorPoint=ad(.5,.5),Position=ah(.5,.5),Size=c(18,18),ScaleType=Enum.ScaleType.Fit,ZIndex=6},U),{ImageColor3=aJ})
-local W=f(t(U,{Name="Letter",TextSize=14,Size=ah(1,1),TextXAlignment=ap.Center,ZIndex=6}),{TextColor3=aJ})
+local U=bG(T,5,28,28)
+local V=f(a("ImageLabel",{Name="Icon",BackgroundTransparency=1,AnchorPoint=ad(.5,.5),Position=ah(.5,.5),Size=c(18,18),ScaleType=Enum.ScaleType.Fit,ZIndex=6},U),{ImageColor3=aI})
+local W=f(t(U,{Name="Letter",TextSize=14,Size=ah(1,1),TextXAlignment=aq.Center,ZIndex=6}),{TextColor3=aI})
 local X=a("Frame",{Name="Stats",BackgroundTransparency=1,AnchorPoint=ad(.5,.5),Position=ah(.5,.5),Size=ah(1,1),ZIndex=5},T)
 local Y,Z=S(X)
-local _=f(t(X,{Name="Ping",Text="--",TextSize=13,AnchorPoint=ad(.5,.5),Size=c(36,16),TextXAlignment=ap.Center,TextTruncate=aH.None,ZIndex=5}),{TextColor3="TextPrimary"})
+local _=f(t(X,{Name="Ping",Text="--",TextSize=13,AnchorPoint=ad(.5,.5),Size=c(36,16),TextXAlignment=aq.Center,TextTruncate=aH.None,ZIndex=5}),{TextColor3="TextPrimary"})
 local dc=f(t(T,{Name="Label",Text=y,TextSize=14,AnchorPoint=ad(0,.5),Position=d(0,45,.5,0),Size=d(1,-116,0,20),Visible=false,ZIndex=5}),{TextColor3="TextPrimary"})
 local dd,de
 local function df()
@@ -8272,7 +8273,7 @@ f(dg,{BackgroundColor3=function()
 task.defer(function()
 if not e.Unloaded and I.Visible then
 dn(true)end end)
-return bq()end})
+return bp()end})
 local dp,dq=ad(1,1),{0,0,0,0}
 local function dr()
 G=b.ScaleFor(z.ListWidth+24,260)
@@ -8585,9 +8586,9 @@ local d6,d7=S(d5)
 d6.Position=d(0,23,.5,0)
 local function d8(d9,ea,eb,ec,ed)
 return f(t(d5,{TextSize=12,FontFace=ed,AnchorPoint=ad(ea,0),Position=d9,Size=d(0,56,1,0),TextXAlignment=eb,TextTruncate=aH.None,ZIndex=7}),{TextColor3=ec})end
-local d9=d8(c(35,0),0,ap.Left,"TextPrimary",bk)
-local ea=d8(d(.5,14,0,0),.5,ap.Center,"TextSecondary",aw)
-local eb=d8(d(1,-18,0,0),1,ap.Right,"TextSecondary",aw)
+local d9=d8(c(35,0),0,aq.Left,"TextPrimary",bj)
+local ea=d8(d(.5,14,0,0),.5,aq.Center,"TextSecondary",aw)
+local eb=d8(d(1,-18,0,0),1,aq.Right,"TextSecondary",aw)
 local ec={Frame=d_,Title=d1}
 function ec.Refresh(ed,ee,ef)
 d7(ed,ef)
@@ -8604,16 +8605,16 @@ eg={}
 eg.Button=a("TextButton",{Name="Tab_"..ef.Name,BackgroundTransparency=1,Size=d(1,0,0,z.ListRow),ZIndex=6},d4)
 eg.Plate=f(a("Frame",{Position=c(9,1),Size=d(1,-18,1,-2),BackgroundTransparency=1,ZIndex=6},eg.Button),{BackgroundColor3="LensTint"})
 an(eg.Plate,9)
-eg.Tile=bH(eg.Button,6,24,24,7)
+eg.Tile=bG(eg.Button,6,24,24,7)
 eg.Tile.Position=d(0,27,.5,0)
 eg.Open=bb(eg.Plate,9,6,true)
 local eh=function()
-return u.ActiveTab==ef and aJ()or aa.TextSecondary end
+return u.ActiveTab==ef and aI()or aa.TextSecondary end
 if ef.IconImage then
 eg.Glyph=f(a("ImageLabel",{AnchorPoint=ad(.5,.5),Position=d(0,27,.5,0),Size=c(17,17),BackgroundTransparency=1,Image=ef.IconImage.Image,ImageRectOffset=ef.IconImage.ImageRectOffset,ImageRectSize=ef.IconImage.ImageRectSize,ScaleType=Enum.ScaleType.Fit,ZIndex=7},eg.Button),{ImageColor3=eh})else
 eg.Mark=f(a("Frame",{AnchorPoint=ad(.5,.5),Position=d(0,27,.5,0),Size=c(22,22),BackgroundTransparency=.9,ZIndex=6},eg.Button),{BackgroundColor3="LensTint"})
 an(eg.Mark,7)
-eg.Glyph=f(t(eg.Button,{Text=b.Initial(ef.Name),TextSize=12,AnchorPoint=ad(.5,.5),Position=d(0,27,.5,0),Size=c(20,20),TextXAlignment=ap.Center,ZIndex=7}),{TextColor3=eh})end
+eg.Glyph=f(t(eg.Button,{Text=b.Initial(ef.Name),TextSize=12,AnchorPoint=ad(.5,.5),Position=d(0,27,.5,0),Size=c(20,20),TextXAlignment=aq.Center,ZIndex=7}),{TextColor3=eh})end
 eg.Label=f(t(eg.Button,{Text=ef.Name,FontFace=aw,TextSize=e.IsMobile and 15 or 13,Position=c(47,0),Size=d(1,-63,1,0),ZIndex=7}),{FontFace=function()
 return u.ActiveTab==ef and aA.Bold or aA.Medium end,TextColor3=function()
 return u.ActiveTab==ef and aa.TextPrimary or aa.TextSecondary end})
@@ -8642,7 +8643,7 @@ if eg.Mark then
 eg.Mark.Visible=not eh end
 eg.Label.FontFace=eh and aA.Bold or aA.Medium
 eg.Label.TextColor3=eh and aa.TextPrimary or aa.TextSecondary
-eg.Glyph[ef.IconImage and"ImageColor3"or"TextColor3"]=eh and aJ()or aa.TextSecondary end
+eg.Glyph[ef.IconImage and"ImageColor3"or"TextColor3"]=eh and aI()or aa.TextSecondary end
 for ee,ef in pairs(ed)do
 if not table.find(u.Tabs,ee)then
 ef.Button:Destroy()
@@ -8711,7 +8712,7 @@ return ad((dC[1]+dC[3])/2,(dC[2]+dC[4])/2)end
 local function d0()
 local d1,d2=dv(E.sGoal)
 aE.Pill=if E.docked then string.format("%s:%.4f",o[d1],d2/ds(d1))else string.format("Float:%.4f:%.4f",E.at.X/dp.X,E.at.Y/dp.Y)
-bt()end
+bs()end
 local d1={ad(1,0),ad(0,1),ad(-1,0),ad(0,-1)}
 local function d2(d3,d4)
 E.docked,E.pull,E.sSpeed=d3,0,0
@@ -8856,10 +8857,10 @@ local function d6(d7,d8)
 for d9,ea in ab(d5)do
 ea:Cancel()end
 aB(d5)
-for d9,ea in ab{{K,"BackgroundTransparency",0},{O,"Transparency",br()},{N,"ImageTransparency",.8},{J,"ImageTransparency",aa.ShadowTransparency}}do
+for d9,ea in ab{{K,"BackgroundTransparency",0},{O,"Transparency",bq()},{N,"ImageTransparency",.8},{J,"ImageTransparency",aa.ShadowTransparency}}do
 local eb=1-(1-ea[3])*d7
 if d8 then
-ak(d5,ac(ea[1],d8,{[ea[2]]=eb}))else
+aj(d5,ac(ea[1],d8,{[ea[2]]=eb}))else
 ea[1][ea[2]]=eb end end end
 local function d7()
 dI()
@@ -8979,7 +8980,7 @@ if C then
 C:Retitle()end end
 local F
 function s.PillWindowRect(G,H)
-local I,J,K=v.Position,v.Size,bL.CurrentCamera and bL.CurrentCamera.ViewportSize
+local I,J,K=v.Position,v.Size,bK.CurrentCamera and bK.CurrentCamera.ViewportSize
 if not F or F.At~=I or F.Extent~=J or F.Screen~=K or F.DPI~=e.DPIScale then
 local L=v.AbsolutePosition+v.AbsoluteSize/2-G.AbsolutePosition
 local M=s:FitScale()
@@ -9100,7 +9101,7 @@ if not H:find(I,1,true)then
 return end end
 local I=G:find(x,1,true)
 local J=if I==1 then 0 elseif I and G:sub(I-1,I-1):find"%W"then 1 elseif I then 2 else 3
-ak(y,{Name=F,Path=B,Rank=J*10+C,Index=#y,Tab=D,Go=E})end
+aj(y,{Name=F,Path=B,Rank=J*10+C,Index=#y,Tab=D,Go=E})end
 for A,B in ab(q.Tabs)do
 z(B.Name,"Tab",0,B,function()
 t(B)end)
@@ -9135,19 +9136,19 @@ return end
 w=true
 local x=n+k+4
 local y=a("Frame",{Name="SearchPanel",Size=c(i,0),ClipsDescendants=true})
-bs(y,12,40)
+br(y,12,40)
 local z=af(ag((o:PlacePopup(y,p,8,x)-n-4)/k),1,l)
 local A=aF(y,"search",nil,15,3)
 if A then
 A.Position=c(25,j/2)
 f(A,{ImageColor3="TextMuted"})end
 f(a("Frame",{Position=c(12,j),Size=d(1,-24,0,1),BackgroundTransparency=.82,ZIndex=3},y),{BackgroundColor3="Rim"})
-local B=f(a("TextBox",{Name="Search",BackgroundTransparency=1,Position=c(47,0),Size=d(1,-59,0,j),Text="",PlaceholderText="Search the menu",TextSize=14,TextXAlignment=ap.Left,ClearTextOnFocus=false,ZIndex=3},y),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=a8.Medium.FontFace})
+local B=f(a("TextBox",{Name="Search",BackgroundTransparency=1,Position=c(47,0),Size=d(1,-59,0,j),Text="",PlaceholderText="Search the menu",TextSize=14,TextXAlignment=aq.Left,ClearTextOnFocus=false,ZIndex=3},y),{TextColor3="TextPrimary",PlaceholderColor3="TextMuted",FontFace=a8.Medium.FontFace})
 a6(B)
 local C=a("ScrollingFrame",{Name="Results",BackgroundTransparency=1,Position=c(0,n),Size=d(1,0,0,k),CanvasSize=d(),ScrollBarThickness=2,ScrollingDirection=Enum.ScrollingDirection.Y,ZIndex=2},y)
 f(C,{ScrollBarImageColor3="Accent"})
-local D=f(ar(C,{FontFace=aw,TextSize=13,TextXAlignment=ap.Center,Size=d(1,0,0,k-2),ZIndex=3}),{TextColor3="TextMuted"})
-local E,F,G={},{},aK()
+local D=f(ar(C,{FontFace=aw,TextSize=13,TextXAlignment=aq.Center,Size=d(1,0,0,k-2),ZIndex=3}),{TextColor3="TextMuted"})
+local E,F,G={},{},aJ()
 local function H(I)
 local J=F[I]
 if not J then
@@ -9163,11 +9164,11 @@ local O=a("TextButton",{Name="Result",BackgroundTransparency=1,Position=c(6,(J-1
 if L then
 local P=bb(O,8,2)
 P.Position,P.Size=d(.5,0,.5,-1),d(1,0,1,-2)
-bH(O,3,26,26).Position=N
+bG(O,3,26,26).Position=N
 if not e.IsMobile then
 local Q=aD("Enter",11,Enum.Font.GothamBold)+14
 M-=Q+6
-local R=f(ar(O,{Name="Enter",Text="Enter",TextSize=11,TextXAlignment=ap.Center,BackgroundTransparency=.84,AnchorPoint=ad(1,.5),Position=d(1,-9,.5,-1),Size=c(Q,20),ZIndex=4}),{BackgroundColor3="LensTint",TextColor3="TextSecondary"})
+local R=f(ar(O,{Name="Enter",Text="Enter",TextSize=11,TextXAlignment=aq.Center,BackgroundTransparency=.84,AnchorPoint=ad(1,.5),Position=d(1,-9,.5,-1),Size=c(Q,20),ZIndex=4}),{BackgroundColor3="LensTint",TextColor3="TextSecondary"})
 an(R,6)end else
 local P=f(a("Frame",{Size=d(1,0,1,-2),BackgroundTransparency=1,ZIndex=2},O),{BackgroundColor3="LensTint"})
 an(P,8)
@@ -9175,11 +9176,11 @@ O.MouseEnter:Connect(function()
 ac(P,h.Hover,{BackgroundTransparency=.92})end)
 O.MouseLeave:Connect(function()
 ac(P,h.Leave,{BackgroundTransparency=1})end)end
-local P=L and aJ or"TextSecondary"
+local P=L and aI or"TextSecondary"
 local function Q(R,S,T,U)
 return f(ar(O,{FontFace=aw,TextSize=R,Position=c(41,S),Size=c(M,T),ZIndex=4}),{TextColor3=U})end
 K={Button=O,Name=Q(13,4,16,"TextPrimary"),Path=Q(11,20,14,"TextMuted")}
-K.Letter=f(ar(O,{TextSize=12,TextXAlignment=ap.Center,Position=c(9,9),Size=c(20,20),ZIndex=4}),{TextColor3=P})
+K.Letter=f(ar(O,{TextSize=12,TextXAlignment=aq.Center,Position=c(9,9),Size=c(20,20),ZIndex=4}),{TextColor3=P})
 K.Icon=f(a("ImageLabel",{Name="Icon",BackgroundTransparency=1,AnchorPoint=ad(.5,.5),Position=N,Size=c(17,17),ScaleType=Enum.ScaleType.Fit,ZIndex=4},O),{ImageColor3=P})
 O.MouseButton1Click:Connect(function()
 H(J)end)
@@ -9222,11 +9223,11 @@ return if p then 0 elseif o.Bare then 1 else b.Button.Clear(o)end
 local r=if p then.6 elseif o.Bare then 1 else b.Button.Rim(o)
 local s=f(a("TextButton",{Name="Answer",ZIndex=3},m),{BackgroundColor3=function()
 return p and as(1,1,1)or b.Button.Color(o)end,BackgroundTransparency=q})
-aq.Corner(s,9,"ButtonCorner",9)
+ap.Corner(s,9,"ButtonCorner",9)
 f(a("UIGradient",{},s),p and{Color=a7}or a4("Buttons",90))
-local t=f(aq.Border(s,r),{Color=o.Risky and"Danger"or p and"Accent"or"Rim"})
-f(ar(s,{Text=tostring(n),TextSize=13,TextXAlignment=ap.Center,Position=c(6,0),Size=d(1,-12,1,0),ZIndex=4}),{TextColor3=function()
-return p and aJ()or b.Button.Text(o)end,TextTransparency=function()
+local t=f(ap.Border(s,r),{Color=o.Risky and"Danger"or p and"Accent"or"Rim"})
+f(ar(s,{Text=tostring(n),TextSize=13,TextXAlignment=aq.Center,Position=c(6,0),Size=d(1,-12,1,0),ZIndex=4}),{TextColor3=function()
+return p and aI()or b.Button.Text(o)end,TextTransparency=function()
 return o.Off and.55 or 0 end})
 s.MouseEnter:Connect(function()
 if o.Off then
@@ -9246,7 +9247,7 @@ function m:Ask(o,p,q,r)
 local s,t,u={},true,nil
 local v=self.Level
 local w=a("Frame",{Name="Dialog",Size=c(i,0),ClipsDescendants=true})
-bs(w,12,40)
+br(w,12,40)
 local function x()
 return o.TitleColor or aa.TextPrimary end
 local y=o.Icon and aF(w,o.Icon,nil,18,3)
@@ -9312,7 +9313,7 @@ F()end
 function r:RemoveFooterButton(K)
 I(K,function(L)
 L.Button:Destroy()
-aI(s,L)
+aL(s,L)
 G()end)end
 function r:SetButtonDisabled(K,L)
 I(K,function(M)
@@ -9325,7 +9326,7 @@ G()end)end
 local function K(L,M,N,O,P,Q)
 r:RemoveFooterButton(L)
 local R=b.Answer(u and w.Inner or w,N,O)
-ak(s,{Key=L,Order=M,Button=R,Look=O,Text=N,Run=P})
+aj(s,{Key=L,Order=M,Button=R,Look=O,Text=N,Run=P})
 R.MouseButton1Click:Connect(function()
 if O.Off then
 return end
@@ -9347,7 +9348,7 @@ K(M.Key,M.Order,M.Text,M.Look,M.Run)end elseif o.FooterButtons then
 for L,M in pairs(o.FooterButtons)do
 r:AddFooterButton(M.Id or L,M)end else
 for L,M in ab(o.Buttons or q and not o.Func and{}or{"Cancel",{Text="OK",Func=o.Func,Primary=true}})do
-if aj(M)=="string"then
+if ak(M)=="string"then
 M={Text=M}end
 K(L,L,M.Text or M[1]or"OK",{Risky=M.Risky,Main=M.Primary and not M.Risky},M.Func or M.Callback)end end
 local L=D(cm(B.Text,15,l-z),cm(C.Text,13,l))
@@ -9387,7 +9388,7 @@ return r end
 function n:AddDialog(o,p)
 if not e.Toggled then
 e:Toggle(true)end
-if aj(o)=="table"then
+if ak(o)=="table"then
 return m:Ask(o)end
 return m:Ask(p or{},nil,o)end end end
 do
@@ -9401,7 +9402,7 @@ return self.ActiveLoading end
 cY(self)
 local o=aY(m,n)
 o.BaseWindowHeight,o.WindowErrorHeight=o.WindowHeight,o.WindowHeight
-local p={Info=o,Window={}}
+local p={Info=o,Window={},Found={}}
 local q,r,s,t=cZ(p,"Loading",b.Current.set.WindowCorner or self.CornerRadius,o.AlwaysOnTop)
 o.ScreenGui=q
 r.Position,r.Visible,t.Active,s.Scale=ah(.5,.5),true,true,.9
@@ -9431,22 +9432,24 @@ local D=u("Page",t)
 D.Position=c(j,A)
 return D,a3(D,B),function(E,F,G,H)
 return f(ar(D,aY(l,{LayoutOrder=E,TextSize=F,TextXAlignment=C,FontFace=H or aw})),{TextColor3=G})end end
-local A,B,C=z(i,12,ap.Center)
+local A,B,C=z(i,12,aq.Center)
 B.VerticalAlignment=Enum.VerticalAlignment.Center
 local D=u("IconHolder",A,1)
 D.Size=c(64,64)
-local E,F=C(2,16,"TextPrimary",bk),C(3,13,"TextSecondary")
+local E,F=C(2,16,"TextPrimary",bj),C(3,13,"TextSecondary")
 E.Visible,F.Visible=false,false
-local G,H=u("Steps",A,4),aK()
+local G,H=u("Steps",A,4),aJ()
 local I,J=b.Bar(G,1,"TextMuted",H),b.Bar(G,2,"Accent",H)
 local K=C(5,12,"TextMuted")
-local L,M,N=z(i+j,8,ap.Left)
+local L,M,N=z(i+j,8,aq.Left)
 L.Visible=false
-N(1,16,"Danger",bk).Text="Error"
+N(1,16,"Danger",bj).Text="Error"
 local O,P=N(2,13,"TextSecondary"),u("Buttons",L,3)
 P.Size,P.AutomaticSize=ah(1,0),az.Y
 local Q
 local function R()
+if o.Destroyed then
+return end
 if Q then
 Q:Cancel()end
 D:ClearAllChildren()
@@ -9464,12 +9467,12 @@ R()
 local S=u("SideBar",t)
 S.Visible=false
 local T=a("Frame",{Position=c(0,8),Size=d(1,-8,1,-16)},S)
-bG(T,10)
+bF(T,10)
 local U=f(a("ScrollingFrame",{BackgroundTransparency=1,Size=ah(1,1),CanvasSize=d(),AutomaticCanvasSize=az.Y,ScrollBarThickness=2},T),{ScrollBarImageColor3="Rim"})
 local V=ao(0,12)
 a("UIPadding",{PaddingTop=V,PaddingBottom=V,PaddingLeft=V,PaddingRight=V},U)
 a3(U,g.ElementGap)
-local W=bJ(p)
+local W=bI(p)
 local X,Y=W.Scope,bd(p,W)
 function W.Attach()end
 Y.Frame,Y.Container,Y.BoxHolder,Y.Tab,o.Sidebar=U,U,U,Y,Y
@@ -9497,7 +9500,7 @@ local df=o.IsError and o.WindowErrorHeight or o.WindowHeight
 A.Size=c(de,df-i)
 G.Size=c(af(de*.7//bc,1,a2)*bc,4)
 Z()
-local dg,dh=bp(),ad(dd,df)
+local dg,dh=bo(),ad(dd,df)
 if e.IsMobile and dg.X<dg.Y then
 S.Position,S.Size=c(8,df),c(dd-8,k)
 if dc then
@@ -9558,7 +9561,7 @@ p:ClosePopup()
 if Q then
 Q:Cancel()end
 q:Destroy()
-table.remove(bf,table.find(bf,X))
+W:Drop()
 task.defer(cI)
 if not e.Toggled then
 e:Toggle(true)end end
@@ -9569,7 +9572,9 @@ self:Toggle(false)end
 self.ActiveLoading=o
 bQ(q)
 o:UpdateLayout()
-q:GetPropertyChangedSignal"AbsoluteSize":Connect(o.UpdateLayout)
+q:GetPropertyChangedSignal"AbsoluteSize":Connect(function()
+r.Position=ah(.5,.5)
+o:UpdateLayout()end)
 return o end end
 do
 local i,j,k,l
@@ -9590,7 +9595,7 @@ return m end
 local function n()
 return true end
 setmetatable(e,{__index=function(o,p)
-if aj(p)~="string"then
+if ak(p)~="string"then
 return end
 local q=rawget(e,"Window")
 if p=="Floats"or p=="Overlay"then
@@ -9598,7 +9603,7 @@ return i()end
 if p=="ActiveTab"then
 return q and q.ActiveTab end
 if p=="IsLightTheme"then
-return bE()>.5 end
+return bD()>.5 end
 if p:find"%l+Info$"then
 return h.Move end
 return(p:find"Cursor"or p:find"^Update")and n or nil end})
@@ -9618,15 +9623,15 @@ p[q]=r end end
 if p.Font then
 self:SetFont(p.Font)end
 if not next(p)then
-return bo()end
+return bn()end
 local q,r=p.AccentColor,p.BackgroundColor
 p.Accent=q and q:Lerp(as(1,1,1),.2)
 if r then
 p.DarkColor=p.DarkColor or r:Lerp(as(),.2)end
 self:ApplyScheme(p,true)
-bC()end
+bB()end
 function e:SetFont(o)
-if aj(o)=="EnumItem"then
+if ak(o)=="EnumItem"then
 o=Font.fromEnum(o)end
 local p=o.Family
 for q,r in pairs(b.Fonts)do
@@ -9651,26 +9656,28 @@ function e:GetKeyString(o)
 return o.EnumType==Enum.KeyCode and o.Value>33 and o.Value<127 and string.char(o.Value)or o.Name end
 function e:GetTextBounds(o,p,q,r)
 local s=self.DPIScale
-local t=b3:GetTextBoundsAsync(a("GetTextBoundsParams",{Text=o,RichText=true,Font=p,Size=q*s,Width=r and r*s or bp().X-32}))
+local t=b3:GetTextBoundsAsync(a("GetTextBoundsParams",{Text=o,RichText=true,Font=p,Size=q*s,Width=r and r*s or bo().X-32}))
 return math.ceil(t.X/s),math.ceil(t.Y/s)end
 function e:MouseIsOverFrame(o,p)
 local q,r=o.AbsolutePosition,o.AbsoluteSize
 return p.X>=q.X and p.X<=q.X+r.X and p.Y>=q.Y and p.Y<=q.Y+r.Y end
 function e:Validate(o,p)
-if aj(o)~="table"then
+if ak(o)~="table"then
 return p end
 for q,r in pairs(p)do
-if aj(q)~="number"and(o[q]==nil or aj(r)=="table")then
+if ak(q)~="number"and(o[q]==nil or ak(r)=="table")then
 o[q]=self:Validate(o[q],r)end end
 return o end
 function e:GetIcon(o)
 return b0(o)end
 e.GetCustomIcon=e.GetIcon
-e.ApplyLucideIcon=e.ApplyIcon
+function e:ApplyLucideIcon(o,p,q)
+o.Rotation=q or o.Rotation
+return self:ApplyIcon(o,p)end
 function e:MakeLine(o,p)
 return f(a("Frame",aY({BackgroundTransparency=.8,ZIndex=o.ZIndex},p),o),{BackgroundColor3="Rim"})end
 function e:AddOutline(o)
-local p=f(aq.Border(o),{Color="Rim",Transparency=br})
+local p=f(ap.Border(o),{Color="Rim",Transparency=bq})
 return p,p end
 function e:MakeOutline(o,p,q)
 local r=a("Frame",{BackgroundTransparency=1,Size=ah(1,1),ZIndex=q or 1},o)
@@ -9680,11 +9687,11 @@ return r,r end
 function j(o)
 local p,q=o:FindFirstAncestorWhichIsA"LayerCollector",o.Position
 local r=p.AbsolutePosition-o.AbsolutePosition
-local s=r+(p.AbsoluteSize.X>0 and p.AbsoluteSize or bp())-o.AbsoluteSize
+local s=r+(p.AbsoluteSize.X>0 and p.AbsoluteSize or bo())-o.AbsoluteSize
 return function(t)
 o.Position=q+c(ae(r.X,ai(t.X,s.X)),ae(r.Y,ai(t.Y,s.Y)))end end
 function k(o,p)
-e:GiveSignal(o.InputBegan:Connect(function(q)
+return o.InputBegan:Connect(function(q)
 local r=aQ(q)and p()
 if not r then
 return end
@@ -9693,148 +9700,191 @@ aV(q,function(u)
 local v=u-s
 t=t or v.Magnitude>g.TapSlop
 if t then
-r(v)end end)end))end
+r(v)end end)end)end
 function e:MakeDraggable(o,p,q,r)
-k(p,function()
-return(q or self.Toggled)and not(r and self.CantDragForced)and j(o)end)end
+self:GiveSignal(k(p,function()
+return(q or self.Toggled)and not(r and self.CantDragForced)and j(o)end))end
 function e:MakeResizable(o,p,q)
-k(p,function()
+self:GiveSignal(k(p,function()
 local r=o.Size
 return function(s)
 o.Size=d(r.X.Scale,ae(self.MinSize.X,r.X.Offset+s.X),r.Y.Scale,ae(self.MinSize.Y,r.Y.Offset+s.Y))
-self:SafeCallback(q)end end)end
+self:SafeCallback(q)end end))end
 function e:AddTooltip(o,p,q)
 local r={Disabled=false}
 local s,t=b1(q,function()
 return r.Disabled and p or not r.Disabled and o end)
-r.Signals={self:GiveSignal(s),self:GiveSignal(t)}
+r.Signals={self:GiveSignal(s),self:GiveSignal(t),self:GiveSignal(q.Destroying:Connect(function()
+r:Destroy()end))}
 function r:Destroy()
-s:Disconnect()
-t:Disconnect()
+for u,v in ab(r.Signals)do
+v:Disconnect()end
 if e.Window then
 e.Window._W:HideTooltip(q)end end
 return r end
 function l(o)
 an(o,10)
 return e:AddOutline(f(o,{BackgroundColor3=function()
-return bg(.5)end})),bS(o,10,.8,1)end end
+return bf(.5)end})),bS(o,10,.8,1)end end
 do
 local m=14
 local n=e.DraggableElements
-local function o(p,q)
-p.Active=true
-p.Parent=i()
-if not q then
-e.Scales[p]=a("UIScale",{Scale=b.ScaleFor(200,40)},p)end
-local function r(s)
-return ae(s.AbsoluteSize.Y,s.Size.Y.Offset)end
-local s,t=6,nil
+local o,p
+do
+local q,r={},false
+local function s(t)
+local u,v,w=t.AbsoluteSize,t.Size,e.Scales[t]
+w=w and w.Scale or 1
+return ae(u.X,v.X.Offset*w),ae(u.Y,v.Y.Offset*w)end
+function p(t)
+local u,v=i().AbsoluteSize.X,e.Scales[t]
+return((u>0 and u or bo().X)-12)/(v and v.Scale or 1)end
+local function t(u,v)
+local w,x=s(u)
+local y,z=6,nil
 repeat
-t=false
-for u,v in ab(n)do
-local w=v.Position
-local x=w.Y.Offset+r(v)
-if w.X.Offset<6+ae(p.AbsoluteSize.X,p.Size.X.Offset)and w.Y.Offset<s+r(p)and x>s then
-s,t=x+6,true end end until not t
-p.Position=c(6,s)
-j(p)(Vector2.zero)
-ak(n,p)end
-local p={}
-p.__index=p
-function p:_fit()
-local q,r,s=self._ui,self.IconImage,self._size
-local t,u=q.Text:gsub("<.->",""):gsub("\n","\n")
-local v=t==""and r
-local w,x=r and not v and s+6 or 0,if v then.5 elseif tostring(self._side):lower()=="right"then 1 else 0
-local y=v and c(s+12,s+12)or c(ai(aD(t,14,Enum.Font.GothamBold)+m*2+w,bp().X-12),math.ceil(18+(14+u*17)*a0()))
-q.TextXAlignment=ap[w==0 and"Center"or x==0 and"Right"or"Left"]
+z=false
+for A,B in ab(v)do
+local C,D,E=B.Position,s(B)
+local F=C.Y.Offset+E
+if C.X.Offset<6+w and C.Y.Offset<y+x and F>y then
+y,z=F+6,true end end until not z
+u.Position=c(6,y)
+j(u)(Vector2.zero)
+q[u]=u.Position end
+local function u()
 if r then
-r.Size,r.Position=c(s,s),d(x,(.5-x)*s,.5,0)end
-if y==q.Size then
 return end
-q.Size=y
-if q.Parent then
-j(q)(Vector2.zero)end end
-function p:SetText(q)
-self._ui.Text=tostring(q)end
-function p:SetVisible(q)
-self._ui.Visible=q end
-function p:SetIcon(q)
+r=true
+task.defer(function()
+r=false
+local v,w={},{}
+for x,y in ab(n)do
+if ap.Bound[y]then
+ap.Bound[y]()end
+if y.Position~=q[y]then
+j(y)(Vector2.zero)end
+aj(y.Position==q[y]and v or w,y)end
+table.sort(v,function(x,y)
+return x.Position.Y.Offset<y.Position.Y.Offset end)
+for x,y in ab(v)do
+t(y,w)
+aj(w,y)end end)end
+function o(v,w)
+v.Active=true
+v.Parent=i()
+if not w then
+e.Scales[v]=a("UIScale",{Scale=b.ScaleFor(200,40)},v)end
+t(v,n)
+aj(n,v)
+local x,y=v.Parent:GetPropertyChangedSignal"AbsoluteSize":Connect(u),v.AbsoluteSize.Y
+v:GetPropertyChangedSignal"AbsoluteSize":Connect(function()
+local z=v.AbsoluteSize.Y
+if z~=y then
+u()end
+y=z end)
+v.Destroying:Connect(function()
+x:Disconnect()
+e.Scales[v],q[v]=nil,nil
+table.remove(n,table.find(n,v)or#n+1)end)end end
+local q={}
+q.__index=q
+function q:_fit()
+local r,s,t=self._ui,self.IconImage,self._size
+local u,v=r.Text:gsub("<.->",""):gsub("\n","\n")
+local w=u==""and s
+local x,y=s and not w and t+6 or 0,if w then.5 elseif tostring(self._side):lower()=="right"then 1 else 0
+local z=w and c(t+12,t+12)or c(ai(aD(u,14,Enum.Font.GothamBold)+m*2+x,p(r)),math.ceil(18+(14+v*17)*a0()))
+r.TextXAlignment=aq[x==0 and"Center"or y==0 and"Right"or"Left"]
+if s then
+s.Size,s.Position=c(t,t),d(y,(.5-y)*t,.5,0)end
+if z==r.Size then
+return end
+r.Size=z
+if r.Parent then
+j(r)(Vector2.zero)end end
+function q:SetText(r)
+self._ui.Text=tostring(r)end
+function q:SetVisible(r)
+self._ui.Visible=r end
+function q:SetIcon(r)
 if self.IconImage then
 self.IconImage:Destroy()end
-self.IconImage=aF(self._ui,q,nil,16,2)
+self.IconImage=aF(self._ui,r,nil,16,2)
 if self.IconImage then
 f(self.IconImage,{ImageColor3="TextPrimary"})end
 self:_fit()end
-function p:SetIconPosition(q)
-self._side=q
+function q:SetIconPosition(r)
+self._side=r
 self:_fit()end
-function p:SetIconSize(q)
-self._size=q
+function q:SetIconSize(r)
+self._size=r
 self:_fit()end
-function p:Destroy()
+function q:Destroy()
 self.Destroyed=true
-for q,r in pairs(self.Connections)do
-r:Disconnect()end
+for r,s in pairs(self.Connections)do
+s:Disconnect()end
 table.remove(n,table.find(n,self._ui)or#n+1)
 self._ui:Destroy()end
-local function q(r,s,t)
-local u=a(r,{Name="Float",TextSize=14,RichText=true,TextTruncate=aH.AtEnd,Text=tostring(s.Text or"")})
-local v,w=l(a6(f(u,{FontFace=a8.Bold.FontFace,TextColor3="TextPrimary"})))
-a("UIPadding",{PaddingLeft=ao(0,m),PaddingRight=ao(0,m)},u)
-w.Position,w.Size=c(-m,0),d(1,m*2,1,0)
-local x=setmetatable({Connections={},Destroyed=false,_ui=u,_side=s.IconPosition,_size=s.IconSize or t},p)
-x[r:sub(5)]=u
-x:SetIcon(s.Icon)
-local function y()
-x:_fit()end
-aq.Bind(u,y)
-u:GetPropertyChangedSignal"Text":Connect(y)
-local z
-k(u,function()
-z=false
-local A=j(u)
-return not s.ExcludeDragging and function(B)
-z=true
-A(B)end end)
-if r=="TextButton"then
-u.MouseEnter:Connect(function()
-ac(v,h.Hover,{Transparency=0})
+local function r(s,t,u)
+local v=a(s,{Name="Float",TextSize=14,RichText=true,TextTruncate=aH.AtEnd,Text=tostring(t.Text or"")})
+local w,x=l(a6(f(v,{FontFace=a8.Bold.FontFace,TextColor3="TextPrimary"})))
+a("UIPadding",{PaddingLeft=ao(0,m),PaddingRight=ao(0,m)},v)
+x.Position,x.Size=c(-m,0),d(1,m*2,1,0)
+local y=setmetatable({Connections={},Destroyed=false,_ui=v,_side=t.IconPosition,_size=t.IconSize or u},q)
+y[s:sub(5)]=v
+y:SetIcon(t.Icon)
+local function z()
+y:_fit()end
+ap.Bind(v,z)
+v:GetPropertyChangedSignal"Text":Connect(z)
+local A
+k(v,function()
+A=false
+local B=j(v)
+return not t.ExcludeDragging and function(C)
+A=true
+B(C)end end)
+if s=="TextButton"then
+v.MouseEnter:Connect(function()
+ac(w,h.Hover,{Transparency=0})
 at"Hover"end)
-u.MouseLeave:Connect(function()
-ac(v,h.Leave,{Transparency=br()})end)
-u.MouseButton1Click:Connect(function()
-if z then
+v.MouseLeave:Connect(function()
+ac(w,h.Leave,{Transparency=bq()})end)
+v.MouseButton1Click:Connect(function()
+if A then
 return end
 at"Press"
-e:SafeCallback(s.Callback or s.Func,x)end)end
-o(u,s.ExcludeScaling)
-return x end
-function e:AddDraggableLabel(r,s,t)
-return q("TextLabel",aj(r)=="table"and r or{Text=r,Icon=s,IconPosition=t},16)end
-function e:AddDraggableButton(r,s,t,u)
-return q("TextButton",aj(r)=="table"and r or{Text=r,Func=s,ExcludeScaling=t,ExcludeDragging=u},16)end
-function e:AddDraggableImageButton(r,s,t,u,v)
-return q("TextButton",aj(r)=="table"and r or{Icon=r,IconSize=s,Func=t,ExcludeScaling=u,ExcludeDragging=v},24)end
-function e:AddDraggableMenu(r)
-local s=a("Frame",{Name="Float",AutomaticSize=az.XY,Size=c(aD(r,14,Enum.Font.GothamBold)+m*2,35)})
-l(s)
-local t=f(ar(s,{Text=r,Size=d(1,0,0,34),Active=true}),{TextColor3="TextPrimary"})
-local u=a("Frame",{Name="Container",BackgroundTransparency=1,AutomaticSize=az.XY,Position=c(0,35),Size=ah(1,0)},s)
-a3(u,7)
-local v=ao(0,7)
-a("UIPadding",{PaddingTop=v,PaddingBottom=v,PaddingLeft=v,PaddingRight=v},u)
-self:MakeDraggable(s,t,true)
-o(s)
-return s,u,t,self:MakeLine(s,{Position=c(0,34),Size=d(1,0,0,1)}),a("UIPadding",{PaddingLeft=ao(0,m)},t)end
-local r
-function e:SetWatermarkVisibility(s)
-r=r or self:AddDraggableLabel""
-r:SetVisible(s)end
-function e:SetWatermark(s)
-if not r then
+e:SafeCallback(t.Callback or t.Func,y)end)end
+o(v,t.ExcludeScaling)
+return y end
+function e:AddDraggableLabel(s,t,u)
+return r("TextLabel",ak(s)=="table"and s or{Text=s,Icon=t,IconPosition=u},16)end
+function e:AddDraggableButton(s,t,u,v)
+return r("TextButton",ak(s)=="table"and s or{Text=s,Func=t,ExcludeScaling=u,ExcludeDragging=v},16)end
+function e:AddDraggableImageButton(s,t,u,v,w)
+return r("TextButton",ak(s)=="table"and s or{Icon=s,IconSize=t,Func=u,ExcludeScaling=v,ExcludeDragging=w},24)end
+function e:AddDraggableMenu(s)
+local t=a("Frame",{Name="Float",AutomaticSize=az.XY})
+ap.Bind(t,function()
+t.Size=c(ai(aD(s,14,Enum.Font.GothamBold)+m*2,p(t)),35)end)
+l(t)
+local u=f(ar(t,{Text=s,Size=d(1,0,0,34),Active=true}),{TextColor3="TextPrimary"})
+local v=a("Frame",{Name="Container",BackgroundTransparency=1,AutomaticSize=az.XY,Position=c(0,35),Size=ah(1,0)},t)
+a3(v,7)
+local w=ao(0,7)
+a("UIPadding",{PaddingTop=w,PaddingBottom=w,PaddingLeft=w,PaddingRight=w},v)
+self:MakeDraggable(t,u,true)
+o(t)
+return t,v,u,self:MakeLine(t,{Position=c(0,34),Size=d(1,0,0,1)}),a("UIPadding",{PaddingLeft=ao(0,m)},u)end
+local s
+function e:SetWatermarkVisibility(t)
+s=s or self:AddDraggableLabel""
+s:SetVisible(t)end
+function e:SetWatermark(t)
+if not s then
 self:SetWatermarkVisibility(false)end
-r:SetText(s)end end end
+s:SetText(t)end end end
 do
 function e:Toggle(i)
 if self.Unloaded or not self.Window then
@@ -9848,7 +9898,7 @@ if j and j.Customizing and not i then
 j.Customizing.Close(true)end
 self.Toggled=i
 if not i then
-aL.Release()end
+aK.Release()end
 self.Window:_setVisible(i)
 local k=i and j.Unanswered
 if k then
@@ -9871,8 +9921,8 @@ m,n=b.Resolve(i)
 b.Painted=n
 for p,q in pairs(m)do
 aa[p]=q end
-bo(k)
-bC()
+bn(k)
+bB()
 self:UpdateKeybindFrame()
 local p=self.Window and self.Window._W
 if p and p.Customizing then
@@ -9882,7 +9932,7 @@ l=true end
 local p=self.Window
 local q=p and p._W
 if l then
-aq.Apply()end
+ap.Apply()end
 if q and l then
 p:SetCornerRadius(i.set.WindowCorner or q.Info.OwnCornerRadius)end
 if j and j>0 then
@@ -9901,7 +9951,7 @@ if x and y then
 v[w]={a=x,b=y}end end
 b.Painted=table.clone(n)
 local w=q and q.Holder.Visible and cK(p)
-self.ThemeMorph=bj.Heartbeat:Connect(function(x)
+self.ThemeMorph=bi.Heartbeat:Connect(function(x)
 s+=x
 if s>=j then
 self.ThemeMorph:Disconnect()
@@ -9913,7 +9963,7 @@ t=s
 local y=cC:GetValue(s/j,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)
 for z,A in pairs(m)do
 local B=r[z]
-if aj(B)=="number"then
+if ak(B)=="number"then
 aa[z]=B+(A-B)*y elseif B then
 aa[z]=B:Lerp(A,y)end end
 for z,A in pairs(v)do
@@ -9922,7 +9972,7 @@ for C=0,4 do
 local D=C/4
 B[C+1]=aO(D,b.Sample(A.a.Stops,D):Lerp(b.Sample(A.b.Stops,D),y))end
 b.Painted[z]={Sequence=aP(B),Color=A.b.Color,Stops=A.b.Stops,Angle=A.a.Angle+(A.b.Angle-A.a.Angle)*y}end
-bo(true,not(q and q.Holder.Visible),w and w())end)else
+bn(true,not(q and q.Holder.Visible),w and w())end)else
 o()end
 if q then
 q:OnThemeChanged()
@@ -9952,13 +10002,13 @@ local j
 if i then
 j={}
 for k,l in ab(i.Keypoints)do
-ak(j,{color=l.Value,position=l.Time})end end
+aj(j,{color=l.Value,position=l.Time})end end
 b.Current.paint.Accent=j and{stops=j,angle=0}or nil
 local k,l=b.Resolve(b.Current)
 b.Painted=l
 aa.Accent,aa.AccentDeep=k.Accent,k.AccentDeep
-bo(true)
-bC()
+bn(true)
+bB()
 local m=self.Window and self.Window._W
 if m and m.Customizing then
 m.Customizing.Refresh()end end
@@ -9970,7 +10020,7 @@ self:_showLook({base=b.START,paint={},set={}},cD)
 b.Save()
 return true end
 function e:ApplyScheme(i,j)
-if aj(i)~="table"then
+if ak(i)~="table"then
 return false end
 if not self:_mayRestyle()then
 return true end
@@ -9979,7 +10029,7 @@ k.tokens,i=k.tokens or{},table.clone(i)
 for l,m in pairs(i)do
 local n=l=="OutlineColor"and"Rim"or b.Scheme[l]or l
 local o=aa[n]
-if o~=nil and aj(m)==aj(o)then
+if o~=nil and ak(m)==ak(o)then
 k.tokens[n]=m else
 i[l]=nil end end
 if i.PaneMid or i.MainColor or i.BackgroundColor then
@@ -10016,7 +10066,7 @@ self.ActiveLoading:UpdateLayout()end
 self:SetNotifySide(self.NotifySide)
 self:UpdateKeybindFrame()end
 function e:OnUnload(i)
-ak(self.UnloadSignals,i)end
+aj(self.UnloadSignals,i)end
 function e:Unload()
 if self.Unloaded then
 return end
@@ -10027,7 +10077,7 @@ if self.ThemeMorph then
 self.ThemeMorph:Disconnect()end
 am.Stop()
 ax.Stop()
-aL.Stop()
+aK.Stop()
 for i in pairs(table.clone(cc))do
 i()end
 for i,j in ab(self.Signals)do
@@ -10040,25 +10090,25 @@ self.ActiveLoading:Destroy()end
 if self.ScreenGui then
 pcall(function()
 self.ScreenGui:Destroy()end)end
-aB(bi)
-aB(bx)
+aB(bh)
+aB(bw)
 if a_ then
 pcall(function()
 a_:Destroy()end)end
-if bK then
+if bJ then
 pcall(function()
-bK:Destroy()end)end
+bJ:Destroy()end)end
 for i,j in pairs(b_)do
 pcall(function()
 j:Destroy()end)
 b_[i]=nil end
 aB(self.Registry)
-aB(bB)
+aB(bA)
 aB(b9)
-aB(bf)
-aB(bn.Members)
-aB(aq.Bound)
-aB(bm)
+aB(bM)
+aB(bm.Members)
+aB(ap.Bound)
+aB(bl)
 aB(aC.New)
 aB(aC.Lists)end
 local i,j=pcall(getgenv)

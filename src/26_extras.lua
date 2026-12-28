@@ -112,7 +112,10 @@ end
 function Library:GetIcon(name) return findIcon(name) end
 Library.GetCustomIcon = Library.GetIcon
 
-Library.ApplyLucideIcon = Library.ApplyIcon
+function Library:ApplyLucideIcon(image, icon, rotation)
+    image.Rotation = rotation or image.Rotation
+    return self:ApplyIcon(image, icon)
+end
 
 -------------------------------------------------------------------------------------------------------
 -- Frames of a script's own
@@ -141,9 +144,9 @@ function hold(ui)
     end
 end
 
--- Calls `start()` for a press on `handle`, and what that returns with how far the pointer has come.
+-- Calls `start()` for a press on `handle`, and what that returns with how far the pointer has come. Returns the connection.
 function drag(handle, start)
-    Library:GiveSignal(handle.InputBegan:Connect(function(input)
+    return handle.InputBegan:Connect(function(input)
         local move = isPointer(input) and start()
         if not move then return end
         local origin, moved = input.Position, false
@@ -152,32 +155,31 @@ function drag(handle, start)
             moved = moved or by.Magnitude > L.TapSlop
             if moved then move(by) end
         end)
-    end))
+    end)
 end
 
 -- `ignoreToggled`: also while the menu is closed.
 function Library:MakeDraggable(ui, handle, ignoreToggled, isWindow)
-    drag(handle, function() return (ignoreToggled or self.Toggled) and not (isWindow and self.CantDragForced) and hold(ui) end)
+    self:GiveSignal(drag(handle, function() return (ignoreToggled or self.Toggled) and not (isWindow and self.CantDragForced) and hold(ui) end))
 end
 
 function Library:MakeResizable(ui, handle, callback)
-    drag(handle, function()
+    self:GiveSignal(drag(handle, function()
         local size = ui.Size
         return function(by)
             ui.Size = UDim2.new(size.X.Scale, math.max(self.MinSize.X, size.X.Offset + by.X), size.Y.Scale, math.max(self.MinSize.Y, size.Y.Offset + by.Y))
             self:SafeCallback(callback)
         end
-    end)
+    end))
 end
 
 -- Shows like the menu's own tooltips and, as Obsidian's, only while the menu is open.
 function Library:AddTooltip(text, disabledText, target)
     local tip = { Disabled = false }
     local enter, leave = bindTooltip(target, function() return tip.Disabled and disabledText or not tip.Disabled and text end)
-    tip.Signals = { self:GiveSignal(enter), self:GiveSignal(leave) }
+    tip.Signals = { self:GiveSignal(enter), self:GiveSignal(leave), self:GiveSignal(target.Destroying:Connect(function() tip:Destroy() end)) }
     function tip:Destroy()
-        enter:Disconnect()
-        leave:Disconnect()
+        for _, connection in ipairs(tip.Signals) do connection:Disconnect() end
         if Library.Window then Library.Window._W:HideTooltip(target) end
     end
     return tip
@@ -196,25 +198,77 @@ end
 do
 local SIDE = 14
 local pieces = Library.DraggableElements
+local place, widest
+do
+local spots, due = {}, false -- where each was put: one that is somewhere else was moved by the player or the script
 
--- Puts a new one below those that are there.
-local function place(ui, fixed)
-    ui.Active = true -- or a finger on it turns the camera as well
-    ui.Parent = getFloats()
-    if not fixed then Library.Scales[ui] = New("UIScale", { Scale = Looks.ScaleFor(200, 40) }, ui) end
-    local function height(piece) return math.max(piece.AbsoluteSize.Y, piece.Size.Y.Offset) end -- a new one has only the size it was given
+local function extent(ui) -- a new one has only the size it was given
+    local size, given, scale = ui.AbsoluteSize, ui.Size, Library.Scales[ui]
+    scale = scale and scale.Scale or 1
+    return math.max(size.X, given.X.Offset * scale), math.max(size.Y, given.Y.Offset * scale)
+end
+
+-- How wide one may be, before its scale.
+function widest(ui)
+    local screen, scale = getFloats().AbsoluteSize.X, Library.Scales[ui]
+    return ((screen > 0 and screen or viewportSize().X) - 12) / (scale and scale.Scale or 1) -- a new gui has no size yet
+end
+
+-- Puts it at the left, below those of `others` that are in its way.
+local function stack(ui, others)
+    local wide, tall = extent(ui)
     local y, hit = 6, nil
     repeat
         hit = false
-        for _, other in ipairs(pieces) do
-            local at = other.Position
-            local low = at.Y.Offset + height(other)
-            if at.X.Offset < 6 + math.max(ui.AbsoluteSize.X, ui.Size.X.Offset) and at.Y.Offset < y + height(ui) and low > y then y, hit = low + 6, true end
+        for _, other in ipairs(others) do
+            local at, _, high = other.Position, extent(other)
+            local low = at.Y.Offset + high
+            if at.X.Offset < 6 + wide and at.Y.Offset < y + tall and low > y then y, hit = low + 6, true end
         end
     until not hit
     ui.Position = UDim2.fromOffset(6, y)
     hold(ui)(Vector2.zero)
+    spots[ui] = ui.Position
+end
+
+-- The screen changed, or how tall one is: those nobody moved close up again, and all of them stay on the screen.
+local function arrange()
+    if due then return end
+    due = true
+    task.defer(function()
+        due = false
+        local column, placed = {}, {}
+        for _, ui in ipairs(pieces) do
+            if Shape.Bound[ui] then Shape.Bound[ui]() end -- how wide it may be has changed too
+            if ui.Position ~= spots[ui] then hold(ui)(Vector2.zero) end
+            table.insert(ui.Position == spots[ui] and column or placed, ui)
+        end
+        table.sort(column, function(a, b) return a.Position.Y.Offset < b.Position.Y.Offset end)
+        for _, ui in ipairs(column) do
+            stack(ui, placed)
+            table.insert(placed, ui)
+        end
+    end)
+end
+
+function place(ui, fixed)
+    ui.Active = true -- or a finger on it turns the camera as well
+    ui.Parent = getFloats()
+    if not fixed then Library.Scales[ui] = New("UIScale", { Scale = Looks.ScaleFor(200, 40) }, ui) end
+    stack(ui, pieces)
     table.insert(pieces, ui)
+    local screen, tall = ui.Parent:GetPropertyChangedSignal("AbsoluteSize"):Connect(arrange), ui.AbsoluteSize.Y
+    ui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        local now = ui.AbsoluteSize.Y
+        if now ~= tall then arrange() end
+        tall = now
+    end)
+    ui.Destroying:Connect(function() -- by the script too, which gets the bare instance
+        screen:Disconnect()
+        Library.Scales[ui], spots[ui] = nil, nil
+        table.remove(pieces, table.find(pieces, ui) or #pieces + 1)
+    end)
+end
 end
 
 local Piece = {}
@@ -227,7 +281,7 @@ function Piece:_fit()
     local alone = plain == "" and icon
     local room, side = icon and not alone and big + 6 or 0, if alone then 0.5 elseif tostring(self._side):lower() == "right" then 1 else 0
     local size = alone and UDim2.fromOffset(big + 12, big + 12)
-        or UDim2.fromOffset(math.min(textWidth(plain, 14, Enum.Font.GothamBold) + SIDE * 2 + room, viewportSize().X - 12), math.ceil(18 + (14 + lines * 17) * textScale()))
+        or UDim2.fromOffset(math.min(textWidth(plain, 14, Enum.Font.GothamBold) + SIDE * 2 + room, widest(ui)), math.ceil(18 + (14 + lines * 17) * textScale()))
     ui.TextXAlignment = Enum.TextXAlignment[room == 0 and "Center" or side == 0 and "Right" or "Left"]
     if icon then icon.Size, icon.Position = UDim2.fromOffset(big, big), UDim2.new(side, (0.5 - side) * big, 0.5, 0) end
     if size == ui.Size then return end
@@ -305,7 +359,8 @@ end
 
 -- A card that grows with what a script puts in its container.
 function Library:AddDraggableMenu(name)
-    local holder = New("Frame", { Name = "Float", AutomaticSize = Enum.AutomaticSize.XY, Size = UDim2.fromOffset(textWidth(name, 14, Enum.Font.GothamBold) + SIDE * 2, 35) })
+    local holder = New("Frame", { Name = "Float", AutomaticSize = Enum.AutomaticSize.XY })
+    Shape.Bind(holder, function() holder.Size = UDim2.fromOffset(math.min(textWidth(name, 14, Enum.Font.GothamBold) + SIDE * 2, widest(holder)), 35) end)
     glass(holder)
     local label = Themed(Text(holder, { Text = name, Size = UDim2.new(1, 0, 0, 34), Active = true }), { TextColor3 = "TextPrimary" })
     local container = New("Frame", { Name = "Container", BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.XY, Position = UDim2.fromOffset(0, 35), Size = UDim2.fromScale(1, 0) }, holder)
