@@ -123,8 +123,12 @@ BuildTabs = function(W)
                     if moving then moving:Cancel() end
                     tab.EntryTween = nil
                     if animate then
+                        if tab.Entry.Size == entryGoal.Size and tab.Drawer.Size == drawerGoal.Size then
+                            entryGoal.Size = nil -- it only makes way for another tab's list
+                        else
+                            Tween(tab.Drawer, tweenInfo or Motion.Reflow, drawerGoal)
+                        end
                         tab.EntryTween = Tween(tab.Entry, tweenInfo or Motion.Reflow, entryGoal)
-                        Tween(tab.Drawer, tweenInfo or Motion.Reflow, drawerGoal)
                     else
                         tab.Entry.Position, tab.Entry.Size = entryGoal.Position, entryGoal.Size
                         tab.Drawer.Size = drawerGoal.Size
@@ -141,16 +145,18 @@ BuildTabs = function(W)
         if animate then Indicator:Wake(0.7) else Indicator:Snap() end
     end
 
-    local function paintTab(tab)
+    -- `new`: a tab just added has nothing in flight, so what already looks right is left alone.
+    local function paintTab(tab, new)
         local on = tab == Window.ActiveTab
-        Tween(tab.Label, Motion.Hover, { TextColor3 = on and Glass.TextPrimary or Glass.TextSecondary })
-        if tab.IconImage then
-            Tween(tab.IconImage, Motion.Hover, { ImageColor3 = on and Glass.Accent or Glass.Glyph })
+        local function ease(inst, property, value)
+            if not new or inst[property] ~= value then Tween(inst, Motion.Hover, { [property] = value }) end
         end
+        ease(tab.Label, "TextColor3", on and Glass.TextPrimary or Glass.TextSecondary)
+        if tab.IconImage then ease(tab.IconImage, "ImageColor3", on and Glass.Accent or Glass.Glyph) end
         for _, part in ipairs(tab.ChevronParts) do
-            Tween(part, Motion.Hover, { [tab.ChevronColor] = on and Glass.TextSecondary or Glass.TextMuted })
+            ease(part, tab.ChevronColor, on and Glass.TextSecondary or Glass.TextMuted)
         end
-        Tween(tab.Hover, Motion.Hover, { BackgroundTransparency = 1 })
+        ease(tab.Hover, "BackgroundTransparency", 1)
     end
 
     local function paintTabs()
@@ -1004,7 +1010,7 @@ BuildTabs = function(W)
         layout(false)
         -- Adding a tab never changes which one is active, so only the new tab needs painting. Repainting
         -- them all made building N tabs start N² tweens.
-        paintTab(Tab)
+        paintTab(Tab, true)
         return Tab
     end
 

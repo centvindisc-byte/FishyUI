@@ -14,6 +14,33 @@ slim() {
   sed -E '/^[[:space:]]*--($|[^[])/d; /^[[:space:]]*$/d; s/^[[:space:]]+//; s/[[:space:]]+--[[:space:]][^]"'"'"'`]*$//' "$1"
 }
 
+# Takes the spaces out from around punctuation, which is about a fourteenth of the file. Strings, comments and lines
+# with a `template` stay as they are. Line numbers don't move, so an error still names the right line.
+tight() {
+  awk '
+    BEGIN { punct = "=,{}()+*/<>~;[]%^" }
+    block { print; if (index($0, "]]")) block = 0; next }
+    /^--\[\[/ { block = !index($0, "]]"); print; next }
+    /`/ || /\[\[/ || !/ / { print; next }
+    {
+      line = $0; n = length(line); out = ""; quote = ""; last = ""
+      for (i = 1; i <= n; i++) {
+        c = substr(line, i, 1)
+        if (quote != "") {
+          if (c == "\\") { out = out c substr(line, ++i, 1); continue }
+          if (c == quote) quote = ""
+        } else if (c == "\"" || c == "\047") quote = c
+        else if (c == "-" && substr(line, i, 2) == "--") { out = out substr(line, i); break }
+        else if (c == " ") {
+          after = substr(line, i + 1, 1)
+          if (index(punct, last) || index(punct, after)) continue
+        }
+        out = out c; last = c
+      }
+      print out
+    }'
+}
+
 {
   echo "-- FishyUI | generated from src/ by tools/build.sh. Edit the files in src/, not this one."
   for f in src/*.lua; do
@@ -21,7 +48,16 @@ slim() {
     echo "-- ===== ${f#src/} ====="
     slim "$f"
   done
-} > "$out"
+} > "$out.loose"
+tight < "$out.loose" > "$out"
+# The same program either way, or the build stops here.
+if command -v luau-compile >/dev/null; then
+  if [ "$(luau-compile --binary -g1 "$out.loose" | cksum)" != "$(luau-compile --binary -g1 "$out" | cksum)" ]; then
+    echo "$out: taking the spaces out changed the program"
+    exit 1
+  fi
+fi
+rm "$out.loose"
 
 # Globals the library is entitled to use: the Luau standard library, Roblox's datatypes and singletons,
 # and the executor surface. luau-analyze has no type definitions for these, so it reports every one of

@@ -42,7 +42,7 @@ function Library:_showLook(look, seconds)
     if W and reshaped then window:SetCornerRadius(look.set.WindowCorner or W.Info.OwnCornerRadius) end
 
     if seconds and seconds > 0 then
-        local from, elapsed = {}, 0
+        local from, elapsed, drawn = {}, 0, 0
         for key in pairs(tokens) do from[key] = Glass[key] end
         -- Painted gradients cross over as five samples of the old one moving to the new one.
         local parts = {}
@@ -54,6 +54,7 @@ function Library:_showLook(look, seconds)
             if a and b then mixes[key] = { a = a, b = b } end
         end
         Looks.Painted = table.clone(painted)
+        local skip = W and W.Holder.Visible and outOfSight(window)
         self.ThemeMorph = RunService.Heartbeat:Connect(function(dt)
             elapsed += dt
             if elapsed >= seconds then
@@ -61,6 +62,8 @@ function Library:_showLook(look, seconds)
                 self.ThemeMorph = nil
                 return finish()
             end
+            if elapsed - drawn < 1 / 61 then return end -- a screen of 120 or 240 Hz gets 60 steps a second too
+            drawn = elapsed
             local alpha = TweenService:GetValue(elapsed / seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
             for key, target in pairs(tokens) do
                 local start = from[key]
@@ -81,7 +84,7 @@ function Library:_showLook(look, seconds)
                     Angle = mix.a.Angle + (mix.b.Angle - mix.a.Angle) * alpha,
                 }
             end
-            applyTheme(true, not (W and W.Holder.Visible))
+            applyTheme(true, not (W and W.Holder.Visible), skip and skip())
         end)
     else
         finish()
@@ -239,6 +242,8 @@ function Library:Unload()
     table.clear(self.Registry)
     table.clear(ThemeWritten)
     table.clear(ThemeScopeOf)
+    table.clear(ThemeScopes)
+    table.clear(Loose.Members)
     table.clear(Shape.Bound)
     table.clear(Sized)
     table.clear(Turned.New)

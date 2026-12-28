@@ -290,8 +290,9 @@ BuildPill = function(W)
         local function aim()
             local mode = self.mode
             if mode == "Window" then
-                goal[1], goal[2], goal[3], goal[4] = W.PillWindowRect(Gui)
-                radiusGoal, joinGoal = Library.CornerRadius * W:FitScale(), 0
+                local scale
+                goal[1], goal[2], goal[3], goal[4], scale = W.PillWindowRect(Gui)
+                radiusGoal, joinGoal = Library.CornerRadius * scale, 0
                 return
             end
             if not self.docked then
@@ -946,10 +947,17 @@ BuildPill = function(W)
     end
 
     -- The window's place on the screen, whether or not it is showing.
+    -- Asked for on every frame of a pour, so it is only measured again when the window or the screen changed.
+    local measured
     function W.PillWindowRect(gui)
-        local middle = Holder.AbsolutePosition + Holder.AbsoluteSize / 2 - gui.AbsolutePosition
-        local half = Vector2.new(Holder.Size.X.Offset, Holder.Size.Y.Offset) * W:FitScale() / 2
-        return middle.X - half.X, middle.Y - half.Y, middle.X + half.X, middle.Y + half.Y
+        local at, extent, screen = Holder.Position, Holder.Size, Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize
+        if not measured or measured.At ~= at or measured.Extent ~= extent or measured.Screen ~= screen or measured.DPI ~= Library.DPIScale then
+            local middle = Holder.AbsolutePosition + Holder.AbsoluteSize / 2 - gui.AbsolutePosition
+            local scale = W:FitScale()
+            measured = { At = at, Extent = extent, Screen = screen, DPI = Library.DPIScale, Middle = middle, Scale = scale }
+        end
+        local middle, half = measured.Middle, Vector2.new(extent.X.Offset, extent.Y.Offset) * measured.Scale / 2
+        return middle.X - half.X, middle.Y - half.Y, middle.X + half.X, middle.Y + half.Y, measured.Scale
     end
 
     function Window:_setVisible(visible, usePill)

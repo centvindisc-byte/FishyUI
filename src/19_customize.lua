@@ -228,19 +228,22 @@ do
             -------------------------------------------------------------------------------------------
             -- Editing
             -------------------------------------------------------------------------------------------
-            local function repaint()
+            local function repaint(skip)
                 local tokens, painted = Looks.Resolve(Looks.Current)
                 Looks.Painted = painted
                 for key, value in pairs(tokens) do Glass[key] = value end
-                applyTheme(true)
+                applyTheme(true, false, skip)
                 if pageRender then pageRender() end
             end
+            local far -- the controls out of sight, painted when the edit ends
             local function queueRepaint()
                 if step then return end
                 step = RunService.Heartbeat:Connect(function()
                     step:Disconnect()
                     step = nil
-                    if not closed then repaint() end
+                    if closed then return end
+                    far = far or outOfSight(Window)
+                    repaint(far())
                 end)
             end
             -- Notes the look as it is, for Undo, before an edit. Several steps of one `edit`, like a slider being
@@ -259,6 +262,7 @@ do
                     step = nil
                 end
                 if applyFonts() then Shape.Apply() end
+                far = nil
                 repaint()
                 local before = undo[#undo]
                 if before and Looks.Encode(before) == Looks.Encode(Looks.Current) then

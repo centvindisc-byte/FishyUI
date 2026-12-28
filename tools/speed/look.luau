@@ -154,6 +154,16 @@ local function play(sources, part, screen)
 		end
 		local tab = Window:AddTab("Late") tab:AddLeftGroupbox("Late box") after("a tab added while open", 0, 0.3) tab:Show() after("and shown", 0.1, 1)
 		Window:SetTabOrder({ "Shop", "Main" }) after("tabs reordered", 0.1, 1)
+	elseif part == "editor" then
+		Library:OpenCustomize() after("editor opens", 0.05, 0.15, 0.4, 1) settle(5) shot("editor at rest")
+		local field = Library.ScreenGui:FindFirstChild("ColorField", true)
+		drag(field, 60, 20, 12) after("color held", 0, 0.2) C.up() after("color let go", 0.1, 0.6) settle(3) shot("painted")
+		tabs[2]:Show() after("another tab", 0.1, 0.5) settle(6) shot("another tab at rest")
+		tabs[1].Scroller.CanvasPosition = C.env.Vector2.new(0, 300) tabs[1]:Show() settle(6) shot("scrolled down")
+		Library:CloseCustomize() after("editor closes", 0.05, 0.15, 0.4, 1) settle(5) shot("closed")
+		Library:SetTheme("Frost") after("Frost", 0.05, 0.2) tabs[1].Scroller.CanvasPosition = C.env.Vector2.new(0, 0) after("scrolled up again", 0.1, 0.3) settle(5) shot("Frost at rest")
+		Library:Toggle(false) after("minimise", 0.1, 0.4) Library:Toggle(true) after("back halfway", 0.05, 0.1, 0.3, 1) settle(5) shot("back")
+		if Library.SetDPIScale then Library:SetDPIScale(80) after("smaller", 0.05, 0.3) settle(3) shot("smaller at rest") end
 	elseif part == "demo" then
 		for _, tab in tabs do tab:Show() settle(7) shot(tab.Name) end
 		for name, option in Options do if option.Type == "Slider" then option:SetValue(option.Max) elseif option.Type == "Input" then option:SetValue("12") end end

@@ -3,3 +3,4 @@
 *.rbxlx.lock
 build/
 tools/speed/.run*
+Library.lua.loose

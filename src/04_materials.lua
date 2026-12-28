@@ -463,6 +463,7 @@ local function LiquidMover(track, body, config, flare)
         return mover.target
     end
 
+    local put = PropertyCache()
     local function render()
         local speed = math.abs(mover.velocity)
         local stretch = math.min(config.MaxStretch, speed * config.StretchPerSpeed)
@@ -470,13 +471,13 @@ local function LiquidMover(track, body, config, flare)
         local thin = (stretch / config.MaxStretch) * config.Squash
         local press = math.max(0, mover.press)
         if vertical then
-            track.Position = UDim2.new(baseA.Scale, baseA.Offset, 0, start)
-            track.Size = UDim2.new(baseB.Scale, baseB.Offset, 0, mover.length + stretch)
-            body.Size = UDim2.new(1, -(thin + press * config.PressX) * 2, 1, -press * config.PressY * 2)
+            put(track, "Position", UDim2.new(baseA.Scale, baseA.Offset, 0, start))
+            put(track, "Size", UDim2.new(baseB.Scale, baseB.Offset, 0, mover.length + stretch))
+            put(body, "Size", UDim2.new(1, -(thin + press * config.PressX) * 2, 1, -press * config.PressY * 2))
         else
-            track.Position = UDim2.new(0, start, baseA.Scale, baseA.Offset)
-            track.Size = UDim2.new(0, mover.length + stretch, baseB.Scale, baseB.Offset)
-            body.Size = UDim2.new(1, -press * config.PressX * 2, 1, -(thin + press * config.PressY) * 2)
+            put(track, "Position", UDim2.new(0, start, baseA.Scale, baseA.Offset))
+            put(track, "Size", UDim2.new(0, mover.length + stretch, baseB.Scale, baseB.Offset))
+            put(body, "Size", UDim2.new(1, -press * config.PressX * 2, 1, -(thin + press * config.PressY) * 2))
         end
         if flare then
             local glow = math.min(1, speed / 700)

@@ -506,7 +506,7 @@ function Container:AddDropdown(idx, info)
         end
         if Dropdown.Multi then
             parent.Host:Track(field, function(width)
-                fieldWidth = width / W.Scale.Scale
+                fieldWidth = width
                 return refreshDisplay
             end)
             Shape.Bind(display, function() if fieldWidth > 0 then refreshDisplay() end end)

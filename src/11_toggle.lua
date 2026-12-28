@@ -34,6 +34,7 @@ local function buildSwitch(row, Toggle)
 
     -- The knob's shape comes from two springs: travel (0 = off, 1 = on) and press.
     local travel, travelVelocity, press = Toggle.Value and 1 or 0, 0, 0
+    local put = PropertyCache()
     local function drawKnob()
         local stretch = math.min(8, math.abs(travelVelocity) * 1.6) + press * 5
         local width = SWITCH_KNOB + stretch
@@ -42,8 +43,8 @@ local function buildSwitch(row, Toggle)
         local center = left + (SWITCH_WIDTH - SWITCH_HEIGHT) * travel
         -- stretch toward the side the knob is heading, so it reads as being pulled across
         center += (travel > 0.5 and -1 or 1) * (width - SWITCH_KNOB) / 2 * (press > 0.01 and 1 or 0)
-        knob.Position = UDim2.fromOffset(center, SWITCH_HEIGHT / 2)
-        knob.Size = UDim2.fromOffset(width, height)
+        put(knob, "Position", UDim2.fromOffset(center, SWITCH_HEIGHT / 2))
+        put(knob, "Size", UDim2.fromOffset(width, height))
     end
     local travelSpring = Spring(520, 0.62, travel, function(value, velocity)
         travel, travelVelocity = value, velocity

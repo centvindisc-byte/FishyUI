@@ -228,8 +228,24 @@ local ThemeWritten = {}
 
 -- What belongs to one tab. While the tab is closed a repaint only marks it stale, and it catches up in one go
 -- when it opens. Whatever is bound while `themeScope` is set belongs to that scope.
-local themeScope = nil -- { hidden = bool, stale = bool }
+local themeScope = nil -- { hidden = bool, stale = bool, Members = { instance -> bound } }
 local ThemeScopeOf = {} -- instance -> scope
+local Loose = { Members = {} } -- whatever belongs to no tab
+local ThemeScopes = { Loose }
+local function newThemeScope(hidden)
+    local scope = { hidden = hidden, stale = false, Members = {} }
+    table.insert(ThemeScopes, scope)
+    return scope
+end
+local function forget(inst)
+    local scope = ThemeScopeOf[inst] or Loose
+    scope.Members[inst], ThemeScopeOf[inst], ThemeWritten[inst], Library.Registry[inst] = nil, nil, nil, nil
+end
+-- A script that puts an instance in the registry by hand is followed like the library's own.
+setmetatable(Library.Registry, { __newindex = function(registry, inst, bound)
+    rawset(registry, inst, bound)
+    Loose.Members[inst] = bound
+end })
 
 -- Destroyed instances are only pruned when the registry is walked, and some UI is rebuilt constantly
 -- (notifications, dropdown rows, popups), so without a periodic sweep the registry grows for the whole
@@ -242,9 +258,7 @@ local function pruneRegistry()
     local registry = Library.Registry
     for inst in pairs(registry) do
         if inst.Parent == nil then
-            registry[inst] = nil -- closed popups and destroyed rows
-            ThemeWritten[inst] = nil
-            ThemeScopeOf[inst] = nil
+            forget(inst) -- closed popups and destroyed rows
         end
     end
     for inst in pairs(Shape.Bound) do
@@ -264,8 +278,10 @@ local function Themed(inst, props)
     local written = ThemeWritten[inst]
     if not bound then
         bound = {}
-        Library.Registry[inst] = bound
+        rawset(Library.Registry, inst, bound)
         ThemeScopeOf[inst] = themeScope
+        local scope = themeScope or Loose
+        scope.Members[inst] = bound
         registryAdds += 1
         if registryAdds >= REGISTRY_SWEEP_EVERY and not sweepQueued then
             sweepQueued = true
@@ -295,10 +311,7 @@ end
 -- open tab out as well, for the in-between frames of a morph while the window is hidden.
 local function repaint(inst, bound, changedOnly)
     if not changedOnly and inst.Parent == nil then
-        Library.Registry[inst] = nil -- closed popups and destroyed rows
-        ThemeWritten[inst] = nil
-        ThemeScopeOf[inst] = nil
-        return
+        return forget(inst) -- closed popups and destroyed rows
     end
     local written = ThemeWritten[inst]
     if not written then
@@ -315,14 +328,45 @@ local function repaint(inst, bound, changedOnly)
     end
 end
 
-local function applyTheme(changedOnly, noTabs)
-    for inst, bound in pairs(Library.Registry) do
-        local scope = ThemeScopeOf[inst]
-        if scope and (scope.hidden or noTabs) then
+-- `skip` is a set of instances nobody can see right now; whoever passes it paints them later.
+local function applyTheme(changedOnly, noTabs, skip)
+    for _, scope in ipairs(ThemeScopes) do
+        if scope.hidden or (noTabs and scope ~= Loose) then
             scope.stale = true
         else
-            repaint(inst, bound, changedOnly)
+            for inst, bound in pairs(scope.Members) do
+                if not (skip and skip[inst]) then repaint(inst, bound, changedOnly) end
+            end
         end
+    end
+end
+
+-- What nobody can see of a window: the part of the open page well above or below what shows, and the lists of the
+-- closed tabs. `applyTheme` skips it on the in-between frames of a change, so a long page costs no more than a
+-- short one then. Returns a function that gives the set, or nil once another tab opens or the page is scrolled on.
+local function outOfSight(window)
+    local tab = window.ActiveTab
+    local scroller = tab and rawget(tab, "Scroller")
+    if not scroller then return function() return nil end end
+    local skip = {}
+    local at, room = scroller.CanvasPosition.Y, scroller.AbsoluteSize.Y
+    local top = scroller.AbsolutePosition.Y - room / 2
+    for inst in pairs(tab.Host.Scope.Members) do
+        local seen = inst
+        while seen and not seen:IsA("GuiObject") do seen = seen.Parent end
+        if seen then
+            local y = seen.AbsolutePosition.Y
+            if y > top + room * 2 or y + seen.AbsoluteSize.Y < top then skip[inst] = true end
+        end
+    end
+    for _, other in ipairs(window.Tabs) do
+        if other ~= tab and not other.Open and other.Drawer.Size.Y.Offset == 0 then
+            for _, inst in ipairs(other.Drawer:GetDescendants()) do skip[inst] = true end
+        end
+    end
+    return function()
+        if skip and (window.ActiveTab ~= tab or math.abs(scroller.CanvasPosition.Y - at) > room / 4) then skip = nil end
+        return skip
     end
 end
 
@@ -330,9 +374,7 @@ end
 local function freshenScope(scope)
     if not scope.stale then return end
     scope.stale = false
-    for inst, bound in pairs(Library.Registry) do
-        if ThemeScopeOf[inst] == scope then repaint(inst, bound, false) end
-    end
+    for inst, bound in pairs(scope.Members) do repaint(inst, bound, false) end
 end
 
 -- A write-through cache for properties that a single renderer owns. Per-frame renderers push the same

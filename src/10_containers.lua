@@ -33,7 +33,7 @@ function newHost(W)
         Built = false,
         Queue = {},
         Tracks = {}, -- sizes to read once the views are in place
-        Scope = { hidden = true, stale = false },
+        Scope = newThemeScope(true),
     }, Host)
     host.Meta = { __index = function(object, key)
         if not VIEW_FIELDS[key] or host.Built then return nil end
@@ -87,7 +87,7 @@ function Host:Build()
         local changes = {}
         for _, track in ipairs(tracks) do
             if track.Early == early then
-                track.Width = track.Inst.AbsoluteSize.X
+                track:Measure()
                 table.insert(changes, track.Read(track.Width))
             end
         end
@@ -95,9 +95,18 @@ function Host:Build()
     end
 end
 
+-- A width somebody follows, in the design's own pixels: what the scale of the window does to it is taken out.
+local Track = {}
+Track.__index = Track
+function Track:Measure()
+    self.Scale = self.W.Scale.Scale
+    self.Width = self.Inst.AbsoluteSize.X / self.Scale
+end
+
 -- Widths that changed since the last look, answered together: a phone that is turned changes every one of
--- them, and a read right after a write lays the whole window out again.
-local resized = {}
+-- them, and a read right after a write lays the whole window out again. While the window only grows or shrinks
+-- as a whole nothing in it changes its width, so those wait until its scale has come to rest.
+local resized, resting = {}, {}
 local function answerResized()
     local tracks = resized
     resized = {}
@@ -105,27 +114,43 @@ local function answerResized()
     for _, early in ipairs({ true, false }) do
         local changes = {}
         for track in pairs(tracks) do
-            local width = track.Early == early and track.Inst.AbsoluteSize.X
-            if width and width ~= track.Width then
-                track.Width = width
-                table.insert(changes, track.Read(width))
+            if track.Early == early then
+                local width, scale = track.Width, track.Scale
+                track:Measure()
+                local moved = math.abs(track.Width - width)
+                if moved < 1 and track.Scale ~= scale then
+                    track.Width = width
+                    if next(resting) == nil then
+                        task.delay(0.12, function()
+                            for waiting in pairs(resting) do resized[waiting] = true end
+                            resting = {}
+                            answerResized()
+                        end)
+                    end
+                    resting[track] = true
+                elseif moved > 0.01 then
+                    table.insert(changes, track.Read(track.Width))
+                else
+                    track.Width = width
+                end
             end
         end
         for _, change in ipairs(changes) do change() end
     end
 end
 
--- Follows the width of `inst`, in screen pixels: `read` is given it and returns what to do about it.
+-- Follows the width of `inst`: `read` is given it, unscaled, and returns what to do about it.
 function Host:Track(inst, read, early)
-    local track = { Inst = inst, Read = read, Early = early == true }
+    local track = setmetatable({ Inst = inst, Read = read, Early = early == true, W = self.W }, Track)
     inst:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+        if resting[track] or not track.Width then return end
         if next(resized) == nil then task.defer(answerResized) end
         resized[track] = true
     end)
     if self.Building then
         table.insert(self.Tracks, track)
     else
-        track.Width = inst.AbsoluteSize.X
+        track:Measure()
         read(track.Width)()
     end
 end
@@ -192,7 +217,7 @@ function FieldRow(container, holder, label, field, height, need)
         return wide
     end
     container.Host:Track(holder, function(now)
-        width = now / W.Scale.Scale
+        width = now
         return fit
     end)
     return fit
@@ -251,7 +276,6 @@ function AccessoryRow(container, height, order)
         strip.Parent = row
         local W = container.W
         container.Host:Track(strip, function(width)
-            width /= W.Scale.Scale
             return function() label.Size = UDim2.new(1, -width - 10, 1, 0) end
         end)
         return strip
@@ -366,7 +390,7 @@ function newTabbox(W, host, getColumn, order)
     local trackWidth = 0
 
     local function segmentGeometry(index)
-        local inner = trackWidth / W.Scale.Scale - 6
+        local inner = trackWidth - 6
         local width = inner / math.max(1, #tabbox.Tabs)
         return 3 + (index - 1) * width, width
     end

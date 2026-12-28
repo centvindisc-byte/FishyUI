@@ -42,8 +42,8 @@ one() { # name, what to run: at most a few at a time, so they don't starve each 
 }
 
 if [[ $mode = look* ]]; then
-  todo="load controls values theme window demo rare"
-  if [ $mode = look-phone ]; then todo="up-phone side-phone up-values side-values up-theme side-theme up-demo side-demo"; fi
+  todo="load controls values theme window editor demo rare"
+  if [ $mode = look-phone ]; then todo="up-phone side-phone up-values side-values up-theme side-theme up-editor side-editor up-demo side-demo"; fi
   for p in $todo; do
     screen=nil; case $p in up-* | side-*) screen="\"${p%-*}\"" ;; esac
     one "$p" "require(\"../look\")(require(\"./was/all\"), require(\"./now/all\"), \"${p#*-}\", $screen)"

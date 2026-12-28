@@ -94,15 +94,16 @@ local function buildSlider(container, Slider, info, idx, order, format)
     end
 
     local shownText, chipWidth
+    local put = PropertyCache()
     local function showValue(text)
         if text == shownText then return end
         shownText = text
         chipWidth = textWidth(text, 12, Enum.Font.GothamBold) + 4
         chip.Text = text
-        chip.Size = UDim2.fromOffset(chipWidth, 18)
+        put(chip, "Size", UDim2.fromOffset(chipWidth, 18))
         if bubble then
             bubble.Text = text
-            bubble.Size = UDim2.fromOffset(chipWidth + 12, 20)
+            put(bubble, "Size", UDim2.fromOffset(chipWidth + 12, 20))
         end
     end
 
@@ -143,7 +144,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
 
     local hovered, dragging = false, false
     local level, levelVelocity = 0, 0
-    -- The track's width in screen pixels, kept up to date by its own signal: reading it back after a write
+    -- The track's width, kept up to date by its own signal: reading it back after a write
     -- makes the engine lay the whole window out again on the spot, once per step of a drag.
     local tubeWidth = 0
     local function draw()
@@ -153,9 +154,9 @@ local function buildSlider(container, Slider, info, idx, order, format)
         -- Whole pixels, because UDim2 cuts offsets down and the pixels would come out up to 1 px off.
         local inset = math.floor(thick * (1 - level) + 0.5)
         fill.Size = UDim2.new(level, inset, 1, 0)
-        pixels:Fit(level * (tubeWidth / W.Scale.Scale) + inset, thick)
+        pixels:Fit(level * tubeWidth + inset, thick)
         knob.Position = UDim2.new(level, inset - thick / 2, 0.5, 0)
-        knob.Size = UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35))
+        put(knob, "Size", UDim2.fromOffset(size + stretch, size - math.min(3, stretch * 0.35)))
         if bubble then bubble.Position = UDim2.new(level, inset - thick / 2, 0, -5) end
         for _, tick in ipairs(ticks) do
             local lit = tick.Pct <= level + 0.001
@@ -171,8 +172,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
     local placeCompact
     if compact then
         -- In a narrow card the name gives way first, so there is always a track to drag.
-        host:Track(holder, function(width)
-            local room = width / W.Scale.Scale
+        host:Track(holder, function(room)
             placeCompact = function()
                 local left = math.floor(math.clamp(room - trackRight - 56, 0, trackLeft))
                 label.Size = UDim2.new(0, math.max(0, left - 8), 1, 0)
