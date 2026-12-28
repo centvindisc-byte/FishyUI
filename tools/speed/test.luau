@@ -287,7 +287,7 @@ for name, looks in {
 		t.Tab.Scroller.CanvasPosition = t.env.Vector2.new(0, 200) t.settle(0.5)
 		t.click(t.find("Reset look")) t.settle(1)
 		same(t.Library.Scheme.BackgroundColor:ToHex(), "292a2e", "window color")
-		same(t.Library.Scheme.AccentColor:ToHex(), "8999b8", "accent")
+		same(t.Library.Scheme.AccentColor:ToHex(), "7b93c8", "accent")
 		same(t.find("The look is back to Dusk") ~= nil, true, "it says so")
 		if name:find("called") then same(t.Library.ThemeOrder[2], "Dusk 2", "the saved look is still there") end
 	end, { files = looks and { ["FishyUI/looks.json"] = looks } or {} })

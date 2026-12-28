@@ -12,11 +12,11 @@ local THEME_COLORS = "PaneTop PaneMid PaneBottom Rim EdgeMid EdgeLow LensTint Fi
 local THEME_NUMBERS = "PaneTransparency EdgeTransparency BorderTransparency SheenTransparency CardTransparency FieldTransparency ShadowTransparency"
 local Themes = {
     -- Dusk gray: matte, quiet lines, a soft gray blue accent. What a new player starts with (Looks.START).
-    Dusk = { "323337 292A2E 232427 B2B5C0 AAADB8 8C8F9A D6D9E4 0E0E11 A2B1CC 8999B8 F4F5F9 A8ABB6 060609 F1F2F6 BABDC7 9497A2", "0.06 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "191A1D", CardFill = 0.66, Calm = 0.6 },
+    Dusk = { "323337 292A2E 232427 B2B5C0 AAADB8 8C8F9A D6D9E4 0E0E11 9DB3E0 7B93C8 F4F5F9 A8ABB6 060609 F1F2F6 BABDC7 9497A2", "0.04 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "191A1D", CardFill = 0.66, Calm = 0.6 },
     -- The same, darker and cooler.
-    Slate = { "242933 1A1E26 14171E 96A4BC 92A0B8 74829C C8D6EE 06080C 86AAD2 6A8FBB F2F6FB 98A4B8 020408 EEF2F8 B0BACA 8893A6", "0.06 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "0F1218", CardFill = 0.66, Calm = 0.6 },
+    Slate = { "242933 1A1E26 14171E 96A4BC 92A0B8 74829C C8D6EE 06080C 86AAD2 6A8FBB F2F6FB 98A4B8 020408 EEF2F8 B0BACA 8893A6", "0.04 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "0F1218", CardFill = 0.66, Calm = 0.6 },
     -- The same in a warm gray, with a sand accent.
-    Sand = { "353332 2A2827 222120 BEB8B0 B6B0A8 98928A E6DFD6 100F0E D6BA96 BFA079 FAF7F3 B4AEA6 080706 F5F3F0 C5C0B9 A09A92", "0.06 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "1B1A19", CardFill = 0.66, Calm = 0.6 },
+    Sand = { "353332 2A2827 222120 BEB8B0 B6B0A8 98928A E6DFD6 100F0E D6BA96 BFA079 FAF7F3 B4AEA6 080706 F5F3F0 C5C0B9 A09A92", "0.04 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "1B1A19", CardFill = 0.66, Calm = 0.6 },
     -- Violet glass.
     Amethyst = { "261642 0F091B 07030F E2D2FF E8E0FF C0A6F8 DECEFF 000000 CD91FF 9D5BFF FFFFFF B2A0CD 030108 F8F6FD C0B7D8 968BB4", "0.3 0.66 0.5 0.9 0.94 0.72 0.55" },
     -- Clear ice: thinner, brighter glass with a pale cyan edge that catches much more light.
@@ -47,14 +47,15 @@ for name, given in pairs(Themes) do
     Themes[name] = theme
 end
 
--- Grey text has to stay readable over a sharp game, so both greys move toward the main text colour.
+-- Grey text has to stay readable over a sharp game, so both greys move toward the main text colour. The calm
+-- themes let next to nothing of it through, so theirs can stay apart: titles, then text, then small print.
 -- The window has nothing blurred behind it either, so it lets less of the game through than
 -- PaneTransparency asks for, and the cards and the sidebar hold a quiet fill behind their words.
 for _, theme in pairs(Themes) do
     local dark = theme.PaneMid.G < 0.5
     local secondary, muted = theme.TextSecondary, theme.TextMuted
-    theme.TextSecondary = secondary:Lerp(theme.TextPrimary, dark and 0.6 or 0.25)
-    theme.TextMuted = dark and secondary:Lerp(theme.TextPrimary, 0.42) or muted:Lerp(theme.TextPrimary, 0.5)
+    theme.TextSecondary = secondary:Lerp(theme.TextPrimary, theme.Calm and 0.3 or dark and 0.6 or 0.25)
+    theme.TextMuted = if theme.Calm then muted:Lerp(secondary, 0.4) elseif dark then secondary:Lerp(theme.TextPrimary, 0.42) else muted:Lerp(theme.TextPrimary, 0.5)
     theme.Warning, theme.Danger, theme.Success = Color3.fromRGB(255, 198, 112), Color3.fromRGB(255, 112, 132), Color3.fromRGB(110, 232, 160)
     theme.Deep = theme.Deep or dark and theme.PaneMid:Lerp(Color3.new(), 0.62) or Color3.new(1, 1, 1)
     theme.Ink = theme.PaneBottom:Lerp(Color3.new(), dark and 0.3 or 0.8)

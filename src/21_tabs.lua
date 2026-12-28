@@ -10,6 +10,8 @@ BuildTabs = function(W)
     local Window, Sidebar, Content, DragLayer, Scale = W.Window, W.Sidebar, W.Content, W.DragLayer, W.Scale
     local CHIP_WIDTH = L.SidebarWidth - L.SidebarInset * 2
     local TabDrag -- the lifted tab, if any
+    -- The plate behind the open part of a tab is fainter than the tab's own.
+    local function beadClear() return 1 - (1 - plateClear()) * 0.6 end
 
     ---------------------------------------------------------------------------------------------------
     -- Active-tab lens and drop slot
@@ -17,24 +19,25 @@ BuildTabs = function(W)
     local IndicatorTrack = New("Frame", {
         Name = "Indicator",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, L.TabHeight),
+        Position = UDim2.fromOffset(1, 0), -- the sidebar cuts off what is outside it, so the outline stays inside
+        Size = UDim2.new(1, -2, 0, L.TabHeight - 2),
         Visible = false,
         ZIndex = 6,
     }, Sidebar)
     local IndicatorLens = ChosenPlate(IndicatorTrack, 11, 6, true)
-    LitTile(IndicatorLens, 7, 28, 28).Position = UDim2.new(0, L.RailX, 0.5, 0)
+    LitTile(IndicatorLens, 7, 28, 28).Position = UDim2.new(0, L.RailX - 1, 0.5, 0)
     local grain = Looks.Grain(IndicatorLens, 7, 78, 30, 424, Ramp(0, 1, 0.3, 0.9, 1, 0.3), { ImageColor3 = "Accent", ImageTransparency = function() return Looks.Faint(0.25) end })
     if grain then
         grain.AnchorPoint = Vector2.new(1, 0.5)
         grain.Position = UDim2.new(1, W.Phone and -6 or -30, 0.5, 0) -- clear of the arrow, which phones don't have
     end
     local Indicator = LiquidMover(IndicatorTrack, IndicatorLens, Springs.TabLens)
+    Indicator.length = L.TabHeight - 2
     Indicator:SetTarget(function()
         local tab = Window.ActiveTab
         if not tab then return 0 end
         -- While the active tab is carried, the lens waits in the gap where it will land.
-        if TabDrag and TabDrag.tab == tab then return tab.SlotY end
-        return tab.Entry.Position.Y.Offset
+        return (if TabDrag and TabDrag.tab == tab then tab.SlotY else tab.Entry.Position.Y.Offset) + 1
     end)
 
     -- The gap a carried tab will land in; built the first time a tab is picked up.
@@ -151,7 +154,9 @@ BuildTabs = function(W)
             if not new or inst[property] ~= value then Tween(inst, Motion.Hover, { [property] = value }) end
         end
         ease(tab.Label, "TextColor3", on and Glass.TextPrimary or Glass.TextSecondary)
+        tab.Label.FontFace = on and Fonts.Bold or Fonts.Medium
         ease(tab.Mark, tab.MarkColor, on and onAccent() or Glass.Glyph)
+        if tab.MarkTile then ease(tab.MarkTile, "BackgroundTransparency", on and 1 or 0.9) end
         for _, part in ipairs(tab.ChevronParts) do
             ease(part, tab.ChevronColor, on and Glass.TextSecondary or Glass.TextMuted)
         end
@@ -181,7 +186,7 @@ BuildTabs = function(W)
         tab.BeadBody.BackgroundTransparency = 1
         task.delay(0.14, function()
             if tab.EffectToken ~= token then return end
-            Tween(tab.BeadBody, Motion.FadeIn, { BackgroundTransparency = plateClear() })
+            Tween(tab.BeadBody, Motion.FadeIn, { BackgroundTransparency = beadClear() })
         end)
     end
 
@@ -527,16 +532,20 @@ BuildTabs = function(W)
             }, Button), { ImageColor3 = markColor })
             Tab.Mark, Tab.MarkColor = Tab.IconImage, "ImageColor3"
         else
-            local ring = New("Frame", {
+            -- Its first letter on a tile, which the open tab's own tile takes the place of.
+            Tab.MarkTile = Themed(New("Frame", {
                 Name = "Icon",
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.new(0, L.RailX, 0.5, 0),
-                Size = UDim2.fromOffset(7, 7),
-                BackgroundTransparency = 1,
+                Size = UDim2.fromOffset(22, 22),
+                BorderSizePixel = 0,
                 ZIndex = 11,
-            }, Button)
-            Corner(ring, 3)
-            Tab.Mark, Tab.MarkColor = Themed(New("UIStroke", { Thickness = 1.5, Transparency = 0.1 }, ring), { Color = markColor }), "Color"
+            }, Button), { BackgroundColor3 = "LensTint", BackgroundTransparency = function() return isActive() and 1 or 0.9 end })
+            Corner(Tab.MarkTile, 7)
+            Tab.Mark, Tab.MarkColor = Themed(Text(Tab.MarkTile, {
+                Text = Looks.Initial(name), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None,
+                Size = UDim2.fromScale(1, 1), ZIndex = 12,
+            }, true), { TextColor3 = markColor }), "TextColor3"
         end
 
         Tab.Label = Themed(Text(Button, {
@@ -546,7 +555,10 @@ BuildTabs = function(W)
             Position = UDim2.fromOffset(L.IconX + L.IconSize + 12, 0),
             Size = UDim2.new(1, -(L.IconX + L.IconSize + 12 + 28), 1, 0),
             ZIndex = 11,
-        }), { TextColor3 = function() return isActive() and Glass.TextPrimary or Glass.TextSecondary end })
+        }), {
+            TextColor3 = function() return isActive() and Glass.TextPrimary or Glass.TextSecondary end,
+            FontFace = function() return isActive() and Fonts.Bold or Fonts.Medium end,
+        })
 
         Tab.Fold, Tab.Chevron, Tab.ChevronParts, Tab.ChevronColor = FoldMark(Button, 11, function() return isActive() and Glass.TextSecondary or Glass.TextMuted end)
         Tab.Chevron.Visible = false
@@ -609,20 +621,20 @@ BuildTabs = function(W)
                 BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 Position = UDim2.fromOffset(0, L.PageHeaderHeight),
-                Size = UDim2.new(1, 0, 1, -L.PageHeaderHeight),
+                Size = UDim2.new(1, -4, 1, -L.PageHeaderHeight), -- its bar stands clear of the window's edge
                 CanvasSize = UDim2.new(),
                 AutomaticCanvasSize = Enum.AutomaticSize.Y,
                 ScrollBarThickness = 3,
-                ScrollBarImageTransparency = 0.5,
+                ScrollBarImageTransparency = 0.6,
                 ScrollingDirection = Enum.ScrollingDirection.Y,
                 ZIndex = 5,
             }, Page)
-            Themed(Scroller, { ScrollBarImageColor3 = "Accent" })
+            Themed(Scroller, { ScrollBarImageColor3 = "Glyph" })
             New("UIPadding", {
                 PaddingTop = UDim.new(0, 2),
                 PaddingBottom = UDim.new(0, L.PagePadding),
                 PaddingLeft = UDim.new(0, L.PagePadding),
-                PaddingRight = UDim.new(0, L.PagePadding),
+                PaddingRight = UDim.new(0, L.PagePadding - 4),
             }, Scroller)
             New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, Scroller)
 
@@ -828,7 +840,7 @@ BuildTabs = function(W)
                 ZIndex = 11,
             }, Drawer)
             local plate = ChosenPlate(track, 8, 11)
-            Themed(plate, { BackgroundTransparency = function() return Tab.Open and plateClear() or 1 end })
+            Themed(plate, { BackgroundTransparency = function() return Tab.Open and beadClear() or 1 end })
             return track, plate
         end
 
@@ -857,7 +869,7 @@ BuildTabs = function(W)
                 Tab.Open = true
                 Tab.BuildDrawer()
                 Tab.Fold(true)
-                Tab.BeadBody.BackgroundTransparency = plateClear()
+                Tab.BeadBody.BackgroundTransparency = beadClear()
                 for _, s in ipairs(Tab.Sections) do s.Label.TextTransparency = 0 end
             end
             if W.Shape ~= "up" then layout(false) end -- the bar of an upright phone doesn't show cards
@@ -901,47 +913,33 @@ BuildTabs = function(W)
         function Tab:AddLeftTabbox(tabboxName) return addTabbox(function() return LeftColumn end, tabboxName) end
         function Tab:AddRightTabbox(tabboxName) return addTabbox(function() return RightColumn end, tabboxName) end
 
-        local WarningBox, warningStroke, warningGlyph, warningTitle, warningText -- built when first used
+        -- The box a script can put over a page: a card with a rim in its tone, and its sign on a tile.
+        local lastWarning, notice -- notice: its parts, built when first used
         local function showWarning(warning)
-            if not WarningBox then
+            local function tone() return if lastWarning.IsNormal then solidAccent() else Glass.Warning end
+            if not notice then
                 if warning.Visible == false then return end
-                WarningBox = New("Frame", {
+                local box = New("Frame", {
                     Name = "WarningBox",
                     Size = UDim2.new(1, 0, 0, 0),
                     AutomaticSize = Enum.AutomaticSize.Y,
-                    BackgroundColor3 = Glass.Warning,
-                    BackgroundTransparency = 0.9,
-                    BorderSizePixel = 0,
                     LayoutOrder = 1,
                     Visible = false,
                 }, Scroller)
-                Corner(WarningBox, L.CardRadius)
-                warningStroke = New("UIStroke", { Color = Glass.Warning, Transparency = 0.45 }, WarningBox)
-                -- The words stack in a frame of their own: a list lays out every child, and the mark stands beside it.
-                local words = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, WarningBox)
-                New("UIPadding", {
-                    PaddingTop = UDim.new(0, 10),
-                    PaddingBottom = UDim.new(0, 12),
-                    PaddingLeft = UDim.new(0, 40),
-                    PaddingRight = UDim.new(0, 12),
-                }, words)
+                Themed(CardMaterial(box, L.CardRadius), { Color = tone, Transparency = function() return 0.6 end })
+                -- The words stack in a frame of their own: a list lays out every child, and the sign stands beside it.
+                local words = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, box)
+                New("UIPadding", { PaddingTop = UDim.new(0, 11), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 52), PaddingRight = UDim.new(0, 14) }, words)
                 stackLayout(words, 2)
-                warningGlyph = New("TextLabel", {
-                    BackgroundColor3 = Glass.Warning,
-                    BorderSizePixel = 0,
-                    Position = UDim2.fromOffset(12, 11),
-                    Size = UDim2.fromOffset(18, 18),
-                    Text = "!",
-                    FontFace = FONT_BOLD,
-                    TextSize = 13,
-                    TextColor3 = Color3.fromRGB(30, 20, 5),
-                    ZIndex = 3,
-                }, WarningBox)
-                Corner(warningGlyph, 9)
-                warningTitle = Text(words, { TextSize = 13, TextColor3 = Glass.Warning, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 })
-                warningText = Themed(Text(words, {
+                local tile = Themed(New("Frame", {
+                    Name = "Tile", BackgroundTransparency = 0.8, BorderSizePixel = 0, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(28, 28), ZIndex = 3,
+                }, box), { BackgroundColor3 = tone })
+                Corner(tile, 8)
+                notice = { Box = box, Tile = tile }
+                notice.Title = Themed(Text(words, { TextSize = 14, Size = UDim2.new(1, 0, 0, 18), LayoutOrder = 1 }), { TextColor3 = "TextPrimary" })
+                notice.Text = Themed(Text(words, {
                     FontFace = FONT_MEDIUM,
-                    TextSize = 12,
+                    TextSize = 13,
                     RichText = true,
                     TextWrapped = true,
                     TextTruncate = Enum.TextTruncate.None,
@@ -951,18 +949,25 @@ BuildTabs = function(W)
                     LayoutOrder = 2,
                 }), { TextColor3 = "TextSecondary" })
             end
-            WarningBox.Visible = warning.Visible ~= false
-            local tone = warning.IsNormal and Glass.Accent or Glass.Warning
-            WarningBox.BackgroundColor3 = tone
-            warningStroke.Color = tone
-            warningGlyph.BackgroundColor3 = tone
-            warningGlyph.Text = warning.IsNormal and "i" or "!"
-            warningTitle.TextColor3 = tone
-            warningTitle.Text = warning.Title or "Notice"
-            warningText.Text = warning.Text or ""
+            local sign = if warning.IsNormal then "info" else "triangle-alert"
+            if notice.Name ~= sign then
+                notice.Name = sign
+                if notice.Sign then notice.Sign:Destroy() end
+                notice.Sign = Symbol(notice.Tile, sign, nil, 17, 4)
+                if notice.Sign then
+                    notice.Sign.Position = UDim2.fromScale(0.5, 0.5)
+                    Themed(notice.Sign, { ImageColor3 = tone })
+                else -- the pictures are not there
+                    notice.Sign = Themed(Text(notice.Tile, { Text = warning.IsNormal and "i" or "!", TextSize = 15, TextXAlignment = Enum.TextXAlignment.Center, Size = UDim2.fromScale(1, 1), ZIndex = 4 }), { TextColor3 = tone })
+                end
+                notice.Tile.BackgroundColor3 = tone()
+                notice.Box:FindFirstChildOfClass("UIStroke").Color = tone()
+            end
+            notice.Box.Visible = warning.Visible ~= false
+            notice.Title.Text = warning.Title or "Notice"
+            notice.Text.Text = warning.Text or ""
         end
 
-        local lastWarning
         function Tab:UpdateWarningBox(warning)
             local queued = lastWarning ~= nil
             lastWarning = merge(lastWarning or {}, warning) -- what this one leaves out stays as it was

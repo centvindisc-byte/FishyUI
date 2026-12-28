@@ -119,6 +119,9 @@ function sheetIcon(given, title)
     return Vector2.new((index - 1) * ICON_CELL, FIELD_FRAMES * FIELD_ROW)
 end
 
+-- The first letter of a tab's name, for a tab without an icon.
+function Looks.Initial(name) return (name:match("^%s*([%z\1-\127\194-\244][\128-\191]*)") or "?"):upper() end
+
 -- White cells on a dark or strong accent, deep ones on a pale accent such as Smoke's.
 local function pixelColor(part)
     local paint = Looks.Painted[part] or Looks.Painted.Accent

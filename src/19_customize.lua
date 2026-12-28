@@ -315,6 +315,30 @@ do
                 end)
                 return button
             end
+            -- A button for what isn't the main thing to do here: glass, like the buttons in the menu.
+            local function glassKey(parent, name, x, y, width, height, onClick)
+                local button = Themed(New("TextButton", {
+                    Name = name, Text = "", AutoButtonColor = false, BorderSizePixel = 0,
+                    Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), ZIndex = 8,
+                }, parent), { BackgroundColor3 = function() return Looks.Button.Color({}) end, BackgroundTransparency = function() return Looks.Button.Clear({}) end })
+                Shape.Corner(button, 10, "ButtonCorner", 9)
+                Themed(New("UIGradient", {}, button), paintBinding("Buttons", 90))
+                local rim = Themed(Shape.Border(button, Looks.Button.Rim({})), { Color = "Rim" })
+                button.MouseEnter:Connect(function()
+                    Tween(button, Motion.Hover, { BackgroundTransparency = Looks.Button.Clear({}) - 0.08 })
+                    Tween(rim, Motion.Hover, { Transparency = 0.5 })
+                    playSound("Hover")
+                end)
+                button.MouseLeave:Connect(function()
+                    Tween(button, Motion.Leave, { BackgroundTransparency = Looks.Button.Clear({}) })
+                    Tween(rim, Motion.Leave, { Transparency = Looks.Button.Rim({}) })
+                end)
+                button.MouseButton1Click:Connect(function()
+                    playSound("Press")
+                    onClick()
+                end)
+                return button
+            end
             local function card(parent, y, height)
                 local frame = New("Frame", {
                     Name = "Card", Position = UDim2.fromOffset(CUSTOMIZE_PAD, y), Size = UDim2.new(1, -CUSTOMIZE_PAD * 2, 0, height), ZIndex = 3,
@@ -409,6 +433,36 @@ do
                 end)
             end
 
+            -- A row of choices in a well, with the tinted plate over the one in use.
+            local function segments(parent, x, y, width, height, list, fontOf, onPick)
+                local well = New("Frame", { Name = "Segments", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), ZIndex = 4 }, parent)
+                FieldMaterial(well, 8)
+                local each = (width - 6) / #list
+                local lens = New("Frame", { Name = "Choice", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(each, height - 6), ZIndex = 5 }, well)
+                ChosenPlate(lens, 6, 5, false, true)
+                local labels, on = {}, 1
+                for i, text in ipairs(list) do
+                    local button = New("TextButton", {
+                        Name = "Segment", Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
+                        Position = UDim2.fromOffset(3 + (i - 1) * each, 0), Size = UDim2.new(0, each, 1, 0), ZIndex = 8,
+                    }, well)
+                    labels[i] = words(button, text, 12, 0, 0, each, function() return on == i and Glass.TextPrimary or Glass.TextMuted end, { Align = Enum.TextXAlignment.Center, Height = height })
+                    if fontOf then Themed(labels[i], { FontFace = function() return fontOf(i) end }) end
+                    button.MouseButton1Click:Connect(function()
+                        playSound("Tab")
+                        onPick(i)
+                    end)
+                end
+                return well, function(index, instant)
+                    lens.Visible = index ~= nil
+                    on = index
+                    for i, label in ipairs(labels) do label.TextColor3 = on == i and Glass.TextPrimary or Glass.TextMuted end
+                    if not index then return end
+                    local goal = { Position = UDim2.fromOffset(3 + (index - 1) * each, 3) }
+                    if instant then lens.Position = goal.Position else Tween(lens, Motion.Reflow, goal) end
+                end
+            end
+
             build[1] = function(frame, height)
                 local width = box.width - CUSTOMIZE_PAD * 2
                 local inner = width - 28
@@ -441,8 +495,6 @@ do
                 end
 
                 -- Solid or gradient
-                local gradientLink, solidLink
-                local modeLine = Themed(New("Frame", { Name = "Mode", Size = UDim2.fromOffset(0, 2), BorderSizePixel = 0, ZIndex = 8 }, editor), { BackgroundColor3 = "Accent" })
                 local function setGradient(on)
                     local count = #stopsOf()
                     if on == (count > 1) then return end
@@ -463,8 +515,7 @@ do
                     selected = 1
                     settle()
                 end
-                gradientLink = link(editor, "Gradient", 13, inner - 60, 8, 74, "TextPrimary", function() setGradient(true) end, { Align = Enum.TextXAlignment.Right })
-                solidLink = link(editor, "Solid", 13, inner - 112, 8, 44, "TextMuted", function() setGradient(false) end, { Align = Enum.TextXAlignment.Right })
+                local modeWell, showMode = segments(editor, 14 + inner - 142, 9, 142, 28, { "Solid", "Gradient" }, nil, function(i) setGradient(i == 2) end)
 
                 -- The colour field, with a knob for every colour of the gradient
                 local field
@@ -669,15 +720,10 @@ do
                     local many = #stops > 1
                     local fill = part.Fill == true
                     put(title, "Text", part.Name)
-                    put(gradientLink, "Visible", fill)
-                    put(solidLink, "Visible", fill)
-                    put(modeLine, "Visible", fill)
+                    put(modeWell, "Visible", fill)
                     if fill and modeShown ~= many then
+                        showMode(many and 2 or 1, modeShown == nil)
                         modeShown = many
-                        Themed(gradientLink, { TextColor3 = many and "TextPrimary" or "TextMuted" })
-                        Themed(solidLink, { TextColor3 = many and "TextMuted" or "TextPrimary" })
-                        local place = { Position = many and UDim2.fromOffset(14 + inner - 56, 33) or UDim2.fromOffset(14 + inner - 104, 33), Size = UDim2.fromOffset(many and 56 or 36, 2) }
-                        if modeLine.Size.X.Offset > 0 then Tween(modeLine, Motion.Reflow, place) else modeLine.Position, modeLine.Size = place.Position, place.Size end
                     end
 
                     local sequence = Looks.Sequence(stops)
@@ -780,7 +826,15 @@ do
                 end
             end
 
-            -- A page of the library's own controls in one card
+            -- The library's own controls in `frame`: collected first and built in one go by Host:Build().
+            local function hosted(frame)
+                local host = newHost(context)
+                host.Scope.hidden, host.Attach, host.Schedule = false, function() end, function() end
+                local container = newContainer(context, host)
+                container.Frame = frame
+                return container
+            end
+            -- A page of them in one card
             local function controls(frame, title, gap)
                 local holder = New("Frame", {
                     Name = "Card", Position = UDim2.fromOffset(CUSTOMIZE_PAD, 0), Size = UDim2.new(1, -CUSTOMIZE_PAD * 2, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3,
@@ -788,11 +842,7 @@ do
                 CardMaterial(holder, L.CardRadius)
                 New("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 14), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, holder)
                 stackLayout(holder, gap)
-                -- The controls are collected first and built in one go by host:Build().
-                local host = newHost(context)
-                host.Scope.hidden, host.Attach, host.Schedule = false, function() end, function() end
-                local container = newContainer(context, host)
-                container.Frame = holder
+                local container = hosted(holder)
                 local head = New("Frame", { Name = "Title", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = container:NextOrder() }, holder)
                 cardTitle(head, title, 0, 0)
                 return container
@@ -856,36 +906,6 @@ do
                     { "WindowCorner", "Window corners", " px", true }, { "CardCorner", "Card corners", " px", true }, { "ButtonCorner", "Button corners", " px", true },
                     { "SwitchCorner", "Switch corners", " px", true }, { "SliderHeight", "Slider height", " px", true }, { "Border", "Border width", " px", true },
                 }, function(container) return choice(container, "Moving pixels", "still") end)
-            end
-
-            -- A row of choices in a well, with the tinted plate over the one in use.
-            local function segments(parent, x, y, width, height, list, fontOf, onPick)
-                local well = New("Frame", { Name = "Segments", Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(width, height), ZIndex = 4 }, parent)
-                FieldMaterial(well, 8)
-                local each = (width - 6) / #list
-                local lens = New("Frame", { Name = "Choice", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(each, height - 6), ZIndex = 5 }, well)
-                ChosenPlate(lens, 6, 5, false, true)
-                local labels, on = {}, 1
-                for i, text in ipairs(list) do
-                    local button = New("TextButton", {
-                        Name = "Segment", Text = "", AutoButtonColor = false, BackgroundTransparency = 1,
-                        Position = UDim2.fromOffset(3 + (i - 1) * each, 0), Size = UDim2.new(0, each, 1, 0), ZIndex = 8,
-                    }, well)
-                    labels[i] = words(button, text, 12, 0, 0, each, function() return on == i and Glass.TextPrimary or Glass.TextMuted end, { Align = Enum.TextXAlignment.Center, Height = height })
-                    if fontOf then Themed(labels[i], { FontFace = function() return fontOf(i) end }) end
-                    button.MouseButton1Click:Connect(function()
-                        playSound("Tab")
-                        onPick(i)
-                    end)
-                end
-                return well, function(index, instant)
-                    lens.Visible = index ~= nil
-                    on = index
-                    for i, label in ipairs(labels) do label.TextColor3 = on == i and Glass.TextPrimary or Glass.TextMuted end
-                    if not index then return end
-                    local goal = { Position = UDim2.fromOffset(3 + (index - 1) * each, 3) }
-                    if instant then lens.Position = goal.Position else Tween(lens, Motion.Reflow, goal) end
-                end
             end
 
             local TEXT_PARTS = { "Titles", "Text", "Small" }
@@ -961,29 +981,17 @@ do
                     end)
                 end
 
-                local sizes = {}
-                for percent = Looks.Settings.TextSize[1], Looks.Settings.TextSize[2], 5 do table.insert(sizes, percent) end
                 words(style, "Size", 13, 14, 44, 74, "TextSecondary", { Height = 28 })
-                local sizeText = words(style, "", 12, 14 + inner - 44, 44, 44, "TextPrimary", { Bold = true, Align = Enum.TextXAlignment.Right, Height = 28 })
-                local track = Themed(New("Frame", {
-                    Name = "Size", Position = UDim2.fromOffset(92, 48), Size = UDim2.fromOffset(inner - 78 - 54, 20), BorderSizePixel = 0, Active = true, ZIndex = 4,
-                }, style), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
-                Shape.Bind(New("UICorner", {}, track), function(corner) corner.CornerRadius = UDim.new(0, 7) end)
-                Themed(New("UIStroke", { Transparency = 0.78 }, track), { Color = trackRim })
-                local fill = AccentFill(track, 5, sliderSequence, "Sliders")
-                Corner(fill, 7)
-                local knob = GlassKnob(track, 16, 5, 7)
-                local function pickSize(x)
-                    local percent = sizes[math.clamp(math.floor(x * (#sizes - 1) + 0.5) + 1, 1, #sizes)]
-                    if Looks.Setting("TextSize") == percent then return end
+                local quiet, range = false, Looks.Settings.TextSize
+                local sizing = hosted(New("Frame", { Name = "Size", BackgroundTransparency = 1, Position = UDim2.fromOffset(28, 45), Size = UDim2.fromOffset(inner - 14, 28), ZIndex = 4 }, style))
+                local size = sizing:AddSlider(nil, { Text = "", Min = range[1], Max = range[2], Default = Looks.Setting("TextSize"), Suffix = "%", Compact = true, Callback = function(percent)
+                    if quiet or Looks.Setting("TextSize") == percent then return end
                     remember("TextSize")
                     Looks.Current.set.TextSize = percent
-                    playSound("Tick")
                     Shape.Apply()
                     settle()
-                    pageRender(true)
-                end
-                scrollSafe(track, pickSize, pickSize, function() end)
+                end })
+                sizing.Host:Build()
 
                 -- Text colours are the same three parts the Paint page has, or all of them at once.
                 local cell = inner / FIELD_COLUMNS
@@ -1026,24 +1034,10 @@ do
                     end
                     settle()
                 end, { Height = 30, Align = Enum.TextXAlignment.Right })
-                -- (a check mark's turned strokes would not be cut off at the end of a scrolled page)
-                -- Keeping text readable, as a small switch beside its words
-                local readable = New("TextButton", { Name = "Readable", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(14, foot), Size = UDim2.fromOffset(206, 30), ZIndex = 9 }, color)
-                local mark = New("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(32, 18), ZIndex = 9 }, readable)
-                FieldMaterial(mark, 7, true)
-                local markFill = AccentFill(mark, 10, toggleSequence, "Toggles")
-                markFill.Size = UDim2.fromScale(1, 1)
-                Shape.Corner(markFill, 7, "SwitchCorner", 8)
-                local markKnob = GlassKnob(mark, 14, 6, 11)
-                words(readable, "Keep text readable", 13, 42, 0, 164, "TextSecondary", { Height = 30, Z = 9 })
-                readable.MouseButton1Click:Connect(function()
-                    remember()
-                    Looks.Current.raw = not Looks.Current.raw or nil
-                    playSound(Looks.Current.raw and "ToggleOff" or "ToggleOn")
-                    settle()
-                end)
+                local reading = hosted(New("Frame", { Name = "Readable", BackgroundTransparency = 1, Position = UDim2.fromOffset(14, foot), Size = UDim2.fromOffset(206, 30), ZIndex = 9 }, color))
+                local showReadable = choice(reading, "Keep text readable", "raw")
+                reading.Host:Build()
 
-                local checked
                 pageRender = function(restart)
                     if restart then
                         drawWeights()
@@ -1054,11 +1048,10 @@ do
                             ring.Color = on and Glass.Accent or Glass.Rim
                         end
                         showTarget(chosen)
-                        local percent = Looks.Setting("TextSize")
-                        local x = (percent - sizes[1]) / (sizes[#sizes] - sizes[1])
-                        sizeText.Text = percent .. "%"
-                        fill.Size = UDim2.new(x, math.floor(20 * (1 - x) + 0.5), 1, 0)
-                        knob.Position = UDim2.new(x, math.floor(20 * (1 - x) + 0.5) - 10, 0.5, 0)
+                        quiet = true
+                        size:SetValue(Looks.Setting("TextSize"))
+                        quiet = false
+                        showReadable()
                     end
                     local key = TEXT_PARTS[chosen == 1 and 2 or chosen - 1]
                     local paint = Looks.Current.paint[key]
@@ -1072,13 +1065,6 @@ do
                         if (chosen == 1 or chosen == i + 1) and Looks.Current.paint[part] then painted = true end
                     end
                     reset.Visible = painted
-                    local on = not Looks.Current.raw
-                    if checked ~= on then
-                        if checked == nil then markFill.BackgroundTransparency = on and 0 or 1 else Tween(markFill, Motion.Hover, { BackgroundTransparency = on and 0 or 1 }) end
-                        local place = UDim2.new(0, on and 23 or 9, 0.5, 0)
-                        if checked == nil then markKnob.Position = place else Tween(markKnob, Motion.Settle, { Position = place }) end
-                        checked = on
-                    end
                 end
                 pageRender(true)
                 return function() alive = false end
@@ -1280,7 +1266,7 @@ do
                     CanvasSize = UDim2.new(), AutomaticCanvasSize = index ~= 5 and Enum.AutomaticSize.Y or Enum.AutomaticSize.None, ScrollingDirection = Enum.ScrollingDirection.Y,
                     ScrollingEnabled = index ~= 1, ScrollBarThickness = index ~= 1 and 3 or 0, ScrollBarImageTransparency = 0.5, ZIndex = 5,
                 }, Body)
-                Themed(pageFrame, { ScrollBarImageColor3 = "Accent" })
+                Themed(pageFrame, { ScrollBarImageColor3 = "Glyph" })
                 leavePage = build[index](pageFrame, height)
                 if not instant then
                     pageFrame.Position = UDim2.new(way, 0, 0, top)
@@ -1304,24 +1290,20 @@ do
                 table.clear(tabLabels)
                 local side = box.kind == "side"
                 local function cross(x, y)
-                    local close = New("TextButton", {
-                        Name = "Close", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5),
-                        Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(36, 36), ZIndex = 9,
-                    }, Head)
+                    local close = glassKey(Head, "Close", x - 15, y - 15, 30, 30, function() W.Customizing.Close() end)
                     for _, turn in ipairs({ 45, -45 }) do
                         local bar = Themed(New("Frame", {
-                            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(14, 2), Rotation = turn, BorderSizePixel = 0, ZIndex = 9,
+                            AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(13, 2), Rotation = turn, BorderSizePixel = 0, ZIndex = 9,
                         }, close), { BackgroundColor3 = "TextPrimary" })
                         Corner(bar, 1)
                     end
-                    close.MouseButton1Click:Connect(function() W.Customizing.Close() end)
                 end
                 if box.header > 0 then
                     words(Head, "Customize", 20, CUSTOMIZE_PAD + 4, 12, 240, "TextPrimary", { Bold = true, Height = 24 })
                     words(Head, "Tap any part of your menu to paint it", 12, CUSTOMIZE_PAD + 4, 36, 320, "TextMuted", { Height = 16 })
-                    cross(box.width - CUSTOMIZE_PAD - 14, 28)
+                    cross(box.width - CUSTOMIZE_PAD - 15, 29)
                 elseif side then
-                    cross(box.width - CUSTOMIZE_PAD - 12, 26)
+                    cross(box.width - CUSTOMIZE_PAD - 15, 27)
                 end
                 local room = box.width - CUSTOMIZE_PAD * 2 - (side and 40 or 0)
                 local each = room / #PAGES
@@ -1360,11 +1342,14 @@ do
                     end)
                 end
 
-                link(Foot, "Undo", 13, CUSTOMIZE_PAD + 4, 8, 44, "TextPrimary", function()
+                local function footKey(text, x, width, onClick)
+                    words(glassKey(Foot, text, CUSTOMIZE_PAD + x, 6, width, 38, onClick), text, 13, 0, 0, width, "TextPrimary", { Bold = true, Align = Enum.TextXAlignment.Center, Height = 38, Z = 9 })
+                end
+                footKey("Undo", 0, 62, function()
                     local before = table.remove(undo)
                     if before then wear(before) end
-                end, { Height = 36 })
-                link(Foot, "Surprise me", 13, CUSTOMIZE_PAD + 60, 8, 104, "TextPrimary", function()
+                end)
+                footKey("Surprise me", 70, 110, function()
                     remember()
                     local look = Looks.Copy(Looks.Current)
                     look.name, look.mine = nil, true
@@ -1382,16 +1367,17 @@ do
                         } },
                     }
                     wear(look)
-                end, { Height = 36 })
+                end)
+                local wide = math.min(124, box.width - CUSTOMIZE_PAD * 2 - 188) -- what the other two leave
                 local done = Themed(New("TextButton", {
                     Name = "Done", Text = "Done", TextSize = 14, AutoButtonColor = false, BorderSizePixel = 0, BackgroundColor3 = WHITE,
-                    AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -CUSTOMIZE_PAD, 0, 6), Size = UDim2.fromOffset(124, 38), ZIndex = 8,
+                    AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -CUSTOMIZE_PAD, 0, 6), Size = UDim2.fromOffset(wide, 38), ZIndex = 8,
                 }, Foot), { FontFace = function() return Fonts.Bold end })
                 done.Text = ""
-                Shape.Corner(done, 12, "ButtonCorner", 9)
+                Shape.Corner(done, 10, "ButtonCorner", 9)
                 Looks.Hairline(done)
                 Themed(New("UIGradient", {}, done), { Color = accentSequence })
-                words(done, "Done", 14, 0, 0, 124, onAccent, { Bold = true, Align = Enum.TextXAlignment.Center, Height = 38, Z = 9 })
+                words(done, "Done", 13, 0, 0, wide, onAccent, { Bold = true, Align = Enum.TextXAlignment.Center, Height = 38, Z = 9 })
                 done.MouseButton1Click:Connect(function()
                     playSound("Close")
                     W.Customizing.Close()

@@ -337,7 +337,7 @@ local function CardHeader(parent, title, icon)
     -- The icon a script gave, else the one that fits the title, else a bead of light.
     local own = resolveIcon(icon)
     local spot = not own and sheetIcon(icon, title)
-    local textX = 14
+    local textX = 13
     if own or spot then
         local image = Themed(New("ImageLabel", {
             AnchorPoint = Vector2.new(0, 0.5),
@@ -353,8 +353,8 @@ local function CardHeader(parent, title, icon)
     else
         local bead = Themed(New("Frame", {
             AnchorPoint = Vector2.new(0, 0.5),
-            Position = UDim2.new(0, 2, 0.5, 0),
-            Size = UDim2.fromOffset(4, 12),
+            Position = UDim2.fromScale(0, 0.5),
+            Size = UDim2.fromOffset(4, 13),
             BorderSizePixel = 0,
             ZIndex = 3,
         }, header), { BackgroundColor3 = "Accent" })
@@ -828,15 +828,16 @@ end
 local CONFIRM_WINDOW = 1.6
 -- What each state of a button looks like. One the player painted keeps its paint in all of them.
 local ButtonLook = {}
+Looks.Button = ButtonLook -- Customize has buttons too
 function ButtonLook.Color(button)
     if Looks.Painted.Buttons then return Color3.new(1, 1, 1) end
     return button.Risky and not button.Disabled and Glass.Danger or Glass.LensTint
 end
 function ButtonLook.Clear(button)
     if button.Disabled then return 0.95 end
-    return Looks.Painted.Buttons and 0.15 or button.Risky and 0.78 or 0.84
+    return Looks.Painted.Buttons and 0.15 or button.Risky and 0.82 or 0.83
 end
-function ButtonLook.Rim(button) return button.Disabled and 0.9 or button.Risky and 0.45 or 0.6 end
+function ButtonLook.Rim(button) return button.Disabled and 0.9 or button.Risky and 0.55 or 0.76 end
 function ButtonLook.Light(button) return button.Risky and Glass.Danger or Glass.Accent end
 function ButtonLook.Text(button) return button.Risky and Looks.RiskyText() or Glass.TextPrimary end
 
@@ -910,7 +911,7 @@ function Container:AddButton(first, second)
             })
             Shape.Corner(holder, 9, "ButtonCorner", 9)
             Themed(New("UIGradient", {
-                Transparency = Ramp(0, 0, 1, 0.6),
+                Transparency = Ramp(0, 0, 1, 0.2),
             }, holder), paintBinding("Buttons", 90))
             rim = Themed(Shape.Border(holder), { Color = Button.Risky and "Danger" or "Rim" })
 

@@ -120,10 +120,12 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
     frame.BorderSizePixel = 0
     Themed(frame, { BackgroundTransparency = isWindow and "WindowClear" or "PaneTransparency" })
     local corner = Corner(frame, radius)
-    Themed(New("UIGradient", {
+    local wash = Themed(New("UIGradient", {
         Rotation = 115,
-        Transparency = isWindow and Ramp(0, 0.05, 1, 0.08) or NumberSequence.new(0),
     }, frame), isWindow and paintBinding("Window", 115, windowGradientColor) or paintBinding("Popups", 90, solidGlass))
+    if isWindow then
+        Themed(wash, { Transparency = function() return Ramp(0, 0.05 * (1 - Glass.Calm), 1, 0.08 * (1 - Glass.Calm)) end })
+    end
 
     local border = Themed(Shape.Border(frame), { Color = "Rim", Transparency = "BorderTransparency" })
     New("UIGradient", {
