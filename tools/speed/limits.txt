@@ -47,4 +47,4 @@ turned_20.connections_left	0	phones: connections left behind after 20 turns
 scroll.writes_per_frame	2	phones: properties set per frame while a page scrolls
 unload.objects_left	0	instances left behind by Unload
 unload.connections_left	0	connections left behind by Unload
-file.bytes	275000	the size of Library.lua; the room above 264,000 is for new animations and looks
+file.bytes	325000	the size of Library.lua. The features Obsidian has and this lacked took it from 275,000; as a second file they would save 3 ms of a load and cost a download of their own
