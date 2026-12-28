@@ -6,7 +6,7 @@ do
 local WIDTH, PAD = 292, 16
 BuildDialog = function(W)
     local Window = W.Window
-    function W:Ask(info, anchor)
+    function W:Ask(info, anchor, Dialog)
         local text = tostring(info.Description or info.Text or "")
         local bounds = TextService:GetTextSize(text, 13 * textScale(), Enum.Font.GothamMedium, Vector2.new((WIDTH - PAD * 2) / Fonts.Room / 1.05, 2000))
         local textHeight = text ~= "" and math.min(math.ceil(bounds.Y * 1.04) + 4, W.Holder.Size.Y.Offset - 130) or 0 -- the answers stay in the window
@@ -29,7 +29,7 @@ BuildDialog = function(W)
             spot = New("Frame", { Name = "Middle", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, panel.Position.Y.Offset + height / 2), Size = UDim2.fromOffset(80, 2) }, W.Holder)
         end
 
-        local Dialog = {}
+        Dialog = Dialog or {}
         local answers = info.Buttons or { { Text = "Cancel" }, { Text = "OK", Func = info.Func, Primary = true } }
         local wide = (WIDTH - PAD * 2 - 8 * (#answers - 1)) / math.max(1, #answers)
         for i, answer in ipairs(answers) do
@@ -61,9 +61,18 @@ BuildDialog = function(W)
         shade.MouseButton1Click:Connect(function() if info.Dismissable ~= false then Dialog:Dismiss() end end)
 
         local open = true
-        function Dialog:Dismiss() if open then W:ClosePopup() end end
+        function Dialog._again() W:Ask(info, nil, Dialog) end
+        function Dialog:Dismiss()
+            if W.Unanswered == Dialog then W.Unanswered = nil end
+            if open then
+                open = false
+                W:ClosePopup()
+            end
+        end
         playSound("Open")
         W:OpenPopup(pour.Shell, function()
+            -- Put away with the menu, a question that has to be answered comes back with it.
+            if open and W.MustAnswer then W.Unanswered = Dialog end
             open, W.MustAnswer = false, false
             if spot ~= anchor then task.delay(Motion.Move.Time, function() spot:Destroy() end) end
             Tween(shade, Motion.Exit, { BackgroundTransparency = 1 })

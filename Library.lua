@@ -7959,22 +7959,22 @@ do
 local i,j=292,16
 cR=function(k)
 local l=k.Window
-function k:Ask(m,n)
-local o=tostring(m.Description or m.Text or"")
-local p=bX:GetTextSize(o,13*aQ(),Enum.Font.GothamMedium,ab((i-j*2)/aw.Room/1.05,2000))
-local q=o~=""and ai(math.ceil(p.Y*1.04)+4,k.Holder.Size.Y.Offset-130)or 0
-local r=j+20+(q>0 and q+6 or 0)+16+32+j
-local s=a("Frame",{Name="Dialog",Size=b(i,0),ClipsDescendants=true})
-bj(s,14,40)
-f(ao(s,{Name="Title",Text=tostring(m.Title or"Are you sure?"),TextSize=15,Position=b(j,j),Size=b(i-j*2,20),ZIndex=3}),{TextColor3="TextPrimary"})
-f(ao(s,{Name="Description",Text=o,FontFace=av,TextSize=13,RichText=true,TextWrapped=true,TextYAlignment=Enum.TextYAlignment.Top,Position=b(j,j+26),Size=b(i-j*2,q),ZIndex=3}),{TextColor3="TextSecondary"})
-local t=n
-if t then
-k:PlacePopup(s,t,8,r)else
-local u=k.Holder.Size
-s.Position=b(ae((u.X.Offset-i)/2),ae(ad(8,(u.Y.Offset-r)/2)))
-t=a("Frame",{Name="Middle",BackgroundTransparency=1,AnchorPoint=ab(.5,.5),Position=d(.5,0,0,s.Position.Y.Offset+r/2),Size=b(80,2)},k.Holder)end
-local u={}
+function k:Ask(m,n,o)
+local p=tostring(m.Description or m.Text or"")
+local q=bX:GetTextSize(p,13*aQ(),Enum.Font.GothamMedium,ab((i-j*2)/aw.Room/1.05,2000))
+local r=p~=""and ai(math.ceil(q.Y*1.04)+4,k.Holder.Size.Y.Offset-130)or 0
+local s=j+20+(r>0 and r+6 or 0)+16+32+j
+local t=a("Frame",{Name="Dialog",Size=b(i,0),ClipsDescendants=true})
+bj(t,14,40)
+f(ao(t,{Name="Title",Text=tostring(m.Title or"Are you sure?"),TextSize=15,Position=b(j,j),Size=b(i-j*2,20),ZIndex=3}),{TextColor3="TextPrimary"})
+f(ao(t,{Name="Description",Text=p,FontFace=av,TextSize=13,RichText=true,TextWrapped=true,TextYAlignment=Enum.TextYAlignment.Top,Position=b(j,j+26),Size=b(i-j*2,r),ZIndex=3}),{TextColor3="TextSecondary"})
+local u=n
+if u then
+k:PlacePopup(t,u,8,s)else
+local v=k.Holder.Size
+t.Position=b(ae((v.X.Offset-i)/2),ae(ad(8,(v.Y.Offset-s)/2)))
+u=a("Frame",{Name="Middle",BackgroundTransparency=1,AnchorPoint=ab(.5,.5),Position=d(.5,0,0,t.Position.Y.Offset+s/2),Size=b(80,2)},k.Holder)end
+o=o or{}
 local v=m.Buttons or{{Text="Cancel"},{Text="OK",Func=m.Func,Primary=true}}
 local w=(i-j*2-8*(#v-1))/ad(1,#v)
 for x,y in ipairs(v)do
@@ -7982,7 +7982,7 @@ if typeof(y)=="string"then
 y={Text=y}end
 local z=y.Risky and"Danger"or y.Primary and"Accent"or"LensTint"
 local A=(y.Risky or y.Primary)and.1 or.84
-local B=f(a("TextButton",{Name="Answer",Text=tostring(y.Text or y[1]or"OK"),AutoButtonColor=false,BorderSizePixel=0,BackgroundTransparency=A,TextSize=13,TextTruncate=Enum.TextTruncate.AtEnd,Position=b(j+(x-1)*(w+8),r-j-32),Size=b(w,32),ZIndex=3},s),{BackgroundColor3=z,FontFace=a0.Bold.FontFace,TextColor3=function()
+local B=f(a("TextButton",{Name="Answer",Text=tostring(y.Text or y[1]or"OK"),AutoButtonColor=false,BorderSizePixel=0,BackgroundTransparency=A,TextSize=13,TextTruncate=Enum.TextTruncate.AtEnd,Position=b(j+(x-1)*(w+8),s-j-32),Size=b(w,32),ZIndex=3},t),{BackgroundColor3=z,FontFace=a0.Bold.FontFace,TextColor3=function()
 return if z=="Accent"then aC()elseif z=="Danger"then(c.Luminance(e.Danger)>.45 and e.Ink or ap(1,1,1))else e.TextPrimary end})
 al(B,9)
 aU(B)
@@ -7992,29 +7992,36 @@ B.MouseLeave:Connect(function()
 ac(B,h.Leave,{BackgroundTransparency=A})end)
 B.MouseButton1Click:Connect(function()
 ar"Press"
-u:Dismiss()
+o:Dismiss()
 g:SafeCallback(y.Func or y.Callback)end)end
-local x=h.Pour(k,s,t,i,r,true)
+local x=h.Pour(k,t,u,i,s,true)
 local y=a("TextButton",{Name="Shade",Text="",AutoButtonColor=false,BackgroundColor3=ap(),BackgroundTransparency=1,BorderSizePixel=0,Size=ag(1,1),ZIndex=0},x.Shell)
 al(y,g.CornerRadius)
 ac(y,h.Enter,{BackgroundTransparency=.55})
 y.MouseButton1Click:Connect(function()
 if m.Dismissable~=false then
-u:Dismiss()end end)
+o:Dismiss()end end)
 local z=true
-function u:Dismiss()
+function o._again()
+k:Ask(m,nil,o)end
+function o:Dismiss()
+if k.Unanswered==o then
+k.Unanswered=nil end
 if z then
+z=false
 k:ClosePopup()end end
 ar"Open"
 k:OpenPopup(x.Shell,function()
+if z and k.MustAnswer then
+k.Unanswered=o end
 z,k.MustAnswer=false,false
-if t~=n then
+if u~=n then
 as(h.Move.Time,function()
-t:Destroy()end)end
+u:Destroy()end)end
 ac(y,h.Exit,{BackgroundTransparency=1})
 x.Close()end,m.Dismissable==false)
 k.MustAnswer=m.Dismissable==false
-return u end
+return o end
 function l:AddDialog(m,n)
 if not g.Toggled then
 g:Toggle(true)end
@@ -8031,7 +8038,11 @@ j.Customizing.Close(true)end
 self.Toggled=i
 if not i then
 az.Release()end
-self.Window:_setVisible(i)end
+self.Window:_setVisible(i)
+local k=i and j.Unanswered
+if k then
+j.Unanswered=nil
+k._again()end end
 function g:_showLook(i,j)
 if self.Unloaded then
 return end

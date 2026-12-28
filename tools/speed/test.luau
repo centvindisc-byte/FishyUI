@@ -932,6 +932,24 @@ check("another folder's configs are left alone after a change of folder", functi
 	t.Save:Load("default") same(options.B.Value, 5, "B in two")
 	t.Save:SetSubFolder("one") t.Save:Load("default") same(options.B.Value, 42, "B in one")
 end)
+check("a question that has to be answered comes back with the menu", function(t)
+	t.window() t.settle(1)
+	local ran = 0
+	local dialog = t.Window:AddDialog({ Title = "Agree?", Dismissable = false, Func = function() ran += 1 end }) t.settle(0.6)
+	for _ = 1, 2 do
+		t.Library:Toggle(false) t.settle(1.5)
+		t.Library:Toggle(true) t.settle(1.5)
+		same(t.find("Agree?") ~= nil, true, "it is back")
+	end
+	t.click(t.find("OK")) t.settle(1)
+	same(ran, 1, "answered")
+	t.Library:Toggle(false) t.settle(1.5) t.Library:Toggle(true) t.settle(1.5)
+	same(t.find("Agree?"), nil, "answered, it stays away")
+	dialog = t.Window:AddDialog({ Title = "Agree?", Dismissable = false }) t.settle(0.6)
+	t.Library:Toggle(false) t.settle(1.5) dialog:Dismiss() t.Library:Toggle(true) t.settle(1.5)
+	same(t.find("Agree?"), nil, "taken back while the menu was away")
+	same(#t.C.errors, 0, "errors")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
