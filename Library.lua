@@ -3583,7 +3583,7 @@ function aB:AddInput(i,j)
 j=j or{}
 local k=self.W
 local l=self:Control{Type="Input",Value=tostring(j.Default or""),Numeric=j.Numeric==true,Finished=j.Finished==true,MaxLength=j.MaxLength,Text=j.Text,Disabled=j.Disabled==true,Tooltip=j.Tooltip,Callback=j.Callback,Changed=nil}
-local m,n,o=self:NextOrder(),j.Visible~=false,j.Text~=nil
+local m,n,o=self:NextOrder(),j.Visible~=false,j.Text~=nil or j.MaxLength~=nil
 l.Visible=n
 local function p(q)
 local r=l.MaxLength and utf8.offset(q,l.MaxLength+1)
@@ -3604,7 +3604,7 @@ h:UpdateDependencyBoxes()end
 self:Mount(function()
 r=a("Frame",{Name="Input",BackgroundTransparency=1,Size=d(1,0,0,o and 56 or 34),LayoutOrder=m,Visible=n})
 if o then
-s=f(ao(r,{Text=l.Text,FontFace=av,TextSize=13,Size=d(1,-50,0,18)}),{TextColor3="TextSecondary"})end
+s=f(ao(r,{Text=l.Text or"",FontFace=av,TextSize=13,Size=d(1,-50,0,18)}),{TextColor3="TextSecondary"})end
 if l.MaxLength then
 t=f(ao(r,{TextSize=11,FontFace=av,TextXAlignment=an.Right,AnchorPoint=ab(1,0),Position=d(1,0,0,0),Size=b(50,18)}),{TextColor3="TextMuted"})end
 u=a("Frame",{Name="Field",AnchorPoint=ab(0,1),Position=d(0,0,1,0),Size=d(1,0,0,34),ClipsDescendants=true,ZIndex=2},r)

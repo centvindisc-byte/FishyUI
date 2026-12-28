@@ -880,6 +880,13 @@ check("a length limit holds for Default and SetValue too", function(t)
 	input:SetValue(nil)
 	same(input.Value, "", "nothing")
 end)
+check("the letter count stands above the field without a name too", function(t)
+	local input = t.window():AddInput("I", { MaxLength = 5 })
+	t.settle(1)
+	local count, field = t.find("0/5"), named(input.Holder, "Field")
+	same(count.AbsolutePosition.Y + count.AbsoluteSize.Y <= field.AbsolutePosition.Y, true, "it ends above the field")
+	same(t.find("Label"), nil, "a name nobody gave")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 
