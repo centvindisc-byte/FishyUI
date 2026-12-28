@@ -401,6 +401,7 @@ function Container:AddDropdown(idx, info)
         if open then W:ClosePopup() end
         if refit then refit() end
         refreshDisplay()
+        for _, box in ipairs(Library.DependencyBoxes) do box:Update() end
     end
 
     function Dropdown:AddValues(values)

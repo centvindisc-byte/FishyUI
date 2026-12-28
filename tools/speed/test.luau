@@ -862,6 +862,15 @@ check("a dropdown's Default past the end of the list picks nothing", function(t)
 	same(box:AddDropdown("B", { Values = { 10, 20 }, Default = 20 }).Value, 20, "one of the values")
 	same(box:AddDropdown("C", { Values = { "a", "b" }, Default = 2 }).Value, "b", "a place")
 end)
+check("a dependency box follows a pick that new values drop", function(t)
+	local box = t.window()
+	local drop, part = box:AddDropdown("D", { Values = { "One", "Two" }, Default = "Two" }), box:AddDependencyBox()
+	part:SetupDependencies({ { drop, "Two" } })
+	t.settle(1)
+	same(part.Frame.Visible, true, "with the pick")
+	drop:SetValues({ "One" })
+	same(part.Frame.Visible, false, "without it")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

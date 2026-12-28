@@ -3469,7 +3469,9 @@ if J then
 o:ClosePopup()end
 if C then
 C()end
-G()end
+G()
+for O,P in ipairs(h.DependencyBoxes)do
+P:Update()end end
 function p:AddValues(M)
 local N=table.clone(p.Values)
 for O,P in pairs(typeof(M)=="table"and M or{M})do
