@@ -2,8 +2,8 @@
 -- Does everything fit? Builds a menu with every control, with short words and with long ones, on several screens and
 -- sizes, opens what can be opened, and measures what is drawn: words that are cut off, spill out of their box or lie
 -- on other words, buttons on top of each other, outlines that lose a side, rows whose name and control don't share a
--- middle, controls that don't line up in their card, and windows that leave the screen. Positions are in pixels of
--- the menu, before its scale.
+-- middle, rows of a card that are unevenly apart or don't end at its padding, lists that don't line up with their field,
+-- and what leaves the window or the screen. Sizes are in pixels of the menu, before its scale.
 local Roblox = require("./roblox")
 local Screens = require("./screens")
 
@@ -59,6 +59,7 @@ local function menu(L, long)
 	more:AddToggle("Show", { Text = say("Show"), Default = true })
 	local deps = more:AddDependencyBox()
 	deps:AddInput("Deep", { Text = say("Deep") })
+	deps:AddCheckbox("Deep2", { Text = say("Deep too") })
 	deps:SetupDependencies({ { L.Toggles.Show, true } })
 
 	C:UpdateWarningBox({ Title = say("Careful"), Text = say("Something is up") })
@@ -72,10 +73,37 @@ local function menu(L, long)
 	s:Set(say("First"), 40) s:Set(say("Second"), 31.25) s:Set(say("Third"), "none")
 	stats:AddStats({ Max = 100, Suffix = "%" }):Set(say("Full"), 73)
 	C:AddRightGroupbox(say("Folded"), nil, true):AddLabel("Away")
+
+	-- What scripts do less often.
+	local D = W:AddTab(say("Odd"), "star")
+	local rows = D:AddLeftGroupbox(say("Rows"))
+	rows:AddLabel("<b>Rich</b> <font color='#ff8800'>text</font>")
+	rows:AddLabel(say("Three")):AddColorPicker("C1", {}):AddColorPicker("C2", {}):AddColorPicker("C3", {})
+	rows:AddCheckbox("Check", { Text = say("Check") }):AddKeyPicker("Key3", { Default = "RightShift", Text = say("Check") })
+	rows:AddDropdown("Bare", { Values = { say("No name") }, Default = 1 })
+	rows:AddInput("Bare2", { Placeholder = say("No name"), MaxLength = 200 })
+	rows:AddInput("Code", { Text = say("Code"), MaxLength = 6, Default = "123456" })
+	rows:AddSlider("Under", { Text = say("Under"), Min = -100, Max = 0, Default = -100, Compact = true, Suffix = "%" })
+	rows:AddSlider("Huge", { Text = say("Huge"), Max = 1000000, Default = 1000000, Rounding = 2, Suffix = " studs/s" })
+	local three = rows:AddButton({ Text = say("One") })
+	three:AddButton({ Text = say("Two") })
+	three:AddButton({ Text = say("Three") })
+	local wide = D:AddRightTabbox()
+	for _, title in { "Ores", "Fish", "Trees" } do wide:AddTab(say(title)):AddToggle("On " .. title, { Text = say(title) }) end
+	local lengthy = D:AddRightGroupbox(say("Long lists"))
+	local items = {}
+	for i = 1, 60 do items[i] = `Number {i}` end
+	items[30] = LONG
+	lengthy:AddDropdown("Far", { Text = say("Far"), Values = items, Default = 1 })
+	lengthy:AddDropdown("Far2", { Text = say("Far2"), Values = items, Multi = true, Default = { "Number 1", "Number 2" } })
+	lengthy:AddDependencyBox():AddToggle("Within", { Text = say("Within") })
+	lengthy:AddStats({ Bars = false }):Set(say("No bars"), "text")
+	lengthy:AddToggle("Last", { Text = say("Last") })
 	return W
 end
 
 local MARGIN = 0.6
+local ROW, GAP = 30, 8 -- a card's one-line rows, and what lies between any two
 
 -- Everything drawn, back to front: { u, x0, y0, x1, y1 (the box), c0..c3 (what clips it), fill, text = { x0, y0, x1, y1 } }
 local function drawn(C, root)
@@ -137,9 +165,27 @@ local function name(u)
 	return table.concat(out, ".")
 end
 
+local ENDS = { Row = true, Slider = true, Dropdown = true, Input = true, Buttons = true, Stats = true } -- reach the right padding
+
+-- The rows of a card, top to bottom: the same gap between any two, and all that take one line as high as each other.
+local function rhythm(content, bad, scale)
+	local rows = {}
+	for _, row in content:GetChildren() do if row:IsA("GuiObject") and row.Visible and row.AbsoluteSize.Y > 0.5 then table.insert(rows, row) end end
+	table.sort(rows, function(a, b) return a.AbsolutePosition.Y < b.AbsolutePosition.Y end)
+	for i, row in rows do
+		local tall = row.AbsoluteSize.Y / scale
+		if ENDS[row.Name] and row.Name ~= "Stats" and tall < ROW + 4 and math.abs(tall - ROW) > 0.6 then bad("uneven rows", `{name(row)} is {string.format("%.1f", tall)} high, not {ROW}`) end
+		local above = rows[i - 1]
+		local gap = above and (row.AbsolutePosition.Y - above.AbsolutePosition.Y - above.AbsoluteSize.Y) / scale or GAP
+		if math.abs(gap - GAP) > 0.6 then bad("uneven rows", `{name(row)} is {string.format("%.1f", gap)} under {above.Name}, not {GAP}`) end
+		if row.Name == "DependencyBox" then rhythm(row, bad, scale) end
+	end
+end
+
 -- What is wrong with what is on screen now: a list of texts.
-local function look(C, L, roots, long, scale)
-	local found = {}
+local function look(C, W, roots, long, tucked)
+	local found, scale, popups, window = {}, W._W.Scale.Scale, W._W.Overlay, nil
+	do local p, s = W._W.Main.AbsolutePosition, W._W.Main.AbsoluteSize window = { p.X, p.Y, p.X + s.X, p.Y + s.Y } end
 	local function bad(kind, text) found[kind .. ": " .. text] = true end
 	local vw, vh = C.viewport()
 	for _, root in roots do
@@ -191,8 +237,16 @@ local function look(C, L, roots, long, scale)
 					if x and fitsX and along ~= "X" or y and fitsY and along ~= "Y" then bad("outline cut", `{name(u)} by {clipper.Name}`) end
 				end
 			end
-			-- Nothing sticks out of the window sideways.
-			if item.fill > 0.3 and clipper == nil and root.ClassName == "ScreenGui" and u.Parent == root and (item.box[1] < -1 or item.box[3] > vw + 1) then bad("off screen", name(u)) end
+			-- Nothing with words on it leaves the screen, and no popup its window.
+			if item.text and not tucked then
+				local v = cut(item.text, item.clip)
+				local inset = C.opt.inset -- the top bar lies above 0
+				if some(v, 1) and (v[1] < -1 or v[3] > vw + 1 or v[2] < -1 - inset or v[4] > vh - inset + 1) then bad("off screen", `words in {name(layer(u))}`) end
+			end
+			if popups and item.fill > 0.3 and inside(u, popups) then
+				local v, m = cut(item.box, item.clip), window
+				if some(v, 1) and (v[1] < m[1] - 1 or v[3] > m[3] + 1 or v[2] < m[2] - 1 or v[4] > m[4] + 1) then bad("out of the window", name(u)) end
+			end
 		end
 		for i = 1, #texts do
 			local a = texts[i]
@@ -210,7 +264,7 @@ local function look(C, L, roots, long, scale)
 				local w, h = size(o)
 				local bw, bh = size(b[2])
 				-- A button that lies whole on a bigger one is a part of it, like the key on a switch's row.
-				if some(o, 3) and w * h < bw * bh * 0.98 and layer(a[1].u) == layer(b[1].u) and not inside(a[1].u, b[1].u) and not inside(b[1].u, a[1].u) then
+				if some(o, 1.2 * scale) and w * h < bw * bh * 0.98 and layer(a[1].u) == layer(b[1].u) and not inside(a[1].u, b[1].u) and not inside(b[1].u, a[1].u) then
 					bad("buttons overlap", `{name(a[1].u)} and {name(b[1].u)} by {math.floor(w)} x {math.floor(h)}`)
 				end
 			end
@@ -235,18 +289,20 @@ local function look(C, L, roots, long, scale)
 			local content = u:FindFirstChild("Content") or u.Name:sub(1, 4) == "Tab_" and u.Parent and u.Parent.Name == "Tabbox" and u
 			if content and (u.Name:sub(1, 9) == "Groupbox_" or content == u) then
 				local x0, x1 = content.AbsolutePosition.X, content.AbsolutePosition.X + content.AbsoluteSize.X
+				rhythm(content, bad, scale)
 				for _, row in content:GetChildren() do
 					if row:IsA("GuiObject") and row.Visible and row.AbsoluteSize.Y > 0.5 and row.Name ~= "Divider" then
 						local least, most = math.huge, -math.huge
 						for _, d in all do
 							if inside(d.u, row) then
-								local r = d.text or d.fill > 0.02 and d.box or d.u:IsA("ImageLabel") and d.u.ImageTransparency < 1 and d.box
+								local r = (d.fill > 0.02 or d.stroke) and d.box or d.text or d.u:IsA("ImageLabel") and d.u.ImageTransparency < 1 and d.box
 								if r and some(r, 0) then least, most = math.min(least, r[1]), math.max(most, r[3]) end
 							end
 						end
 						if least < math.huge then
 							if math.abs(least - x0) > 1 * scale + 0.1 then bad("left edge", `{name(row)} starts {string.format("%.1f", (least - x0) / scale)} from its card's edge`) end
-							if most > x1 + 1 * scale + 0.1 then bad("right edge", `{name(row)} ends {string.format("%.1f", (most - x1) / scale)} past its card's edge`) end
+							local off = (most - x1) / scale
+							if off > 1.1 or off < -1.1 and ENDS[row.Name] and not (row.Name == "Row" and #row:GetChildren() == 1) then bad("right edge", `{name(row)} ends {string.format("%.1f", off)} from its card's edge`) end
 						end
 					end
 				end
@@ -259,7 +315,8 @@ local function look(C, L, roots, long, scale)
 	return out
 end
 
--- Runs one case: { screen?, viewport?, scale?, theme?, font?, long?, size? } and says what is wrong and where.
+-- Runs one case: { screen?, viewport?, scale?, theme?, font?, code?, long?, size? } and says what is wrong and where.
+-- `code` is a look's share code, worn once every page is built.
 local function run(sources, case)
 	math.randomseed(7)
 	local options = case.screen and table.clone(Screens[case.screen]) or { viewport = case.viewport or { 1280, 800 } }
@@ -267,6 +324,10 @@ local function run(sources, case)
 	local C = Roblox.new(options)
 	C.out = function() end
 	local E = C.env
+	if case.code then
+		E.makefolder("FishyUI")
+		E.writefile("FishyUI/looks.json", E.game:GetService("HttpService"):JSONEncode({ saved = { { name = "Worn", code = case.code } } }))
+	end
 	local L = assert(E.loadstring(sources.library, "=Library"))()
 	local function settle(s) local stop = C.time + s while C.time < stop do C.step(1 / 30) end end
 	local W = menu(L, case.long)
@@ -275,13 +336,17 @@ local function run(sources, case)
 	if case.theme then L:SetTheme(case.theme) end
 	if case.font then L:SetFontFamily(case.font) end
 	settle(1)
+	if case.code then
+		for _, tab in W.Tabs do tab:Show() settle(0.2) end
+		L:SetTheme("Worn") settle(1)
+	end
 	local out = {}
 	local function check(where)
 		C.leave()
 		if case.paint then case.paint(where, C.paint()) end
 		local roots = {}
 		for _, g in L.ScreenGui.Parent:GetChildren() do if g.ClassName == "ScreenGui" and g.Enabled then table.insert(roots, g) end end
-		for _, text in look(C, L, roots, case.long, W._W.Scale.Scale) do table.insert(out, where .. "  " .. text) end
+		for _, text in look(C, W, roots, case.long, where == "pill tucked") do table.insert(out, where .. "  " .. text) end
 	end
 	local function middle(u) local p, s = u.AbsolutePosition, u.AbsoluteSize return p.X + s.X / 2, p.Y + s.Y / 2 + C.opt.inset end
 	local function click(u) local x, y = middle(u) C.move(x, y) C.step() C.down(x, y) C.step() C.up(x, y) C.step() end
@@ -292,6 +357,15 @@ local function run(sources, case)
 		s.CanvasPosition = E.Vector2.new(0, most * share)
 		settle(0.5)
 	end
+	-- An open list has an edge in line with its field, and lies close to it unless there is no room. Says how high it is.
+	local function list(key, how, holder)
+		local field, panel = holder:FindFirstChild("Field"), W._W.Overlay:FindFirstChild("DropdownDrawer", true)
+		if not panel then table.insert(out, `list {key}{how}  didn't open`) return 0 end
+		local scale = W._W.Scale.Scale
+		local left, right = panel.AbsolutePosition.X - field.AbsolutePosition.X, panel.AbsolutePosition.X + panel.AbsoluteSize.X - field.AbsolutePosition.X - field.AbsoluteSize.X
+		if math.min(math.abs(left), math.abs(right)) > 1.1 * scale then table.insert(out, `list {key}{how}  not in line: "DropdownDrawer" is {string.format("%.1f left, %.1f right", left / scale, right / scale)} of its field`) end
+		return panel.AbsoluteSize.Y / scale
+	end
 	local tabs = table.clone(W.Tabs)
 	for i, tab in tabs do
 		tab:Show() settle(1.5) check("page " .. i)
@@ -301,7 +375,20 @@ local function run(sources, case)
 	tabs[2]:Show() settle(1)
 	for _, key in { "Pick", "Many", "Find" } do
 		for _, u in L.Options[key].Holder:GetDescendants() do if u:IsA("GuiButton") then click(u) break end end
+		settle(1) check("list " .. key) list(key, "", L.Options[key].Holder)
+		W._W:ClosePopup() settle(0.6)
+	end
+	tabs[4]:Show() settle(1)
+	for _, key in { "Far", "Far2" } do
+		local holder = L.Options[key].Holder
+		local s = tabs[4].Scroller
+		s.CanvasPosition += E.Vector2.new(0, holder.AbsolutePosition.Y - s.AbsolutePosition.Y - 60) settle(0.5)
+		for _, u in holder:GetDescendants() do if u:IsA("GuiButton") then click(u) break end end
 		settle(1) check("list " .. key)
+		local full = list(key, "", holder)
+		for _, u in W._W.Overlay:GetDescendants() do if u.ClassName == "TextBox" then u.Text = "zzz" end end
+		settle(1) check(`list {key}, nothing found`)
+		if full - list(key, ", nothing found", holder) < 60 then table.insert(out, `list {key}, nothing found  too tall: the list keeps its height`) end
 		W._W:ClosePopup() settle(0.6)
 	end
 	tabs[1]:Show() settle(1)
