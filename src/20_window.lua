@@ -440,30 +440,24 @@ function Library:CreateWindow(info)
     end)
     ResizeGrip.InputBegan:Connect(function(input)
         if not isPointer(input) or W.Customizing then return end
-        windowResize = { start = input.Position, size = Holder.Size, pos = Holder.Position }
+        windowResize = true
         paintGrip(true)
-        local connection
-        connection = input.Changed:Connect(function()
-            if input.UserInputState ~= Enum.UserInputState.End then return end
-            connection:Disconnect()
-            windowResize = nil
+        local start, p, startW, startH = input.Position, Holder.Position, Holder.Size.X.Offset, Holder.Size.Y.Offset
+        follow(input, function(position)
+            local scale = Scale.Scale
+            local vp = screenArea()
+            local delta = position - start
+            local w = math.clamp(startW + delta.X / scale, L.MinWindow.X, math.max(L.MinWindow.X, vp.X * L.ViewportFill / scale))
+            local h = math.clamp(startH + delta.Y / scale, L.MinWindow.Y, math.max(L.MinWindow.Y, vp.Y * L.ViewportFill / scale))
+            Holder.Size = UDim2.fromOffset(w, h)
+            -- Anchored at the centre, so shift by half the growth to keep the top-left corner put. Made narrow while
+            -- it hangs off the left, it stays in reach.
+            Holder.Position = W.KeepInReach(UDim2.new(p.X.Scale, p.X.Offset + (w - startW) * scale / 2, p.Y.Scale, p.Y.Offset + (h - startH) * scale / 2), scale)
+        end, function()
+            windowResize = false
             paintGrip(false)
         end)
     end)
-    Library:GiveSignal(UserInputService.InputChanged:Connect(function(input)
-        if not windowResize or not isMove(input) then return end
-        local scale = Scale.Scale
-        local vp = screenArea()
-        local delta = input.Position - windowResize.start
-        local startW, startH = windowResize.size.X.Offset, windowResize.size.Y.Offset
-        local w = math.clamp(startW + delta.X / scale, L.MinWindow.X, math.max(L.MinWindow.X, vp.X * L.ViewportFill / scale))
-        local h = math.clamp(startH + delta.Y / scale, L.MinWindow.Y, math.max(L.MinWindow.Y, vp.Y * L.ViewportFill / scale))
-        -- Anchored at the centre, so shift by half the growth to keep the top-left corner put.
-        local p = windowResize.pos
-        Holder.Size = UDim2.fromOffset(w, h)
-        Holder.Position = UDim2.new(p.X.Scale, p.X.Offset + (w - startW) * scale / 2, p.Y.Scale, p.Y.Offset + (h - startH) * scale / 2)
-        Holder.Position = W.KeepInReach(Holder.Position, scale) -- made narrow while it hangs off the left
-    end))
 
     ---------------------------------------------------------------------------------------------------
     -- Window drag: from the sidebar header or any page header. The window stays where it is dropped, partly off
@@ -513,17 +507,11 @@ function Library:CreateWindow(info)
             local _, _, top, bottom = reach(Scale.Scale)
             top, bottom = math.min(top, from) - from, math.max(bottom, from) - from
             local moved = false
-            local moveConnection, endConnection
-            moveConnection = UserInputService.InputChanged:Connect(function(changed)
-                if not isMove(changed) then return end
-                local delta = changed.Position - start
+            follow(input, function(position)
+                local delta = position - start
                 moved = moved or delta.Magnitude > 2
                 Holder.Position = origin + UDim2.fromOffset(delta.X, math.clamp(delta.Y, top, bottom))
-            end)
-            endConnection = input.Changed:Connect(function()
-                if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
-                moveConnection:Disconnect()
-                endConnection:Disconnect()
+            end, function()
                 if moved then drop(origin) end
             end)
         end)
@@ -539,16 +527,10 @@ function Library:CreateWindow(info)
     function W.PullSheet(input)
         local start, rest = input.Position.Y, Holder.Position
         local pulled = 0
-        local moveConnection, endConnection
-        moveConnection = UserInputService.InputChanged:Connect(function(changed)
-            if not isMove(changed) then return end
-            pulled = math.max(0, changed.Position.Y - start)
+        follow(input, function(position)
+            pulled = math.max(0, position.Y - start)
             Holder.Position = rest + UDim2.fromOffset(0, pulled)
-        end)
-        endConnection = input.Changed:Connect(function()
-            if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
-            moveConnection:Disconnect()
-            endConnection:Disconnect()
+        end, function()
             if pulled > 90 then
                 W.AfterPour = function() Holder.Position = rest end
                 Library:Toggle(false)

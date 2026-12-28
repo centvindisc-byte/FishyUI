@@ -52,7 +52,7 @@ local function play(sources, part, screen)
 	local function click(u) local x, y = middle(u) C.move(x, y) C.step() C.down(x, y) C.step() C.up(x, y) end
 	local function text(want, root) -- something on screen by its words
 		for _, d in (root or Library.ScreenGui):GetDescendants() do
-			if (d.ClassName == "TextLabel" or d.ClassName == "TextBox") and d.Text == want then
+			if (d.ClassName == "TextLabel" or d.ClassName == "TextBox" or d.ClassName == "TextButton") and d.Text == want then
 				local q, seen = d, true
 				while q and q.ClassName ~= "ScreenGui" do if q.ClassName ~= "Folder" and q.Visible == false then seen = false break end q = q.Parent end
 				if seen then return d end

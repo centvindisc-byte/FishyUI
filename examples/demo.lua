@@ -213,7 +213,6 @@ BindBox:AddLabel("Standalone keybind"):AddKeyPicker("StandaloneKey", {
     Default = "K",
     Mode = "Toggle",
     Text = "Standalone",
-    Tooltip = "Click the cap to set the key and how it works",
 })
 BindBox:AddToggle("BoundToggle", { Text = "Toggle driven by a key" })
     :AddKeyPicker("BoundKey", { Default = "J", Mode = "Toggle", Text = "Bound toggle", SyncToggleState = true })
@@ -261,13 +260,13 @@ TypographyBox:AddDropdown("FontPick", {
 local FeelBox = Interface:AddRightGroupbox("Feel")
 FeelBox:AddToggle("SoundEnabled", {
     Text = "Interface sounds",
-    Default = true,
+    Default = Library.SoundEnabled,
     Tooltip = "Glass ticks on toggles, a grain per slider step, a low sweep on tab changes",
     Callback = function(value) Library:SetSoundEnabled(value) end,
 })
 FeelBox:AddSlider("SoundVolume", {
     Text = "Master volume",
-    Default = 60, Min = 0, Max = 100, Suffix = "%",
+    Default = Library.SoundVolume * 100, Min = 0, Max = 100, Suffix = "%",
     Callback = function(value) Library:SetSoundVolume(value / 100) end,
 })
 

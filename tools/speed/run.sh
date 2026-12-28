@@ -8,6 +8,8 @@
 #   tools/speed/run.sh look [ref]     do both look and act the same, moment by moment? For changes that must not
 #                                     be seen. A design update is meant to differ here; read it to see where.
 #   tools/speed/run.sh look-phone [ref]   the same on a phone, both ways up.
+#   tools/speed/run.sh test [ref]     does it do what it says? The checks in test.luau, on both versions. Fails when
+#                                     one doesn't hold in this checkout.
 #
 # Needs the `luau` command (github.com/luau-lang/luau/releases) on the PATH, or LUAU=/path/to/luau.
 set -euo pipefail
@@ -17,7 +19,7 @@ luau=${LUAU:-$(command -v luau || true)}
 [ -n "$luau" ] || { echo "luau not found: get it from github.com/luau-lang/luau/releases, or set LUAU"; exit 2; }
 
 mode=numbers
-case ${1:-} in look | look-phone | phone) mode=$1; shift ;; esac
+case ${1:-} in look | look-phone | phone | test) mode=$1; shift ;; esac
 ref=${1:-origin/main}
 git -C "$root" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "no such version: $ref"; exit 2; }
 
@@ -50,6 +52,17 @@ if [[ $mode = look* ]]; then
   done
   wait
   for p in $todo; do cat "$run/$p.txt"; done
+  exit
+fi
+
+if [ $mode = test ]; then
+  for v in was now; do one "test-$v" "for _, r in require(\"../test\")(require(\"./$v/all\")) do print(if r.error then \"FAIL\" else \"ok\", r.name, ((r.error or \"\"):gsub(\"%s+\", \" \"))) end"; done
+  wait
+  paste "$run/test-was.txt" "$run/test-now.txt" | awk -F'\t' -v ref="$ref" '
+    NF < 5 { print; bad++; next }
+    { n++; if ($4 != "ok") bad++; if ($1 != "ok" && $4 == "ok") fixed++
+      printf "%-4s %-4s %s%s\n", $1, $4, $5, $4 == "ok" ? "" : "\n          " $6 }
+    END { print n + 0 " checks, " bad + 0 " fail, " fixed + 0 " failed in " ref " and hold now"; exit bad ? 1 : 0 }'
   exit
 fi
 

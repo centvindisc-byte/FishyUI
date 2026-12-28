@@ -707,8 +707,8 @@ BuildPill = function(W)
         -----------------------------------------------------------------------------------------------
         -- Hands
         -----------------------------------------------------------------------------------------------
-        local function pointer(input)
-            return Vector2.new(input.Position.X, input.Position.Y) - Gui.AbsolutePosition
+        local function pointer(position)
+            return Vector2.new(position.X, position.Y) - Gui.AbsolutePosition
         end
         local function middle() return Vector2.new((edge[1] + edge[3]) / 2, (edge[2] + edge[4]) / 2) end
 
@@ -773,14 +773,13 @@ BuildPill = function(W)
         beginPress = function(input)
             if not isPointer(input) or press or self.mode == "Window" or self.mode == "Hidden" then return end
             local touch = input.UserInputType == Enum.UserInputType.Touch
-            press = { start = pointer(input), grab = pointer(input) - middle(), moved = false }
+            press = { start = pointer(input.Position), grab = pointer(input.Position) - middle(), moved = false }
             self.press, self.carried = press, false
             stop(hoverTimer)
             local wasList = self.mode == "List"
-            local moved, ended
-            moved = UserInputService.InputChanged:Connect(function(change)
-                if not isMove(change) or (touch and change ~= input) or self.mode == "Window" or self.mode == "Hidden" then return end
-                local p = pointer(change)
+            follow(input, function(position)
+                if self.mode == "Window" or self.mode == "Hidden" then return end
+                local p = pointer(position)
                 if not press.moved then
                     if (p - press.start).Magnitude < (touch and 10 or L.TapSlop) then return end
                     press.moved, self.carried = true, true
@@ -788,11 +787,7 @@ BuildPill = function(W)
                     setMode("Drag")
                 end
                 carry(p)
-            end)
-            ended = input.Changed:Connect(function()
-                if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
-                moved:Disconnect()
-                ended:Disconnect()
+            end, function()
                 local was = press
                 press, self.press = nil, nil
                 if Library.Unloaded or self.mode == "Window" or self.mode == "Hidden" then return end -- a key opened the window meanwhile
@@ -802,7 +797,6 @@ BuildPill = function(W)
                     if touch then self.OpenList() else Library:Toggle(true) end
                 end
             end)
-            press.moveSignal = moved
         end
 
         Hit.InputBegan:Connect(beginPress)
@@ -955,7 +949,6 @@ BuildPill = function(W)
             stop(hoverTimer)
             stop(leaveTimer)
             if List then List.Watch(false) end
-            if press and press.moveSignal then press.moveSignal:Disconnect() end
             Gui:Destroy()
         end)
 

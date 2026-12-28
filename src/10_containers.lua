@@ -558,7 +558,9 @@ function Container:AddDependencyBox()
         local visible = true
         for _, dependency in ipairs(box.Dependencies) do
             local element, expected = dependency[1], dependency[2]
-            if element and element.Value ~= expected then
+            local value = element and element.Value
+            if typeof(value) == "table" then value = value[expected] and expected end -- one pick of several
+            if element and value ~= expected then
                 visible = false
                 break
             end

@@ -27,7 +27,7 @@ function Container:AddInput(idx, info)
     local lock -- paints it locked or not
 
     local function updateCounter()
-        if counter then counter.Text = string.format("%d/%d", #box.Text, Input.MaxLength) end
+        if counter then counter.Text = string.format("%d/%d", utf8.len(box.Text) or #box.Text, Input.MaxLength) end
     end
 
     local function commit(text)
@@ -120,9 +120,8 @@ function Container:AddInput(idx, info)
             if Input.Numeric then
                 clean = clean:gsub("[^%d%.%-]", "")
             end
-            if Input.MaxLength and #clean > Input.MaxLength then
-                clean = clean:sub(1, Input.MaxLength)
-            end
+            local over = Input.MaxLength and utf8.offset(clean, Input.MaxLength + 1) -- letters, which can be several bytes each
+            if over then clean = clean:sub(1, over - 1) end
             if clean ~= text then
                 sanitizing = true
                 box.Text = clean

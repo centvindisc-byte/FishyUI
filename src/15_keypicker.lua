@@ -262,10 +262,8 @@ function BuildKeybindFrame(screenGui)
         if not isPointer(input) then return end
         local start, x, y = input.Position, at.toX, at.toY
         local pulling = false
-        local moveConnection, endConnection
-        moveConnection = UserInputService.InputChanged:Connect(function(changed)
-            if not isMove(changed) then return end
-            local delta = changed.Position - start
+        follow(input, function(position)
+            local delta = position - start
             if not pulling and Vector2.new(delta.X, delta.Y).Magnitude < L.TapSlop then return end
             pulling = true
             local side = near(x + delta.X, y + delta.Y, at.side and 44 or 22)
@@ -276,11 +274,6 @@ function BuildKeybindFrame(screenGui)
             at.toX, at.toY = x + delta.X, y + delta.Y
             settle()
             Animator.Wake(at)
-        end)
-        endConnection = input.Changed:Connect(function()
-            if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
-            moveConnection:Disconnect()
-            endConnection:Disconnect()
         end)
     end)
 
@@ -312,7 +305,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
 
     local cap, rim -- the view, once it is built
     local card, paintCard -- while it is open
-    local listening = false
+    local listening, down = false, false -- down: its key is held and has switched it on
     local put = PropertyCache()
     -- The cap: the key, and its mode where that isn't the usual one.
     local function paint()
@@ -460,6 +453,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         local key, mode = data, nil
         if typeof(data) == "table" then key, mode = data[1], data[2] end
         if typeof(key) == "EnumItem" then key = key.Name end
+        KeyPicker._ended() -- the release of the old key would go unnoticed
         KeyPicker.Value = key or "None"
         if mode and table.find(KeyPicker.Modes, mode) then KeyPicker.Mode = mode end
         paint()
@@ -491,11 +485,14 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
         if KeyPicker.Mode == "Toggle" then
             fire(not KeyPicker:GetState())
         elseif KeyPicker.Mode == "Hold" then
+            down = true
             fire(true)
         end
     end
     function KeyPicker._ended()
-        if not listening and KeyPicker.Mode == "Hold" then fire(false) end
+        if not down then return end
+        down = false
+        fire(false)
     end
     function KeyPicker._listening() return listening end
 
@@ -519,6 +516,7 @@ Elements.KeyPicker = function(container, accessories, parent, idx, info)
     end
 
     host:Mount(function() build(accessories()) end)
+    if parent and KeyPicker.SyncToggleState then parent._synced = true end
     table.insert(KeybindEntries, KeyPicker)
     Library:UpdateKeybindFrame()
     if idx then Library.Options[idx] = KeyPicker end

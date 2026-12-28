@@ -1,0 +1,304 @@
+--!nocheck
+-- Does it do what it says? Each check runs a small script against one build in a fresh stand-in client and says
+-- what was wrong, if anything. A bug that gets fixed gets a check here first, so it can't come back unseen.
+local Roblox = require("./roblox")
+local Screens = require("./screens")
+
+local checks = {}
+local function check(name, run, options) table.insert(checks, { name = name, run = run, options = options }) end
+
+-- What a check gets: the build in a running client, and hands to use it with.
+local function start(sources, options)
+	options = options and table.clone(options) or {}
+	options.images = options.images or "ok"
+	local C = Roblox.new(options)
+	C.out = function() end
+	local t = { C = C, env = C.env }
+	function t.chunk(source, name) return assert(C.env.loadstring(source, "=" .. name)) end
+	-- Runs `fn` the way a script runs, so what it calls may wait. False when it hasn't come to its end by itself.
+	function t.script(fn)
+		local co = coroutine.create(setfenv(fn, C.env))
+		local ok, err = coroutine.resume(co)
+		if not ok then error(debug.traceback(co, err), 0) end
+		C.flush()
+		return coroutine.status(co) == "dead"
+	end
+	function t.settle(seconds) local stop = C.time + seconds while C.time < stop do C.step(1 / 30) end end
+	function t.middle(u) local p, s = u.AbsolutePosition, u.AbsoluteSize return p.X + s.X / 2, p.Y + s.Y / 2 + C.opt.inset end
+	function t.click(u) local x, y = t.middle(u) C.move(x, y) C.step() C.down(x, y) C.step() C.up(x, y) C.step() end
+	function t.find(want, root) -- something on screen by its words
+		for _, d in (root or t.Library.ScreenGui):GetDescendants() do
+			if (d.ClassName == "TextLabel" or d.ClassName == "TextBox" or d.ClassName == "TextButton") and d.Text == want then
+				local q, seen = d, true
+				while q and q.ClassName ~= "ScreenGui" do if q.ClassName ~= "Folder" and q.Visible == false then seen = false break end q = q.Parent end
+				if seen then return d end
+			end
+		end
+		return nil
+	end
+	t.Library = t.chunk(sources.library, "Library")()
+	function t.window(info) -- a window with one tab and one card in it
+		t.Window = t.Library:CreateWindow(info or { Title = "Test" })
+		t.Tab = t.Window:AddTab("Main")
+		t.Box = t.Tab:AddLeftGroupbox("Card")
+		return t.Box
+	end
+	function t.addons(folder)
+		t.Theme, t.Save = t.chunk(sources.theme, "ThemeManager")(), t.chunk(sources.save, "SaveManager")()
+		t.Theme:SetLibrary(t.Library) t.Theme:SetFolder(folder or "Test")
+		t.Save:SetLibrary(t.Library) t.Save:SetFolder(folder or "Test")
+	end
+	return t
+end
+local function same(got, want, what) if got ~= want then error(`{what}: expected {tostring(want)}, got {tostring(got)}`, 0) end end
+local function keys(set) local list = {} for k in set do table.insert(list, tostring(k)) end table.sort(list) return table.concat(list, " ") end
+
+------------------------------------------------------------------------------------------------------- callbacks
+check("a toggle's callback may run a loop", function(t)
+	local box, L = t.window(), t.Library
+	local toggle = box:AddToggle("Loop", { Callback = function(on) while on and L.Toggles.Loop.Value do t.env.task.wait(0.1) end end })
+	local heard
+	toggle:OnChanged(function(v) heard = v end)
+	local deps = box:AddDependencyBox()
+	deps:AddLabel("Inside")
+	deps:SetupDependencies({ { toggle, true } })
+	t.settle(1)
+	same(t.script(function() toggle:SetValue(true) end), true, "SetValue came back")
+	same(heard, true, "OnChanged ran")
+	same(deps.Frame.Visible, true, "the dependent part shows")
+	toggle:SetValue(false)
+	t.settle(1)
+	same(#t.C.errors, 0, "errors")
+end)
+check("a config loads past a callback that never ends", function(t)
+	local box, L = t.window(), t.Library
+	for i = 1, 6 do
+		box:AddToggle("T" .. i, { Callback = function(on) while on and L.Toggles["T" .. i].Value do t.env.task.wait(0.1) end end })
+	end
+	t.addons()
+	for i = 1, 6 do t.script(function() L.Toggles["T" .. i]:SetValue(true) end) end
+	same(t.Save:Save("a"), true, "saved")
+	for i = 1, 6 do L.Toggles["T" .. i]:SetValue(false) end
+	t.settle(1)
+	same(t.script(function() t.Save:Load("a") end), true, "Load came back")
+	for i = 1, 6 do same(L.Toggles["T" .. i].Value, true, "toggle " .. i) end
+end)
+check("a callback that fails leaves the rest running", function(t)
+	local box, heard = t.window(), nil
+	local s = box:AddSlider("S", { Callback = function() error("mine") end })
+	s:OnChanged(function(v) heard = v end)
+	s:SetValue(5)
+	same(heard, 5, "OnChanged ran")
+	same(#t.C.logs, 1, "warnings")
+end)
+
+------------------------------------------------------------------------------------------------------- sliders
+check("a slider never leaves its range by rounding", function(t)
+	local s = t.window():AddSlider("S", { Min = 0, Max = 2.5, Default = 2.5 })
+	same(s.Value <= 2.5, true, `{s.Value} is at most 2.5`)
+	s:SetValue(2.4)
+	same(s.Value, 2, "2.4 in whole steps")
+end)
+check("a slider's range can be moved up in either order", function(t)
+	local s = t.window():AddSlider("S", { Min = 0, Max = 10, Default = 5 })
+	t.settle(1)
+	s:SetMin(50) s:SetMax(100)
+	same(s.Value, 50, "value") same(s.Min, 50, "Min") same(s.Max, 100, "Max")
+	s:SetMax(20) s:SetMin(0)
+	same(s.Value, 20, "value going down")
+end)
+check("a slider ignores what is not a number", function(t)
+	local s = t.window():AddSlider("S", { Default = 5 })
+	s:SetValue(nil) s:SetValue("x") s:SetValue(0 / 0)
+	same(s.Value, 5, "value")
+	s:SetValue("7")
+	same(s.Value, 7, "a number written as text")
+end)
+check("tick marks follow the slider's range", function(t)
+	local s = t.window():AddSlider("S", { Min = 0, Max = 4, Default = 0 })
+	t.settle(1)
+	local function ticks() local n = 0 for _, d in t.Tab.Page:FindFirstChild("Tube", true):GetChildren() do if d.ClassName == "Frame" and d.Size.X.Offset == 2 and d.Visible then n += 1 end end return n end
+	same(ticks(), 3, "ticks for 0 to 4")
+	s:SetMax(8) t.settle(1)
+	same(ticks(), 7, "ticks for 0 to 8")
+	s:SetMax(100) t.settle(1)
+	same(ticks(), 0, "ticks for 0 to 100")
+end)
+check("a compact slider makes room for a longer number", function(t)
+	local s = t.window():AddSlider("S", { Text = "Speed", Min = 0, Max = 9, Compact = true })
+	t.settle(1)
+	s:SetMax(1000000) s:SetValue(1000000) t.settle(2)
+	local tube, value = t.Tab.Page:FindFirstChild("Tube", true), t.Tab.Page:FindFirstChild("Value", true)
+	same(tube.AbsolutePosition.X + tube.AbsoluteSize.X <= value.AbsolutePosition.X + 0.5, true, "the track ends before the number")
+end)
+local function heldSlider(t)
+	local s = t.window():AddSlider("S", { Default = 50 })
+	t.settle(3)
+	local tube = t.Tab.Page:FindFirstChild("Tube", true)
+	local x, y = t.middle(tube)
+	t.C.move(x, y) t.C.step() t.C.down(x, y) t.C.step()
+	return s, x, y
+end
+check("another finger does not move a slider", function(t)
+	local s, x, y = heldSlider(t)
+	local had = s.Value
+	t.C.otherFinger(x + 2000, y) t.C.step()
+	same(s.Value, had, "value")
+	t.C.move(x + 40, y) t.C.step()
+	same(s.Value > had, true, "its own finger still moves it")
+end, Screens.side)
+check("a cancelled touch lets go of a slider", function(t)
+	local s, x, y = heldSlider(t)
+	local had = #t.C.live().connections
+	t.C.cancel() t.C.step()
+	same(#t.C.live().connections < had, true, "it stopped listening")
+end, Screens.side)
+check("unloading lets go of a slider that is held", function(t)
+	local s, x, y = heldSlider(t)
+	t.Library:Unload() t.C.step()
+	local had = s.Value
+	t.C.move(x + 60, y) t.C.step() t.C.up(x + 60, y) t.settle(1)
+	same(s.Value, had, "value")
+	same(#t.C.live().connections, 0, "connections left")
+end)
+check("a cancelled touch lets go of a color field", function(t)
+	t.window():AddLabel("Color"):AddColorPicker("P", { Default = Color3 and Color3.new(1, 0, 0) or t.env.Color3.new(1, 0, 0) })
+	t.settle(3)
+	t.click(t.Tab.Page:FindFirstChild("ColorOrb", true)) t.settle(1)
+	local panel = t.Library.ScreenGui:FindFirstChild("ColorPanel", true)
+	local rail = panel:FindFirstChildWhichIsA("TextBox", true).Parent
+	local had = #t.C.live().connections
+	local p = panel.AbsolutePosition
+	t.C.down(p.X + 80, p.Y + 90 + t.C.opt.inset) t.C.step()
+	same(#t.C.live().connections > had, true, "it follows the finger")
+	t.C.cancel() t.C.step()
+	same(#t.C.live().connections, had, "connections")
+end, Screens.side)
+
+------------------------------------------------------------------------------------------------------- lists
+check("a list of several takes one value as its default", function(t)
+	local d = t.window():AddDropdown("D", { Values = { "A", "B" }, Multi = true, Default = "B" })
+	same(keys(d.Value), "B", "picked")
+end)
+check("a list of several keeps numbers", function(t)
+	local d = t.window():AddDropdown("D", { Values = { 5, 10, 15 }, Multi = true, Default = { 5 } })
+	same(keys(d.Value), "5", "picked by default")
+	d:SetValue({ [10] = true, [15] = true, [5] = false })
+	same(keys(d.Value), "10 15", "picked as a set")
+	d:SetValue({ 5, 15 })
+	same(keys(d.Value), "15 5", "picked as a list")
+	t.addons()
+	t.Save:Save("n") d:SetValue({}) t.Save:Load("n")
+	same(keys(d.Value), "15 5", "after a config")
+end)
+check("configs written before still load", function(t)
+	local box = t.window()
+	local d = box:AddDropdown("D", { Values = { "A", "B", "C" }, Multi = true })
+	t.addons()
+	t.env.writefile("Test/settings/old.json", '{"objects":[{"type":"Dropdown","idx":"D","value":{"A":true,"C":true},"multi":true}]}')
+	same(t.Save:Load("old"), true, "loaded")
+	same(keys(d.Value), "A C", "picked")
+end)
+check("a part can depend on one pick of several", function(t)
+	local box = t.window()
+	local d = box:AddDropdown("D", { Values = { "A", "B" }, Multi = true })
+	local deps = box:AddDependencyBox()
+	deps:SetupDependencies({ { d, "B" } })
+	t.settle(1)
+	same(deps.Frame.Visible, false, "shown before")
+	d:SetValue({ "A", "B" })
+	same(deps.Frame.Visible, true, "shown after")
+end)
+check("new values drop picks that are gone", function(t)
+	local box = t.window()
+	local one, many = box:AddDropdown("D", { Values = { "A", "B" }, Default = "B" }), box:AddDropdown("M", { Values = { "A", "B" }, Multi = true, Default = { "A", "B" } })
+	one:SetValues({ "A" }) many:SetValues({ "A" })
+	same(one.Value, nil, "single") same(keys(many.Value), "A", "several")
+end)
+
+------------------------------------------------------------------------------------------------------- the rest of the controls
+check("one table can describe a check box and a switch", function(t)
+	local box, info = t.window(), { Text = "Both" }
+	box:AddCheckbox("A", info) box:AddToggle("B", info)
+	t.settle(1)
+	same(t.Library.Toggles.B.Container:FindFirstChild("Switch", true) ~= nil, true, "the second is a switch")
+end)
+check("a length limit counts letters, not bytes", function(t)
+	local i = t.window():AddInput("I", { MaxLength = 4 })
+	t.settle(1)
+	local field = t.Tab.Page:FindFirstChildWhichIsA("TextBox", true)
+	t.click(field) t.C.enter("Привет") t.settle(0.5)
+	same(i.Value, "Прив", "value")
+	same(t.find("4/4") ~= nil, true, "the counter says 4/4")
+end)
+check("the list of keys follows a click on the toggle", function(t)
+	local toggle = t.window():AddToggle("T", { Text = "Bound" })
+	toggle:AddKeyPicker("K", { Default = "J", SyncToggleState = true, Text = "Bound" })
+	t.Library.KeybindFrame.Visible = true
+	t.settle(1)
+	toggle:SetValue(true) t.settle(1)
+	same(t.find("1 on") ~= nil, true, "the list says that it is on")
+end)
+check("a held key lets go only of what it started", function(t)
+	local box, heard = t.window(), {}
+	box:AddInput("I", {})
+	box:AddLabel("Hold"):AddKeyPicker("K", { Default = "E", Mode = "Hold", Callback = function(on) table.insert(heard, tostring(on)) end })
+	t.settle(1)
+	t.click(t.Tab.Page:FindFirstChildWhichIsA("TextBox", true))
+	t.C.key("E") t.C.step()
+	same(table.concat(heard, " "), "", "while typing")
+	t.C.key("Return") t.C.step() t.C.key("E", "down") t.C.step() t.C.key("E", "up") t.C.step()
+	same(table.concat(heard, " "), "true false", "pressed and let go")
+end)
+check("a warning keeps what an update leaves out", function(t)
+	t.window()
+	t.Tab:UpdateWarningBox({ Title = "Careful", Text = "One" }) t.settle(1)
+	t.Tab:UpdateWarningBox({ Text = "Two" }) t.settle(1)
+	same(t.find("Careful") ~= nil and t.find("Two") ~= nil, true, "title kept, text changed")
+	t.Tab:UpdateWarningBox({ Visible = false }) t.settle(1) same(t.find("Careful"), nil, "hidden")
+	t.Tab:UpdateWarningBox({ Visible = true }) t.settle(1) same(t.find("Careful") ~= nil, true, "back with its words")
+end)
+check("notifications survive a change of side", function(t)
+	t.window() t.settle(1)
+	for i = 1, 6 do t.Library:Notify({ Title = "N" .. i, Time = 3 }) end
+	t.settle(0.5)
+	t.Library:SetNotifySide("Left")
+	local seen = {}
+	for _ = 1, 400 do t.C.step(1 / 30) for i = 1, 6 do if t.find("N" .. i) then seen["N" .. i] = true end end end
+	same(keys(seen), "N1 N2 N3 N4 N5 N6", "shown")
+	same(#t.C.errors, 0, "errors")
+end)
+check("nothing stays behind after a notification that follows an unload", function(t)
+	t.window() t.settle(1)
+	t.Library:Unload() t.settle(1)
+	t.Library:Notify("Bye", 1) t.settle(6)
+	same(t.C.live().parented, 0, "instances left")
+end)
+check("a theme name can't leave its folder", function(t)
+	t.window() t.addons()
+	t.Theme:ApplyToTab(t.Tab)
+	t.settle(1)
+	t.Library.Options.ThemeManager_CustomName:SetValue("blue/green")
+	t.click(t.find("Save custom")) t.settle(1)
+	same(t.Theme:GetCustomThemeList()[1], "blue green", "saved as")
+end)
+check("a deep folder is made one step at a time", function(t)
+	-- some executors make one folder at a time, and fail where the one above it is missing
+	local made = {}
+	t.env.makefolder = function(p) local up = p:match("^(.*)/[^/]*$") if up and not made[up] then error("no such folder") end made[p] = true end
+	t.env.isfolder = function(p) return made[p] == true end
+	t.window() t.addons("Hub/Game")
+	same(made["Hub/Game/settings"] == true and made["Hub/Game/themes"] == true, true, "made")
+end)
+
+return function(sources, only)
+	local out = {}
+	for _, c in checks do
+		if not only or c.name:find(only, 1, true) then
+			math.randomseed(7)
+			local ok, err = pcall(function() c.run(start(sources, c.options)) end)
+			table.insert(out, { name = c.name, error = not ok and tostring(err) or nil })
+		end
+	end
+	return out
+end

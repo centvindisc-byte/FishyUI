@@ -1725,6 +1725,15 @@ function StandIn.new(options)
 		if opt.touch then hover(nil) end
 		return on
 	end)
+	-- a second finger somewhere else on the screen, and a touch the system takes away (a call, a gesture of its own)
+	B.otherFinger = acting(function(x, y) fire(UIS, "InputChanged", input(Enum.UserInputType.Touch, Enum.UserInputState.Change, x, y - opt.inset).ud, false) end)
+	B.cancel = acting(function()
+		local P = B.pressed
+		if not P then return end
+		B.pressed = nil
+		P.input.p.UserInputState = Enum.UserInputState.Cancel
+		changed(P.input, "UserInputState")
+	end)
 	B.enter = acting(function(text) -- typing or pasting into the focused box
 		local r = B.focus or error("no TextBox has the focus", 0)
 		if not r.p.TextEditable then return end

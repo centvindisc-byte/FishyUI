@@ -1067,6 +1067,25 @@ end
 local function isMove(input)
 return input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch
 end
+local Following={}
+local function follow(input,onMove,onEnd)
+local touch=input.UserInputType==Enum.UserInputType.Touch
+local moved,ended
+local function stop()
+moved:Disconnect()
+ended:Disconnect()
+Following[stop]=nil
+end
+Following[stop]=true
+moved=UserInputService.InputChanged:Connect(function(change)
+if isMove(change)and(not touch or change==input)then onMove(change.Position)end
+end)
+ended=input.Changed:Connect(function()
+if input.UserInputState~=Enum.UserInputState.End and input.UserInputState~=Enum.UserInputState.Cancel then return end
+stop()
+if onEnd then onEnd()end
+end)
+end
 local function readPingMs()
 local ok,value=pcall(function()
 return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
@@ -1101,10 +1120,12 @@ function Library:GiveSignal(connection)
 table.insert(self.Signals,connection)
 return connection
 end
-function Library:SafeCallback(callback,...)
-if typeof(callback)~="function" then return end
+local function runCallback(callback,...)
 local ok,err=pcall(callback,...)
 if not ok then warn("[FishyUI] callback error: " .. tostring(err))end
+end
+function Library:SafeCallback(callback,...)
+if typeof(callback)=="function" then task.spawn(runCallback,callback,...)end
 end
 local Animator={active={},pending={},stepping=false,connection=nil,frame=0}
 local ANIMATOR_MAX_STEP=1/240
@@ -2989,7 +3010,9 @@ function box:Update()
 local visible=true
 for _,dependency in ipairs(box.Dependencies)do
 local element,expected=dependency[1],dependency[2]
-if element and element.Value~=expected then
+local value=element and element.Value
+if typeof(value)=="table" then value=value[expected]and expected end
+if element and value~=expected then
 visible=false
 break
 end
@@ -3669,6 +3692,7 @@ end
 Library:SafeCallback(Toggle.Callback,Toggle.Value)
 Library:SafeCallback(Toggle.Changed,Toggle.Value)
 Library:UpdateDependencyBoxes()
+if Toggle._synced then Library:UpdateKeybindFrame()end
 end
 function Toggle:OnChanged(callback)
 Toggle.Changed=callback
@@ -3690,9 +3714,7 @@ if idx then Library.Toggles[idx]=Toggle end
 return Toggle
 end
 function Container:AddCheckbox(idx,info)
-info=info or{}
-info.Checkbox=true
-return self:AddToggle(idx,info)
+return self:AddToggle(idx,merge(info or{},{Checkbox=true}))
 end
 end
 
@@ -3703,10 +3725,9 @@ local function sliderHeight()return Shape.Get("SliderHeight",20)end
 local function sliderGrip()return math.floor(sliderHeight()/2)end
 function sliderCorner(corner)corner.CornerRadius=UDim.new(0,math.floor(sliderHeight()*0.35+0.5))end
 local function sliderKnobCorner(corner)corner.CornerRadius=UDim.new(0,math.floor(sliderHeight()*0.2+0.5))end
-local function buildSlider(container,Slider,info,idx,order,format)
+local function buildSlider(container,Slider,info,order,format)
 local W,host=container.W,container.Host
 local compact=Slider.Compact
-local first,last=info.Min or 0,info.Max or 100
 local holder=New("Frame",{
 Name="Slider",
 BackgroundTransparency=1,
@@ -3716,8 +3737,8 @@ local thick,grip=sliderHeight(),sliderGrip()
 local trackLeft,trackRight=0,0
 local function measure()
 if not compact then return end
-local longest=math.max(textWidth(format(first),12,Enum.Font.GothamBold),textWidth(format(last),12,Enum.Font.GothamBold))
-trackLeft=math.max(62,textWidth(info.Text or tostring(idx),13,Enum.Font.GothamMedium)+10)
+local longest=math.max(textWidth(format(Slider.Min),12,Enum.Font.GothamBold),textWidth(format(Slider.Max),12,Enum.Font.GothamBold))
+trackLeft=math.max(62,textWidth(Slider.Text,13,Enum.Font.GothamMedium)+10)
 trackRight=longest+16+8
 end
 measure()
@@ -3756,26 +3777,26 @@ local pixels=PixelField(fill,4,sliderPixels,0.1)
 local knob=GlassKnob(tube,thick - 4,nil,6)
 Shape.Bind(New("UICorner",{},knob),sliderKnobCorner)
 local bubble,bubbleScale
-local ticks={}
-local steps=last - first
-if Slider.Rounding==0 and steps>=2 and steps<=12 then
-for i=1,steps - 1 do
-local pct=i/steps
-local tick=New("Frame",{
-AnchorPoint=Vector2.new(0.5,0.5),
-Position=UDim2.new(pct,(grip+4)*(0.5 - pct),0.5,0),
-Size=UDim2.fromOffset(2,6),
-BorderSizePixel=0,
-ZIndex=5,
-},tube)
-Corner(tick,1)
-local entry={Frame=tick,Pct=pct}
-Themed(tick,{BackgroundColor3=function()return entry.Lit and Glass.Knob or Glass.Rim end})
-table.insert(ticks,entry)
-end
-end
-local shownText,chipWidth
 local put=PropertyCache()
+local ticks={}
+local function layTicks()
+local steps=Slider.Max - Slider.Min
+local count=Slider.Rounding==0 and steps>=2 and steps<=12 and math.floor(steps - 1)or 0
+for i=1,math.max(count,#ticks)do
+local entry=ticks[i]
+if not entry then
+entry={Frame=New("Frame",{AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset(2,6),BorderSizePixel=0,ZIndex=5},tube)}
+Corner(entry.Frame,1)
+Themed(entry.Frame,{BackgroundColor3=function()return entry.Lit and Glass.Knob or Glass.Rim end})
+ticks[i]=entry
+end
+entry.Pct=i/steps
+if i<=count then put(entry.Frame,"Position",UDim2.new(entry.Pct,(grip+4)*(0.5 - entry.Pct),0.5,0))end
+if count<#ticks then put(entry.Frame,"Visible",i<=count)end
+end
+end
+layTicks()
+local shownText,chipWidth
 local function showValue(text)
 if text==shownText then return end
 shownText=text
@@ -3858,6 +3879,10 @@ end
 return placeCompact
 end,true)
 end
+local function fitCompact()
+measure()
+if placeCompact then placeCompact()end
+end
 local drawn=thick
 local measured=Fonts.Room*textScale()
 Shape.Bind(holder,function()
@@ -3865,8 +3890,7 @@ thick,grip=sliderHeight(),sliderGrip()
 holder.Size=UDim2.new(1,0,0,compact and math.max(26,thick)or 26+thick)
 if measured~=Fonts.Room*textScale()then -- the look's text has grown or shrunk
 measured=Fonts.Room*textScale()
-measure()
-if placeCompact then placeCompact()end
+fitCompact()
 local text=shownText
 if text then
 shownText=nil
@@ -3876,7 +3900,7 @@ end
 if thick==drawn then return end
 drawn=thick
 tube.Size=UDim2.new(1,tube.Size.X.Offset,0,thick)
-for _,tick in ipairs(ticks)do tick.Frame.Position=UDim2.new(tick.Pct,(grip+4)*(0.5 - tick.Pct),0.5,0)end
+layTicks()
 draw()
 end)
 local function percentOf(value)
@@ -3927,18 +3951,14 @@ hit.InputBegan:Connect(function(input)
 if not isPointer(input)or Slider.Disabled then return end
 setDragging(true)
 setFromScreenX(input.Position.X)
-local moveConnection,endConnection
-moveConnection=UserInputService.InputChanged:Connect(function(changed)
-if isMove(changed)then setFromScreenX(changed.Position.X)end
+follow(input,function(position)setFromScreenX(position.X)end,function()setDragging(false)end)
 end)
-endConnection=input.Changed:Connect(function()
-if input.UserInputState~=Enum.UserInputState.End then return end
-moveConnection:Disconnect()
-endConnection:Disconnect()
-setDragging(false)
-end)
-end)
-local view={Holder=holder,Label=label}
+local view={Holder=holder,Label=label,Refit=fitCompact}
+function view.range()
+fitCompact()
+layTicks()
+draw()
+end
 function view.show(seen)
 showValue(format(Slider.Value))
 if seen then
@@ -3985,14 +4005,16 @@ local function format(value)
 local text=Slider.Rounding>0 and string.format("%." .. Slider.Rounding .. "f",value)or tostring(math.floor(value+0.5))
 return Slider.Prefix .. text .. Slider.Suffix
 end
-local function round(value)
-local multiplier=10^Slider.Rounding
-return math.floor(value*multiplier+0.5)/multiplier
+local function fit(value)
+local least,most,steps=Slider.Min,math.max(Slider.Min,Slider.Max),10^Slider.Rounding
+value=math.floor(math.clamp(value,least,most)*steps+0.5)/steps
+if value>most then value=math.floor(most*steps)/steps elseif value<least then value=math.ceil(least*steps)/steps end
+return math.clamp(value,least,most)
 end
 function Slider:SetValue(value)
 value=tonumber(value)
-if not value then return end
-value=round(math.clamp(value,Slider.Min,Slider.Max))
+if not value or value~=value then return end
+value=fit(value)
 local changed=value~=Slider.Value
 Slider.Value=value
 local seen=view and host:Seen()
@@ -4009,15 +4031,20 @@ Slider.Changed=callback
 end
 function Slider:SetMin(min)
 Slider.Min=min
+if view then view.range()end
 Slider:SetValue(Slider.Value)
 end
 function Slider:SetMax(max)
 Slider.Max=max
+if view then view.range()end
 Slider:SetValue(Slider.Value)
 end
 function Slider:SetText(text)
 Slider.Text=text
-if view then view.Label.Text=text end
+if view then
+view.Label.Text=text
+view.Refit()
+end
 end
 function Slider:SetDisabled(disabled)
 Slider.Disabled=disabled
@@ -4027,9 +4054,9 @@ function Slider:SetVisible(value)
 visible=value
 if view then view.Holder.Visible=value end
 end
-Slider.Value=round(math.clamp(tonumber(info.Default)or Slider.Min,Slider.Min,Slider.Max))
+Slider.Value=fit(tonumber(info.Default)or Slider.Min)
 self:Mount(function()
-view=buildSlider(self,Slider,info,idx,order,format)
+view=buildSlider(self,Slider,info,order,format)
 view.show(false)
 if Slider.Disabled then view.disable(true)end
 if not visible then view.Holder.Visible=false end
@@ -4062,7 +4089,6 @@ Callback=info.Callback,
 Changed=nil,
 })
 local order,visible,titled=self:NextOrder(),info.Visible~=false,info.Text~=nil
-Dropdown.Value=Dropdown.Multi and{}or nil
 local function entries()
 local list={}
 if Dropdown.SpecialType=="Player" then
@@ -4365,22 +4391,15 @@ fold(false)
 pour.Close()
 end)
 end
+local function picks(value)
+local set={}
+for key,flag in pairs(typeof(value)=="table" and value or{value})do
+if typeof(key)=="number" and typeof(flag)~="boolean" then set[flag]=true elseif flag then set[key]=true end
+end
+return set
+end
 function Dropdown:SetValue(value)
-if Dropdown.Multi then
-local selected={}
-if typeof(value)=="table" then
-for key,flag in pairs(value)do
-if typeof(key)=="number" then
-selected[flag]=true
-elseif flag then
-selected[key]=true
-end
-end
-end
-Dropdown.Value=selected
-else
-Dropdown.Value=value
-end
+Dropdown.Value=if Dropdown.Multi then picks(value)else value
 fire()
 end
 function Dropdown:SetValues(values)
@@ -4421,17 +4440,8 @@ visible=value
 if holder then holder.Visible=value end
 end
 local default=info.Default
-if Dropdown.Multi then
-if typeof(default)=="table" then
-for key,flag in pairs(default)do
-if typeof(key)=="number" then Dropdown.Value[flag]=true elseif flag then Dropdown.Value[key]=true end
-end
-end
-elseif typeof(default)=="number" and #Dropdown.Values>0 and Dropdown.Values[default]~=nil then
-Dropdown.Value=Dropdown.Values[default]
-elseif default~=nil then
-Dropdown.Value=default
-end
+if typeof(default)=="number" and #Dropdown.Values>0 and Dropdown.Values[default]~=nil then default=Dropdown.Values[default]end
+Dropdown.Value=if Dropdown.Multi then picks(default)else default
 if Dropdown.SpecialType then
 Library:GiveSignal(Players.PlayerAdded:Connect(refreshDisplay))
 Library:GiveSignal(Players.PlayerRemoving:Connect(refreshDisplay))
@@ -4542,7 +4552,7 @@ local holder,label,counter,field,box,refit
 local sanitizing=false
 local lock
 local function updateCounter()
-if counter then counter.Text=string.format("%d/%d",#box.Text,Input.MaxLength)end
+if counter then counter.Text=string.format("%d/%d",utf8.len(box.Text)or #box.Text,Input.MaxLength)end
 end
 local function commit(text)
 Input.Value=text
@@ -4627,9 +4637,8 @@ local clean=text
 if Input.Numeric then
 clean=clean:gsub("[^%d%.%-]","")
 end
-if Input.MaxLength and #clean>Input.MaxLength then
-clean=clean:sub(1,Input.MaxLength)
-end
+local over=Input.MaxLength and utf8.offset(clean,Input.MaxLength+1)
+if over then clean=clean:sub(1,over - 1)end
 if clean~=text then
 sanitizing=true
 box.Text=clean
@@ -4924,10 +4933,8 @@ body.InputBegan:Connect(function(input)
 if not isPointer(input)then return end
 local start,x,y=input.Position,at.toX,at.toY
 local pulling=false
-local moveConnection,endConnection
-moveConnection=UserInputService.InputChanged:Connect(function(changed)
-if not isMove(changed)then return end
-local delta=changed.Position - start
+follow(input,function(position)
+local delta=position - start
 if not pulling and Vector2.new(delta.X,delta.Y).Magnitude<L.TapSlop then return end
 pulling=true
 local side=near(x+delta.X,y+delta.Y,at.side and 44 or 22)
@@ -4938,11 +4945,6 @@ end
 at.toX,at.toY=x+delta.X,y+delta.Y
 settle()
 Animator.Wake(at)
-end)
-endConnection=input.Changed:Connect(function()
-if input.UserInputState~=Enum.UserInputState.End and input.UserInputState~=Enum.UserInputState.Cancel then return end
-moveConnection:Disconnect()
-endConnection:Disconnect()
 end)
 end)
 settle()
@@ -4971,7 +4973,7 @@ Clicked=nil,
 })
 local cap,rim
 local card,paintCard
-local listening=false
+local listening,down=false,false
 local put=PropertyCache()
 local function paint()
 if not cap then return end
@@ -5105,6 +5107,7 @@ function KeyPicker:SetValue(data)
 local key,mode=data,nil
 if typeof(data)=="table" then key,mode=data[1],data[2]end
 if typeof(key)=="EnumItem" then key=key.Name end
+KeyPicker._ended()
 KeyPicker.Value=key or "None"
 if mode and table.find(KeyPicker.Modes,mode)then KeyPicker.Mode=mode end
 paint()
@@ -5131,11 +5134,14 @@ if UserInputService:GetFocusedTextBox()then return end
 if KeyPicker.Mode=="Toggle" then
 fire(not KeyPicker:GetState())
 elseif KeyPicker.Mode=="Hold" then
+down=true
 fire(true)
 end
 end
 function KeyPicker._ended()
-if not listening and KeyPicker.Mode=="Hold" then fire(false)end
+if not down then return end
+down=false
+fire(false)
 end
 function KeyPicker._listening()return listening end
 if not keybindInput then
@@ -5156,6 +5162,7 @@ end
 end))
 end
 host:Mount(function()build(accessories())end)
+if parent and KeyPicker.SyncToggleState then parent._synced=true end
 table.insert(KeybindEntries,KeyPicker)
 Library:UpdateKeybindFrame()
 if idx then Library.Options[idx]=KeyPicker end
@@ -5200,15 +5207,7 @@ math.clamp((position.Y - topLeft.Y)/math.max(1,size.Y),0,1)
 )
 end
 report(input.Position)
-local moveConnection,endConnection
-moveConnection=UserInputService.InputChanged:Connect(function(changed)
-if isMove(changed)then report(changed.Position)end
-end)
-endConnection=input.Changed:Connect(function()
-if input.UserInputState~=Enum.UserInputState.End then return end
-moveConnection:Disconnect()
-endConnection:Disconnect()
-end)
+follow(input,report)
 end)
 end
 Elements.ColorPicker=function(container,accessories,parent,idx,info)
@@ -5650,12 +5649,7 @@ return notification
 end
 function Library:SetNotifySide(side)
 self.NotifySide=side
-if notifyStack then
-notifyStack:Destroy()
-notifyStack=nil
-table.clear(toastsShown)
-table.clear(toastsWaiting)
-end
+if notifyStack and notifyStack.Parent then placeStack(notifyStack)end
 end
 end
 
@@ -5677,16 +5671,7 @@ return math.clamp((position.X - topLeft.X)/math.max(1,size.X),0,1),
 math.clamp((position.Y - topLeft.Y)/math.max(1,size.Y),0,1)
 end
 if onStart(at(input.Position))==false then return end
-local moveConnection,endConnection
-moveConnection=UserInputService.InputChanged:Connect(function(changed)
-if isMove(changed)then onMove(at(changed.Position))end
-end)
-endConnection=input.Changed:Connect(function()
-if input.UserInputState~=Enum.UserInputState.End then return end
-moveConnection:Disconnect()
-endConnection:Disconnect()
-onEnd()
-end)
+follow(input,function(position)onMove(at(position))end,onEnd)
 end)
 end
 local TINT,SHADE,GREY_FROM=0.88,0.85,(FIELD_COLUMNS - 1)/FIELD_COLUMNS
@@ -7510,29 +7495,22 @@ if not windowResize then paintGrip(false)end
 end)
 ResizeGrip.InputBegan:Connect(function(input)
 if not isPointer(input)or W.Customizing then return end
-windowResize={start=input.Position,size=Holder.Size,pos=Holder.Position}
+windowResize=true
 paintGrip(true)
-local connection
-connection=input.Changed:Connect(function()
-if input.UserInputState~=Enum.UserInputState.End then return end
-connection:Disconnect()
-windowResize=nil
+local start,p,startW,startH=input.Position,Holder.Position,Holder.Size.X.Offset,Holder.Size.Y.Offset
+follow(input,function(position)
+local scale=Scale.Scale
+local vp=screenArea()
+local delta=position - start
+local w=math.clamp(startW+delta.X/scale,L.MinWindow.X,math.max(L.MinWindow.X,vp.X*L.ViewportFill/scale))
+local h=math.clamp(startH+delta.Y/scale,L.MinWindow.Y,math.max(L.MinWindow.Y,vp.Y*L.ViewportFill/scale))
+Holder.Size=UDim2.fromOffset(w,h)
+Holder.Position=W.KeepInReach(UDim2.new(p.X.Scale,p.X.Offset+(w - startW)*scale/2,p.Y.Scale,p.Y.Offset+(h - startH)*scale/2),scale)
+end,function()
+windowResize=false
 paintGrip(false)
 end)
 end)
-Library:GiveSignal(UserInputService.InputChanged:Connect(function(input)
-if not windowResize or not isMove(input)then return end
-local scale=Scale.Scale
-local vp=screenArea()
-local delta=input.Position - windowResize.start
-local startW,startH=windowResize.size.X.Offset,windowResize.size.Y.Offset
-local w=math.clamp(startW+delta.X/scale,L.MinWindow.X,math.max(L.MinWindow.X,vp.X*L.ViewportFill/scale))
-local h=math.clamp(startH+delta.Y/scale,L.MinWindow.Y,math.max(L.MinWindow.Y,vp.Y*L.ViewportFill/scale))
-local p=windowResize.pos
-Holder.Size=UDim2.fromOffset(w,h)
-Holder.Position=UDim2.new(p.X.Scale,p.X.Offset+(w - startW)*scale/2,p.Y.Scale,p.Y.Offset+(h - startH)*scale/2)
-Holder.Position=W.KeepInReach(Holder.Position,scale)
-end))
 local function reach(scale)
 local area,size=screenArea(),Holder.Size
 return(L.HeaderReserve+L.Grip - size.X.Offset)*scale,-- the header's buttons don't drag
@@ -7570,17 +7548,11 @@ local _,from=cornerAt(origin,Scale.Scale)
 local _,_,top,bottom=reach(Scale.Scale)
 top,bottom=math.min(top,from)- from,math.max(bottom,from)- from
 local moved=false
-local moveConnection,endConnection
-moveConnection=UserInputService.InputChanged:Connect(function(changed)
-if not isMove(changed)then return end
-local delta=changed.Position - start
+follow(input,function(position)
+local delta=position - start
 moved=moved or delta.Magnitude>2
 Holder.Position=origin+UDim2.fromOffset(delta.X,math.clamp(delta.Y,top,bottom))
-end)
-endConnection=input.Changed:Connect(function()
-if input.UserInputState~=Enum.UserInputState.End and input.UserInputState~=Enum.UserInputState.Cancel then return end
-moveConnection:Disconnect()
-endConnection:Disconnect()
+end,function()
 if moved then drop(origin)end
 end)
 end)
@@ -7591,16 +7563,10 @@ local phoneScale,Grabber=1,nil
 function W.PullSheet(input)
 local start,rest=input.Position.Y,Holder.Position
 local pulled=0
-local moveConnection,endConnection
-moveConnection=UserInputService.InputChanged:Connect(function(changed)
-if not isMove(changed)then return end
-pulled=math.max(0,changed.Position.Y - start)
+follow(input,function(position)
+pulled=math.max(0,position.Y - start)
 Holder.Position=rest+UDim2.fromOffset(0,pulled)
-end)
-endConnection=input.Changed:Connect(function()
-if input.UserInputState~=Enum.UserInputState.End and input.UserInputState~=Enum.UserInputState.Cancel then return end
-moveConnection:Disconnect()
-endConnection:Disconnect()
+end,function()
 if pulled>90 then
 W.AfterPour=function()Holder.Position=rest end
 Library:Toggle(false)
@@ -8462,22 +8428,21 @@ Button.InputBegan:Connect(function(input)
 if not isPointer(input)or TabDrag or W.Shape=="up" then return end
 Tab.SuppressClick=false
 local start=input.Position
-local lifted,held=false,false
-local moveConnection,endConnection
+local lifted,held,missed=false,false,false
 local ready=task.delay(L.DragHold,function()
 held=true
 if TabDrag or Library.Unloaded then return end
 Tab.EntryScale=Tab.EntryScale or New("UIScale",{Scale=1},Tab.Entry)
 Tween(Tab.EntryScale,Motion.Hover,{Scale=1.03})
 end)
-moveConnection=UserInputService.InputChanged:Connect(function(changed)
-if not isMove(changed)then return end
-local delta=changed.Position - start
+follow(input,function(position)
+if missed then return end
+local delta=position - start
 if not lifted then
 if delta.Magnitude<L.DragSlop or TabDrag then return end
 if not held then
 pcall(task.cancel,ready)
-moveConnection:Disconnect()
+missed=true
 return
 end
 lifted=true
@@ -8485,12 +8450,8 @@ Tab.SuppressClick=true
 beginTabDrag(Tab)
 end
 moveTabDrag(delta.X/Scale.Scale,delta.Y/Scale.Scale)
-end)
-endConnection=input.Changed:Connect(function()
-if input.UserInputState~=Enum.UserInputState.End and input.UserInputState~=Enum.UserInputState.Cancel then return end
+end,function()
 pcall(task.cancel,ready)
-moveConnection:Disconnect()
-endConnection:Disconnect()
 if lifted then endTabDrag()elseif held and Tab.EntryScale then Tween(Tab.EntryScale,Motion.Hover,{Scale=1})end
 end)
 end)
@@ -8659,7 +8620,8 @@ end
 local lastWarning
 function Tab:UpdateWarningBox(warning)
 local queued=lastWarning~=nil
-lastWarning=warning or{}
+lastWarning=merge(lastWarning or{},warning)
+lastWarning.Visible=(warning or{}).Visible
 if host.Built then
 showWarning(lastWarning)
 elseif not queued then
@@ -9379,8 +9341,8 @@ playSound("Open")
 setMode("List")
 List.Watch(true)
 end
-local function pointer(input)
-return Vector2.new(input.Position.X,input.Position.Y)- Gui.AbsolutePosition
+local function pointer(position)
+return Vector2.new(position.X,position.Y)- Gui.AbsolutePosition
 end
 local function middle()return Vector2.new((edge[1]+edge[3])/2,(edge[2]+edge[4])/2)end
 local function save()
@@ -9440,14 +9402,13 @@ end
 beginPress=function(input)
 if not isPointer(input)or press or self.mode=="Window" or self.mode=="Hidden" then return end
 local touch=input.UserInputType==Enum.UserInputType.Touch
-press={start=pointer(input),grab=pointer(input)- middle(),moved=false}
+press={start=pointer(input.Position),grab=pointer(input.Position)- middle(),moved=false}
 self.press,self.carried=press,false
 stop(hoverTimer)
 local wasList=self.mode=="List"
-local moved,ended
-moved=UserInputService.InputChanged:Connect(function(change)
-if not isMove(change)or(touch and change~=input)or self.mode=="Window" or self.mode=="Hidden" then return end
-local p=pointer(change)
+follow(input,function(position)
+if self.mode=="Window" or self.mode=="Hidden" then return end
+local p=pointer(position)
 if not press.moved then
 if(p - press.start).Magnitude<(touch and 10 or L.TapSlop)then return end
 press.moved,self.carried=true,true
@@ -9455,11 +9416,7 @@ if wasList then press.grab=Vector2.zero end
 setMode("Drag")
 end
 carry(p)
-end)
-ended=input.Changed:Connect(function()
-if input.UserInputState~=Enum.UserInputState.End and input.UserInputState~=Enum.UserInputState.Cancel then return end
-moved:Disconnect()
-ended:Disconnect()
+end,function()
 local was=press
 press,self.press=nil,nil
 if Library.Unloaded or self.mode=="Window" or self.mode=="Hidden" then return end
@@ -9469,7 +9426,6 @@ elseif not wasList then
 if touch then self.OpenList()else Library:Toggle(true)end
 end
 end)
-press.moveSignal=moved
 end
 Hit.InputBegan:Connect(beginPress)
 Hit.MouseEnter:Connect(function()
@@ -9603,7 +9559,6 @@ stop(restTimer)
 stop(hoverTimer)
 stop(leaveTimer)
 if List then List.Watch(false)end
-if press and press.moveSignal then press.moveSignal:Disconnect()end
 Gui:Destroy()
 end)
 W.ScreenGui:GetPropertyChangedSignal("DisplayOrder"):Connect(function()Gui.DisplayOrder=W.ScreenGui.DisplayOrder+1 end)
@@ -9897,6 +9852,7 @@ if self.ThemeMorph then self.ThemeMorph:Disconnect()end
 Animator.Stop()
 Telemetry.Stop()
 FieldDriver.Stop()
+for stop in pairs(table.clone(Following))do stop()end
 for _,connection in ipairs(self.Signals)do
 pcall(function()connection:Disconnect()end)
 end

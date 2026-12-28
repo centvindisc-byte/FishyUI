@@ -27,9 +27,13 @@ local function safeIsFolder(path)
     return typeof(isfolder) == "function" and isfolder(path)
 end
 
+-- One folder at a time, from the top: not every executor makes the ones above it as well.
 local function safeMakeFolder(path)
-    if typeof(makefolder) == "function" and not safeIsFolder(path) then
-        pcall(makefolder, path)
+    if typeof(makefolder) ~= "function" then return end
+    local at = ""
+    for part in path:gmatch("[^/\\]+") do
+        at = at == "" and part or at .. "/" .. part
+        if not safeIsFolder(at) then pcall(makefolder, at) end
     end
 end
 
@@ -64,7 +68,6 @@ function ThemeManager:SetLibrary(library)
 end
 
 function ThemeManager:BuildFolderTree()
-    safeMakeFolder(self.Folder)
     safeMakeFolder(self.Folder .. "/themes")
     safeMakeFolder(self.Folder .. "/settings")
 end
@@ -227,8 +230,9 @@ function ThemeManager:CreateThemeManager(groupbox)
     groupbox:AddButton({
         Text = "Save custom",
         Func = function()
-            local name = self.Options.CustomName.Value
-            if not name or name == "" then
+            -- Signs that can't be in a file name would make the write fail or land in another folder.
+            local name = tostring(self.Options.CustomName.Value or ""):gsub('[%c\\/:*?"<>|]', " "):match("^%s*(.-)%s*$")
+            if name == "" then
                 library:Notify({ Title = "Theme", Description = "Name the theme first.", Time = 4 })
                 return
             end

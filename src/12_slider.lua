@@ -14,10 +14,9 @@ function sliderCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(slide
 local function sliderKnobCorner(corner) corner.CornerRadius = UDim.new(0, math.floor(sliderHeight() * 0.2 + 0.5)) end
 
 -- Builds the view of `Slider` and returns what its methods need to draw with.
-local function buildSlider(container, Slider, info, idx, order, format)
+local function buildSlider(container, Slider, info, order, format)
     local W, host = container.W, container.Host
     local compact = Slider.Compact
-    local first, last = info.Min or 0, info.Max or 100 -- the range it was added with
     local holder = New("Frame", {
         Name = "Slider",
         BackgroundTransparency = 1,
@@ -30,8 +29,8 @@ local function buildSlider(container, Slider, info, idx, order, format)
     local trackLeft, trackRight = 0, 0
     local function measure()
         if not compact then return end
-        local longest = math.max(textWidth(format(first), 12, Enum.Font.GothamBold), textWidth(format(last), 12, Enum.Font.GothamBold))
-        trackLeft = math.max(62, textWidth(info.Text or tostring(idx), 13, Enum.Font.GothamMedium) + 10)
+        local longest = math.max(textWidth(format(Slider.Min), 12, Enum.Font.GothamBold), textWidth(format(Slider.Max), 12, Enum.Font.GothamBold))
+        trackLeft = math.max(62, textWidth(Slider.Text, 13, Enum.Font.GothamMedium) + 10)
         trackRight = longest + 16 + 8
     end
     measure()
@@ -75,28 +74,28 @@ local function buildSlider(container, Slider, info, idx, order, format)
 
     local bubble, bubbleScale
 
-    -- Tick marks for coarse sliders
+    local put = PropertyCache()
+    -- Tick marks for coarse sliders. A tick the range no longer has a step for is kept, out of sight.
     local ticks = {}
-    local steps = last - first
-    if Slider.Rounding == 0 and steps >= 2 and steps <= 12 then
-        for i = 1, steps - 1 do
-            local pct = i / steps
-            local tick = New("Frame", {
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.new(pct, (grip + 4) * (0.5 - pct), 0.5, 0),
-                Size = UDim2.fromOffset(2, 6),
-                BorderSizePixel = 0,
-                ZIndex = 5,
-            }, tube)
-            Corner(tick, 1)
-            local entry = { Frame = tick, Pct = pct }
-            Themed(tick, { BackgroundColor3 = function() return entry.Lit and Glass.Knob or Glass.Rim end })
-            table.insert(ticks, entry)
+    local function layTicks()
+        local steps = Slider.Max - Slider.Min
+        local count = Slider.Rounding == 0 and steps >= 2 and steps <= 12 and math.floor(steps - 1) or 0
+        for i = 1, math.max(count, #ticks) do
+            local entry = ticks[i]
+            if not entry then
+                entry = { Frame = New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(2, 6), BorderSizePixel = 0, ZIndex = 5 }, tube) }
+                Corner(entry.Frame, 1)
+                Themed(entry.Frame, { BackgroundColor3 = function() return entry.Lit and Glass.Knob or Glass.Rim end })
+                ticks[i] = entry
+            end
+            entry.Pct = i / steps
+            if i <= count then put(entry.Frame, "Position", UDim2.new(entry.Pct, (grip + 4) * (0.5 - entry.Pct), 0.5, 0)) end
+            if count < #ticks then put(entry.Frame, "Visible", i <= count) end
         end
     end
+    layTicks()
 
     local shownText, chipWidth
-    local put = PropertyCache()
     local function showValue(text)
         if text == shownText then return end
         shownText = text
@@ -192,6 +191,11 @@ local function buildSlider(container, Slider, info, idx, order, format)
         end, true)
     end
 
+    local function fitCompact()
+        measure()
+        if placeCompact then placeCompact() end
+    end
+
     local drawn = thick
     local measured = Fonts.Room * textScale()
     Shape.Bind(holder, function()
@@ -199,8 +203,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
         holder.Size = UDim2.new(1, 0, 0, compact and math.max(26, thick) or 26 + thick)
         if measured ~= Fonts.Room * textScale() then -- the look's text has grown or shrunk
             measured = Fonts.Room * textScale()
-            measure()
-            if placeCompact then placeCompact() end
+            fitCompact()
             local text = shownText
             if text then
                 shownText = nil
@@ -210,7 +213,7 @@ local function buildSlider(container, Slider, info, idx, order, format)
         if thick == drawn then return end
         drawn = thick
         tube.Size = UDim2.new(1, tube.Size.X.Offset, 0, thick)
-        for _, tick in ipairs(ticks) do tick.Frame.Position = UDim2.new(tick.Pct, (grip + 4) * (0.5 - tick.Pct), 0.5, 0) end
+        layTicks()
         draw()
     end)
 
@@ -265,19 +268,15 @@ local function buildSlider(container, Slider, info, idx, order, format)
         if not isPointer(input) or Slider.Disabled then return end
         setDragging(true)
         setFromScreenX(input.Position.X)
-        local moveConnection, endConnection
-        moveConnection = UserInputService.InputChanged:Connect(function(changed)
-            if isMove(changed) then setFromScreenX(changed.Position.X) end
-        end)
-        endConnection = input.Changed:Connect(function()
-            if input.UserInputState ~= Enum.UserInputState.End then return end
-            moveConnection:Disconnect()
-            endConnection:Disconnect()
-            setDragging(false)
-        end)
+        follow(input, function(position) setFromScreenX(position.X) end, function() setDragging(false) end)
     end)
 
-    local view = { Holder = holder, Label = label }
+    local view = { Holder = holder, Label = label, Refit = fitCompact }
+    function view.range() -- the script gave it another one
+        fitCompact()
+        layTicks()
+        draw()
+    end
     -- Shows the slider's value: at once when nobody is looking, else on its spring.
     function view.show(seen)
         showValue(format(Slider.Value))
@@ -328,15 +327,18 @@ function Container:AddSlider(idx, info)
         return Slider.Prefix .. text .. Slider.Suffix
     end
 
-    local function round(value)
-        local multiplier = 10 ^ Slider.Rounding
-        return math.floor(value * multiplier + 0.5) / multiplier
+    -- The nearest step inside the range. While a script moves its two ends one after the other, Min may be past Max.
+    local function fit(value)
+        local least, most, steps = Slider.Min, math.max(Slider.Min, Slider.Max), 10 ^ Slider.Rounding
+        value = math.floor(math.clamp(value, least, most) * steps + 0.5) / steps
+        if value > most then value = math.floor(most * steps) / steps elseif value < least then value = math.ceil(least * steps) / steps end
+        return math.clamp(value, least, most)
     end
 
     function Slider:SetValue(value)
         value = tonumber(value)
-        if not value then return end
-        value = round(math.clamp(value, Slider.Min, Slider.Max))
+        if not value or value ~= value then return end
+        value = fit(value)
         local changed = value ~= Slider.Value
         Slider.Value = value
         local seen = view and host:Seen()
@@ -355,17 +357,22 @@ function Container:AddSlider(idx, info)
 
     function Slider:SetMin(min)
         Slider.Min = min
+        if view then view.range() end
         Slider:SetValue(Slider.Value)
     end
 
     function Slider:SetMax(max)
         Slider.Max = max
+        if view then view.range() end
         Slider:SetValue(Slider.Value)
     end
 
     function Slider:SetText(text)
         Slider.Text = text
-        if view then view.Label.Text = text end
+        if view then
+            view.Label.Text = text
+            view.Refit()
+        end
     end
 
     function Slider:SetDisabled(disabled)
@@ -378,9 +385,9 @@ function Container:AddSlider(idx, info)
         if view then view.Holder.Visible = value end
     end
 
-    Slider.Value = round(math.clamp(tonumber(info.Default) or Slider.Min, Slider.Min, Slider.Max))
+    Slider.Value = fit(tonumber(info.Default) or Slider.Min)
     self:Mount(function()
-        view = buildSlider(self, Slider, info, idx, order, format)
+        view = buildSlider(self, Slider, info, order, format)
         view.show(false)
         if Slider.Disabled then view.disable(true) end
         if not visible then view.Holder.Visible = false end

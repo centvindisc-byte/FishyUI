@@ -254,6 +254,7 @@ function Container:AddToggle(idx, info)
         Library:SafeCallback(Toggle.Callback, Toggle.Value)
         Library:SafeCallback(Toggle.Changed, Toggle.Value)
         Library:UpdateDependencyBoxes()
+        if Toggle._synced then Library:UpdateKeybindFrame() end
     end
 
     function Toggle:OnChanged(callback)
@@ -281,8 +282,6 @@ function Container:AddToggle(idx, info)
 end
 
 function Container:AddCheckbox(idx, info)
-    info = info or {}
-    info.Checkbox = true
-    return self:AddToggle(idx, info)
+    return self:AddToggle(idx, merge(info or {}, { Checkbox = true }))
 end
 end

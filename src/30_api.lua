@@ -223,6 +223,7 @@ function Library:Unload()
     Animator.Stop()
     Telemetry.Stop()
     FieldDriver.Stop()
+    for stop in pairs(table.clone(Following)) do stop() end
     for _, connection in ipairs(self.Signals) do
         pcall(function() connection:Disconnect() end)
     end

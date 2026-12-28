@@ -585,6 +585,28 @@ local function isMove(input)
     return input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch
 end
 
+-- Follows the finger or the mouse button that `input` is until it is let go or taken away: onMove(position), then
+-- onEnd(). Another finger, on the stick or the camera, moves nothing.
+local Following = {}
+local function follow(input, onMove, onEnd)
+    local touch = input.UserInputType == Enum.UserInputType.Touch
+    local moved, ended
+    local function stop()
+        moved:Disconnect()
+        ended:Disconnect()
+        Following[stop] = nil
+    end
+    Following[stop] = true
+    moved = UserInputService.InputChanged:Connect(function(change)
+        if isMove(change) and (not touch or change == input) then onMove(change.Position) end
+    end)
+    ended = input.Changed:Connect(function()
+        if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
+        stop()
+        if onEnd then onEnd() end
+    end)
+end
+
 local function readPingMs()
     local ok, value = pcall(function()
         return Stats.Network.ServerStatsItem["Data Ping"]:GetValue()
@@ -622,10 +644,13 @@ function Library:GiveSignal(connection)
     return connection
 end
 
-function Library:SafeCallback(callback, ...)
-    if typeof(callback) ~= "function" then return end
+-- A script's function runs in a thread of its own, so one that waits or loops holds nothing else up.
+local function runCallback(callback, ...)
     local ok, err = pcall(callback, ...)
     if not ok then warn("[FishyUI] callback error: " .. tostring(err)) end
+end
+function Library:SafeCallback(callback, ...)
+    if typeof(callback) == "function" then task.spawn(runCallback, callback, ...) end
 end
 
 -------------------------------------------------------------------------------------------------------

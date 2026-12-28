@@ -797,22 +797,21 @@ BuildTabs = function(W)
             if not isPointer(input) or TabDrag or W.Shape == "up" then return end
             Tab.SuppressClick = false
             local start = input.Position
-            local lifted, held = false, false
-            local moveConnection, endConnection
+            local lifted, held, missed = false, false, false -- missed: pulled before it was held long enough
             local ready = task.delay(L.DragHold, function()
                 held = true
                 if TabDrag or Library.Unloaded then return end
                 Tab.EntryScale = Tab.EntryScale or New("UIScale", { Scale = 1 }, Tab.Entry)
                 Tween(Tab.EntryScale, Motion.Hover, { Scale = 1.03 })
             end)
-            moveConnection = UserInputService.InputChanged:Connect(function(changed)
-                if not isMove(changed) then return end
-                local delta = changed.Position - start
+            follow(input, function(position)
+                if missed then return end
+                local delta = position - start
                 if not lifted then
                     if delta.Magnitude < L.DragSlop or TabDrag then return end
                     if not held then
                         pcall(task.cancel, ready)
-                        moveConnection:Disconnect()
+                        missed = true
                         return
                     end
                     lifted = true
@@ -820,12 +819,8 @@ BuildTabs = function(W)
                     beginTabDrag(Tab)
                 end
                 moveTabDrag(delta.X / Scale.Scale, delta.Y / Scale.Scale)
-            end)
-            endConnection = input.Changed:Connect(function()
-                if input.UserInputState ~= Enum.UserInputState.End and input.UserInputState ~= Enum.UserInputState.Cancel then return end
+            end, function()
                 pcall(task.cancel, ready)
-                moveConnection:Disconnect()
-                endConnection:Disconnect()
                 if lifted then endTabDrag() elseif held and Tab.EntryScale then Tween(Tab.EntryScale, Motion.Hover, { Scale = 1 }) end
             end)
         end)
@@ -1014,7 +1009,8 @@ BuildTabs = function(W)
         local lastWarning
         function Tab:UpdateWarningBox(warning)
             local queued = lastWarning ~= nil
-            lastWarning = warning or {}
+            lastWarning = merge(lastWarning or {}, warning) -- what this one leaves out stays as it was
+            lastWarning.Visible = (warning or {}).Visible
             if host.Built then
                 showWarning(lastWarning)
             elseif not queued then

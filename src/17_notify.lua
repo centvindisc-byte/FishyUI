@@ -257,11 +257,6 @@ end
 
 function Library:SetNotifySide(side)
     self.NotifySide = side
-    if notifyStack then
-        notifyStack:Destroy()
-        notifyStack = nil
-        table.clear(toastsShown)
-        table.clear(toastsWaiting)
-    end
+    if notifyStack and notifyStack.Parent then placeStack(notifyStack) end
 end
 end

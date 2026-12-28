@@ -31,9 +31,13 @@ local function safeIsFolder(path)
     return typeof(isfolder) == "function" and isfolder(path)
 end
 
+-- One folder at a time, from the top: not every executor makes the ones above it as well.
 local function safeMakeFolder(path)
-    if typeof(makefolder) == "function" and not safeIsFolder(path) then
-        pcall(makefolder, path)
+    if typeof(makefolder) ~= "function" then return end
+    local at = ""
+    for part in path:gmatch("[^/\\]+") do
+        at = at == "" and part or at .. "/" .. part
+        if not safeIsFolder(at) then pcall(makefolder, at) end
     end
 end
 
@@ -70,8 +74,8 @@ SaveManager.Parser = {
     },
     Dropdown = {
         Save = function(idx, object)
-            -- Multi keeps a set; single keeps one key. Both are stored as-is.
-            return { type = "Dropdown", idx = idx, value = object.Value, multi = object.Multi == true }
+            -- Several picks are stored as a list: JSON has no set, and one of numbers would come back as something else.
+            return { type = "Dropdown", idx = idx, value = if object.Multi then object:GetActiveValues() else object.Value, multi = object.Multi == true }
         end,
         Load = function(idx, data, library)
             local object = library.Options[idx]
@@ -140,11 +144,7 @@ function SaveManager:ConfigFolder()
 end
 
 function SaveManager:BuildFolderTree()
-    safeMakeFolder(self.Folder)
-    safeMakeFolder(self.Folder .. "/settings")
-    if self.SubFolder ~= "" then
-        safeMakeFolder(self:ConfigFolder())
-    end
+    safeMakeFolder(self:ConfigFolder())
 end
 
 function SaveManager:CheckFolderTree()

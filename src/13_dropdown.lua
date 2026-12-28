@@ -25,7 +25,6 @@ function Container:AddDropdown(idx, info)
         Changed = nil,
     })
     local order, visible, titled = self:NextOrder(), info.Visible ~= false, info.Text ~= nil
-    Dropdown.Value = Dropdown.Multi and {} or nil
 
     -- Values may be an array, or a dictionary (key -> display text). Special types list live players/teams.
     local function entries()
@@ -368,22 +367,17 @@ function Container:AddDropdown(idx, info)
     -------------------------------------------------------------------------------------------------
     -- API
     -------------------------------------------------------------------------------------------------
-    function Dropdown:SetValue(value)
-        if Dropdown.Multi then
-            local selected = {}
-            if typeof(value) == "table" then
-                for key, flag in pairs(value) do
-                    if typeof(key) == "number" then
-                        selected[flag] = true
-                    elseif flag then
-                        selected[key] = true
-                    end
-                end
-            end
-            Dropdown.Value = selected
-        else
-            Dropdown.Value = value
+    -- What a list of several may be given: a set, a list, or one value.
+    local function picks(value)
+        local set = {}
+        for key, flag in pairs(typeof(value) == "table" and value or { value }) do
+            if typeof(key) == "number" and typeof(flag) ~= "boolean" then set[flag] = true elseif flag then set[key] = true end
         end
+        return set
+    end
+
+    function Dropdown:SetValue(value)
+        Dropdown.Value = if Dropdown.Multi then picks(value) else value
         fire()
     end
 
@@ -435,17 +429,8 @@ function Container:AddDropdown(idx, info)
 
     -- Defaults: an index into an array, a value, or for multi a set / array of values.
     local default = info.Default
-    if Dropdown.Multi then
-        if typeof(default) == "table" then
-            for key, flag in pairs(default) do
-                if typeof(key) == "number" then Dropdown.Value[flag] = true elseif flag then Dropdown.Value[key] = true end
-            end
-        end
-    elseif typeof(default) == "number" and #Dropdown.Values > 0 and Dropdown.Values[default] ~= nil then
-        Dropdown.Value = Dropdown.Values[default]
-    elseif default ~= nil then
-        Dropdown.Value = default
-    end
+    if typeof(default) == "number" and #Dropdown.Values > 0 and Dropdown.Values[default] ~= nil then default = Dropdown.Values[default] end
+    Dropdown.Value = if Dropdown.Multi then picks(default) else default
 
     if Dropdown.SpecialType then
         Library:GiveSignal(Players.PlayerAdded:Connect(refreshDisplay))

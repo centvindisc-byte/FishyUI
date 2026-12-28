@@ -28,16 +28,7 @@ do
                     math.clamp((position.Y - topLeft.Y) / math.max(1, size.Y), 0, 1)
             end
             if onStart(at(input.Position)) == false then return end
-            local moveConnection, endConnection
-            moveConnection = UserInputService.InputChanged:Connect(function(changed)
-                if isMove(changed) then onMove(at(changed.Position)) end
-            end)
-            endConnection = input.Changed:Connect(function()
-                if input.UserInputState ~= Enum.UserInputState.End then return end
-                moveConnection:Disconnect()
-                endConnection:Disconnect()
-                onEnd()
-            end)
+            follow(input, function(position) onMove(at(position)) end, onEnd)
         end)
     end
 
@@ -1555,7 +1546,7 @@ local function CustomizeGlyph(parent, zIndex)
     return nil
 end
 
--- Opens the editor on a page ("Paint", "Glass", "Shape", "Extras" or "Looks") and, for Paint, on a part.
+-- Opens the editor on a page ("Paint", "Glass", "Shape", "Fonts" or "Looks") and, for Paint, on a part.
 function Library:OpenCustomize(page, part)
     local W = self.Window and self.Window._W
     if W and W.OpenCustomize then W.OpenCustomize(page, part) end

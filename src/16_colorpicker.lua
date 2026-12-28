@@ -42,15 +42,7 @@ local function trackPointer(region, onMove)
             )
         end
         report(input.Position)
-        local moveConnection, endConnection
-        moveConnection = UserInputService.InputChanged:Connect(function(changed)
-            if isMove(changed) then report(changed.Position) end
-        end)
-        endConnection = input.Changed:Connect(function()
-            if input.UserInputState ~= Enum.UserInputState.End then return end
-            moveConnection:Disconnect()
-            endConnection:Disconnect()
-        end)
+        follow(input, report)
     end)
 end
 
