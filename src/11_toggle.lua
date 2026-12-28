@@ -19,7 +19,7 @@ local function buildSwitch(row, Toggle)
         ZIndex = 3,
     }), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
     Shape.Corner(track, SWITCH_RADIUS, "SwitchCorner", SWITCH_RADIUS)
-    local rim = Themed(New("UIStroke", { Thickness = 1 }, track), { Color = trackRim })
+    local rim = Themed(New("UIStroke", {}, track), { Color = trackRim })
     local knob = GlassKnob(track, SWITCH_KNOB, nil, 6)
     Shape.Corner(knob, SWITCH_KNOB_RADIUS, "SwitchCorner", SWITCH_RADIUS)
 

@@ -76,7 +76,7 @@ BuildPill = function(W)
         -- Solid, so that body and joins read as one piece.
         Themed(New("UIGradient", { Rotation = 90 }, Body), { Color = solidGlass })
         local BodyEdge = GlassEdge(Body, size.Rest.Radius, 0.8, 3)
-        local BodyRim = Themed(New("UIStroke", { Thickness = 1, Transparency = solidRim() }, Body), { Color = "Rim" })
+        local BodyRim = Themed(New("UIStroke", { Transparency = solidRim() }, Body), { Color = "Rim" })
 
         local joins = {}
         for i = 1, 2 do
@@ -608,7 +608,7 @@ BuildPill = function(W)
                             Position = UDim2.fromOffset(9, 1), Size = UDim2.new(1, -18, 1, -3), BorderSizePixel = 0, BackgroundTransparency = 1, ZIndex = 6,
                         }, row.Button), { BackgroundColor3 = "LensTint" })
                         Corner(row.Plate, 9)
-                        row.Rim = Themed(New("UIStroke", { Thickness = 1, Transparency = 1 }, row.Plate), { Color = "Rim" })
+                        row.Rim = Themed(New("UIStroke", { Transparency = 1 }, row.Plate), { Color = "Rim" })
                         local tint = function() return Window.ActiveTab == tab and solidAccent() or Glass.TextSecondary end
                         if tab.IconImage then
                             row.Glyph = Themed(New("ImageLabel", {

@@ -148,12 +148,7 @@ function Looks.Grain(parent, zIndex, width, height, from, fade, props)
     return label
 end
 -- Pixels at both ends, clear in the middle where the words are.
-Looks.ENDS = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0),
-    NumberSequenceKeypoint.new(0.28, 1),
-    NumberSequenceKeypoint.new(0.72, 1),
-    NumberSequenceKeypoint.new(1, 0),
-})
+Looks.ENDS = Ramp(0, 0, 0.28, 1, 0.72, 1, 1, 0)
 -- How faint it is: fainter still on a look that asks for calm.
 function Looks.Faint(amount) return amount + (1 - amount) * 0.4 * (Glass.Calm or 0) end
 
@@ -169,11 +164,7 @@ end
 function Looks.RiskyText() return Glass.Danger:Lerp(Glass.TextPrimary, 0.3) end
 
 -- The pixels gather where the knob is: few at the start of a fill, all of them at its end.
-local GATHER = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.75),
-    NumberSequenceKeypoint.new(0.5, 0.3),
-    NumberSequenceKeypoint.new(1, 0),
-})
+local GATHER = Ramp(0, 0.75, 0.5, 0.3, 1, 0)
 
 -- The field across the whole width of `parent`. :Fit(width) keeps the cells square when that width
 -- changes, :Wake(seconds) lets it run for a moment, :Hover(true) and :Hold(true) keep it running until let

@@ -28,11 +28,7 @@ local function GlassEdge(parent, radius, transparency, zIndex)
     themedTransparency(edge, "ImageTransparency", transparency)
     Themed(New("UIGradient", {
         Rotation = 104,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.00, 0),
-            NumberSequenceKeypoint.new(0.50, 0.30),
-            NumberSequenceKeypoint.new(1.00, 0.08),
-        }),
+        Transparency = Ramp(0, 0, 0.50, 0.30, 1, 0.08),
     }, edge), { Color = edgeGradientColor })
     return edge
 end
@@ -69,11 +65,7 @@ local function Specular(parent, inset, transparency, zIndex)
         return 1 - (1 - transparency) * (1 - Glass.Calm)
     end })
     New("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 1),
-            NumberSequenceKeypoint.new(0.5, 0),
-            NumberSequenceKeypoint.new(1, 1),
-        }),
+        Transparency = Ramp(0, 1, 0.5, 0, 1, 1),
     }, line)
     return line
 end
@@ -130,17 +122,13 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
     local corner = Corner(frame, radius)
     Themed(New("UIGradient", {
         Rotation = 115,
-        Transparency = isWindow and NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(1, 0.08) }) or NumberSequence.new(0),
+        Transparency = isWindow and Ramp(0, 0.05, 1, 0.08) or NumberSequence.new(0),
     }, frame), isWindow and paintBinding("Window", 115, windowGradientColor) or paintBinding("Popups", 90, solidGlass))
 
     local border = Themed(Shape.Border(frame), { Color = "Rim", Transparency = "BorderTransparency" })
     New("UIGradient", {
         Rotation = 110,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0.00, 0),
-            NumberSequenceKeypoint.new(0.45, 0.72),
-            NumberSequenceKeypoint.new(1.00, 0.4),
-        }),
+        Transparency = Ramp(0, 0, 0.45, 0.72, 1, 0.4),
     }, border)
 
     local specular = Specular(frame, radius * 4, 0.35, edgeZ - 1)
@@ -183,7 +171,7 @@ local function EdgeJoin(parent, zIndex)
             BackgroundTransparency = 1, Position = UDim2.fromOffset(inside, inside), Size = UDim2.new(1, -inside * 2, 1, -inside * 2), ZIndex = z,
         }, join.Ring)
         New("UICorner", { CornerRadius = UDim.new(0.5, 0) }, circle)
-        return New("UIStroke", { Thickness = 1 }, circle)
+        return New("UIStroke", {}, circle)
     end
     join.GlassStroke, join.RimStroke = ring(1, 0), ring(2, 1)
     Themed(join.RimStroke, { Color = "Rim", Transparency = solidRim })
@@ -247,10 +235,7 @@ local function FieldMaterial(frame, radius, plain)
     })
     Shape.Corner(frame, radius, "ButtonCorner", 9)
     local shade = New("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0),
-            NumberSequenceKeypoint.new(1, 0.35),
-        }),
+        Transparency = Ramp(0, 0, 1, 0.35),
         Rotation = 90,
     }, frame)
     if not plain then Themed(shade, paintBinding("Fields", 90)) end
@@ -289,7 +274,7 @@ local function GlassKnob(parent, size, radius, zIndex)
     })
     if radius then Corner(knob, radius) end
     -- A dark knob is ringed in light, or it would be a hole in the track.
-    Themed(New("UIStroke", { Thickness = 1, Transparency = 0.65 }, knob), {
+    Themed(New("UIStroke", { Transparency = 0.65 }, knob), {
         Color = function() return Looks.Current.paint.Knobs and Looks.Luminance(Glass.Knob) < 0.2 and Color3.new(1, 1, 1) or Glass.Ink end,
     })
     return knob
@@ -311,23 +296,15 @@ local function GlassLens(parent, radius, zIndex)
     })
     Corner(body, radius)
     Themed(New("UIGradient", {
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0),
-            NumberSequenceKeypoint.new(1, 0.55),
-        }),
+        Transparency = Ramp(0, 0, 1, 0.55),
     }, body), paintBinding("Tabs", 90))
     local rim = Themed(New("UIStroke", {
         ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-        Thickness = 1,
         Transparency = 0.5,
     }, body), { Color = "Rim" })
     New("UIGradient", {
         Rotation = 102,
-        Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.02),
-            NumberSequenceKeypoint.new(0.5, 0.75),
-            NumberSequenceKeypoint.new(1, 0.3),
-        }),
+        Transparency = Ramp(0, 0.02, 0.5, 0.75, 1, 0.3),
     }, rim)
     local edge = GlassEdge(body, radius, 0.62, zIndex + 1)
     Specular(body, radius * 2, 0.4, zIndex + 2)

@@ -1,63 +1,26 @@
 #!/usr/bin/env bash
-# Bundles src/*.lua (in filename order, without comments) into the single-file Library.lua that loadstring() consumes,
-# then writes build/FishyUI_test.lua (library + examples/demo.lua) for pasting straight into an executor.
+# Bundles src/*.lua (in filename order) into the single-file Library.lua that loadstring() consumes, and writes
+# build/Library.map.lua, the same lines with readable names and where they come from (see tools/bundle.py). Then writes build/FishyUI_test.lua (library + examples/demo.lua) for pasting straight into an executor.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 out=Library.lua
+map=build/Library.map.lua
 
-# Every script run downloads and compiles this file, so whole-line comments, blank lines and indentation
-# stay behind in src/. A line that only looks like a comment inside a multi-line string would be lost too,
-# so src/ has no such strings.
-# A comment behind code goes too, unless it holds a quote: a "--" inside a string always has one after it.
-slim() {
-  sed -E '/^[[:space:]]*--($|[^[])/d; /^[[:space:]]*$/d; s/^[[:space:]]+//; s/[[:space:]]+--[[:space:]][^]"'"'"'`]*$//' "$1"
-}
-
-# Takes the spaces out from around punctuation, which is about a fourteenth of the file. Strings, comments and lines
-# with a `template` stay as they are. Line numbers don't move, so an error still names the right line.
-tight() {
-  awk '
-    BEGIN { punct = "=,{}()+*/<>~;[]%^" }
-    block { print; if (index($0, "]]")) block = 0; next }
-    /^--\[\[/ { block = !index($0, "]]"); print; next }
-    /`/ || /\[\[/ || !/ / { print; next }
-    {
-      line = $0; n = length(line); out = ""; quote = ""; last = ""
-      for (i = 1; i <= n; i++) {
-        c = substr(line, i, 1)
-        if (quote != "") {
-          if (c == "\\") { out = out c substr(line, ++i, 1); continue }
-          if (c == quote) quote = ""
-        } else if (c == "\"" || c == "\047") quote = c
-        else if (c == "-" && substr(line, i, 2) == "--") { out = out substr(line, i); break }
-        else if (c == " ") {
-          after = substr(line, i + 1, 1)
-          if (index(punct, last) || index(punct, after)) continue
-        }
-        out = out c; last = c
-      }
-      print out
-    }'
-}
-
-{
-  echo "-- FishyUI | generated from src/ by tools/build.sh. Edit the files in src/, not this one."
-  for f in src/*.lua; do
-    echo ""
-    echo "-- ===== ${f#src/} ====="
-    slim "$f"
-  done
-} > "$out.loose"
-tight < "$out.loose" > "$out"
-# The same program either way, or the build stops here.
+command -v python3 >/dev/null || { echo "python3 not found: tools/bundle.py needs it"; exit 1; }
+mkdir -p build
+python3 tools/bundle.py "$out" "$map"
+# The same program with short names, with its own names and as it stands in src/, or the build stops here. Function
+# listings leave line numbers out, which src/ has others of.
 if command -v luau-compile >/dev/null; then
-  if [ "$(luau-compile --binary -g1 "$out.loose" | cksum)" != "$(luau-compile --binary -g1 "$out" | cksum)" ]; then
-    echo "$out: taking the spaces out changed the program"
+  cat src/*.lua > build/src.lua
+  if ! cmp -s <(luau-compile --binary -g0 "$out") <(luau-compile --binary -g0 "$map") ||
+     ! cmp -s <(luau-compile --text -g0 build/src.lua) <(luau-compile --text -g0 "$map"); then
+    echo "$out: tools/bundle.py changed the program"
     exit 1
   fi
+  rm build/src.lua
 fi
-rm "$out.loose"
 
 # Globals the library is entitled to use: the Luau standard library, Roblox's datatypes and singletons,
 # and the executor surface. luau-analyze has no type definitions for these, so it reports every one of
@@ -110,10 +73,9 @@ check() {
   fi
 }
 
-check "$out"
-echo "built $out ($(wc -l < "$out") lines)"
+check "$map" # it has the names as src/ does
+echo "built $out ($(wc -c < "$out") bytes)"
 
-mkdir -p build
 test_out=build/FishyUI_test.lua
 {
   echo "-- FishyUI test build: the full library plus the demo window. Re-executing unloads the previous copy."

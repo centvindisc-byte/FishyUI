@@ -229,7 +229,7 @@ function Container:AddDropdown(idx, info)
                     BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 2,
                 }, item)
                 Corner(plate, 8)
-                rim = New("UIStroke", { Color = Glass.Rim, Thickness = 1, Transparency = 1 }, plate)
+                rim = New("UIStroke", { Color = Glass.Rim, Transparency = 1 }, plate)
                 check = Symbol(item, "check", nil, 16, 4) or New("Frame", { Size = UDim2.fromOffset(6, 6), AnchorPoint = Vector2.new(0.5, 0.5), BorderSizePixel = 0 }, item)
                 check.Position = UDim2.new(0, width - 28, 0.5, 0)
                 check[check:IsA("ImageLabel") and "ImageColor3" or "BackgroundColor3"] = solidAccent()

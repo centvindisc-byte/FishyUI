@@ -187,11 +187,10 @@ end
 
 local function borderWidth(stroke) stroke.Thickness = Shape.Get("Border", 1) end
 function Shape.Border(parent, transparency)
-    return Shape.Bind(New("UIStroke", {
-        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-        LineJoinMode = Enum.LineJoinMode.Round,
-        Transparency = transparency or 0,
-    }, parent), borderWidth)
+    local stroke = New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = transparency }, parent)
+    Shape.Bound[stroke] = borderWidth
+    if Shape.Get("Border", 1) ~= 1 then borderWidth(stroke) end -- a new one is 1 already
+    return stroke
 end
 
 -- Text grows and shrinks with the look too. `Sized` holds the size each label was designed at.
@@ -467,10 +466,8 @@ end
 
 local TEXT_DEFAULTS = {
     BackgroundTransparency = 1,
-    BorderSizePixel = 0,
     TextSize = 14,
     TextXAlignment = Enum.TextXAlignment.Left,
-    TextYAlignment = Enum.TextYAlignment.Center,
     TextTruncate = Enum.TextTruncate.AtEnd,
 }
 -- A label is bound to the font role it was built with, so a later font change reaches it.
@@ -518,11 +515,17 @@ local function without(list, excluded)
     return out
 end
 
--- The part of the screen the menu may use: all of it, less a phone's notch and home bar.
+-- The part of the screen the menu may use: all of it, less a phone's notch and home bar. Kept until the screen
+-- changes: read back after a write, it makes the engine lay the whole window out again on the spot.
+local screenKnown, topKnown
 local function screenArea()
+    if screenKnown then return screenKnown end
     local gui = Library.ScreenGui
     local size = gui and gui.Parent and gui.AbsoluteSize
-    if size and size.X > 0 then return size end
+    if size and size.X > 0 then
+        screenKnown = size
+        return size
+    end
     local cam = Workspace.CurrentCamera
     return cam and cam.ViewportSize or Vector2.new(1280, 720)
 end
@@ -530,8 +533,9 @@ end
 -- Where that part starts below Roblox's own top bar, measured inside the gui.
 local function screenTop()
     local gui = Library.ScreenGui
-    if gui and gui.Parent then return math.max(0, -gui.AbsolutePosition.Y) end
-    return GuiService:GetGuiInset().Y
+    if not (gui and gui.Parent) then return GuiService:GetGuiInset().Y end
+    topKnown = topKnown or math.max(0, -gui.AbsolutePosition.Y)
+    return topKnown
 end
 
 local function viewportSize()

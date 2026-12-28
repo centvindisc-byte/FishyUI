@@ -22,6 +22,13 @@ local TweenService = service("TweenService")
 local UserInputService = service("UserInputService")
 local Workspace = service("Workspace")
 
+-- A NumberSequence from its points: Ramp(0, a, 1, b) runs from a to b.
+local function Ramp(...)
+    local points, numbers = {}, { ... }
+    for i = 1, #numbers, 2 do table.insert(points, NumberSequenceKeypoint.new(numbers[i], numbers[i + 1])) end
+    return NumberSequence.new(points)
+end
+
 -- Studio edit mode has no executor and no LocalPlayer; the window mounts under StarterGui so it renders in the viewport.
 local IS_STUDIO_PREVIEW = RunService:IsStudio() and not RunService:IsRunning()
 local ENV = (typeof(getgenv) == "function" and getgenv()) or _G

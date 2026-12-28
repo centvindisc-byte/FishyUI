@@ -64,7 +64,7 @@ local function buildSlider(container, Slider, info, order, format)
         ZIndex = 2,
     }, holder), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
     Shape.Bind(New("UICorner", {}, tube), sliderCorner)
-    Themed(New("UIStroke", { Thickness = 1, Transparency = 0.78 }, tube), { Color = trackRim })
+    Themed(New("UIStroke", { Transparency = 0.78 }, tube), { Color = trackRim })
     local lit = Looks.Lit(Slider, sliderSequence)
     local fill = AccentFill(tube, 3, lit, "Sliders")
     Shape.Bind(New("UICorner", {}, fill), sliderCorner)

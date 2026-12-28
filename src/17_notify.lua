@@ -115,7 +115,7 @@ local function showToast(self, info, lifetime, notification)
     }, slot)
     Corner(toast, 14)
     New("UIGradient", { Rotation = 90, Color = solidGlass() }, toast)
-    New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Glass.Rim, Transparency = solidRim(), Thickness = 1 }, toast)
+    New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Glass.Rim, Transparency = solidRim() }, toast)
     GlassEdge(toast, 14, 0.8, 3)
 
     -- The icon: the one asked for, else the one for its type, else one that fits its words.

@@ -26,7 +26,7 @@ local function railThumb(parent)
         ZIndex = 5,
     }, parent)
     Corner(thumb, 3)
-    New("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.5 }, thumb)
+    New("UIStroke", { Color = Color3.new(0, 0, 0), Transparency = 0.5 }, thumb)
     return thumb
 end
 
@@ -162,7 +162,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
             ZIndex = 5,
         }, cursor)
         Corner(cursorShade, 9)
-        New("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = 1, Transparency = 0.6 }, cursorShade)
+        New("UIStroke", { Color = Color3.new(0, 0, 0), Transparency = 0.6 }, cursorShade)
         y += PICKER_FIELD_HEIGHT + 12
 
         local hueRail = New("Frame", {
@@ -205,7 +205,7 @@ Elements.ColorPicker = function(container, accessories, parent, idx, info)
             ZIndex = 2,
         }, panel)
         Corner(preview, 13)
-        Themed(New("UIStroke", { Thickness = 1, Transparency = 0.4 }, preview), { Color = "Rim" })
+        Themed(New("UIStroke", { Transparency = 0.4 }, preview), { Color = "Rim" })
         local hexWell = New("Frame", {
             Position = UDim2.fromOffset(46, y),
             Size = UDim2.fromOffset(PICKER_INNER - 34, 30),

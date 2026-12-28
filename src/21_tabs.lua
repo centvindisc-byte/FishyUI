@@ -50,10 +50,7 @@ BuildTabs = function(W)
         }, parent)
         Corner(plate, radius)
         Themed(New("UIGradient", {
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 0),
-                NumberSequenceKeypoint.new(1, 0.63),
-            }),
+            Transparency = Ramp(0, 0, 1, 0.63),
         }, plate), paintBinding("Tabs", 0, accentSequence))
         return plate
     end
@@ -61,13 +58,9 @@ BuildTabs = function(W)
 
     local IndicatorLens = tintedPlate(IndicatorTrack, 11, 6)
     Themed(IndicatorLens, { BackgroundTransparency = plateClear })
-    Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = 0.6 }, IndicatorLens), { Color = "Accent" })
+    Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.6 }, IndicatorLens), { Color = "Accent" })
     litTile(IndicatorLens, 7, 28, 28).Position = UDim2.new(0, L.RailX, 0.5, 0)
-    local grain = Looks.Grain(IndicatorLens, 7, 78, 30, 424, NumberSequence.new({
-        NumberSequenceKeypoint.new(0, 1),
-        NumberSequenceKeypoint.new(0.3, 0.9),
-        NumberSequenceKeypoint.new(1, 0.3),
-    }), { ImageColor3 = "Accent", ImageTransparency = function() return Looks.Faint(0.25) end })
+    local grain = Looks.Grain(IndicatorLens, 7, 78, 30, 424, Ramp(0, 1, 0.3, 0.9, 1, 0.3), { ImageColor3 = "Accent", ImageTransparency = function() return Looks.Faint(0.25) end })
     if grain then
         grain.AnchorPoint = Vector2.new(1, 0.5)
         grain.Position = UDim2.new(1, W.Phone and -6 or -30, 0.5, 0) -- clear of the arrow, which phones don't have
@@ -100,7 +93,7 @@ BuildTabs = function(W)
             ZIndex = 5,
         }, SlotTrack), { BackgroundColor3 = "LensTint" })
         Corner(SlotBody, L.TabRadius)
-        SlotRim = Themed(New("UIStroke", { Thickness = 1, Transparency = 1 }, SlotBody), { Color = "Rim" })
+        SlotRim = Themed(New("UIStroke", { Transparency = 1 }, SlotBody), { Color = "Rim" })
         DropSlot = LiquidMover(SlotTrack, SlotBody, Springs.Slot)
         DropSlot:SetTarget(function() return TabDrag and TabDrag.tab.SlotY or 0 end)
     end
@@ -406,7 +399,7 @@ BuildTabs = function(W)
         Tween(tab.EntryScale, Motion.Pop, { Scale = L.LiftScale })
         Tween(tab.LiftShadow, Motion.Pop, { ImageTransparency = 0.35 })
         tab.LiftRim = tab.LiftRim or Themed(New("UIStroke", {
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Thickness = 1, Transparency = 1,
+            ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 1,
         }, tab.Button), { Color = "Rim" })
         Tween(tab.LiftRim, Motion.Pop, { Transparency = 0.35 })
         Tween(tab.Label, Motion.Hover, { TextColor3 = Glass.TextPrimary })
@@ -893,7 +886,7 @@ BuildTabs = function(W)
             local index = #Tab.Sections + 1
             local Section = { Name = sectionName, Title = sectionName, Index = index, Box = box }
             table.insert(Tab.Sections, Section)
-            Tab.Chevron.Visible = not W.Phone -- a phone has no room for the list of cards under a tab
+            if index == 1 then Tab.Chevron.Visible = not W.Phone end -- a phone has no room for the list of cards under a tab
             if not Tab.ActiveSection then Tab.ActiveSection = Section end
 
             if Tab.Bead then buildSubTab(Section) end
@@ -960,7 +953,7 @@ BuildTabs = function(W)
                     Visible = false,
                 }, Scroller)
                 Corner(WarningBox, L.CardRadius)
-                warningStroke = New("UIStroke", { Color = Glass.Warning, Transparency = 0.45, Thickness = 1 }, WarningBox)
+                warningStroke = New("UIStroke", { Color = Glass.Warning, Transparency = 0.45 }, WarningBox)
                 -- The words stack in a frame of their own: a list lays out every child, and the mark stands beside it.
                 local words = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, WarningBox)
                 New("UIPadding", {

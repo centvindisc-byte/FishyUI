@@ -612,7 +612,7 @@ function Library:CreateWindow(info)
         ZIndex = 19,
     }, Main), { BackgroundColor3 = "LensTint" })
     Corner(HeaderKey, 10)
-    Themed(New("UIStroke", { Thickness = 1, Transparency = 0.7 }, HeaderKey), { Color = "Rim" })
+    Themed(New("UIStroke", { Transparency = 0.7 }, HeaderKey), { Color = "Rim" })
     Themed(New("Frame", {
         Name = "Split",
         Position = UDim2.new(0.5, 0, 0, 8),
@@ -679,21 +679,26 @@ function Library:CreateWindow(info)
     BuildCustomize(W)
     W.OpenCursors = function() end
 
+    screenKnown, topKnown = nil, nil
     mountGui(ScreenGui)
     W.Arrange()
 
+    local function screenChanged()
+        screenKnown, topKnown = nil, nil
+        Window:_rescale()
+    end
     local camera = Workspace.CurrentCamera
     if camera then
         Library:GiveSignal(camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-            Window:_rescale()
+            screenChanged()
             if W.OnViewportChanged then W.OnViewportChanged() end
         end))
     end
     -- A phone's notch moves to another side when it is turned, which the camera doesn't say.
-    Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() Window:_rescale() end))
+    Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(screenChanged))
 
     if phone then
-        Library:GiveSignal(GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(function() Window:_rescale() end))
+        Library:GiveSignal(GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(screenChanged))
     end
 
     Library:GiveSignal(UserInputService.InputBegan:Connect(function(input)

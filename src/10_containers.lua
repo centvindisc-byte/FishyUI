@@ -802,10 +802,7 @@ local function buildDivider(parent, order)
         }, row), { BackgroundColor3 = "Rim" })
         New("UIGradient", {
             Rotation = side == 0 and 0 or 180,
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 1),
-                NumberSequenceKeypoint.new(1, 0.3),
-            }),
+            Transparency = Ramp(0, 1, 1, 0.3),
         }, line)
     end
     local dot = Themed(New("Frame", {
@@ -913,10 +910,7 @@ function Container:AddButton(first, second)
             })
             Shape.Corner(holder, 9, "ButtonCorner", 9)
             Themed(New("UIGradient", {
-                Transparency = NumberSequence.new({
-                    NumberSequenceKeypoint.new(0, 0),
-                    NumberSequenceKeypoint.new(1, 0.6),
-                }),
+                Transparency = Ramp(0, 0, 1, 0.6),
             }, holder), paintBinding("Buttons", 90))
             rim = Themed(Shape.Border(holder), { Color = Button.Risky and "Danger" or "Rim" })
 

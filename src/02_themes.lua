@@ -4,169 +4,48 @@
 -- A player makes their own look in the Customize editor. No menu offers these any more: they are the
 -- starting points a look is painted over, and what a script gets when it asks for one of them by name.
 --
--- Every theme defines the same tokens. Colours tint the glass; the numeric tokens change the material
--- itself (how clear the pane is, how much light the edge catches, whether there is a sheen at all).
+-- Every theme defines the same tokens, in the order of the two lists below: written out by name they were a
+-- fortieth of the whole file. Colours tint the glass; the numeric tokens change the material itself (how clear
+-- the pane is, how much light the edge catches, whether there is a sheen at all).
 -------------------------------------------------------------------------------------------------------
+local THEME_COLORS = "PaneTop PaneMid PaneBottom Rim EdgeMid EdgeLow LensTint Field Accent AccentDeep Knob Glyph Shadow TextPrimary TextSecondary TextMuted"
+local THEME_NUMBERS = "PaneTransparency EdgeTransparency BorderTransparency SheenTransparency CardTransparency FieldTransparency ShadowTransparency"
 local Themes = {
     -- Dusk gray: matte, quiet lines, a soft gray blue accent. What a new player starts with (Looks.START).
-    Dusk = {
-        PaneTop = Color3.fromRGB(50, 51, 55), PaneMid = Color3.fromRGB(41, 42, 46), PaneBottom = Color3.fromRGB(35, 36, 39),
-        Rim = Color3.fromRGB(178, 181, 192), EdgeMid = Color3.fromRGB(170, 173, 184), EdgeLow = Color3.fromRGB(140, 143, 154),
-        LensTint = Color3.fromRGB(214, 217, 228), Field = Color3.fromRGB(14, 14, 17),
-        Accent = Color3.fromRGB(162, 177, 204), AccentDeep = Color3.fromRGB(137, 153, 184), Knob = Color3.fromRGB(244, 245, 249),
-        Glyph = Color3.fromRGB(168, 171, 182), Shadow = Color3.fromRGB(6, 6, 9),
-        TextPrimary = Color3.fromRGB(241, 242, 246), TextSecondary = Color3.fromRGB(186, 189, 199), TextMuted = Color3.fromRGB(148, 151, 162),
-        Deep = Color3.fromRGB(25, 26, 29), CardFill = 0.66,
-        PaneTransparency = 0.06, Calm = 0.6, EdgeTransparency = 0.88, BorderTransparency = 0.72, SheenTransparency = 0.97,
-        CardTransparency = 0.94, FieldTransparency = 0.62, ShadowTransparency = 0.62,
-    },
-
+    Dusk = { "323337 292A2E 232427 B2B5C0 AAADB8 8C8F9A D6D9E4 0E0E11 A2B1CC 8999B8 F4F5F9 A8ABB6 060609 F1F2F6 BABDC7 9497A2", "0.06 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "191A1D", CardFill = 0.66, Calm = 0.6 },
     -- The same, darker and cooler.
-    Slate = {
-        PaneTop = Color3.fromRGB(36, 41, 51), PaneMid = Color3.fromRGB(26, 30, 38), PaneBottom = Color3.fromRGB(20, 23, 30),
-        Rim = Color3.fromRGB(150, 164, 188), EdgeMid = Color3.fromRGB(146, 160, 184), EdgeLow = Color3.fromRGB(116, 130, 156),
-        LensTint = Color3.fromRGB(200, 214, 238), Field = Color3.fromRGB(6, 8, 12),
-        Accent = Color3.fromRGB(134, 170, 210), AccentDeep = Color3.fromRGB(106, 143, 187), Knob = Color3.fromRGB(242, 246, 251),
-        Glyph = Color3.fromRGB(152, 164, 184), Shadow = Color3.fromRGB(2, 4, 8),
-        TextPrimary = Color3.fromRGB(238, 242, 248), TextSecondary = Color3.fromRGB(176, 186, 202), TextMuted = Color3.fromRGB(136, 147, 166),
-        Deep = Color3.fromRGB(15, 18, 24), CardFill = 0.66,
-        PaneTransparency = 0.06, Calm = 0.6, EdgeTransparency = 0.88, BorderTransparency = 0.72, SheenTransparency = 0.97,
-        CardTransparency = 0.94, FieldTransparency = 0.62, ShadowTransparency = 0.62,
-    },
-
+    Slate = { "242933 1A1E26 14171E 96A4BC 92A0B8 74829C C8D6EE 06080C 86AAD2 6A8FBB F2F6FB 98A4B8 020408 EEF2F8 B0BACA 8893A6", "0.06 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "0F1218", CardFill = 0.66, Calm = 0.6 },
     -- The same in a warm gray, with a sand accent.
-    Sand = {
-        PaneTop = Color3.fromRGB(53, 51, 50), PaneMid = Color3.fromRGB(42, 40, 39), PaneBottom = Color3.fromRGB(34, 33, 32),
-        Rim = Color3.fromRGB(190, 184, 176), EdgeMid = Color3.fromRGB(182, 176, 168), EdgeLow = Color3.fromRGB(152, 146, 138),
-        LensTint = Color3.fromRGB(230, 223, 214), Field = Color3.fromRGB(16, 15, 14),
-        Accent = Color3.fromRGB(214, 186, 150), AccentDeep = Color3.fromRGB(191, 160, 121), Knob = Color3.fromRGB(250, 247, 243),
-        Glyph = Color3.fromRGB(180, 174, 166), Shadow = Color3.fromRGB(8, 7, 6),
-        TextPrimary = Color3.fromRGB(245, 243, 240), TextSecondary = Color3.fromRGB(197, 192, 185), TextMuted = Color3.fromRGB(160, 154, 146),
-        Deep = Color3.fromRGB(27, 26, 25), CardFill = 0.66,
-        PaneTransparency = 0.06, Calm = 0.6, EdgeTransparency = 0.88, BorderTransparency = 0.72, SheenTransparency = 0.97,
-        CardTransparency = 0.94, FieldTransparency = 0.62, ShadowTransparency = 0.62,
-    },
-
+    Sand = { "353332 2A2827 222120 BEB8B0 B6B0A8 98928A E6DFD6 100F0E D6BA96 BFA079 FAF7F3 B4AEA6 080706 F5F3F0 C5C0B9 A09A92", "0.06 0.88 0.72 0.97 0.94 0.62 0.62", Deep = "1B1A19", CardFill = 0.66, Calm = 0.6 },
     -- Violet glass.
-    Amethyst = {
-        PaneTop = Color3.fromRGB(38, 22, 66), PaneMid = Color3.fromRGB(15, 9, 27), PaneBottom = Color3.fromRGB(7, 3, 15),
-        Rim = Color3.fromRGB(226, 210, 255), EdgeMid = Color3.fromRGB(232, 224, 255), EdgeLow = Color3.fromRGB(192, 166, 248),
-        LensTint = Color3.fromRGB(222, 206, 255), Field = Color3.fromRGB(0, 0, 0),
-        Accent = Color3.fromRGB(205, 145, 255), AccentDeep = Color3.fromRGB(157, 91, 255), Knob = Color3.fromRGB(255, 255, 255),
-        Glyph = Color3.fromRGB(178, 160, 205), Shadow = Color3.fromRGB(3, 1, 8),
-        TextPrimary = Color3.fromRGB(248, 246, 253), TextSecondary = Color3.fromRGB(192, 183, 216), TextMuted = Color3.fromRGB(150, 139, 180),
-        PaneTransparency = 0.3, EdgeTransparency = 0.66, BorderTransparency = 0.5, SheenTransparency = 0.9,
-        CardTransparency = 0.94, FieldTransparency = 0.72, ShadowTransparency = 0.55,
-    },
-
+    Amethyst = { "261642 0F091B 07030F E2D2FF E8E0FF C0A6F8 DECEFF 000000 CD91FF 9D5BFF FFFFFF B2A0CD 030108 F8F6FD C0B7D8 968BB4", "0.3 0.66 0.5 0.9 0.94 0.72 0.55" },
     -- Clear ice: thinner, brighter glass with a pale cyan edge that catches much more light.
-    Glacier = {
-        PaneTop = Color3.fromRGB(24, 50, 80), PaneMid = Color3.fromRGB(10, 21, 38), PaneBottom = Color3.fromRGB(4, 7, 18),
-        Rim = Color3.fromRGB(206, 234, 255), EdgeMid = Color3.fromRGB(222, 240, 255), EdgeLow = Color3.fromRGB(148, 198, 244),
-        LensTint = Color3.fromRGB(200, 230, 255), Field = Color3.fromRGB(0, 8, 20),
-        Accent = Color3.fromRGB(124, 208, 255), AccentDeep = Color3.fromRGB(62, 150, 238), Knob = Color3.fromRGB(255, 255, 255),
-        Glyph = Color3.fromRGB(154, 184, 210), Shadow = Color3.fromRGB(1, 4, 10),
-        TextPrimary = Color3.fromRGB(244, 250, 255), TextSecondary = Color3.fromRGB(180, 204, 226), TextMuted = Color3.fromRGB(128, 154, 180),
-        PaneTransparency = 0.44, EdgeTransparency = 0.46, BorderTransparency = 0.34, SheenTransparency = 0.82,
-        CardTransparency = 0.93, FieldTransparency = 0.66, ShadowTransparency = 0.62,
-    },
-
+    Glacier = { "183250 0A1526 040712 CEEAFF DEF0FF 94C6F4 C8E6FF 000814 7CD0FF 3E96EE FFFFFF 9AB8D2 01040A F4FAFF B4CCE2 809AB4", "0.44 0.46 0.34 0.82 0.93 0.66 0.62" },
     -- Blossom at night: rose glass over deep plum.
-    Sakura = {
-        PaneTop = Color3.fromRGB(78, 30, 56), PaneMid = Color3.fromRGB(28, 10, 24), PaneBottom = Color3.fromRGB(11, 4, 12),
-        Rim = Color3.fromRGB(255, 216, 234), EdgeMid = Color3.fromRGB(255, 228, 240), EdgeLow = Color3.fromRGB(246, 162, 204),
-        LensTint = Color3.fromRGB(255, 210, 230), Field = Color3.fromRGB(10, 0, 6),
-        Accent = Color3.fromRGB(255, 142, 194), AccentDeep = Color3.fromRGB(232, 82, 152), Knob = Color3.fromRGB(255, 255, 255),
-        Glyph = Color3.fromRGB(214, 170, 192), Shadow = Color3.fromRGB(8, 2, 6),
-        TextPrimary = Color3.fromRGB(255, 247, 251), TextSecondary = Color3.fromRGB(230, 192, 210), TextMuted = Color3.fromRGB(178, 138, 158),
-        PaneTransparency = 0.3, EdgeTransparency = 0.62, BorderTransparency = 0.48, SheenTransparency = 0.9,
-        CardTransparency = 0.94, FieldTransparency = 0.72, ShadowTransparency = 0.55,
-    },
-
+    Sakura = { "4E1E38 1C0A18 0B040C FFD8EA FFE4F0 F6A2CC FFD2E6 0A0006 FF8EC2 E85298 FFFFFF D6AAC0 080206 FFF7FB E6C0D2 B28A9E", "0.3 0.62 0.48 0.9 0.94 0.72 0.55" },
     -- Northern lights: teal glass deepening into violet, with a mint glow.
-    Aurora = {
-        PaneTop = Color3.fromRGB(16, 66, 62), PaneMid = Color3.fromRGB(9, 24, 34), PaneBottom = Color3.fromRGB(13, 6, 24),
-        Rim = Color3.fromRGB(198, 255, 236), EdgeMid = Color3.fromRGB(214, 255, 242), EdgeLow = Color3.fromRGB(150, 206, 238),
-        LensTint = Color3.fromRGB(190, 250, 228), Field = Color3.fromRGB(0, 8, 8),
-        Accent = Color3.fromRGB(98, 242, 194), AccentDeep = Color3.fromRGB(38, 198, 150), Knob = Color3.fromRGB(255, 255, 255),
-        Glyph = Color3.fromRGB(154, 206, 192), Shadow = Color3.fromRGB(1, 6, 6),
-        TextPrimary = Color3.fromRGB(242, 255, 250), TextSecondary = Color3.fromRGB(176, 222, 208), TextMuted = Color3.fromRGB(124, 170, 158),
-        PaneTransparency = 0.3, EdgeTransparency = 0.6, BorderTransparency = 0.45, SheenTransparency = 0.88,
-        CardTransparency = 0.94, FieldTransparency = 0.72, ShadowTransparency = 0.55,
-    },
-
+    Aurora = { "10423E 091822 0D0618 C6FFEC D6FFF2 96CEEE BEFAE4 000808 62F2C2 26C696 FFFFFF 9ACEC0 010606 F2FFFA B0DED0 7CAA9E", "0.3 0.6 0.45 0.88 0.94 0.72 0.55" },
     -- Matte black stone with gold inlay: nearly opaque, no sheen, the edge barely catches light.
-    Onyx = {
-        PaneTop = Color3.fromRGB(36, 34, 31), PaneMid = Color3.fromRGB(19, 18, 17), PaneBottom = Color3.fromRGB(10, 10, 9),
-        Rim = Color3.fromRGB(150, 136, 110), EdgeMid = Color3.fromRGB(210, 196, 170), EdgeLow = Color3.fromRGB(150, 132, 104),
-        LensTint = Color3.fromRGB(236, 212, 164), Field = Color3.fromRGB(0, 0, 0),
-        Accent = Color3.fromRGB(234, 194, 120), AccentDeep = Color3.fromRGB(198, 150, 70), Knob = Color3.fromRGB(252, 246, 234),
-        Glyph = Color3.fromRGB(172, 162, 146), Shadow = Color3.fromRGB(0, 0, 0),
-        TextPrimary = Color3.fromRGB(246, 241, 232), TextSecondary = Color3.fromRGB(192, 183, 168), TextMuted = Color3.fromRGB(138, 130, 118),
-        PaneTransparency = 0.04, EdgeTransparency = 0.9, BorderTransparency = 0.7, SheenTransparency = 1,
-        CardTransparency = 0.95, FieldTransparency = 0.6, ShadowTransparency = 0.35,
-    },
-
+    Onyx = { "24221F 131211 0A0A09 96886E D2C4AA 968468 ECD4A4 000000 EAC278 C69646 FCF6EA ACA292 000000 F6F1E8 C0B7A8 8A8276", "0.04 0.9 0.7 1 0.95 0.6 0.35" },
     -- Light frosted glass with dark ink: the one light theme.
-    Frost = {
-        PaneTop = Color3.fromRGB(252, 253, 255), PaneMid = Color3.fromRGB(234, 239, 248), PaneBottom = Color3.fromRGB(214, 222, 238),
-        Rim = Color3.fromRGB(160, 174, 204), EdgeMid = Color3.fromRGB(255, 255, 255), EdgeLow = Color3.fromRGB(206, 216, 236),
-        LensTint = Color3.fromRGB(46, 64, 116), Field = Color3.fromRGB(46, 64, 116),
-        Accent = Color3.fromRGB(64, 112, 240), AccentDeep = Color3.fromRGB(40, 82, 214), Knob = Color3.fromRGB(255, 255, 255),
-        Glyph = Color3.fromRGB(96, 106, 132), Shadow = Color3.fromRGB(30, 40, 72),
-        TextPrimary = Color3.fromRGB(22, 26, 40), TextSecondary = Color3.fromRGB(70, 80, 104), TextMuted = Color3.fromRGB(122, 132, 152),
-        PaneTransparency = 0.16, EdgeTransparency = 0.3, BorderTransparency = 0.42, SheenTransparency = 0.78,
-        CardTransparency = 0.95, FieldTransparency = 0.93, ShadowTransparency = 0.72,
-    },
-
+    Frost = { "FCFDFF EAEFF8 D6DEEE A0AECC FFFFFF CED8EC 2E4074 2E4074 4070F0 2852D6 FFFFFF 606A84 1E2848 161A28 465068 7A8498", "0.16 0.3 0.42 0.78 0.95 0.93 0.72" },
     -- Synthwave: a hot magenta edge that glows, cyan light, and a coloured halo instead of a shadow.
-    Neon = {
-        PaneTop = Color3.fromRGB(36, 8, 54), PaneMid = Color3.fromRGB(13, 4, 25), PaneBottom = Color3.fromRGB(4, 2, 12),
-        Rim = Color3.fromRGB(255, 84, 204), EdgeMid = Color3.fromRGB(255, 140, 222), EdgeLow = Color3.fromRGB(92, 222, 255),
-        LensTint = Color3.fromRGB(255, 122, 222), Field = Color3.fromRGB(0, 0, 0),
-        Accent = Color3.fromRGB(72, 236, 255), AccentDeep = Color3.fromRGB(255, 72, 192), Knob = Color3.fromRGB(255, 255, 255),
-        Glyph = Color3.fromRGB(204, 152, 224), Shadow = Color3.fromRGB(150, 20, 150),
-        TextPrimary = Color3.fromRGB(255, 244, 252), TextSecondary = Color3.fromRGB(222, 182, 232), TextMuted = Color3.fromRGB(162, 122, 178),
-        PaneTransparency = 0.2, EdgeTransparency = 0.42, BorderTransparency = 0.08, SheenTransparency = 1,
-        CardTransparency = 0.95, FieldTransparency = 0.58, ShadowTransparency = 0.62,
-    },
-
+    Neon = { "240836 0D0419 04020C FF54CC FF8CDE 5CDEFF FF7ADE 000000 48ECFF FF48C0 FFFFFF CC98E0 961496 FFF4FC DEB6E8 A27AB2", "0.2 0.42 0.08 1 0.95 0.58 0.62" },
     -- Smoked amber glass, warm like a banked fire.
-    Ember = {
-        PaneTop = Color3.fromRGB(82, 38, 16), PaneMid = Color3.fromRGB(31, 14, 8), PaneBottom = Color3.fromRGB(12, 6, 4),
-        Rim = Color3.fromRGB(255, 214, 178), EdgeMid = Color3.fromRGB(255, 228, 204), EdgeLow = Color3.fromRGB(240, 160, 100),
-        LensTint = Color3.fromRGB(255, 208, 162), Field = Color3.fromRGB(8, 2, 0),
-        Accent = Color3.fromRGB(255, 158, 74), AccentDeep = Color3.fromRGB(232, 106, 40), Knob = Color3.fromRGB(255, 250, 244),
-        Glyph = Color3.fromRGB(214, 176, 146), Shadow = Color3.fromRGB(10, 4, 2),
-        TextPrimary = Color3.fromRGB(255, 248, 240), TextSecondary = Color3.fromRGB(232, 196, 168), TextMuted = Color3.fromRGB(176, 138, 110),
-        PaneTransparency = 0.28, EdgeTransparency = 0.62, BorderTransparency = 0.5, SheenTransparency = 0.88,
-        CardTransparency = 0.94, FieldTransparency = 0.72, ShadowTransparency = 0.55,
-    },
-
+    Ember = { "522610 1F0E08 0C0604 FFD6B2 FFE4CC F0A064 FFD0A2 080200 FF9E4A E86A28 FFFAF4 D6B092 0A0402 FFF8F0 E8C4A8 B08A6E", "0.28 0.62 0.5 0.88 0.94 0.72 0.55" },
     -- OLED black: flat and fully opaque, a crisp hairline instead of lensed glass.
-    Midnight = {
-        PaneTop = Color3.fromRGB(8, 8, 10), PaneMid = Color3.fromRGB(3, 3, 4), PaneBottom = Color3.fromRGB(0, 0, 0),
-        Rim = Color3.fromRGB(72, 72, 84), EdgeMid = Color3.fromRGB(120, 120, 130), EdgeLow = Color3.fromRGB(80, 80, 90),
-        LensTint = Color3.fromRGB(255, 255, 255), Field = Color3.fromRGB(255, 255, 255),
-        Accent = Color3.fromRGB(142, 162, 255), AccentDeep = Color3.fromRGB(98, 112, 242), Knob = Color3.fromRGB(242, 242, 248),
-        Glyph = Color3.fromRGB(142, 142, 152), Shadow = Color3.fromRGB(0, 0, 0),
-        TextPrimary = Color3.fromRGB(238, 238, 244), TextSecondary = Color3.fromRGB(162, 162, 172), TextMuted = Color3.fromRGB(102, 102, 112),
-        PaneTransparency = 0.02, EdgeTransparency = 1, BorderTransparency = 0.25, SheenTransparency = 1,
-        CardTransparency = 0.965, FieldTransparency = 0.95, ShadowTransparency = 0.3,
-    },
-
+    Midnight = { "08080A 030304 000000 484854 787882 50505A FFFFFF FFFFFF 8EA2FF 6270F2 F2F2F8 8E8E98 000000 EEEEF4 A2A2AC 666670", "0.02 1 0.25 1 0.965 0.95 0.3" },
     -- Neutral smoked glass in greyscale, with a dark knob so white accents still read.
-    Smoke = {
-        PaneTop = Color3.fromRGB(48, 48, 54), PaneMid = Color3.fromRGB(21, 21, 24), PaneBottom = Color3.fromRGB(8, 8, 10),
-        Rim = Color3.fromRGB(236, 236, 242), EdgeMid = Color3.fromRGB(240, 240, 246), EdgeLow = Color3.fromRGB(178, 178, 190),
-        LensTint = Color3.fromRGB(240, 240, 248), Field = Color3.fromRGB(0, 0, 0),
-        Accent = Color3.fromRGB(238, 238, 246), AccentDeep = Color3.fromRGB(170, 170, 184), Knob = Color3.fromRGB(28, 28, 32),
-        Glyph = Color3.fromRGB(170, 170, 178), Shadow = Color3.fromRGB(0, 0, 0),
-        TextPrimary = Color3.fromRGB(248, 248, 250), TextSecondary = Color3.fromRGB(192, 192, 198), TextMuted = Color3.fromRGB(140, 140, 148),
-        PaneTransparency = 0.34, EdgeTransparency = 0.6, BorderTransparency = 0.55, SheenTransparency = 0.88,
-        CardTransparency = 0.94, FieldTransparency = 0.72, ShadowTransparency = 0.55,
-    },
+    Smoke = { "303036 151518 08080A ECECF2 F0F0F6 B2B2BE F0F0F8 000000 EEEEF6 AAAAB8 1C1C20 AAAAB2 000000 F8F8FA C0C0C6 8C8C94", "0.34 0.6 0.55 0.88 0.94 0.72 0.55" },
 }
+for name, given in pairs(Themes) do
+    local theme = { Deep = given.Deep and Color3.fromHex(given.Deep), CardFill = given.CardFill, Calm = given.Calm }
+    for i, keys in ipairs({ THEME_COLORS, THEME_NUMBERS }) do
+        local value = given[i]:gmatch("%S+")
+        for key in keys:gmatch("%S+") do theme[key] = if i == 1 then Color3.fromHex(value()) else tonumber(value()) end
+    end
+    Themes[name] = theme
+end
 
 -- Grey text has to stay readable over a sharp game, so both greys move toward the main text colour.
 -- The window has nothing blurred behind it either, so it lets less of the game through than
@@ -668,9 +547,5 @@ end
 
 local function sheenTransparency()
     local top = Glass.SheenTransparency
-    return NumberSequence.new({
-        NumberSequenceKeypoint.new(0, top),
-        NumberSequenceKeypoint.new(0.55, top + (1 - top) * 0.65),
-        NumberSequenceKeypoint.new(1, 1),
-    })
+    return Ramp(0, top, 0.55, top + (1 - top) * 0.65, 1, 1)
 end

@@ -189,6 +189,7 @@ return function(sources, part, screen)
 			C.move(x, y) C.step() C.down(x, y) C.step()
 			local pull = stretch(1, nil, function(n) C.move(x + n * 2, y + n) end)
 			put("resize.writes_per_frame", perFrame(pull.writes, pull))
+			put("resize.forced_layouts_per_frame", perFrame(pull.forced, pull))
 			C.move(x, y) C.step() C.up(x, y) C.leave() settle(3)
 		end
 		put("all_open.theme_writes", stretch(1, function() Library:SetTheme("Glacier") end).writes)
