@@ -837,6 +837,17 @@ check("a dropdown's callback can open a dialog", function(t)
 	same(t.find("Sure?") ~= nil, true, "the dialog shows")
 	same(named(t.Library.ScreenGui, "DropdownDrawer"), nil, "the list")
 end)
+check("a list closes when its dropdown is locked or hidden", function(t)
+	local drop = t.window():AddDropdown("D", { Values = { "One", "Two" } })
+	t.settle(1)
+	for _, call in { "SetDisabled", "SetVisible" } do
+		t.click(named(drop.Holder, "Field")) t.settle(0.6)
+		same(t.find("Two") ~= nil, true, "open before " .. call)
+		drop[call](drop, call == "SetDisabled") t.settle(0.6)
+		same(t.find("Two"), nil, "open after " .. call)
+		drop:SetDisabled(false) t.settle(1)
+	end
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

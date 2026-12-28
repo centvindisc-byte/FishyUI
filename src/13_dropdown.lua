@@ -436,11 +436,13 @@ function Container:AddDropdown(idx, info)
     function Dropdown:SetDisabled(disabled)
         Dropdown.Disabled = disabled
         if lock then lock() end
+        if open and disabled then W:ClosePopup() end
     end
 
     function Dropdown:SetVisible(value)
         visible, Dropdown.Visible = value, value
         if holder then holder.Visible = value end
+        if open and not value then W:ClosePopup() end
     end
 
     -- Defaults: an index into an array, a value, or for multi a set / array of values.

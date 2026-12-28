@@ -3499,11 +3499,15 @@ C()end end
 function p:SetDisabled(M)
 p.Disabled=M
 if D then
-D()end end
+D()end
+if J and M then
+o:ClosePopup()end end
 function p:SetVisible(M)
 r,p.Visible=M,M
 if w then
-w.Visible=M end end
+w.Visible=M end
+if J and not M then
+o:ClosePopup()end end
 local M=n.Default
 if typeof(M)=="number"and#p.Values>0 and p.Values[M]~=nil then
 M=p.Values[M]end
