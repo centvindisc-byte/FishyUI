@@ -788,6 +788,16 @@ check("a phone turned while a finger has the menu lets go of it", function(t)
 	t.C.move(x - 40, y + 60) t.C.step() t.C.up(x - 40, y + 60) t.settle(1)
 	same(t.Window.Holder.Position, place, "place, sideways")
 end, Screens.up)
+check("the menu shoved away and called back at once is where it was", function(t)
+	pill(t) t.Library:Toggle(true) t.settle(1)
+	local W, home = t.Window._W, t.Window.Holder.Position
+	local x, y = t.middle(named(t.Window.Main, "BrandHeader"))
+	x -= 80
+	t.C.move(x, y) t.C.down(x, y) t.C.move(1595, y) t.C.step() t.C.up(1595, y) t.C.step()
+	same(t.Library.Toggled, false, "it goes")
+	t.C.key("RightControl") t.settle(1)
+	same(t.Window.Holder.Position, home, "place")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 

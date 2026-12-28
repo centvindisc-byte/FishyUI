@@ -1076,7 +1076,10 @@ BuildPill = function(W)
     function Window:_setVisible(visible, usePill)
         token += 1
         local mine = token
-        if not visible then
+        if visible then
+            if W.AfterPour then W.AfterPour() end -- shoved away and called back before it was gone
+            W.BeforePour, W.AfterPour = nil, nil
+        else
             W:ClosePopup()
             W:HideTooltip()
         end

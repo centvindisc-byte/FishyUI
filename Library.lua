@@ -7768,7 +7768,10 @@ return K.X-L.X,K.Y-L.Y,K.X+L.X,K.Y+L.Y,F.Scale end
 function u:_setVisible(G,H)
 B+=1
 local I=B
-if not G then
+if G then
+if s.AfterPour then
+s.AfterPour()end
+s.BeforePour,s.AfterPour=nil,nil else
 s:ClosePopup()
 s:HideTooltip()end
 local J=C and C.mode~="Hidden"
