@@ -50,7 +50,8 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 `Center=true Position=UDim2.fromOffset(6,6)` (used when Center=false) `AutoShow=true ToggleKeybind=Enum.KeyCode.RightControl`
 `Theme? CornerRadius=14 NotifySide="Right" AlwaysOnTop=false Bubble=true` (minimise into a pill; false hides) `BubbleText?` (Title)
 
-- `Notify(text, seconds=4)` or `Notify({ Title?, Description?, Time=4, Type?, Icon? })`, Type "Success" "Warning" "Error" "Info". Returns an object with `:Destroy()`.
+- `Notify(text, seconds=4)` or `Notify({ Title?, Description?, Time=4, Type?, Icon? })`, Type "Success" "Warning" "Error" "Info". Returns an object with `:Destroy()`, `:ChangeTitle(s)`, `:ChangeDescription(s)`.
+  With `Steps=10, Step=0` it shows progress and stays until `:ChangeStep(n)` reaches Steps.
 - `Toggle(bool?)` shows or hides the menu. `Unload()` removes everything. `OnUnload(fn)`.
 - `SetTheme(name)`: Dusk (default) Slate Sand Amethyst Glacier Sakura Aurora Onyx Frost Neon Ember Midnight Smoke. A look the player made wins over it.
 - `SetAccentGradient(ColorSequence?)`, `ApplyScheme({ BackgroundColor?, MainColor?, AccentColor?, OutlineColor?, FontColor?, RedColor?, DarkColor? })` (Color3s), `GetScheme()`
@@ -65,7 +66,7 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
 
 - Window: `AddTab(name, icon?, description?)` returns Tab. `SetTitle(s)`, `SetFooter(s)`, `SetCornerRadius(n)`, `SetAlwaysOnTop(bool)`,
   `GetTabOrder()`, `SetTabOrder({ names })`. Fields you may set: `OnTabOrderChanged = function(names)`, `OnThemeChanged = function(name)`.
-- Tab: `AddLeftGroupbox(name, icon?)`, `AddRightGroupbox(name, icon?)` return a Box. `AddLeftTabbox(name?)`, `AddRightTabbox(name?)` return a
+- Tab: `AddLeftGroupbox(name, icon?, collapsed=false)`, `AddRightGroupbox(...)` return a Box (`Box:SetCollapsed(bool)`; the player folds one by its title). `AddLeftTabbox(name?)`, `AddRightTabbox(name?)` return a
   Tabbox; `Tabbox:AddTab(name)` returns a Box. `Show()`, `SelectSection(groupboxName)`,
   `UpdateWarningBox({ Visible=true, Title="Notice", Text="", IsNormal=false })` (a banner on top of the page).
 - icon: an asset id, or house sprout scroll hexagon globe user settings swords eye crosshair zap coins shopping gift map gauge timer bug

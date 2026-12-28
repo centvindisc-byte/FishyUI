@@ -1,7 +1,8 @@
 -------------------------------------------------------------------------------------------------------
 -- Notifications: glass toasts with an icon that glide in from the notify side, count their time down in
 -- pixels, then fold away. At most four show at once and the rest wait their turn.
--- A click puts one away, and the pointer resting on one holds it open. Toasts are short-lived, so they take the current
+-- A click or a swipe puts one away, and the pointer resting on one holds it open. A script can change what one says,
+-- and one with `Steps` shows how far something is instead of the time. Toasts are short-lived, so they take the current
 -- palette at creation instead of joining the theme registry.
 -------------------------------------------------------------------------------------------------------
 local notifyStack, notifyGui, toastsShown, toastsWaiting
@@ -94,7 +95,6 @@ local function showToast(self, info, lifetime, notification)
     local away = side == 0.5 and UDim2.fromOffset(0, -160) or UDim2.fromOffset((side * 2 - 1) * (NOTIFY_WIDTH + 40), 0)
     local kind = NOTIFY_KINDS[tostring(info.Type):lower()]
     local color = if kind and kind[2] ~= "Accent" then Glass[kind[2]] else solidAccent()
-    local hasTitle, hasText = info.Title and info.Title ~= "", info.Description and info.Description ~= ""
     notifyOrder += 1
 
     local slot = New("Frame", {
@@ -119,7 +119,7 @@ local function showToast(self, info, lifetime, notification)
     GlassEdge(toast, 14, 0.8, 3)
 
     -- The icon: the one asked for, else the one for its type, else one that fits its words.
-    local icon = Symbol(toast, info.Icon, nil, 19, 5) or Symbol(toast, kind and kind[1], not kind and tostring(hasTitle and info.Title or info.Description) or nil, 19, 5)
+    local icon = Symbol(toast, info.Icon, nil, 19, 5) or Symbol(toast, kind and kind[1], not kind and tostring((info.Title or "") ~= "" and info.Title or info.Description) or nil, 19, 5)
         or Symbol(toast, "bell", nil, 19, 5)
     if icon then
         local plate = New("Frame", {
@@ -137,48 +137,63 @@ local function showToast(self, info, lifetime, notification)
         AutomaticSize = Enum.AutomaticSize.Y,
         ZIndex = 3,
     }, toast)
-    New("UIPadding", {
-        PaddingTop = UDim.new(0, if slim then (hasTitle and 4 or 12) elseif hasTitle then 13 else 22),
-        PaddingBottom = UDim.new(0, if slim then (hasTitle and 11 or 18) elseif hasTitle then 22 else 32),
-        PaddingLeft = UDim.new(0, if not icon then 14 elseif slim then 46 else 60),
-        PaddingRight = UDim.new(0, 14),
-    }, body)
+    local padding = New("UIPadding", { PaddingLeft = UDim.new(0, if not icon then 14 elseif slim then 46 else 60), PaddingRight = UDim.new(0, 14) }, body)
     New("UIListLayout", { Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder }, body)
 
-    if hasTitle then
-        Text(body, {
-            Text = info.Title,
-            TextSize = slim and 13 or 14,
-            TextColor3 = Glass.TextPrimary,
-            Size = UDim2.new(1, 0, 0, if hasText then (slim and 16 or 18) elseif slim then 32 else 36),
-            LayoutOrder = 1,
-            ZIndex = 3,
-        })
+    local title, text
+    local function say()
+        local hasTitle, hasText = info.Title and info.Title ~= "", info.Description and info.Description ~= ""
+        padding.PaddingTop = UDim.new(0, if slim then (hasTitle and 4 or 12) elseif hasTitle then 13 else 22)
+        padding.PaddingBottom = UDim.new(0, if slim then (hasTitle and 11 or 18) elseif hasTitle then 22 else 32)
+        if hasTitle then
+            title = title or Text(body, { TextSize = slim and 13 or 14, TextColor3 = Glass.TextPrimary, LayoutOrder = 1, ZIndex = 3 })
+            title.Text, title.Size = tostring(info.Title), UDim2.new(1, 0, 0, if hasText then (slim and 16 or 18) elseif slim then 32 else 36)
+        end
+        if hasText then
+            text = text or Text(body, {
+                FontFace = FONT_MEDIUM,
+                TextSize = slim and 12 or 13,
+                RichText = true,
+                TextColor3 = Glass.TextSecondary,
+                TextWrapped = true,
+                TextTruncate = Enum.TextTruncate.None,
+                TextYAlignment = Enum.TextYAlignment.Top,
+                Size = UDim2.new(1, 0, 0, 0),
+                AutomaticSize = Enum.AutomaticSize.Y,
+                LayoutOrder = 2,
+                ZIndex = 3,
+            })
+            text.Text = tostring(info.Description)
+        end
+        if title then title.Visible = hasTitle end
+        if text then text.Visible = hasText end
     end
-    if hasText then
-        Text(body, {
-            Text = info.Description,
-            FontFace = FONT_MEDIUM,
-            TextSize = slim and 12 or 13,
-            RichText = true,
-            TextColor3 = Glass.TextSecondary,
-            TextWrapped = true,
-            TextTruncate = Enum.TextTruncate.None,
-            TextYAlignment = Enum.TextYAlignment.Top,
-            Size = UDim2.new(1, 0, 0, 0),
-            AutomaticSize = Enum.AutomaticSize.Y,
-            LayoutOrder = 2,
-            ZIndex = 3,
-        })
-    end
+    say()
     local fuse, light = PixelTimer(toast, color, 4)
     fuse.AnchorPoint, fuse.Position = Vector2.new(0, 1), UDim2.new(0, 13, 1, slim and -4 or -9)
 
     local closed = false
     local born, held = os.clock(), false
     local left, pace, tick = TIMER_CELLS, math.clamp(lifetime / TIMER_CELLS, 0, 86400), nil -- pixels still lit, seconds each lasts
-    notification._lifetime = lifetime
     table.insert(toastsShown, notification)
+    local steps, glide = tonumber(info.Steps), nil
+    notification._lifetime = steps and math.huge or lifetime
+    local function open()
+        if not closed then Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, toast.AbsoluteSize.Y) }) end
+    end
+    notification._changed = function()
+        if closed then return end
+        say()
+        task.defer(open)
+        if steps then
+            local part = math.clamp((tonumber(info.Step) or 0) / math.max(1, steps), 0, 1)
+            light(math.floor(TIMER_CELLS * part + 0.5))
+            if part == 1 and not notification._done then
+                notification._done = true
+                tick = task.delay(math.min(lifetime, 4), function() notification:Destroy() end)
+            end
+        end
+    end
     function notification:Destroy()
         if closed then return end
         closed = true
@@ -186,7 +201,7 @@ local function showToast(self, info, lifetime, notification)
         if place then table.remove(toastsShown, place) end
         if tick then pcall(task.cancel, tick) end
         Tween(toast, Motion.Leave, { Position = away })
-        task.delay(0.22, function()
+        task.delay(Motion.Exit.Time, function()
             Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, 0) })
             local following = table.remove(toastsWaiting, 1)
             if following then following() end
@@ -197,11 +212,11 @@ local function showToast(self, info, lifetime, notification)
 
     task.defer(function()
         if closed then return end
-        local height = toast.AbsoluteSize.Y
-        Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, height) })
-        Tween(toast, Motion.Move, { Position = UDim2.fromOffset(0, 0) })
+        open()
+        glide = Tween(toast, Motion.Move, { Position = UDim2.new() })
         -- The pixels are the clock: one goes out at a time, and none while the pointer rests on the toast.
         local function burn()
+            if steps then return end -- it stays until the last step
             tick = task.delay(pace, function()
                 left -= 1
                 light(math.max(0, left))
@@ -213,10 +228,10 @@ local function showToast(self, info, lifetime, notification)
                 end
             end)
         end
-        if not held then burn() end
+        if steps then notification._changed() elseif not held then burn() end
         toast.MouseEnter:Connect(function()
             held = true
-            if tick then pcall(task.cancel, tick) end
+            if tick and not steps then pcall(task.cancel, tick) end
         end)
         toast.MouseLeave:Connect(function()
             if held and not closed then burn() end
@@ -224,14 +239,33 @@ local function showToast(self, info, lifetime, notification)
         end)
         -- Asked to make room: let the rest of its time run quickly, unless it's being read.
         notification._hurry = function()
-            if closed or held then return end
+            if closed or held or steps then return end
             if tick then pcall(task.cancel, tick) end
             pace = math.min(pace, math.max(0.05, NOTIFY_LEAST - (os.clock() - born)) / left)
             burn()
         end
         if #toastsWaiting > 0 then makeRoom() end
     end)
-    toast.MouseButton1Click:Connect(function() notification:Destroy() end)
+    -- Under a finger it follows the way it came from, and leans only a little the other way.
+    toast.InputBegan:Connect(function(input)
+        if not isPointer(input) or closed then return end
+        local start, way = input.Position, Vector2.new(math.sign(away.X.Offset), math.sign(away.Y.Offset))
+        local far, moved = 0, false
+        follow(input, function(position)
+            if closed then return end
+            local delta = position - start
+            moved = moved or Vector2.new(delta.X, delta.Y).Magnitude > L.TapSlop
+            if not moved then return end
+            far = delta.X * way.X + delta.Y * way.Y
+            if far < 0 then far = far / (1 - far / 24) end
+            if glide then glide:Cancel() end
+            toast.Position = UDim2.fromOffset(math.floor(far * way.X + 0.5), math.floor(far * way.Y + 0.5))
+        end, function(speed, cancelled)
+            if closed or cancelled and not moved then return end
+            if not moved or not cancelled and (far > 90 or far > 8 and speed:Dot(way) > 500) then return notification:Destroy() end
+            glide = Tween(toast, Motion.Move, { Position = UDim2.new() })
+        end)
+    end)
 end
 
 function Library:Notify(info, duration)
@@ -240,7 +274,15 @@ function Library:Notify(info, duration)
     end
     local lifetime = tonumber(info.Time or duration) or 4
     self:Log(info.Title ~= nil and info.Title ~= "" and info.Title or info.Description)
+    info = table.clone(info)
     local notification = {}
+    local function change(key, value)
+        info[key] = value
+        if notification._changed then notification._changed() end
+    end
+    function notification:ChangeTitle(text) change("Title", text) end
+    function notification:ChangeDescription(text) change("Description", text) end
+    function notification:ChangeStep(step) change("Step", step) end
     if #toastsShown < roomFor() and #toastsWaiting == 0 then
         showToast(self, info, lifetime, notification)
         return notification

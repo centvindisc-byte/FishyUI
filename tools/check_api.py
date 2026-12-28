@@ -13,15 +13,15 @@ SKIP_CALLS = set("""SetLanguage T SetCursor Log ShowSetup UpdateDependencyBoxes 
 ConfigFolder BuildFolderTree CheckFolderTree ThemeUpdate CreateThemeManager""".split())
 SKIP_OPTIONS = set("ShowCustomCursor ThemeSelect Blur Satellites Icon OwnCornerRadius Checkbox".split())
 
-PUBLIC = "Library Window Tab tabbox tab box Container element Toggle Slider Dropdown Input Button Label Stats Palette KeyPicker ColorPicker notification SaveManager ThemeManager".split()
+PUBLIC = "Library Window Tab tabbox tab box Container element Toggle Slider Dropdown Input Button Label Stats Palette KeyPicker ColorPicker notification groupbox SaveManager ThemeManager Extras Dialog Loading Watermark Sub Image Viewport".split()
 calls = {}
 for name, text in {**src, **addons}.items():
     for owner, call in re.findall(r"^\s*function (\w+)[:.]([A-Z]\w*)\(", text, re.M):
         if owner in PUBLIC:
             calls.setdefault(call, set()).add(f"{owner}:{call}")
 options = {}
-for name, text in src.items():
-    if name[:2] in ("10", "11", "12", "13", "14", "15", "16", "17") or name.startswith("19"):
+for name, text in {**src, "Extras": addons.get("Extras", "")}.items():
+    if name == "Extras" or name[:2] in ("10", "11", "12", "13", "14", "15", "16", "17") or name.startswith("19"):
         for option in re.findall(r"\b(?:info|buttonInfo|warning)\.([A-Z]\w*)", text):
             options.setdefault(option, name)
 window = src["20_window.lua"].split("local WindowDefaults = {", 1)[1].split("\n}", 1)[0]

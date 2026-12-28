@@ -497,6 +497,7 @@ BuildTabs = function(W)
 
         -- What the page holds is built the first time the tab is opened (see 10_containers.lua).
         local host = newHost(W)
+        host.Name = name
         local Tab = setmetatable({ Name = name, Description = description, Sections = {}, Open = false, EffectToken = 0, SlotY = 0, CardOrder = 0 }, host.Meta)
         Tab.Host = host
         local function isActive() return Window.ActiveTab == Tab end
@@ -893,14 +894,14 @@ BuildTabs = function(W)
             return Tab.CardOrder
         end
 
-        function Tab:AddLeftGroupbox(groupName, groupIcon)
-            local groupbox = newGroupbox(W, host, function() return LeftColumn end, groupName, groupIcon, nextCardOrder())
+        function Tab:AddLeftGroupbox(groupName, groupIcon, collapsed)
+            local groupbox = newGroupbox(W, host, function() return LeftColumn end, groupName, groupIcon, nextCardOrder(), collapsed)
             addSection(groupName, groupbox)
             return groupbox
         end
 
-        function Tab:AddRightGroupbox(groupName, groupIcon)
-            local groupbox = newGroupbox(W, host, function() return RightColumn end, groupName, groupIcon, nextCardOrder())
+        function Tab:AddRightGroupbox(groupName, groupIcon, collapsed)
+            local groupbox = newGroupbox(W, host, function() return RightColumn end, groupName, groupIcon, nextCardOrder(), collapsed)
             addSection(groupName, groupbox)
             return groupbox
         end

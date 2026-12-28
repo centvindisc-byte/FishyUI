@@ -389,12 +389,25 @@ local function newCard(column, name, order)
     return card, card
 end
 
-function newGroupbox(W, host, getColumn, title, icon, order)
+function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
     local groupbox = newContainer(W, host)
     groupbox.Name = title
+    local key, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil
+    groupbox.Collapsed = collapsed == true
+    if Prefs.Folds[key] ~= nil then groupbox.Collapsed = Prefs.Folds[key] end
+    -- Folds the card to its header, or opens it. What the player did with a click is kept for next time.
+    function groupbox:SetCollapsed(value)
+        if self.Collapsed == (value == true) then return end
+        self.Collapsed = value == true
+        if fold then fold(not host:Seen()) end
+    end
     host:Mount(function()
         local card, body = newCard(nil, "Groupbox_" .. title, order)
-        CardHeader(body, title, icon)
+        local header, label = CardHeader(body, title, icon)
+        label.Size -= UDim2.fromOffset(22, 0)
+        local hit = New("TextButton", { Name = "Fold", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -10), Size = UDim2.new(1, 0, 1, 18), ZIndex = 4 }, header)
+        local turn, mark = FoldMark(header, 3, "TextMuted")
+        mark.Position = UDim2.new(1, -7, 0.5, 0)
         local content = New("Frame", {
             Name = "Content",
             BackgroundTransparency = 1,
@@ -404,6 +417,35 @@ function newGroupbox(W, host, getColumn, title, icon, order)
         }, body)
         stackLayout(content, L.ElementGap)
         groupbox.Card, groupbox.Frame = card, content
+        local layout, gap = content:FindFirstChildOfClass("UIListLayout"), body:FindFirstChildOfClass("UIListLayout")
+        local full, spring = 0, nil
+        function fold(instant)
+            local open = groupbox.Collapsed and 0 or 1
+            turn(open == 1, instant)
+            if not spring then
+                -- The space above the content folds with it.
+                gap.Padding = UDim.new()
+                New("UIPadding", { PaddingTop = UDim.new(0, 9) }, content)
+                spring = Spring(Feel.Move, 1, 1 - open, function(part)
+                    content.Visible = part > 0
+                    content.ClipsDescendants = part < 1
+                    content.AutomaticSize = part < 1 and Enum.AutomaticSize.None or Enum.AutomaticSize.Y
+                    content.Size = UDim2.new(1, 0, 0, part < 1 and math.floor(part * full + 0.5) or 0)
+                end, 0.002)
+            end
+            if instant then return spring:Snap(open) end
+            content.Visible = true
+            full = layout.AbsoluteContentSize.Y / W.Scale.Scale + 9
+            spring:Set(open)
+        end
+        turn(not groupbox.Collapsed, true)
+        if groupbox.Collapsed then content.Visible = false end
+        hit.MouseButton1Click:Connect(function()
+            groupbox:SetCollapsed(not groupbox.Collapsed)
+            Prefs.Folds[key] = if groupbox.Collapsed == (collapsed == true) then nil else groupbox.Collapsed
+            savePrefs()
+            playSound(groupbox.Collapsed and "ToggleOff" or "ToggleOn")
+        end)
         card.Parent = getColumn()
     end)
     return groupbox
