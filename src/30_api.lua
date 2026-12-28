@@ -11,11 +11,7 @@ function Library:Toggle(value)
     self.Toggled = value
     if not value then FieldDriver.Release() end
     self.Window:_setVisible(value)
-    local asked = value and W.Unanswered
-    if asked then
-        W.Unanswered = nil
-        asked._again()
-    end
+    W.AskAgain()
 end
 
 -- Shows a look: morphs the palette to it over `seconds`, or at once (`light`: one that a script may change every

@@ -18,7 +18,7 @@ function Looks.Answer(parent, text, look)
     Shape.Corner(button, 9, "ButtonCorner", 9)
     Themed(New("UIGradient", {}, button), main and { Color = accentSequence } or paintBinding("Buttons", 90))
     local edge = Themed(Shape.Border(button, rim), { Color = look.Risky and "Danger" or main and "Accent" or "Rim" })
-    Themed(Text(button, {
+    local label = Themed(Text(button, {
         Text = tostring(text), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), ZIndex = 4,
     }), { TextColor3 = function() return main and onAccent() or Looks.Button.Text(look) end, TextTransparency = function() return look.Off and 0.55 or 0 end })
     button.MouseEnter:Connect(function()
@@ -31,7 +31,7 @@ function Looks.Answer(parent, text, look)
         Tween(button, Motion.Leave, { BackgroundTransparency = clear() })
         Tween(edge, Motion.Leave, { Transparency = rim })
     end)
-    return button
+    return button, label
 end
 -- What Obsidian calls the kinds of answers.
 function Looks.Variant(name)
@@ -40,12 +40,21 @@ end
 
 function Build.Dialog(W)
     local Window = W.Window
-    -- `anchor`: what asks, or nil for the middle of the menu. `idx`: the name a script gave the question. `Dialog`: one
-    -- that was put away with the menu, to ask again.
-    function W:Ask(info, anchor, idx, Dialog)
+    local away = {} -- put away without an answer, the last one asked last
+    function W.AskAgain()
+        local asked = Library.Toggled and not W.MustAnswer and table.remove(away)
+        if asked then asked._again() end
+    end
+    -- `anchor`: what asks, or nil for the middle of the menu. `idx`: the name a script gave the question.
+    -- `Dialog`: asked again, with the answers it had, `given`.
+    function W:Ask(info, anchor, idx, Dialog, given)
+        info = table.clone(info)
+        local old = idx and Library.Dialogues[idx]
+        if old and old ~= Dialog then old:Dismiss() end
         local answers, open, pour = {}, true, nil
         local level = self.Level -- asked in a popup, it lies on that
         local panel = New("Frame", { Name = "Dialog", Size = UDim2.fromOffset(WIDTH, 0), ClipsDescendants = true })
+        local inner = panel -- what its parts lie on
         PopupMaterial(panel, 12, 40)
         local function titleColor() return info.TitleColor or Glass.TextPrimary end
         local icon = info.Icon and Symbol(panel, info.Icon, nil, 18, 3)
@@ -82,7 +91,7 @@ function Build.Dialog(W)
         local function middle(height) return math.floor(math.max(8, (W.Holder.Size.Y.Offset - height) / 2)) end
         -- Its height is first measured with one of the engine's older fonts. Once drawn, the words say their own.
         local function fit()
-            if not pour then return end
+            if not pour or not open then return end
             local scale = W.Scale.Scale
             local height = math.floor(place(title.AbsoluteSize.Y / scale, body.AbsoluteSize.Y / scale) + 0.5)
             pour.Fit(height, not anchor and middle(height) or nil)
@@ -96,30 +105,29 @@ function Build.Dialog(W)
             fit()
         end
 
-        local before = Dialog and Dialog._answers
         Dialog = Dialog or {}
-        Dialog._answers = answers
         local function with(key, change) -- one of the answers
             for _, answer in ipairs(answers) do
                 if answer.Key == key then return change(answer) end
             end
         end
-        local function gone()
-            Dialog.Destroyed, Library.ActiveDialog = true, nil
-            if idx then Library.Dialogues[idx] = nil end
-        end
+        function Dialog._again() W:Ask(info, nil, idx, Dialog, answers) end
         function Dialog:Dismiss()
-            if W.Unanswered == Dialog then
-                W.Unanswered = nil
-                gone()
-            elseif open then
+            drop(away, Dialog)
+            Dialog.Destroyed = true
+            if idx and Library.Dialogues[idx] == Dialog then Library.Dialogues[idx] = nil end
+            if open then
                 open = false
                 W:ClosePopup(level)
+                W.AskAgain()
             end
         end
-        function Dialog:SetTitle(text) title.Text, info.Title = tostring(text), text end
+        function Dialog:SetTitle(text)
+            info.Title = text
+            title.Text = tostring(text)
+        end
         function Dialog:SetDescription(text)
-            info.Description = text
+            info.Description = text or ""
             body.Text, body.AutomaticSize, body.TextTruncate, body.Size = tostring(text or ""), Enum.AutomaticSize.Y, Enum.TextTruncate.None, UDim2.fromOffset(WIDE, 0)
             fit()
         end
@@ -133,7 +141,7 @@ function Build.Dialog(W)
         function Dialog:SetButtonDisabled(key, value)
             with(key, function(answer)
                 answer.Look.Off = value
-                Tween(answer.Button.TextLabel, Motion.Hover, { TextTransparency = value and 0.55 or 0 })
+                Tween(answer.Label, Motion.Hover, { TextTransparency = value and 0.55 or 0 })
             end)
         end
         function Dialog:SetButtonOrder(key, order)
@@ -144,8 +152,8 @@ function Build.Dialog(W)
         end
         local function add(key, order, text, look, run, wait)
             Dialog:RemoveFooterButton(key)
-            local button = Looks.Answer(pour and panel.Inner or panel, text, look)
-            table.insert(answers, { Key = key, Order = order, Button = button, Look = look, Text = text, Run = run })
+            local button, label = Looks.Answer(inner, text, look)
+            table.insert(answers, { Key = key, Order = order, Button = button, Label = label, Text = text, Look = look, Run = run })
             button.MouseButton1Click:Connect(function()
                 if look.Off then return end
                 playSound("Press")
@@ -162,8 +170,8 @@ function Build.Dialog(W)
             add(key, given.Order or 0, given.Title or key, Looks.Variant(given.Variant), given.Callback, given.WaitTime)
         end
 
-        if before then
-            for _, answer in ipairs(before) do add(answer.Key, answer.Order, answer.Text, answer.Look, answer.Run) end
+        if given then
+            for _, answer in ipairs(given) do add(answer.Key, answer.Order, answer.Text, answer.Look, answer.Run) end
         elseif info.FooterButtons then
             for key, given in pairs(info.FooterButtons) do Dialog:AddFooterButton(given.Id or key, given) end
         else
@@ -182,6 +190,7 @@ function Build.Dialog(W)
             spot = New("Frame", { Name = "Middle", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, panel.Position.Y.Offset + height / 2), Size = UDim2.fromOffset(80, 2) }, W.Holder)
         end
         pour = Motion.Pour(W, panel, spot, WIDTH, height, true)
+        inner = panel.Inner
         for _, label in ipairs({ title, body }) do label:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit) end
         local shade = New("TextButton", { Name = "Shade", BackgroundColor3 = Color3.new(), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0 }, pour.Shell)
         Corner(shade, Library.CornerRadius)
@@ -192,15 +201,16 @@ function Build.Dialog(W)
         playSound(info.Risky and "Warning" or "Ask")
         W:OpenPopup(pour.Shell, function()
             -- Put away with the menu, a question that has to be answered comes back with it.
-            if open and stays and not anchor then W.Unanswered = Dialog else gone() end
-            open, W.MustAnswer = false, false
+            local unanswered = open
+            open, W.MustAnswer, Library.ActiveDialog = false, false, nil
+            if unanswered then
+                if stays then table.insert(away, Dialog) else Dialog:Dismiss() end
+            end
             if spot ~= anchor then task.delay(Motion.Move.Time, function() spot:Destroy() end) end
             Tween(shade, Motion.Exit, { BackgroundTransparency = 1 })
             pour.Close()
         end, stays, level)
-        W.MustAnswer = stays
-        function Dialog._again() W:Ask(info, nil, idx, Dialog) end
-        Library.ActiveDialog = Dialog
+        W.MustAnswer, Library.ActiveDialog = stays, Dialog
         if idx then Library.Dialogues[idx] = Dialog end
         return Dialog
     end

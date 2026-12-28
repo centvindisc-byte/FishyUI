@@ -584,6 +584,7 @@ function newGroupbox(W, host, getColumn, order, info)
     local key, fold = string.format("%s/%s/%s", W.Info.Title, tostring(host.Name), title), nil
     while host[key] do key ..= "+" end -- another card of that name is kept apart
     host[key] = true
+    function groupbox._gone() host[key] = nil end
     local folds = info.DisableCollapsing ~= true -- by the player; a script always can
     groupbox.Collapsed = collapsed
     if folds and Prefs.Folds[key] ~= nil then groupbox.Collapsed = Prefs.Folds[key] end

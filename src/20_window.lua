@@ -116,7 +116,7 @@ local function newShell(W, name, radius, onTop)
             if popup.OnClose then popup.OnClose() else popup.Frame:Destroy() end
         end
     end
-    function W.Beside() if popups[1] and not popups[#popups].Stays then W:ClosePopup(#popups) end end
+    function W.Beside(all) if popups[1] and not popups[#popups].Stays then W:ClosePopup(all == true and 1 or #popups) end end
     Scrim.MouseButton1Click:Connect(W.Beside)
     Scrim.MouseButton2Click:Connect(W.Beside)
 
@@ -609,7 +609,7 @@ function Library:CreateWindow(info)
         local room = screenArea()
         local up = room.Y > room.X
         local shape = up and "up" or "side"
-        if W.Shape ~= shape then W.Beside() end -- what is open lies where its button was
+        if W.Shape ~= shape then W:ClosePopup() end -- what is open lies where its button was
         W.Shape = shape
         if up then
             phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
@@ -661,6 +661,7 @@ function Library:CreateWindow(info)
         end
         W.HeaderKey.Position = UDim2.new(1, -10, 0, up and 17 or 9)
         if W.ArrangeTabs then W.ArrangeTabs() end
+        W.AskAgain()
     end
 
     ---------------------------------------------------------------------------------------------------
@@ -805,6 +806,7 @@ function Library:CreateWindow(info)
         if W.Customizing then W.Customizing.Corner(radius) end
     end
 
+    local function showTitle() TitleLabel.Text = W.Slim and (WindowIcon and "" or Looks.Initial(title)) or title end
     function Window:SetFooter(text)
         FooterLabel.Text = text
         placeFooter()
@@ -812,7 +814,7 @@ function Library:CreateWindow(info)
 
     function Window:SetTitle(text)
         title = text
-        if not W.Slim then TitleLabel.Text = text end
+        showTitle()
         W.RetitlePill(text)
     end
     Window.ChangeTitle = Window.SetTitle
@@ -837,7 +839,7 @@ function Library:CreateWindow(info)
         SidePlate.Size, Content.Position = UDim2.new(0, width - 8, 1, -16), UDim2.fromOffset(width, 0)
         placeFooter()
         W.Slim, W.Flat = slim, slim
-        TitleLabel.Text = slim and (WindowIcon and "" or Looks.Initial(title)) or title
+        showTitle()
         TitleLabel.Position = UDim2.new(0, slim and 8 or textX, 0.5, hasBrand and not slim and -9 or 0)
         if WindowIcon then WindowIcon.Position = UDim2.new(0, slim and 14 or 12, 0.5, 0) end -- in the middle of the plate
         if BrandLabel then BrandLabel.Visible = not slim end
@@ -872,7 +874,7 @@ function Library:CreateWindow(info)
     end
 
     if info.Compact or info.SidebarCompacted then Window:SetCompact(true) end
-    if info.Font and Library.SetFont then Library:SetFont(info.Font) end
+    if info.Font then Library[typeof(info.Font) == "string" and "SetFontFamily" or "SetFont"](Library, info.Font) end
     if info.AutoShow then Library:Toggle(true) end
     return Window
 end
