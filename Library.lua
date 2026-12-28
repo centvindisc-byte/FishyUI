@@ -3165,11 +3165,13 @@ p:SetValue(p.Value)end
 function p:SetPrefix(v)
 p.Prefix=tostring(v or"")
 if s then
-s.show(false)end end
+s.show(false)
+s.Refit()end end
 function p:SetSuffix(v)
 p.Suffix=tostring(v or"")
 if s then
-s.show(false)end end
+s.show(false)
+s.Refit()end end
 function p:SetText(v)
 p.Text=v
 if s then

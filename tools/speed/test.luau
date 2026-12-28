@@ -751,6 +751,13 @@ check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", fu
 	same(typed("1e2"), 100, "1e2") same(typed("1,2 m"), 12, "with other marks") same(typed("-"), 12, "a bare minus")
 	same(typed("55", function() s:SetDisabled(true) end), 12, "locked while typing")
 end)
+check("a compact slider makes room for a longer suffix", function(t)
+	local s = t.window():AddSlider("S", { Text = "Speed", Default = 10, Compact = true })
+	t.settle(1)
+	s:SetSuffix(" studs/second") t.settle(1)
+	local tube, value = named(s.Holder, "Tube"), named(s.Holder, "Value")
+	same(tube.AbsolutePosition.X + tube.AbsoluteSize.X <= value.AbsolutePosition.X, true, "the track ends before the number")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

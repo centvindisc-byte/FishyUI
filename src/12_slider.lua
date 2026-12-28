@@ -482,12 +482,18 @@ function Container:AddSlider(idx, info)
 
     function Slider:SetPrefix(prefix)
         Slider.Prefix = tostring(prefix or "")
-        if view then view.show(false) end
+        if view then
+            view.show(false)
+            view.Refit()
+        end
     end
 
     function Slider:SetSuffix(suffix)
         Slider.Suffix = tostring(suffix or "")
-        if view then view.show(false) end
+        if view then
+            view.show(false)
+            view.Refit()
+        end
     end
 
     function Slider:SetText(text)
