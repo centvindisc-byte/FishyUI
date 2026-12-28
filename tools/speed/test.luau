@@ -914,6 +914,16 @@ for _, shape in { "desk", "side" } do
 	end, Screens[shape])
 end
 
+check("a wrong value in a config leaves the control in one piece", function(t)
+	t.window():AddToggle("T", { Text = "T" }):AddKeyPicker("K", { Text = "K", Default = "E" }):AddColorPicker("C", { Transparency = 0.5 })
+	t.addons()
+	t.env.writefile("Test/settings/odd.json", [[{"objects":[{"type":"KeyPicker","idx":"K","key":{"a":1}},{"type":"ColorPicker","idx":"C","value":"ff0000","transparency":"x"}]}]])
+	same(t.Save:Load("odd"), true, "loaded") t.settle(1)
+	same(typeof(t.Library.Options.K.Value), "string", "the key") same(t.Library.Options.C.Transparency, 0.5, "transparency")
+	same(t.Library.Options.C.Value:ToHex(), "ff0000", "color")
+	same(#t.C.logs + #t.C.errors, 0, "warnings")
+end)
+
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill

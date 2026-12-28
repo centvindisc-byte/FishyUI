@@ -105,7 +105,7 @@ SaveManager.Parser = {
             local object = library.Options[idx]
             if not object then return end
             local ok, color = pcall(Color3.fromHex, data.value)
-            if ok then object:SetValueRGB(color, data.transparency) end
+            if ok then object:SetValueRGB(color, tonumber(data.transparency)) end
         end,
     },
     KeyPicker = {
@@ -114,7 +114,7 @@ SaveManager.Parser = {
         end,
         Load = function(idx, data, library)
             local object = library.Options[idx]
-            if object then object:SetValue({ data.key, data.mode }) end
+            if object then object:SetValue({ tostring(data.key), data.mode }) end
         end,
     },
 }
