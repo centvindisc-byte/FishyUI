@@ -57,7 +57,7 @@ BuildSearch = function(W, button)
 
     local open = false
     function W:OpenSearch()
-        if open or not W.Holder.Visible or W.Customizing then return end
+        if open or W.MustAnswer or not W.Holder.Visible or W.Customizing then return end
         open = true
         local height = HEAD + SHOWN * ROW + 8
         local panel = New("Frame", { Name = "SearchPanel", Size = UDim2.fromOffset(WIDTH, 0), ClipsDescendants = true })

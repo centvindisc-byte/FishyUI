@@ -870,6 +870,19 @@ for _, shape in { "desk", "side" } do
 	end, Screens[shape])
 end
 
+check("Ctrl+F doesn't put away a question that has to be answered", function(t)
+	t.window() t.settle(1)
+	local ran = 0
+	t.Window:AddDialog({ Title = "Agree?", Dismissable = false, Func = function() ran += 1 end }) t.settle(0.6)
+	local function find() t.C.key("LeftControl", "down") t.C.key("F") t.C.key("LeftControl", "up") t.settle(0.6) end
+	find()
+	same(t.find("Agree?") ~= nil, true, "it still shows")
+	t.click(t.find("OK")) t.settle(1)
+	same(ran, 1, "answered")
+	find()
+	same(named(t.Library.ScreenGui, "SearchPanel") ~= nil, true, "the search opens after it")
+end)
+
 ------------------------------------------------------------------------------------------------------- bug hunt: controls and cards
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill

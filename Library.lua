@@ -7881,7 +7881,7 @@ return if y.Rank==z.Rank then y.Index<z.Index else y.Rank<z.Rank end)
 return w end
 local u=false
 function n:OpenSearch()
-if u or not n.Holder.Visible or n.Customizing then
+if u or n.MustAnswer or not n.Holder.Visible or n.Customizing then
 return end
 u=true
 local v=j+l*k+8
@@ -8001,12 +8001,13 @@ if z then
 k:ClosePopup()end end
 ar"Open"
 k:OpenPopup(x.Shell,function()
-z=false
+z,k.MustAnswer=false,false
 if t~=n then
 as(h.Move.Time,function()
 t:Destroy()end)end
 ac(y,h.Exit,{BackgroundTransparency=1})
 x.Close()end,m.Dismissable==false)
+k.MustAnswer=m.Dismissable==false
 return u end
 function l:AddDialog(m,n)
 if not g.Toggled then

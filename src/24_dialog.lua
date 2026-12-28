@@ -64,11 +64,12 @@ BuildDialog = function(W)
         function Dialog:Dismiss() if open then W:ClosePopup() end end
         playSound("Open")
         W:OpenPopup(pour.Shell, function()
-            open = false
+            open, W.MustAnswer = false, false
             if spot ~= anchor then task.delay(Motion.Move.Time, function() spot:Destroy() end) end
             Tween(shade, Motion.Exit, { BackgroundTransparency = 1 })
             pour.Close()
         end, info.Dismissable == false)
+        W.MustAnswer = info.Dismissable == false
         return Dialog
     end
 
