@@ -211,7 +211,7 @@ function Container:AddToggle(idx, info)
     end
 
     self:Mount(function()
-        row = AccessoryRow(self, 30, order)
+        row = AccessoryRow(self, order)
         row.Label.Text = Toggle.Text
         Themed(row.Label, { TextColor3 = labelColor })
         view = if checkbox then buildCheckbox(row, Toggle) else buildSwitch(row, Toggle)

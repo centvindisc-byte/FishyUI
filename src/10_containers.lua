@@ -233,19 +233,20 @@ end
 
 -- A named field: the name to its left where both fit on one line, above it where they don't. `need` says how
 -- wide the field has to be. Returns the function that looks again, for when either changes.
-function FieldRow(container, holder, label, field, height, need)
+function FieldRow(container, holder, label, field, need)
     local width, put = 0, PropertyCache()
     local function fit()
         if width == 0 then return end
         local name, room = textWidth(label.Text, 13, Enum.Font.GothamMedium) * 1.04 + 12, width
         local wants = need()
         local beside = name + wants <= room
-        local wide = math.floor(beside and math.min(room - name, math.max(wants, room * 0.52)) or room)
-        put(holder, "Size", UDim2.new(1, 0, 0, beside and height or height + 22))
+        -- Short ones are all as wide, so the fields of a card end up under each other.
+        local wide = math.floor(beside and math.min(room - name, math.max(wants, room * 0.52, 104)) or room)
+        put(holder, "Size", UDim2.new(1, 0, 0, beside and L.RowHeight or L.RowHeight + 22))
         put(label, "Size", beside and UDim2.new(1, -wide - 8, 1, 0) or UDim2.new(1, 0, 0, 18))
         put(field, "AnchorPoint", Vector2.new(1, 1))
         put(field, "Position", UDim2.fromScale(1, 1))
-        put(field, "Size", UDim2.new(0, wide, 0, height))
+        put(field, "Size", UDim2.new(0, wide, 0, L.RowHeight))
         return wide
     end
     container.Host:Track(holder, function(now)
@@ -258,11 +259,11 @@ end
 -- A row with the label on the left and, on the right, the element's own control and whatever keycaps and
 -- colour orbs are added to it. The control sits in the row by itself until something joins it; then the
 -- two share a strip, and the label gives up width as the strip grows.
-function AccessoryRow(container, height, order)
+function AccessoryRow(container, order)
     local row = New("Frame", {
         Name = "Row",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, height),
+        Size = UDim2.new(1, 0, 0, L.RowHeight),
         LayoutOrder = order,
     })
     local label = Themed(Text(row, {
@@ -299,7 +300,7 @@ function AccessoryRow(container, height, order)
             HorizontalAlignment = Enum.HorizontalAlignment.Right,
             VerticalAlignment = Enum.VerticalAlignment.Center,
             SortOrder = Enum.SortOrder.LayoutOrder,
-            Padding = UDim.new(0, 6),
+            Padding = UDim.new(0, 5),
         }, strip)
         if control then
             control.AnchorPoint, control.Position = Vector2.zero, UDim2.new()
@@ -307,7 +308,7 @@ function AccessoryRow(container, height, order)
         end
         strip.Parent = row
         container.Host:Track(strip, function(width)
-            return function() label.Size = UDim2.new(1, -width - 10, 1, 0) end
+            return function() label.Size = UDim2.new(1, -width - 6, 1, 0) end
         end)
         return strip
     end
@@ -384,7 +385,7 @@ local function newCard(column, name, order)
     CardMaterial(card, L.CardRadius)
     New("UIPadding", {
         PaddingTop = UDim.new(0, L.CardPadding),
-        PaddingBottom = UDim.new(0, L.CardPadding + 2),
+        PaddingBottom = UDim.new(0, L.CardPadding),
         PaddingLeft = UDim.new(0, L.CardPadding),
         PaddingRight = UDim.new(0, L.CardPadding),
     }, card)
@@ -408,7 +409,8 @@ function newGroupbox(W, host, getColumn, title, icon, order, collapsed)
         local card, body = newCard(nil, "Groupbox_" .. title, order)
         local header, label = CardHeader(body, title, icon)
         label.Size -= UDim2.fromOffset(22, 0)
-        local hit = New("TextButton", { Name = "Fold", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -10), Size = UDim2.new(1, 0, 1, 18), ZIndex = 4 }, header)
+        -- Out to the card's edges, and down to where the first control's own reach begins.
+        local hit = New("TextButton", { Name = "Fold", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromOffset(-L.CardPadding, -L.CardPadding), Size = UDim2.new(1, L.CardPadding * 2, 1, L.CardPadding + 6), ZIndex = 4 }, header)
         local turn, mark = FoldMark(header, 3, "TextMuted")
         mark.Position = UDim2.new(1, -7, 0.5, 0)
         local content = New("Frame", {
@@ -492,7 +494,7 @@ function newTabbox(W, host, getColumn, order)
         card, body = newCard(nil, "Tabbox", order)
         track = New("Frame", {
             Name = "Segments",
-            Size = UDim2.new(1, 0, 0, 30),
+            Size = UDim2.new(1, 0, 0, L.RowHeight),
             LayoutOrder = 1,
         }, body)
         FieldMaterial(track, 9)
@@ -557,7 +559,8 @@ function newTabbox(W, host, getColumn, order)
                 Text = name,
                 TextSize = 12,
                 TextXAlignment = Enum.TextXAlignment.Center,
-                Size = UDim2.fromScale(1, 1),
+                Position = UDim2.fromOffset(4, 0),
+                Size = UDim2.new(1, -8, 1, 0),
                 ZIndex = 5,
             }), { TextColor3 = function() return tabbox.ActiveTab == tab and Glass.TextPrimary or Glass.TextMuted end })
             tab.Button.MouseButton1Click:Connect(function() tab:Show() end)
@@ -659,7 +662,7 @@ function Container:AddLabel(first, second)
             }), { TextColor3 = "TextSecondary" })
             Label.Instance = textInst
         else
-            row = AccessoryRow(self, 22, order)
+            row = AccessoryRow(self, order)
             textInst = row.Label
             textInst.Text = Label.Text
             Label.Instance = row.Row
@@ -904,7 +907,7 @@ function Container:AddButton(first, second)
         strip = New("Frame", {
             Name = "Buttons",
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 32),
+            Size = UDim2.new(1, 0, 0, L.RowHeight),
             LayoutOrder = order,
         }, self.Frame)
         New("UIListLayout", {

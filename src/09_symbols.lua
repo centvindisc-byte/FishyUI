@@ -82,6 +82,7 @@ end
 
 -- A row of small pixels as a bar. `put` is the cache its writes go through, so a bar that stays the same
 -- costs nothing. Returns the function that sets it: `lit` of `cells` pixels over `width`, and how faint they are.
+-- A full one ends with a pixel, not with the gap after it.
 Looks.BAR_CELLS = TIMER_CELLS
 function Looks.Bar(parent, zIndex, color, put)
     local image = symbols()
@@ -91,8 +92,8 @@ function Looks.Bar(parent, zIndex, color, put)
     return function(y, lit, cells, width, faint)
         put(bar, "Visible", lit > 0)
         put(bar, "Position", UDim2.fromOffset(0, y))
-        put(bar, "Size", UDim2.fromOffset(lit * width / cells, 4))
-        if image then put(bar, "ImageRectSize", Vector2.new(lit * TIMER_CELL * 2, 8)) end
+        put(bar, "Size", UDim2.fromOffset(lit * (width + 2) / cells - 2, 4))
+        if image then put(bar, "ImageRectSize", Vector2.new((lit * TIMER_CELL - 2) * 2, 8)) end
         put(bar, image and "ImageTransparency" or "BackgroundTransparency", faint)
     end
 end
@@ -103,7 +104,7 @@ function PixelTimer(parent, color, zIndex)
     local wide, put = TIMER_CELLS * TIMER_CELL, PropertyCache()
     local holder = New("Frame", { Name = "Fuse", BackgroundTransparency = 1, Size = UDim2.fromOffset(wide, 4), ZIndex = zIndex }, parent)
     local empty, lit = Looks.Bar(holder, zIndex, "TextMuted", put), Looks.Bar(holder, zIndex, function() return color end, put)
-    empty(0, TIMER_CELLS, TIMER_CELLS, wide, 0.78)
-    return holder, function(count) lit(0, count, TIMER_CELLS, wide, 0) end
+    empty(0, TIMER_CELLS, TIMER_CELLS, wide - 2, 0.78)
+    return holder, function(count) lit(0, count, TIMER_CELLS, wide - 2, 0) end
 end
 end

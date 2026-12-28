@@ -10,6 +10,10 @@
 #   tools/speed/run.sh look-phone [ref]   the same on a phone, both ways up.
 #   tools/speed/run.sh test [ref]     does it do what it says? The checks in test.luau, on both versions. Fails when
 #                                     one doesn't hold in this checkout. ONLY=words runs those whose name has them.
+#   tools/speed/run.sh fit            does everything fit? Every control, page and popup on 19 setups (screens, sizes, scales,
+#                                     looks, long words), measured by fit.luau: words cut off or on other words, buttons on
+#                                     top of each other, uneven rows, edges that don't line up, what leaves the screen.
+#                                     Fails when there is any. ONLY=long runs the setups whose name has that.
 #   tools/speed/run.sh feel [ref]     how the controls move under a hand: lag, overshoot, time to rest, at 30 to 240 fps.
 #
 # Needs the `luau` command (github.com/luau-lang/luau/releases) on the PATH, or LUAU=/path/to/luau.
@@ -20,7 +24,7 @@ luau=${LUAU:-$(command -v luau || true)}
 [ -n "$luau" ] || { echo "luau not found: get it from github.com/luau-lang/luau/releases, or set LUAU"; exit 2; }
 
 mode=numbers
-case ${1:-} in look | look-phone | phone | test | feel) mode=$1; shift ;; esac
+case ${1:-} in look | look-phone | phone | test | fit | feel) mode=$1; shift ;; esac
 ref=${1:-origin/main}
 git -C "$root" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "no such version: $ref"; exit 2; }
 
@@ -54,6 +58,47 @@ if [[ $mode = look* ]]; then
   done
   wait
   for p in $todo; do cat "$run/$p.txt"; done
+  exit
+fi
+
+if [ $mode = fit ]; then
+  todo=
+  while IFS='|' read -r name case; do
+    [[ $name = *${ONLY:-}* ]] || continue
+    todo="$todo $name"
+    one "fit-$name" "for _, l in require(\"../fit\").run(require(\"./now/all\"), $case) do print(l) end print(\"done\")"
+  done <<'SETUPS'
+desk|{}
+long|{long=true}
+up|{screen="up"}
+side|{screen="side"}
+uplong|{screen="up",long=true}
+sidelong|{screen="side",long=true}
+s75|{scale=75}
+s125|{scale=125}
+s200|{scale=200,viewport={2560,1440}}
+narrow|{size={600,400}}
+narrowlong|{size={600,400},long=true}
+wide|{size={1100,700},viewport={1920,1080}}
+small|{viewport={800,600}}
+frost|{theme="Frost"}
+builder|{font="Merriweather"}
+mono|{font="Mono"}
+noimg|{images="fail"}
+bigtext|{code="FISHY1.bDusk.sn120.sk28.sl3.sm900"}
+smalltext|{code="FISHY1.bDusk.sn85.sk12.sl0"}
+SETUPS
+  wait
+  # One line for each fault: how often it is seen, and where first.
+  for name in $todo; do awk -v name="$name" '{ print name "\t" $0 }' "$run/fit-$name.txt"; done | awk -F'\t' '
+    { ran[$1] = 1; last[$1] = $2 }
+    $2 == "done" { next }
+    { at = index($2, "  "); fault = at ? substr($2, at + 2) : $2; seen = $1 (at ? ", " substr($2, 1, at - 1) : "")
+      if (!(fault in count)) { order[++n] = fault; where[fault] = seen }
+      count[fault]++ }
+    END { for (i = 1; i <= n; i++) printf "%5d x  %s\n          first in %s\n", count[order[i]], order[i], where[order[i]]
+          for (s in ran) { setups++; if (last[s] != "done") { print "broke off: " s; n++ } }
+          print setups + 0 " setups, " n + 0 " faults"; exit n || !setups ? 1 : 0 }'
   exit
 fi
 

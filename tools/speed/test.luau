@@ -139,6 +139,14 @@ local function heldSlider(t)
 	t.C.move(x, y) t.C.step() t.C.down(x, y) t.C.step()
 	return s, x, y
 end
+check("a compact slider makes room for a longer suffix", function(t)
+	local s = t.window():AddSlider("S", { Text = "Speed", Max = 100, Default = 100, Compact = true })
+	t.settle(1)
+	s:SetSuffix(" studs a second")
+	t.settle(0.5)
+	local tube, value = s.Holder.Tube, s.Holder.Value
+	same(tube.AbsolutePosition.X + tube.AbsoluteSize.X <= value.AbsolutePosition.X, true, "the number is clear of the track")
+end)
 check("another finger does not move a slider", function(t)
 	local s, x, y = heldSlider(t)
 	local had = s.Value
