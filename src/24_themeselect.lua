@@ -114,7 +114,7 @@ BuildSetupFlow = function(W, onDone)
         Size = UDim2.fromOffset(18, 18),
         ZIndex = 503,
     }, skipBox)
-    FieldMaterial(skipMark, 5)
+    FieldMaterial(skipMark, 5, true)
     local skipFill = Themed(New("Frame", {
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,

@@ -74,7 +74,7 @@ BuildPill = function(W)
         -- Solid, so that body and joins read as one piece.
         Themed(New("UIGradient", { Rotation = 90 }, Body), { Color = solidGlass })
         local BodyEdge = GlassEdge(Body, size.Rest.Radius, 0.8, 3)
-        local BodyRim = Themed(New("UIStroke", { Thickness = 1, Transparency = SOLID_RIM }, Body), { Color = "Rim" })
+        local BodyRim = Themed(New("UIStroke", { Thickness = 1, Transparency = solidRim() }, Body), { Color = "Rim" })
 
         local joins = {}
         for i = 1, 2 do
@@ -123,12 +123,12 @@ BuildPill = function(W)
 
         local Icon = Themed(New("ImageLabel", {
             Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(20, 20), ScaleType = Enum.ScaleType.Fit, ZIndex = 5,
-        }, Inner), { ImageColor3 = "Accent" })
+        }, Inner), { ImageColor3 = solidAccent })
         -- A tab with no icon shows its first letter.
         local Letter = Themed(Text(Inner, {
             Name = "Letter", Text = "", TextSize = 16, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(24, 20),
             TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 5,
-        }), { TextColor3 = "Accent" })
+        }), { TextColor3 = solidAccent })
         local Signal, paintSignal = signal(Inner)
         local Ping = Themed(Text(Inner, {
             Name = "Ping", Text = "--", TextSize = 13, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(36, 16),
@@ -187,7 +187,7 @@ BuildPill = function(W)
         end
         Themed(Sliver, { BackgroundColor3 = function()
             task.defer(function() if not Library.Unloaded and Shape.Visible then refresh(true) end end)
-            return Glass.Accent
+            return solidAccent()
         end })
 
         -----------------------------------------------------------------------------------------------
@@ -572,7 +572,7 @@ BuildPill = function(W)
                         }, row.Button), { BackgroundColor3 = "LensTint" })
                         Corner(row.Plate, 9)
                         row.Rim = Themed(New("UIStroke", { Thickness = 1, Transparency = 1 }, row.Plate), { Color = "Rim" })
-                        local tint = function() return Window.ActiveTab == tab and Glass.Accent or Glass.TextSecondary end
+                        local tint = function() return Window.ActiveTab == tab and solidAccent() or Glass.TextSecondary end
                         if tab.IconImage then
                             row.Glyph = Themed(New("ImageLabel", {
                                 AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 27, 0.5, 0), Size = UDim2.fromOffset(17, 17), BackgroundTransparency = 1,
@@ -609,7 +609,7 @@ BuildPill = function(W)
                     row.Plate.BackgroundTransparency = on and 0.86 or 1
                     row.Rim.Transparency = on and 0.55 or 1
                     row.Label.TextColor3 = on and Glass.TextPrimary or Glass.TextSecondary
-                    row.Glyph[tab.IconImage and "ImageColor3" or "TextColor3"] = on and Glass.Accent or Glass.TextSecondary
+                    row.Glyph[tab.IconImage and "ImageColor3" or "TextColor3"] = on and solidAccent() or Glass.TextSecondary
                 end
                 rows.CanvasSize = UDim2.fromOffset(0, #Window.Tabs * size.ListRow)
             end
@@ -790,7 +790,7 @@ BuildPill = function(W)
             for _, tween in ipairs(fading) do tween:Cancel() end
             table.clear(fading)
             for _, item in ipairs({
-                { Body, "BackgroundTransparency", 0 }, { BodyRim, "Transparency", SOLID_RIM }, { BodyEdge, "ImageTransparency", 0.8 }, { Shadow, "ImageTransparency", Glass.ShadowTransparency },
+                { Body, "BackgroundTransparency", 0 }, { BodyRim, "Transparency", solidRim() }, { BodyEdge, "ImageTransparency", 0.8 }, { Shadow, "ImageTransparency", Glass.ShadowTransparency },
             }) do
                 local value = 1 - (1 - item[3]) * alpha
                 if tweenInfo then

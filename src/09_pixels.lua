@@ -103,8 +103,8 @@ end
 
 -- White cells on a dark or strong accent, deep ones on a pale accent such as Smoke's.
 local function pixelColor(part)
-    local paint = Looks.Painted[part]
-    local accent = paint and paint.Color or Glass.Accent
+    local paint = Looks.Painted[part] or Looks.Painted.Accent
+    local accent = paint and paint.Stops[#paint.Stops].color or Glass.Accent
     if 0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B > 0.85 then
         return Glass.Ink:Lerp(Glass.AccentDeep, 0.25)
     end
