@@ -6085,13 +6085,11 @@ b5(q)
 k:_rescale()
 local function dp()
 br,bs=nil,nil
-k:_rescale()end
+k:_rescale()
+l.OnViewportChanged()end
 local dq=bp.CurrentCamera
 if dq then
-h:GiveSignal(dq:GetPropertyChangedSignal"ViewportSize":Connect(function()
-dp()
-if l.OnViewportChanged then
-l.OnViewportChanged()end end))end
+h:GiveSignal(dq:GetPropertyChangedSignal"ViewportSize":Connect(dp))end
 h:GiveSignal(q:GetPropertyChangedSignal"AbsoluteSize":Connect(dp))
 if n then
 h:GiveSignal(bo:GetPropertyChangedSignal"TopbarInset":Connect(dp))end

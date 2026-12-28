@@ -745,13 +745,11 @@ function Library:CreateWindow(info)
     local function screenChanged()
         screenKnown, topKnown = nil, nil
         Window:_rescale()
+        W.OnViewportChanged()
     end
     local camera = Workspace.CurrentCamera
     if camera then
-        Library:GiveSignal(camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-            screenChanged()
-            if W.OnViewportChanged then W.OnViewportChanged() end
-        end))
+        Library:GiveSignal(camera:GetPropertyChangedSignal("ViewportSize"):Connect(screenChanged))
     end
     -- A phone's notch moves to another side when it is turned, which the camera doesn't say.
     Library:GiveSignal(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(screenChanged))

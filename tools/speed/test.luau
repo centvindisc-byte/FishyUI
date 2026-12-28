@@ -887,6 +887,13 @@ check("tabs that share a name keep their order", function(t)
 	t.Window:SetTabOrder(t.Window:GetTabOrder()) t.settle(1)
 	for i, tab in before do same(t.Window.Tabs[i] == tab, true, `tab {i} where it was`) end
 end)
+check("the pill keeps clear of a notch that is told of after the phone was turned", function(t)
+	local shape, C = pill(t), t.C
+	C.resize(393, 852) t.settle(1)
+	local thin = shape.AbsoluteSize.X
+	C.opt.notch = { 0, 59, 0, 34 } t.Window.Holder.Size += t.env.UDim2.fromOffset(0, 1) t.settle(1)
+	same(thin - shape.AbsoluteSize.X, 49, "how much less it covers without the notch beside it")
+end, Screens.side)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 
