@@ -68,7 +68,7 @@ L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + 14
 -- none of them wobbles.
 local Feel = {
     Quick = 900, -- a press, a grip, a soft end
-    Move = 420, -- a knob, a tab, a card going to its place
+    Move = 520, -- a knob, a tab, a card going to its place
     Glide = 150, -- the window
     Give = 0.9, -- their damping
 }

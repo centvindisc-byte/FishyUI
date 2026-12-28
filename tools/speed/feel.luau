@@ -19,6 +19,7 @@ return function(sources)
 		box:AddSlider("fine", { Text = "Fine", Min = 0, Max = 1000, Default = 200 })
 		box:AddSlider("coarse", { Text = "Coarse", Min = 1, Max = 8, Default = 2 })
 		box:AddToggle("switch", { Text = "Switch" })
+		box:AddDropdown("list", { Values = { "One", "Two", "Three", "Four", "Five", "Six" }, Default = 1 })
 		for _ = 1, 200 do C.step(1 / 60) end
 		local t = { C = C, L = L, W = W }
 		for _, d in W.ActiveTab.Page:GetDescendants() do
@@ -182,6 +183,44 @@ return function(sources)
 		local most, last = 0, from
 		for _, p in path do most = math.max(most, math.abs(p[2] - last) * 60) last = p[2] end
 		put("pill: fastest after it was let go", most, "px/s")
+	end
+	do -- a list pouring out of its field, and one closed again half-way
+		local function named(root, name) for _, d in root:GetDescendants() do if d.Name == name then return d end end return nil end
+		for _, fps in { 30, 60, 240 } do
+			local t = start()
+			local C = t.C
+			local field = named(t.W.ActiveTab.Page, "Field")
+			local x, y = field.AbsolutePosition.X + 20, t.y(field)
+			C.move(x, y) C.step(1 / 60) C.down(x, y) C.up(x, y)
+			local path = watch(t, fps, 1, function() local d = named(t.L.ScreenGui, "DropdownDrawer") return d and d.AbsolutePosition.Y + d.AbsoluteSize.Y - field.AbsolutePosition.Y or 0 end)
+			local over, still = about(path, 0, path[#path][2])
+			put(`list opens, {fps} fps: past its place`, over, "px") put(`list opens, {fps} fps: still after`, still * 1000, "ms")
+		end
+	end
+	do -- another page, and back again before the first one has arrived
+		local t = start()
+		local C, W = t.C, t.W
+		local page = W.Tabs[1].Page
+		W.Tabs[2]:Show()
+		for _ = 1, 6 do C.step(1 / 60) end
+		local before = page.AbsolutePosition.Y
+		W.Tabs[1]:Show()
+		C.step(1 / 60)
+		local first = math.abs(page.AbsolutePosition.Y - before)
+		put("page turned around half-way: jumps", first, "px")
+		local path = watch(t, 60, 1, function() return page.AbsolutePosition.Y end)
+		local _, still = about(path, before, path[#path][2])
+		put("page turned around half-way: still after", still * 1000, "ms")
+	end
+	do -- the menu into the pill and back
+		local t = start({ bubble = true })
+		local C, shape = t.C, nil
+		t.L:Toggle(false)
+		C.step(1 / 60)
+		shape = t.W.Bubble
+		local path = watch(t, 60, 1.5, function() return shape.AbsoluteSize.Y end)
+		local over, still = about(path, path[1][2], path[#path][2])
+		put("menu into the pill: past its size", over, "px") put("menu into the pill: still after", still * 1000, "ms")
 	end
 	return out
 end

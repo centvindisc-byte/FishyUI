@@ -468,7 +468,8 @@ local function LiquidMover(track, body, config, flare)
     local function render()
         local speed = math.abs(mover.velocity)
         local stretch = math.min(config.MaxStretch, speed * config.StretchPerSpeed)
-        local start = mover.value - stretch * (mover.velocity >= 0 and 0.65 or 0.35)
+        local start = math.floor(mover.value - stretch * (mover.velocity >= 0 and 0.65 or 0.35) + 0.5)
+        stretch = math.floor(stretch + 0.5)
         local thin = (stretch / config.MaxStretch) * config.Squash
         local press = math.max(0, mover.press)
         if vertical then

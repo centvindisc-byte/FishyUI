@@ -1076,6 +1076,12 @@ BuildPill = function(W)
         return middle.X - half.X, middle.Y - half.Y, middle.X + half.X, middle.Y + half.Y, measured.Scale
     end
 
+    -- The window comes up to its size over the last few percent.
+    local function arrive(from)
+        local fit = W:FitScale()
+        Scale.Scale = fit * from
+        Tween(Scale, Motion.Enter, { Scale = fit })
+    end
     function Window:_setVisible(visible, usePill)
         token += 1
         local mine = token
@@ -1085,10 +1091,8 @@ BuildPill = function(W)
         end
         local showing = pill and pill.mode ~= "Hidden"
         if (not (info.Bubble or usePill) and not showing) or not shownOnce then
-            if visible then
-                shownOnce = true
-                Scale.Scale = W:FitScale()
-            end
+            if visible and not Holder.Visible then arrive(0.97) end
+            shownOnce = shownOnce or visible
             Holder.Visible = visible
             return
         end
@@ -1096,17 +1100,15 @@ BuildPill = function(W)
         local p = thePill()
         if visible then
             if not showing then
-                Scale.Scale = W:FitScale()
+                arrive(0.97)
                 Holder.Visible = true
                 return
             end
             playSound("Open")
             p:Grow(function()
                 if mine ~= token then return end
-                local fit = W:FitScale()
-                Scale.Scale = fit * 0.96
+                arrive(0.96)
                 Holder.Visible = true
-                Tween(Scale, Motion.Hover, { Scale = fit })
             end)
         elseif Holder.Visible or not showing then
             if W.BeforePour then W.BeforePour(p) end
