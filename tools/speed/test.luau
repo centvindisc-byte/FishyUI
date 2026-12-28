@@ -759,8 +759,8 @@ check("the menu's size and place hold when they change while it is still moving"
 	pill(t)
 	t.Library:Toggle(true)
 	while not t.Window.Holder.Visible do t.C.step() end
-	t.Library:SetDPIScale(150) t.settle(1)
-	same(t.Window._W.Scale.Scale, 1.5, "scale after it opened")
+	t.Library:SetDPIScale(125) t.settle(1)
+	same(t.Window._W.Scale.Scale, 1.25, "scale after it opened")
 	t.Library:SetDPIScale(100)
 	t.Library:OpenCustomize() t.settle(1) t.Library:CloseCustomize() t.C.step()
 	t.C.resize(700, 420) t.settle(1)
@@ -807,16 +807,16 @@ check("the pill shows after the menu was closed again while it opened", function
 		same(bubble.Visible and bubble:FindFirstChild("Body").BackgroundTransparency, 0, `the glass, closed after {frames} frames`)
 	end
 end)
-for name, screen in { up = Screens.up, side = Screens.side } do
-	check("a menu scale of its own keeps the menu on a phone's screen, " .. name, function(t)
+for name, screen in { up = Screens.up, side = Screens.side, desk = { viewport = { 1366, 768 } } } do
+	check("a menu scale of its own keeps all of the menu on the screen, " .. name, function(t)
 		t.window() t.settle(1)
 		local W, inset = t.Window._W, t.C.opt.inset
 		for _, percent in { 200, 125, 50 } do
 			t.Library:SetDPIScale(percent) t.settle(1)
 			local _, high = t.C.viewport()
-			local top, bar = W.MinimizeButton.AbsolutePosition.Y + inset, W.Sidebar.AbsolutePosition.Y + inset
-			same(top >= 0, true, `the header at {percent}%, {top}`)
-			if name == "up" then same(bar + W.Sidebar.AbsoluteSize.Y <= high, true, `the tabs at {percent}%, {bar}`) end
+			local top = W.Holder.AbsolutePosition.Y + inset
+			local bottom = top + W.Holder.AbsoluteSize.Y
+			same(top >= 0 and bottom <= high, true, `at {percent}% from {top} to {bottom} of {high}`)
 		end
 	end, screen)
 end

@@ -5979,8 +5979,11 @@ dd,l.AfterPour=nil,nil
 local dh=aV()
 local di=dh.Y>dh.X
 local dj=di and"up"or"side"
+if l.Shape~=dj then
+A()end
+l.Shape=dj
 if di then
-df=af((dh.X-12)/322,1,1.25)*ai(1,1.25/h.DPIScale)
+df=af((dh.X-12)/322,1,1.25)
 local dk,dl=ai(dh.Y*.72,640),l:FitScale()
 r.Size=b(ae((dh.X-12)/dl),ae(dk/dl))
 r.Position=d(.5,0,1,-ae(dk/2)-4)else
@@ -5990,9 +5993,6 @@ r.Size=b(ae(dk/df),ae(dl/df))
 r.Position=l.KeepInReach(db or ag(.5,.5),l:FitScale())end
 l.RestAt=r.Position
 s.Scale=l:FitScale()
-if l.Shape~=dj then
-A()end
-l.Shape=dj
 K.Visible=not di
 local dk=0
 if di then
@@ -6055,11 +6055,10 @@ dn.KeybindFrame=cM(q)
 return rawget(dn,"KeybindFrame")end})
 function l:FitScale()
 if n then
-return df*h.DPIScale end
+return df*ai(h.DPIScale,l.Shape=="up"and 1.25 or 1)end
 local dn=aV()
 local dp=r.Size
-local dq=ai(1,dn.X*aa.ViewportFill/dp.X.Offset,dn.Y*aa.ViewportFill/dp.Y.Offset)
-return ad(.4,dq)*h.DPIScale end
+return ai(h.DPIScale,ad(.4,ai(dn.X*aa.ViewportFill/dp.X.Offset,dn.Y*aa.ViewportFill/dp.Y.Offset)))end
 function k:_rescale()
 l.Arrange()
 if l.GoingHome then

@@ -589,9 +589,11 @@ function Library:CreateWindow(info)
         local room = screenArea()
         local up = room.Y > room.X
         local shape = up and "up" or "side"
+        if W.Shape ~= shape then beside() end -- what is open lies where its button was
+        W.Shape = shape
         if up then
-            -- The sheet keeps its place on the screen at every menu scale; what is on it grows, for as long as it fits.
-            phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25) * math.min(1, 1.25 / Library.DPIScale)
+            -- The sheet keeps its place on the screen at every menu scale; what is on it grows.
+            phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
             local height, scale = math.min(room.Y * 0.72, 640), W:FitScale()
             Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / scale), math.floor(height / scale))
             Holder.Position = UDim2.new(0.5, 0, 1, -math.floor(height / 2) - 4)
@@ -603,8 +605,6 @@ function Library:CreateWindow(info)
         end
         W.RestAt = Holder.Position
         Scale.Scale = W:FitScale()
-        if W.Shape ~= shape then beside() end -- what is open lies where its button was
-        W.Shape = shape
         BrandHeader.Visible = not up
         local indent = 0
         if up then
@@ -709,11 +709,11 @@ function Library:CreateWindow(info)
     end })
 
     function W:FitScale()
-        if phone then return phoneScale * Library.DPIScale end
+        -- Upright a sheet still has room for larger parts; sideways the window has the whole screen as it is.
+        if phone then return phoneScale * math.min(Library.DPIScale, W.Shape == "up" and 1.25 or 1) end
         local vp = screenArea()
         local s = Holder.Size
-        local fit = math.min(1, vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)
-        return math.max(0.4, fit) * Library.DPIScale
+        return math.min(Library.DPIScale, math.max(0.4, math.min(vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)))
     end
 
     function Window:_rescale()
