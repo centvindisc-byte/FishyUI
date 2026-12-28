@@ -918,14 +918,14 @@ BuildTabs = function(W)
             return Tab.CardOrder
         end
 
-        function Tab:AddLeftGroupbox(groupName, groupIcon, collapsed)
-            local groupbox = newGroupbox(W, host, function() return LeftColumn end, groupName, groupIcon, nextCardOrder(), collapsed)
+        function Tab:AddLeftGroupbox(groupName, groupIcon, visible, collapsed, fixed)
+            local groupbox = newGroupbox(W, host, function() return LeftColumn end, groupName, groupIcon, nextCardOrder(), visible, collapsed, fixed)
             addSection(groupName, groupbox)
             return groupbox
         end
 
-        function Tab:AddRightGroupbox(groupName, groupIcon, collapsed)
-            local groupbox = newGroupbox(W, host, function() return RightColumn end, groupName, groupIcon, nextCardOrder(), collapsed)
+        function Tab:AddRightGroupbox(groupName, groupIcon, visible, collapsed, fixed)
+            local groupbox = newGroupbox(W, host, function() return RightColumn end, groupName, groupIcon, nextCardOrder(), visible, collapsed, fixed)
             addSection(groupName, groupbox)
             return groupbox
         end

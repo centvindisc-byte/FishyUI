@@ -164,7 +164,8 @@ callbacks, configs and keybinds all work, and reading a field that holds an inst
 through about 200 moments. `run.sh phone` and `run.sh look-phone` do
 the same on a phone, both ways up. `run.sh feel` measures the motion: how far a control is behind the hand, how
 far it runs past its place and when it is still, at 30 to 240 frames a second. `run.sh test` checks that calls do what they say: a fixed bug gets a check in
-`tools/speed/test.luau`. All need the [`luau`](https://github.com/luau-lang/luau/releases) command and run outside Roblox, in a
+`tools/speed/test.luau`. `run.sh compat` checks that scripts and saved configs from older versions still work, also while
+a player has one file of the old version and one of the new. All need the [`luau`](https://github.com/luau-lang/luau/releases) command and run outside Roblox, in a
 stand-in for its client, so none says anything about frame rate.
 
 ## Layout

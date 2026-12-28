@@ -756,6 +756,45 @@ check("every sound is written once, is a whole WAV file and never too loud", fun
 	same(#t.C.errors, 0, "errors")
 end)
 
+------------------------------------------------------------------------------------------------------- Obsidian's ways
+check("a card takes Obsidian's arguments: name, icon, visible, collapsed, fixed", function(t)
+	t.window()
+	local open, hidden = t.Tab:AddLeftGroupbox("Open", nil, true), t.Tab:AddRightGroupbox("Hidden", nil, false)
+	local folded, fixed = t.Tab:AddLeftGroupbox("Folded", nil, true, true), t.Tab:AddRightGroupbox("Fixed", nil, true, false, true)
+	for _, box in { open, hidden, folded, fixed } do box:AddLabel(box.Name .. " label") end
+	t.settle(1)
+	same(t.find("Open label") ~= nil, true, "the open one shows")
+	same(t.find("Hidden label"), nil, "the hidden one")
+	same(t.find("Folded label"), nil, "the folded one")
+	hidden:SetVisible(true) folded:SetCollapsed(false) t.settle(1)
+	same(t.find("Hidden label") ~= nil and t.find("Folded label") ~= nil, true, "both show")
+	same(named(fixed.Card, "Fold"), nil, "a fixed one has nothing to fold it by")
+	fixed:SetCollapsed(true) t.settle(1)
+	same(t.find("Fixed label"), nil, "a script can still fold it")
+	same(#t.C.errors, 0, "errors")
+end)
+check("a dialog takes Obsidian's index and footer buttons", function(t)
+	t.window() t.settle(1)
+	local heard = {}
+	local function footer(auto)
+		return { Title = "Sure?", Description = "Really.", AutoDismiss = auto, FooterButtons = {
+			Yes = { Title = "Remove", Variant = "Destructive", Order = 2, Callback = function(dialog) table.insert(heard, "yes") dialog:Dismiss() end },
+			No = { Title = "Leave", Variant = "Ghost", Order = 1, Callback = function() table.insert(heard, "no") end },
+		} }
+	end
+	t.Window:AddDialog("Ask", footer(false)) t.settle(0.6)
+	same(t.middle(t.find("Leave")) < t.middle(t.find("Remove")), true, "in their order")
+	t.click(t.find("Leave")) t.settle(0.6)
+	same(t.find("Sure?") ~= nil, true, "it stays until the script closes it")
+	t.click(t.find("Remove")) t.settle(0.6)
+	same(t.find("Sure?"), nil, "the script closed it")
+	t.Window:AddDialog("Ask", footer()) t.settle(0.6)
+	t.click(t.find("Leave")) t.settle(0.6)
+	same(t.find("Sure?"), nil, "an answer closes it")
+	same(table.concat(heard, " "), "no yes no", "answers")
+	same(#t.C.errors, 0, "errors")
+end)
+
 return function(sources, only, part, parts) -- `part` of `parts`: every so many checks, for running them side by side
 	local out = {}
 	for i, c in checks do

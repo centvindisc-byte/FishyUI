@@ -201,7 +201,7 @@ function SaveManager:Save(name)
         writefile(string.format("%s/%s.json", self:ConfigFolder(), name), encoded)
     end)
     if written then self.Current, self.Dirty = name, false end
-    return written, written and nil or "write failed"
+    return written, if written then nil else "write failed"
 end
 
 function SaveManager:Load(name)
@@ -401,6 +401,7 @@ function SaveManager:BuildConfigSection(tab)
         Text = "Delete",
         Risky = true,
         Confirm = "The config in use is deleted. Your settings stay as they are now.",
+        DoubleClick = true, -- an older Library.lua doesn't know Confirm
         Func = function()
             local name = self.Current
             if not name then return say("Pick a config first.") end

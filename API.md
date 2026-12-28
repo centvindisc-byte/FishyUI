@@ -69,7 +69,7 @@ SaveManager:LoadAutoloadConfig() -- last, once every element exists
   `GetTabOrder()`, `SetTabOrder({ names })`,
   `AddDialog({ Title="Are you sure?", Description="", Dismissable=true, Buttons={ { Text="Cancel" }, { Text="Delete", Risky=true, Func=fn } } })`: a question
   over the menu (`Primary=true` for the main answer); returns an object with `:Dismiss()`. Fields you may set: `OnTabOrderChanged = function(names)`, `OnThemeChanged = function(name)`.
-- Tab: `AddLeftGroupbox(name, icon?, collapsed=false)`, `AddRightGroupbox(...)` return a Box (`Box:SetCollapsed(bool)`; the player folds one by its title). `AddLeftTabbox(name?)`, `AddRightTabbox(name?)` return a
+- Tab: `AddLeftGroupbox(name, icon?, visible=true, collapsed=false, fixed=false)`, `AddRightGroupbox(...)` return a Box (`Box:SetVisible(bool)`, `Box:SetCollapsed(bool)`; the player folds one by its title, unless `fixed`). `AddLeftTabbox(name?)`, `AddRightTabbox(name?)` return a
   Tabbox; `Tabbox:AddTab(name)` returns a Box. `Show()`, `SelectSection(groupboxName)`,
   `UpdateWarningBox({ Visible=true, Title="Notice", Text="", IsNormal=false })` (a banner on top of the page).
 - icon: an asset id, or house sprout scroll hexagon globe user settings swords eye crosshair zap coins shopping gift map gauge timer bug

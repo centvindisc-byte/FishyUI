@@ -49,8 +49,8 @@ BuildDialog = function(W)
             button.MouseLeave:Connect(function() Tween(button, Motion.Leave, { BackgroundTransparency = clear }) end)
             button.MouseButton1Click:Connect(function()
                 playSound("Press")
-                Dialog:Dismiss()
-                Library:SafeCallback(answer.Func or answer.Callback)
+                if info.AutoDismiss ~= false then Dialog:Dismiss() end
+                Library:SafeCallback(answer.Func or answer.Callback, Dialog)
             end)
         end
 
@@ -72,10 +72,19 @@ BuildDialog = function(W)
         return Dialog
     end
 
-    -- A question of a script's own. The menu opens for it.
+    -- A question of a script's own. The menu opens for it. Obsidian's comes with an idx, and names its answers.
     function Window:AddDialog(first, second)
+        local info = typeof(first) == "table" and first or second or {}
+        if info.FooterButtons then
+            local answers = {}
+            for idx, button in pairs(info.FooterButtons) do
+                table.insert(answers, { Text = button.Title or idx, Order = button.Order or 0, Risky = button.Variant == "Destructive", Primary = (button.Variant or "Primary") == "Primary", Func = button.Callback })
+            end
+            table.sort(answers, function(a, b) return if a.Order == b.Order then tostring(a.Text) < tostring(b.Text) else a.Order < b.Order end)
+            info = merge(info, { Buttons = answers, Dismissable = info.OutsideClickDismiss })
+        end
         if not Library.Toggled then Library:Toggle(true) end
-        return W:Ask(typeof(first) == "table" and first or second or {})
+        return W:Ask(info)
     end
 end
 end
