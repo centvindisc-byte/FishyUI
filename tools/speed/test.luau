@@ -758,6 +758,15 @@ check("a compact slider makes room for a longer suffix", function(t)
 	local tube, value = named(s.Holder, "Tube"), named(s.Holder, "Value")
 	same(tube.AbsolutePosition.X + tube.AbsoluteSize.X <= value.AbsolutePosition.X, true, "the track ends before the number")
 end)
+check("a switch locked while it is slid stays as it is", function(t)
+	local toggle = t.window():AddToggle("T", {})
+	t.settle(1)
+	local x, y = t.middle(named(toggle.Holder, "Switch"))
+	t.C.move(x - 10, y) t.C.down(x - 10, y) t.C.step() t.C.move(x + 14, y) t.C.step()
+	toggle:SetDisabled(true)
+	t.C.up(x + 14, y) t.settle(1)
+	same(toggle.Value, false, "value")
+end)
 
 ------------------------------------------------------------------------------------------------------- bug hunt: window, tabs, pill
 

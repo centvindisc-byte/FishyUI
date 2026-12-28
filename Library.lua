@@ -2774,7 +2774,7 @@ if u.Disabled or not aK(E)then
 return end
 z.hold(E,s.Scale.Scale,function(F)
 D=os.clock()
-if F==u.Value then
+if F==u.Value or u.Disabled then
 return z.render(false)end
 u:SetValue(F)
 ar(F and"ToggleOn"or"ToggleOff")end)end)end

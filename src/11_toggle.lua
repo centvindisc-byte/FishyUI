@@ -254,7 +254,7 @@ function Container:AddToggle(idx, info)
                 if Toggle.Disabled or not isPointer(input) then return end
                 view.hold(input, W.Scale.Scale, function(on)
                     slid = os.clock()
-                    if on == Toggle.Value then return view.render(false) end
+                    if on == Toggle.Value or Toggle.Disabled then return view.render(false) end
                     Toggle:SetValue(on)
                     playSound(on and "ToggleOn" or "ToggleOff")
                 end)
