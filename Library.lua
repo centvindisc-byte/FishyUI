@@ -5863,203 +5863,204 @@ local U=a("TextButton",{Name="ResizeGrip",Text="",AutoButtonColor=false,Backgrou
 local V={}
 for W,X in ipairs{{center=ab(9.5,9.5),size=ab(9,1.5),rotation=45},{center=ab(10.75,13),size=ab(5,1.5),rotation=0},{center=ab(13,10.75),size=ab(1.5,5),rotation=0}}do
 aj(V,f(a("Frame",{AnchorPoint=ab(.5,.5),Position=b(X.center.X,X.center.Y),Size=b(X.size.X,X.size.Y),Rotation=X.rotation,BackgroundTransparency=.35,BorderSizePixel=0,ZIndex=26},U),{BackgroundColor3="Glyph"}))end
-local W
-local function X(Y)
-for Z,_ in ipairs(V)do
-ac(_,g.Hover,{BackgroundColor3=Y and e.Accent or e.Glyph,BackgroundTransparency=Y and 0 or.35})end end
+local W,X
+local function Y(Z)
+for _,c9 in ipairs(V)do
+ac(c9,g.Hover,{BackgroundColor3=Z and e.Accent or e.Glyph,BackgroundTransparency=Z and 0 or.35})end end
 U.MouseEnter:Connect(function()
-X(true)end)
+Y(true)end)
 U.MouseLeave:Connect(function()
 if not W then
-X(false)end end)
-U.InputBegan:Connect(function(Y)
-if not aK(Y)or l.Customizing then
+Y(false)end end)
+U.InputBegan:Connect(function(Z)
+if not aK(Z)or l.Customizing then
 return end
 W=true
-X(true)
-local Z,_,c9,da=Y.Position,r.Position,r.Size.X.Offset,r.Size.Y.Offset
-aW(Y,function(db)
-local dc=s.Scale
-local dd=aV()
-local de=db-Z
-local df=af(c9+de.X/dc,aa.MinWindow.X,ad(aa.MinWindow.X,dd.X*aa.ViewportFill/dc))
-local dg=af(da+de.Y/dc,aa.MinWindow.Y,ad(aa.MinWindow.Y,dd.Y*aa.ViewportFill/dc))
-r.Size=b(df,dg)
-r.Position=l.KeepInReach(d(_.X.Scale,_.X.Offset+(df-c9)*dc/2,_.Y.Scale,_.Y.Offset+(dg-da)*dc/2),dc)end,function()
-W=false
-X(false)end)end)
-local function Y(Z)
-local _,c9=aV(),r.Size
-return(aa.HeaderReserve+aa.Grip-c9.X.Offset)*Z,_.X-(aa.SidebarInset+8+aa.Grip)*Z,n and 6 or af(_.Y-c9.Y.Offset*Z,0,cz()),_.Y-(K.Position.Y.Offset+30)*Z end
-local function Z(_,c9)
-local da=aV()
-return _.X.Scale*da.X+_.X.Offset-r.Size.X.Offset*c9/2,_.Y.Scale*da.Y+_.Y.Offset-r.Size.Y.Offset*c9/2 end
-function l.KeepInReach(_,c9)
-local da,db=Z(_,c9)
-local dc,dd,de,df=Y(c9)
-return _+b(ad(dc,ai(da,dd))-da,ad(de,ai(db,df))-db)end
-local _={Whole=true,x=0,y=0,vx=0,vy=0}
-local function c9(da,db,dc)
-_.x,_.y,_.vx,_.vy=r.Position.X.Offset,r.Position.Y.Offset,db.X,db.Y
-_.to,_.stiffness,_.seen=da,dc,r.Position
-ak.Wake(_)end
-function _:Step(da)
+Y(true)
+local _,c9,da,db=Z.Position,r.Position,r.Size.X.Offset,r.Size.Y.Offset
+aW(Z,function(dc)
+local dd=s.Scale
+local de=aV()
+local df=dc-_
+local dg=af(da+df.X/dd,aa.MinWindow.X,ad(aa.MinWindow.X,de.X*aa.ViewportFill/dd))
+local dh=af(db+df.Y/dd,aa.MinWindow.Y,ad(aa.MinWindow.Y,de.Y*aa.ViewportFill/dd))
+r.Size=b(dg,dh)
+r.Position=l.KeepInReach(d(c9.X.Scale,c9.X.Offset+(dg-da)*dd/2,c9.Y.Scale,c9.Y.Offset+(dh-db)*dd/2),dd)end,function()
+W,X=false,s.Scale
+Y(false)end)end)
+local function Z(_)
+local c9,da=aV(),r.Size
+return(aa.HeaderReserve+aa.Grip-da.X.Offset)*_,c9.X-(aa.SidebarInset+8+aa.Grip)*_,n and 6 or af(c9.Y-da.Y.Offset*_,0,cz()),c9.Y-(K.Position.Y.Offset+30)*_ end
+local function _(c9,da)
+local db=aV()
+return c9.X.Scale*db.X+c9.X.Offset-r.Size.X.Offset*da/2,c9.Y.Scale*db.Y+c9.Y.Offset-r.Size.Y.Offset*da/2 end
+function l.KeepInReach(c9,da)
+local db,dc=_(c9,da)
+local dd,de,df,dg=Z(da)
+return c9+b(ad(dd,ai(db,de))-db,ad(df,ai(dc,dg))-dc)end
+local c9={Whole=true,x=0,y=0,vx=0,vy=0}
+local function da(db,dc,dd)
+c9.x,c9.y,c9.vx,c9.vy=r.Position.X.Offset,r.Position.Y.Offset,dc.X,dc.Y
+c9.to,c9.stiffness,c9.seen=db,dd,r.Position
+ak.Wake(c9)end
+function c9:Step(db)
 if r.Position~=self.seen then
 return false end
-local db=self.to
-self.x,self.vx=ak.Solve(self.x,self.vx,db.X.Offset,self.stiffness,1,da)
-self.y,self.vy=ak.Solve(self.y,self.vy,db.Y.Offset,self.stiffness,1,da)
-local dc=ah(self.x-db.X.Offset)+ah(self.y-db.Y.Offset)>.4 or ah(self.vx)+ah(self.vy)>6
-self.seen=dc and d(db.X.Scale,ae(self.x+.5),db.Y.Scale,ae(self.y+.5))or db
+local dc=self.to
+self.x,self.vx=ak.Solve(self.x,self.vx,dc.X.Offset,self.stiffness,1,db)
+self.y,self.vy=ak.Solve(self.y,self.vy,dc.Y.Offset,self.stiffness,1,db)
+local dd=ah(self.x-dc.X.Offset)+ah(self.y-dc.Y.Offset)>.4 or ah(self.vx)+ah(self.vy)>6
+self.seen=dd and d(dc.X.Scale,ae(self.x+.5),dc.Y.Scale,ae(self.y+.5))or dc
 r.Position=self.seen
-return dc end
-local function da(db,dc)
-return dc*(1-math.exp(-db/(dc*2.5)))end
-local db
-local function dc(dd,de)
-local df=Z(r.Position,s.Scale)
-local dg,dh=Y(s.Scale)
-if df<dg-12 or df>dh+12 then
+return dd end
+local function db(dc,dd)
+return dd*(1-math.exp(-dc/(dd*2.5)))end
+local dc
+local function dd(de,df)
+local dg=_(r.Position,s.Scale)
+local dh,di=Z(s.Scale)
+if dg<dh-12 or dg>di+12 then
 if k.ActiveTab then
-return l.EnterPill(df<dg and"Left"or"Right",dd)end end
-de=ab(af(de.X,-750,750),af(de.Y,-750,750))
-local di=l.KeepInReach(r.Position+b(de.X*.08,de.Y*.08),s.Scale)
-di=d(di.X.Scale,ae(di.X.Offset+.5),di.Y.Scale,ae(di.Y.Offset+.5))
-db,l.RestAt=di,di
-c9(di,de,at.Glide)end
-local dd
-local function de(df,dg,dh)
-dd=df
-aW(df,function(di)
-if dd==df then
-dg(di)end end,function(di)
-if dd==df then
-dh(di)end end)end
-function l:BindDrag(df)
-df.InputBegan:Connect(function(dg)
-if not aK(dg)or l.Customizing then
+return l.EnterPill(dg<dh and"Left"or"Right",de)end end
+df=ab(af(df.X,-750,750),af(df.Y,-750,750))
+local dj=l.KeepInReach(r.Position+b(df.X*.08,df.Y*.08),s.Scale)
+dj=d(dj.X.Scale,ae(dj.X.Offset+.5),dj.Y.Scale,ae(dj.Y.Offset+.5))
+dc,l.RestAt=dj,dj
+da(dj,df,at.Glide)end
+local de
+local function df(dg,dh,di)
+de=dg
+aW(dg,function(dj)
+if de==dg then
+dh(dj)end end,function(dj)
+if de==dg then
+di(dj)end end)end
+function l:BindDrag(dg)
+dg.InputBegan:Connect(function(dh)
+if not aK(dh)or l.Customizing then
 return end
 if l.GoingHome then
 l.GoingHome:Cancel()end
 if l.Shape=="up"then
-return l.PullSheet(dg)end
-_.seen=nil
-local dh,di=dg.Position,r.Position
-local dj,dk=Z(di,s.Scale)
-local dl,dm,dn,dp=Y(s.Scale)
-dn,dp=ai(dn,dk)-dk,ad(dp,dk)-dk
-local dq=false
-de(dg,function(dr)
-local ds=dr-dh
-dq=dq or ds.Magnitude>2
-local dt=af(ds.Y,dn,dp)
-dt+=math.sign(ds.Y-dt)*da(ah(ds.Y-dt),24)
-r.Position=di+b(ds.X,dt)end,function(dr)
-if dq then
-dc(di,dr)end end)end)end
+return l.PullSheet(dh)end
+c9.seen=nil
+local di,dj=dh.Position,r.Position
+local dk,dl=_(dj,s.Scale)
+local dm,dn,dp,dq=Z(s.Scale)
+dp,dq=ai(dp,dl)-dl,ad(dq,dl)-dl
+local dr=false
+df(dh,function(ds)
+local dt=ds-di
+dr=dr or dt.Magnitude>2
+local du=af(dt.Y,dp,dq)
+du+=math.sign(dt.Y-du)*db(ah(dt.Y-du),24)
+r.Position=dj+b(dt.X,du)end,function(ds)
+if dr then
+dd(dj,ds)end end)end)end
 K.Active=true
 l:BindDrag(K)
-local df,dg=1,nil
-function l.PullSheet(dh)
-_.seen=nil
-local di=l.RestAt or r.Position
-local dj,dk=dh.Position.Y-r.Position.Y.Offset+di.Y.Offset,0
-de(dh,function(dl)
-dk=dl.Y-dj
-r.Position=di+b(0,dk>0 and dk or-da(-dk,10))end,function(dl)
-if dl.Y>-200 and(dk>90 or dk>12 and dl.Y>700)then
+local dg,dh=1,nil
+function l.PullSheet(di)
+c9.seen=nil
+local dj=l.RestAt or r.Position
+local dk,dl=di.Position.Y-r.Position.Y.Offset+dj.Y.Offset,0
+df(di,function(dm)
+dl=dm.Y-dk
+r.Position=dj+b(0,dl>0 and dl or-db(-dl,10))end,function(dm)
+if dm.Y>-200 and(dl>90 or dl>12 and dm.Y>700)then
 l.AfterPour=function()
-r.Position=di end
-h:Toggle(false)elseif dk~=0 then
-c9(di,dl,at.Move)end end)end
+r.Position=dj end
+h:Toggle(false)elseif dl~=0 then
+da(dj,dm,at.Move)end end)end
 function l.Arrange()
 if not n then
 return end
-dd,l.AfterPour=nil,nil
-local dh=aV()
-local di=dh.Y>dh.X
-local dj=di and"up"or"side"
-if l.Shape~=dj then
+de,l.AfterPour=nil,nil
+local di=aV()
+local dj=di.Y>di.X
+local dk=dj and"up"or"side"
+if l.Shape~=dk then
 A()end
-l.Shape=dj
-if di then
-df=af((dh.X-12)/322,1,1.25)
-local dk,dl=ai(dh.Y*.72,640),l:FitScale()
-r.Size=b(ae((dh.X-12)/dl),ae(dk/dl))
-r.Position=d(.5,0,1,-ae(dk/2)-4)else
-df=af((dh.X-16)/636,1,1.25)
-local dk,dl=ai(dh.X-16,820),dh.Y-12
-r.Size=b(ae(dk/df),ae(dl/df))
-r.Position=l.KeepInReach(db or ag(.5,.5),l:FitScale())end
+l.Shape=dk
+if dj then
+dg=af((di.X-12)/322,1,1.25)
+local dl,dm=ai(di.Y*.72,640),l:FitScale()
+r.Size=b(ae((di.X-12)/dm),ae(dl/dm))
+r.Position=d(.5,0,1,-ae(dl/2)-4)else
+dg=af((di.X-16)/636,1,1.25)
+local dl,dm=ai(di.X-16,820),di.Y-12
+r.Size=b(ae(dl/dg),ae(dm/dg))
+r.Position=l.KeepInReach(dc or ag(.5,.5),l:FitScale())end
 l.RestAt=r.Position
 s.Scale=l:FitScale()
-K.Visible=not di
-local dk=0
-if di then
-local dl=60
-O.Position,O.Size=d(0,10,1,-dl-4),d(1,-20,0,dl-4)
+K.Visible=not dj
+local dl=0
+if dj then
+local dm=60
+O.Position,O.Size=d(0,10,1,-dm-4),d(1,-20,0,dm-4)
 O.ScrollingDirection=Enum.ScrollingDirection.X
-P.Position,P.Size=d(0,6,1,-dl-6),d(1,-12,0,dl)
-Q.Position,Q.Size=b(0,8),d(1,0,1,-dl-18)
-if not dg then
-dg=f(a("Frame",{Name="Grabber",AnchorPoint=ab(.5,0),Position=d(.5,0,0,6),Size=b(34,4),BackgroundTransparency=.5,BorderSizePixel=0,ZIndex=22},t),{BackgroundColor3="Rim"})
-al(dg,2)end else
-local dl=bo.TopbarInset
-local dm,dn=(dh.X-r.Size.X.Offset*df)/2,6
-local dp=if dl.Min.X>dm+20 then ad(0,(dl.Max.Y-dn)/df-8)else 0
-local dq=aa.BrandHeight+2+dp
-K.Position=b(aa.SidebarInset+8,10+dp)
-O.Position,O.Size=b(aa.SidebarInset,dq),d(0,aa.SidebarWidth-aa.SidebarInset*2,1,-dq-14)
+P.Position,P.Size=d(0,6,1,-dm-6),d(1,-12,0,dm)
+Q.Position,Q.Size=b(0,8),d(1,0,1,-dm-18)
+if not dh then
+dh=f(a("Frame",{Name="Grabber",AnchorPoint=ab(.5,0),Position=d(.5,0,0,6),Size=b(34,4),BackgroundTransparency=.5,BorderSizePixel=0,ZIndex=22},t),{BackgroundColor3="Rim"})
+al(dh,2)end else
+local dm=bo.TopbarInset
+local dn,dp=(di.X-r.Size.X.Offset*dg)/2,6
+local dq=if dm.Min.X>dn+20 then ad(0,(dm.Max.Y-dp)/dg-8)else 0
+local dr=aa.BrandHeight+2+dq
+K.Position=b(aa.SidebarInset+8,10+dq)
+O.Position,O.Size=b(aa.SidebarInset,dr),d(0,aa.SidebarWidth-aa.SidebarInset*2,1,-dr-14)
 O.ScrollingDirection=Enum.ScrollingDirection.Y
 P.Position,P.Size=b(8,8),d(0,aa.SidebarWidth-12,1,-16)
 Q.Position,Q.Size=b(aa.SidebarWidth,0),d(1,-aa.SidebarWidth,1,0)
-dk=ad(0,math.ceil((dl.Min.X-dm)/df)-aa.SidebarWidth-aa.PagePadding)end
-l.TitleIndent=dk
-if dg then
-dg.Visible=di end
-for dl,dm in ipairs{l.MinimizeButton,l.CustomizeButton,l.SearchButton}do
-dm.Position=d(1,dm.Position.X.Offset,0,di and 14 or 6)end
-l.HeaderKey.Position=d(1,-10,0,di and 17 or 9)
+dl=ad(0,math.ceil((dm.Min.X-dn)/dg)-aa.SidebarWidth-aa.PagePadding)end
+l.TitleIndent=dl
+if dh then
+dh.Visible=dj end
+for dm,dn in ipairs{l.MinimizeButton,l.CustomizeButton,l.SearchButton}do
+dn.Position=d(1,dn.Position.X.Offset,0,dj and 14 or 6)end
+l.HeaderKey.Position=d(1,-10,0,dj and 17 or 9)
 if l.ArrangeTabs then
 l.ArrangeTabs()end end
-local dh=f(a("Frame",{Name="HeaderKey",AnchorPoint=ab(1,0),Position=d(1,n and-10 or-14,0,14),Size=b(aa.HeaderButtons*aa.HeaderButton-(n and 4 or 0),30),BackgroundTransparency=.88,BorderSizePixel=0,ZIndex=19},t),{BackgroundColor3="LensTint"})
-al(dh,10)
-f(a("UIStroke",{Transparency=.7},dh),{Color="Rim"})
-for di=1,aa.HeaderButtons-1 do
-f(a("Frame",{Name="Split",Position=d(di/aa.HeaderButtons,0,0,8),Size=d(0,1,1,-16),BackgroundTransparency=.8,BorderSizePixel=0,ZIndex=20},dh),{BackgroundColor3="Rim"})end
-l.HeaderKey=dh
-local di=cb(t,"Minimize",n and-8 or-14)
-local dj=f(a("Frame",{Name="Bar",AnchorPoint=ab(.5,.5),Position=ag(.5,.5),Size=b(11,2),BorderSizePixel=0,ZIndex=21},di),{BackgroundColor3="TextPrimary"})
-al(dj,1)
-di.MouseEnter:Connect(function()
-ac(dj,g.Hover,{Size=b(13,2)})end)
-di.MouseLeave:Connect(function()
-ac(dj,g.Leave,{Size=b(11,2)})end)
-di.MouseButton1Click:Connect(function()
+local di=f(a("Frame",{Name="HeaderKey",AnchorPoint=ab(1,0),Position=d(1,n and-10 or-14,0,14),Size=b(aa.HeaderButtons*aa.HeaderButton-(n and 4 or 0),30),BackgroundTransparency=.88,BorderSizePixel=0,ZIndex=19},t),{BackgroundColor3="LensTint"})
+al(di,10)
+f(a("UIStroke",{Transparency=.7},di),{Color="Rim"})
+for dj=1,aa.HeaderButtons-1 do
+f(a("Frame",{Name="Split",Position=d(dj/aa.HeaderButtons,0,0,8),Size=d(0,1,1,-16),BackgroundTransparency=.8,BorderSizePixel=0,ZIndex=20},di),{BackgroundColor3="Rim"})end
+l.HeaderKey=di
+local dj=cb(t,"Minimize",n and-8 or-14)
+local dk=f(a("Frame",{Name="Bar",AnchorPoint=ab(.5,.5),Position=ag(.5,.5),Size=b(11,2),BorderSizePixel=0,ZIndex=21},dj),{BackgroundColor3="TextPrimary"})
+al(dk,1)
+dj.MouseEnter:Connect(function()
+ac(dk,g.Hover,{Size=b(13,2)})end)
+dj.MouseLeave:Connect(function()
+ac(dk,g.Leave,{Size=b(11,2)})end)
+dj.MouseButton1Click:Connect(function()
 h:Toggle(false)end)
-local dk=cb(t,"Customize",(n and-8 or-14)-aa.HeaderButton)
-c7(dk,21)
-dk.MouseButton1Click:Connect(function()
+local dl=cb(t,"Customize",(n and-8 or-14)-aa.HeaderButton)
+c7(dl,21)
+dl.MouseButton1Click:Connect(function()
 h:OpenCustomize()end)
-local dl=cb(t,"Search",(n and-8 or-14)-aa.HeaderButton*2)
-local dm=aM(dl,"search",nil,15,21)
-if dm then
-dm.Position=ag(.5,.5)
-f(dm,{ImageColor3="TextPrimary"})end
-l.MinimizeButton,l.CustomizeButton,l.SearchButton=di,dk,dl
+local dm=cb(t,"Search",(n and-8 or-14)-aa.HeaderButton*2)
+local dn=aM(dm,"search",nil,15,21)
+if dn then
+dn.Position=ag(.5,.5)
+f(dn,{ImageColor3="TextPrimary"})end
+l.MinimizeButton,l.CustomizeButton,l.SearchButton=dj,dl,dm
 function l:OnThemeChanged()end
-setmetatable(self,{__index=function(dn,dp)
-if dp~="KeybindFrame"or dn.Unloaded then
+setmetatable(self,{__index=function(dp,dq)
+if dq~="KeybindFrame"or dp.Unloaded then
 return nil end
-dn.KeybindFrame=cM(q)
-return rawget(dn,"KeybindFrame")end})
+dp.KeybindFrame=cM(q)
+return rawget(dp,"KeybindFrame")end})
 function l:FitScale()
 if n then
-return df*ai(h.DPIScale,l.Shape=="up"and 1.25 or 1)end
-local dn=aV()
-local dp=r.Size
-return ai(h.DPIScale,ad(.4,ai(dn.X*aa.ViewportFill/dp.X.Offset,dn.Y*aa.ViewportFill/dp.Y.Offset)))end
+return dg*ai(h.DPIScale,l.Shape=="up"and 1.25 or 1)end
+local dp=aV()
+local dq=r.Size
+return ai(X or h.DPIScale,ad(.4,ai(dp.X*aa.ViewportFill/dq.X.Offset,dp.Y*aa.ViewportFill/dq.Y.Offset)))end
 function k:_rescale()
+X=nil
 l.Arrange()
 if l.GoingHome then
 l.GoingHome:Cancel()end
@@ -6072,7 +6073,7 @@ r.Position=l.KeepInReach(r.Position,s.Scale)end end
 au.Start()
 cO(l)
 cP(l)
-cQ(l,dl)
+cQ(l,dm)
 cR(l)
 l.Pods={}
 l.OpenAttachments=function()end
@@ -6082,52 +6083,52 @@ l.OpenCursors=function()end
 br,bs=nil,nil
 b5(q)
 k:_rescale()
-local function dn()
+local function dp()
 br,bs=nil,nil
 k:_rescale()end
-local dp=bp.CurrentCamera
-if dp then
-h:GiveSignal(dp:GetPropertyChangedSignal"ViewportSize":Connect(function()
-dn()
+local dq=bp.CurrentCamera
+if dq then
+h:GiveSignal(dq:GetPropertyChangedSignal"ViewportSize":Connect(function()
+dp()
 if l.OnViewportChanged then
 l.OnViewportChanged()end end))end
-h:GiveSignal(q:GetPropertyChangedSignal"AbsoluteSize":Connect(dn))
+h:GiveSignal(q:GetPropertyChangedSignal"AbsoluteSize":Connect(dp))
 if n then
-h:GiveSignal(bo:GetPropertyChangedSignal"TopbarInset":Connect(dn))end
-h:GiveSignal(aF.InputBegan:Connect(function(dq)
-if not h.PlayerActed and r.Visible and aK(dq)then
-local dr,ds,dt=dq.Position,r.AbsolutePosition,r.AbsoluteSize
-h.PlayerActed=dr.X>=ds.X and dr.Y>=ds.Y and dr.X<=ds.X+dt.X and dr.Y<=ds.Y+dt.Y end
+h:GiveSignal(bo:GetPropertyChangedSignal"TopbarInset":Connect(dp))end
+h:GiveSignal(aF.InputBegan:Connect(function(dr)
+if not h.PlayerActed and r.Visible and aK(dr)then
+local ds,dt,du=dr.Position,r.AbsolutePosition,r.AbsoluteSize
+h.PlayerActed=ds.X>=dt.X and ds.Y>=dt.Y and ds.X<=dt.X+du.X and ds.Y<=dt.Y+du.Y end
 if aF:GetFocusedTextBox()then
 return end
-if dq.KeyCode==Enum.KeyCode.F and aF:IsKeyDown(Enum.KeyCode.LeftControl)then
+if dr.KeyCode==Enum.KeyCode.F and aF:IsKeyDown(Enum.KeyCode.LeftControl)then
 l:OpenSearch()end
-local dr=cX(h.ToggleKeybind)
-if dr and dq.KeyCode==dr and not l.Listening then
+local ds=cX(h.ToggleKeybind)
+if ds and dr.KeyCode==ds and not l.Listening then
 h:Toggle()end end))
-function k:SetCornerRadius(dq)
-h.CornerRadius=dq
-u.Corner.CornerRadius=aq(0,dq)
-u.Specular.Size=d(1,-dq*4,0,1)
-u.Edge.SliceScale=ad(dq,1)/aa.SliceBaseRadius
-w.CornerRadius=aq(0,dq)
+function k:SetCornerRadius(dr)
+h.CornerRadius=dr
+u.Corner.CornerRadius=aq(0,dr)
+u.Specular.Size=d(1,-dr*4,0,1)
+u.Edge.SliceScale=ad(dr,1)/aa.SliceBaseRadius
+w.CornerRadius=aq(0,dr)
 if l.Customizing then
-l.Customizing.Corner(dq)end end
-function k:SetFooter(dq)
-S.Text=dq
+l.Customizing.Corner(dr)end end
+function k:SetFooter(dr)
+S.Text=dr
 T()end
-function k:SetTitle(dq)
-M.Text=dq
-l.RetitlePill(dq)end
-function k:SetAlwaysOnTop(dq)
-k.AlwaysOnTop=dq
-q.DisplayOrder=dq and 1000 or 100 end
+function k:SetTitle(dr)
+M.Text=dr
+l.RetitlePill(dr)end
+function k:SetAlwaysOnTop(dr)
+k.AlwaysOnTop=dr
+q.DisplayOrder=dr and 1000 or 100 end
 k._W=l
 k.Holder=r
 k.Main=t
-function k:ShowSetup(dq)
-if dq then
-dq()else
+function k:ShowSetup(dr)
+if dr then
+dr()else
 h:Toggle(true)end end
 if i.AutoShow then
 h:Toggle(true)end

@@ -431,7 +431,7 @@ function Library:CreateWindow(info)
         }, ResizeGrip), { BackgroundColor3 = "Glyph" }))
     end
 
-    local windowResize
+    local windowResize, madeAt
     local function paintGrip(active)
         for _, line in ipairs(gripLines) do
             Tween(line, Motion.Hover, {
@@ -460,7 +460,7 @@ function Library:CreateWindow(info)
             -- it hangs off the left, it stays in reach.
             Holder.Position = W.KeepInReach(UDim2.new(p.X.Scale, p.X.Offset + (w - startW) * scale / 2, p.Y.Scale, p.Y.Offset + (h - startH) * scale / 2), scale)
         end, function()
-            windowResize = false
+            windowResize, madeAt = false, Scale.Scale -- it stays as large as it was made, until the screen or the menu scale changes
             paintGrip(false)
         end)
     end)
@@ -713,10 +713,11 @@ function Library:CreateWindow(info)
         if phone then return phoneScale * math.min(Library.DPIScale, W.Shape == "up" and 1.25 or 1) end
         local vp = screenArea()
         local s = Holder.Size
-        return math.min(Library.DPIScale, math.max(0.4, math.min(vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)))
+        return math.min(madeAt or Library.DPIScale, math.max(0.4, math.min(vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)))
     end
 
     function Window:_rescale()
+        madeAt = nil
         W.Arrange()
         if W.GoingHome then W.GoingHome:Cancel() end
         if W.Customizing then return W.Customizing.Place(true) end

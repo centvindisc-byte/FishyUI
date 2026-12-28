@@ -854,6 +854,16 @@ check("an open list closes when the phone is turned", function(t)
 	t.click(named(t.Window.Main, "Field")) t.settle(1)
 	same(t.find("Bb") ~= nil, true, "it opens again")
 end, Screens.side)
+check("a menu made smaller on a small screen opens at that size again", function(t)
+	t.window() t.settle(1)
+	drag(t, named(t.Window.Main, "ResizeGrip"), -400, -400, 6)
+	local holder = t.Window.Holder
+	local size, place = holder.AbsoluteSize, holder.AbsolutePosition
+	t.Library:Toggle(false) t.settle(1.5) t.Library:Toggle(true) t.settle(1)
+	same(holder.AbsoluteSize, size, "size") same(holder.AbsolutePosition, place, "place")
+	t.C.resize(1600, 900) t.settle(1)
+	same(t.Window._W.Scale.Scale, 1, "scale on a large screen")
+end, { viewport = { 640, 400 } })
 
 ------------------------------------------------------------------------------------------------------- bug hunt: looks, fonts, scale, long sessions
 
