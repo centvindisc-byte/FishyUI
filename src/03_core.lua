@@ -107,6 +107,7 @@ local Library = {
     Themes = Themes,
     ThemeOrder = ThemeOrder,
     Theme = Looks.DEFAULT_NAME,
+    StartTheme = Looks.START,
     Language = "en", -- the interface is in English; scripts may still read this
     FontFamily = "Gotham",
     AccentGradient = nil, -- the ColorSequence a script last gave SetAccentGradient

@@ -57,16 +57,17 @@ local function GlassShadow(parent, spread, transparency, zIndex)
 end
 
 local function Specular(parent, inset, transparency, zIndex)
-    local line = New("Frame", {
+    local line = Themed(New("Frame", {
         Name = "Specular",
         AnchorPoint = Vector2.new(0.5, 0),
         Position = UDim2.new(0.5, 0, 0, 1),
         Size = UDim2.new(1, -inset, 0, 1),
         BackgroundColor3 = Color3.new(1, 1, 1),
-        BackgroundTransparency = transparency,
         BorderSizePixel = 0,
         ZIndex = zIndex or 1,
-    }, parent)
+    }, parent), { BackgroundTransparency = function()
+        return 1 - (1 - transparency) * (1 - Glass.Calm)
+    end })
     New("UIGradient", {
         Transparency = NumberSequence.new({
             NumberSequenceKeypoint.new(0, 1),
@@ -94,8 +95,8 @@ local function glassAt(t)
     local reach = if window and #window.Stops > 1 then 0.3 else 1
     local tint = Glass.LensTint
     -- Less of that light on a black window, whose rim has dimmed as well: black stays black.
-    local dark = (1 - paleness()) * (0.2 + 0.8 * math.clamp((math.max(Glass.Rim.R, Glass.Rim.G, Glass.Rim.B) - 0.58) / 0.42, 0, 1))
-    local haze = Color3.new(tint.R * 0.54, tint.G * 0.56, tint.B * 0.76)
+    local dark = (1 - paleness()) * (0.2 + 0.8 * math.clamp((math.max(Glass.Rim.R, Glass.Rim.G, Glass.Rim.B) - 0.58) / 0.42, 0, 1)) * (1 - 0.7 * Glass.Calm)
+    local haze = Color3.new(tint.R * 0.54, tint.G * 0.56, tint.B * (0.76 - 0.2 * Glass.Calm))
     local top, mid = Glass.PaneMid:Lerp(Glass.PaneTop, reach):Lerp(haze, 0.42 * dark), Glass.PaneMid:Lerp(haze, 0.3 * dark)
     local low = Glass.PaneMid:Lerp(Glass.PaneBottom, reach):Lerp(haze, 0.2 * dark):Lerp(Glass.AccentDeep, 0.08)
     if t < 0.5 then return top:Lerp(mid, t * 2) end

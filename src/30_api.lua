@@ -138,7 +138,7 @@ end
 function Library:FactoryReset()
     clearPrefs()
     self.AccentGradient = nil
-    self:_showLook({ base = "Amethyst", paint = {}, set = {} }, THEME_MORPH_TIME)
+    self:_showLook({ base = Looks.START, paint = {}, set = {} }, THEME_MORPH_TIME)
     Looks.Save()
     return true
 end
