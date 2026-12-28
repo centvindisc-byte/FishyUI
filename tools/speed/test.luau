@@ -747,6 +747,15 @@ local function hub(t, again) -- a script with a few controls and the config card
 	t.settle(1)
 	return t.Library.Toggles, t.Library.Options
 end
+check("what a script turns off as it unloads stays on in the config", function(t)
+	local toggles, options = hub(t)
+	t.Library:OnUnload(function() toggles.A:SetValue(false) options.B:SetValue(0) end)
+	toggles.SaveManager_Autosave:SetValue(true)
+	toggles.A:SetValue(true) options.B:SetValue(42) -- not yet saved
+	t.Library:Unload() t.settle(2)
+	toggles, options = hub(t, true)
+	same(toggles.A.Value, true, "A") same(options.B.Value, 42, "B")
+end)
 check("what autosave kept is still there the next time", function(t)
 	local toggles, options = hub(t)
 	toggles.SaveManager_Autosave:SetValue(true)

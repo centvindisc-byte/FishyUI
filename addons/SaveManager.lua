@@ -311,7 +311,7 @@ end
 local function watch(self)
     local library, latest = self.Library, 0
     library._changed = function()
-        if self.Loading then return end
+        if self.Loading or library.Unloaded then return end -- a script that undoes its changes on Unload isn't the player
         self.Dirty = true
         latest += 1
         local mine = latest
@@ -321,7 +321,7 @@ local function watch(self)
     end
     if not self.Watched then
         self.Watched = true
-        library:OnUnload(function() self:Flush() end)
+        table.insert(library.UnloadSignals, 1, function() self:Flush() end) -- before the script's own turn things off
     end
 end
 
