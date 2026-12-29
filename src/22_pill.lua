@@ -684,7 +684,8 @@ function Build.Pill(W)
                 end
                 rows.CanvasSize = UDim2.fromOffset(0, #Window.Tabs * size.ListRow)
                 -- Where they don't all fit, it opens at the open one.
-                rows.CanvasPosition = Vector2.new(0, math.max(0, (table.find(Window.Tabs, Window.ActiveTab) or 1) - 3) * size.ListRow * unit)
+                local last = #Window.Tabs * size.ListRow - (listHeight() - size.ListHead - size.ListFoot)
+                rows.CanvasPosition = Vector2.new(0, math.clamp(((table.find(Window.Tabs, Window.ActiveTab) or 1) - 3) * size.ListRow, 0, math.max(0, last)) * unit)
             end
             head.InputBegan:Connect(function(input) beginPress(input) end)
             foot.InputBegan:Connect(function(input) beginPress(input) end)
@@ -1071,10 +1072,10 @@ function Build.Pill(W)
     local measured
     function W.PillWindowRect(gui, unit)
         local at, extent, screen = Holder.Position, Holder.Size, Workspace.CurrentCamera and Workspace.CurrentCamera.ViewportSize
-        if not measured or measured.At ~= at or measured.Extent ~= extent or measured.Screen ~= screen or measured.DPI ~= Library.DPIScale then
+        if not measured or measured.At ~= at or measured.Extent ~= extent or measured.Screen ~= screen or measured.DPI ~= Looks.Scale() then
             local middle = Holder.AbsolutePosition + Holder.AbsoluteSize / 2 - gui.AbsolutePosition
             local scale = W:FitScale()
-            measured = { At = at, Extent = extent, Screen = screen, DPI = Library.DPIScale, Middle = middle, Scale = scale }
+            measured = { At = at, Extent = extent, Screen = screen, DPI = Looks.Scale(), Middle = middle, Scale = scale }
         end
         local scale = measured.Scale / unit
         local middle, half = measured.Middle / unit, Vector2.new(extent.X.Offset, extent.Y.Offset) * scale / 2

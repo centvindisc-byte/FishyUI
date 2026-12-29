@@ -840,7 +840,7 @@ function Build.Tabs(W)
                 ZIndex = 5,
             }, Page)
             Themed(Scroller, { ScrollBarImageColor3 = "Glyph" })
-            Pad(Scroller, L.PagePadding, 2, L.PagePadding - 4, W.Phone and L.PagePadding or 2)
+            Pad(Scroller, L.PagePadding, 2, L.PagePadding - 4, 14)
             New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, Scroller)
             Tab.Scroller, Tab.Frame, Tab.Container = Scroller, Scroller, Page
             if kind then
@@ -848,6 +848,11 @@ function Build.Tabs(W)
                 Tab.Frame, Tab.Container = card, card
             end
             if kind or parts then return end
+
+            -- The page runs out softly at the bottom instead of being cut. Not over a window painted in a gradient,
+            -- which has another color at every point.
+            local foot = Themed(New("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, -10, 0, 22), ZIndex = 9 }, Page), Looks.Foot)
+            New("UIGradient", { Rotation = 90, Transparency = Ramp(0, 1, 0.5, 0.5, 1, 0.05) }, foot)
 
             -- Scroll spy: the sub-tab bead follows whichever card has reached the top of the page.
             Scroller:GetPropertyChangedSignal("CanvasPosition"):Connect(function()

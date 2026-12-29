@@ -228,6 +228,7 @@ local function newShell(W, name, radius, onTop)
 end
 
 function Library:CreateWindow(info)
+    local ownSize = info and info.Size ~= nil
     info = merge({
         Title = "",
         Footer = "",
@@ -277,7 +278,8 @@ function Library:CreateWindow(info)
     -- On a phone the window has the size the screen gives it, at a scale a thumb and an eye can use, and its
     -- parts are laid out for that (W.Arrange). `W.Shape`: "desk", or "side" and "up" for how a phone is held.
     local screen = viewportSize()
-    local phone = Library.IsMobile and math.min(screen.X, screen.Y) < 600
+    local phone = Library.IsMobile and math.min(screen.X, screen.Y) < L.PhoneUnder
+    Looks.SizeSet = ownSize and not phone
     W.Phone, W.Flat = phone, phone -- Flat: no cards listed under a tab
     W.Shape = phone and (screen.X > screen.Y and "side" or "up") or "desk"
     L.HeaderButtons = info.DisableSearch and 2 or 3
@@ -596,13 +598,13 @@ function Library:CreateWindow(info)
         if W.Shape ~= shape then W:ClosePopup() end -- what is open lies where its button was
         W.Shape = shape
         if up then
-            phoneScale = math.clamp((room.X - 12) / 322, 1, 1.25)
-            local height = math.min(room.Y * 0.72, 640)
-            Holder.Size = UDim2.fromOffset(math.floor((room.X - 12) / phoneScale), math.floor(height / phoneScale))
+            phoneScale = math.clamp((room.X - 12) / 322, 0.95, 1.25)
+            local width, height = math.min(room.X - 12, 540), math.min(room.Y * 0.72, 640) -- a small tablet is wider than one column needs
+            Holder.Size = UDim2.fromOffset(math.floor(width / phoneScale), math.floor(height / phoneScale))
             Holder.Position = UDim2.new(0.5, 0, 1, -math.floor(height / 2) - 4)
         else
-            phoneScale = math.clamp((room.X - 16) / 636, 1, 1.25)
-            local width, height = math.min(room.X - 16, 820), room.Y - 12
+            phoneScale = math.clamp((room.X - 16) / 636, 0.9, 1.25)
+            local width, height = math.min(room.X - 16, 820), math.min(room.Y - 12, 540)
             Holder.Size = UDim2.fromOffset(math.floor(width / phoneScale), math.floor(height / phoneScale))
             Holder.Position = W.KeepInReach(movedTo or UDim2.fromScale(0.5, 0.5), W:FitScale())
         end
@@ -627,7 +629,7 @@ function Library:CreateWindow(info)
             -- Roblox's own buttons lie on the top left corner. Where the window reaches under them, its title and
             -- its names start below.
             local free = GuiService.TopbarInset
-            local left, top = (room.X - Holder.Size.X.Offset * phoneScale) / 2, 6
+            local left, top = (room.X - Holder.Size.X.Offset * phoneScale) / 2, (room.Y - Holder.Size.Y.Offset * phoneScale) / 2
             local below = if free.Min.X > left + 20 then math.max(0, (free.Max.Y - top) / phoneScale - 8) else 0
             local head = L.BrandHeight + 2 + below
             BrandHeader.Position = UDim2.fromOffset(L.SidebarInset + 6, 12 + below)
@@ -714,16 +716,32 @@ function Library:CreateWindow(info)
         return rawget(library, key)
     end })
 
+    -- On a small screen the window gets smaller, and so less of a page shows at once, before its words get hard to read.
+    -- It has the size it was given again as soon as there is room.
+    local wanted, fitted = size, nil
+    local function fitSize()
+        local now = Holder.Size
+        if phone or now.X.Scale ~= 0 or now.Y.Scale ~= 0 then return end
+        if fitted and now ~= fitted then wanted = Vector2.new(now.X.Offset, now.Y.Offset) end -- pulled bigger or smaller, or set by a script
+        local scale, room = Looks.Scale(), screenArea() * L.ViewportFill
+        local least = if scale > 1 and not Library.IsMobile then scale else math.min(scale, Library.IsMobile and 1 or scale * 0.85)
+        local at = math.clamp(math.min(room.X / wanted.X, room.Y / wanted.Y), least, scale)
+        local function side(axis) return math.clamp(math.floor(room[axis] / at), math.min(L.MinWindow[axis], wanted[axis]), wanted[axis]) end
+        fitted = UDim2.fromOffset(side("X"), side("Y"))
+        if now ~= fitted then Holder.Size = fitted end
+    end
+
     function W:FitScale()
         if phone then return phoneScale * math.min(1, Library.DPIScale) end -- it fills the screen already
         local vp = screenArea()
         local s = Holder.Size
-        return math.min(madeAt or Library.DPIScale, math.max(0.4, math.min(vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)))
+        return math.min(madeAt or Looks.Scale(), math.max(0.4, math.min(vp.X * L.ViewportFill / s.X.Offset, vp.Y * L.ViewportFill / s.Y.Offset)))
     end
 
     function Window:_rescale()
         madeAt = nil
         W.Arrange()
+        fitSize()
         if W.Customizing then return W.Customizing.Place(true) end
         -- Told as moves too, or one still on its way would write over them.
         local scale = W:FitScale()
@@ -747,12 +765,21 @@ function Library:CreateWindow(info)
 
     screenKnown, topKnown = nil, nil
     mountGui(ScreenGui)
+    if not info.Center and not phone then -- the place is that of its top left corner, however large it is drawn
+        fitSize()
+        Holder.Position = info.Position + UDim2.fromOffset(Holder.Size.X.Offset * W:FitScale() / 2, Holder.Size.Y.Offset * W:FitScale() / 2)
+    end
     Window:_rescale() -- a place given for a larger screen may lie outside this one
 
+    local drawnAt = Looks.Scale()
     local function screenChanged()
         screenKnown, topKnown = nil, nil
         Window:_rescale()
         W.OnViewportChanged()
+        if drawnAt ~= Looks.Scale() then -- to or from a 4K screen
+            drawnAt = Looks.Scale()
+            Library:_rescaleRest()
+        end
     end
     local camera = Workspace.CurrentCamera
     if camera then

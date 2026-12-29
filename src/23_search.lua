@@ -142,6 +142,11 @@ function Build.Search(W, button)
             end
             made = { Button = button, Name = words(13, 4, 16, "TextPrimary"), Path = words(11, 20, 14, "TextMuted") }
             made.Letter = Themed(Text(button, { TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(20, 20), ZIndex = 4 }), { TextColor3 = tint })
+            if not first then -- a letter has a tile, as in the sidebar
+                Themed(made.Letter, { BackgroundColor3 = "LensTint" })
+                made.Letter.BackgroundTransparency = 0.9
+                Corner(made.Letter, 6)
+            end
             made.Icon = Themed(New("ImageLabel", {
                 Name = "Icon", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = spot, Size = UDim2.fromOffset(17, 17), ScaleType = Enum.ScaleType.Fit, ZIndex = 4,
             }, button), { ImageColor3 = tint })

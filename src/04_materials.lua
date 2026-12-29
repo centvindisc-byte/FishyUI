@@ -119,6 +119,12 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
 end
 local PopupMaterial = PaneMaterial
 
+-- What covers a page's cards where it runs out.
+Looks.Foot = {
+    BackgroundColor3 = Looks.Shared(Looks.WindowFoot),
+    BackgroundTransparency = Looks.Shared(function() return Looks.Painted.Window and #Looks.Painted.Window.Stops > 1 and 1 or 0 end),
+}
+
 -- What sits behind words, on a card and in the sidebar: a quiet fill of the window's own deep colour, so
 -- the game stays out of the text.
 local plateColors = {}
@@ -234,7 +240,7 @@ end
 end
 
 -- A locked field sinks back into its card. Returns the function that looks again.
-local function LockField(field, stroke, control, words)
+local function LockField(field, stroke, control, words, name)
     local rest = Library.Registry[field].BackgroundTransparency
     local function clear()
         local usual = rest()
@@ -243,6 +249,7 @@ local function LockField(field, stroke, control, words)
     Themed(field, { BackgroundTransparency = clear })
     return function()
         words.TextTransparency = control.Disabled and 0.5 or 0
+        if name then name.TextTransparency = words.TextTransparency end
         field.BackgroundTransparency = clear()
         Tween(stroke, Motion.Now, { Transparency = control.Disabled and 0.9 or 0.78 }) -- over what the pointer has started
     end

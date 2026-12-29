@@ -23,6 +23,7 @@ local Build = {}
 local L = {
     ViewportFill = 0.94,
     MinWindow = Vector2.new(600, 400),
+    PhoneUnder = 720, -- a touch screen whose short side is less has the phone's layout
     FooterHeight = 28,
     ResizeGrip = 18,
     HeaderButton = 32,
@@ -592,11 +593,21 @@ local function screenArea()
     return viewportSize()
 end
 
+-- How large the menu is drawn. SetDPIScale decides. Until it is called that is 1, but more on a screen so fine that 1
+-- would be tiny (4K without the scaling of Windows, which Roblox follows by itself), and a little more on a tablet, for
+-- the finger. A window whose size the script gave stays at that size.
+function Looks.Scale()
+    if Looks.ScaleSet or Looks.SizeSet or Library.DPIScale ~= 1 then return Library.DPIScale end
+    local screen = viewportSize()
+    if Library.IsMobile then return math.min(screen.X, screen.Y) < L.PhoneUnder and 1 or 1.15 end
+    return math.clamp(math.floor(math.min(screen.X / 2560, screen.Y / 1440) * 4 + 0.5) / 4, 1, 2)
+end
+
 -- What stands beside the menu (pill, notifications, keybind list) follows its scale, as far as the screen has room for
 -- something this big. A phone's menu fills the screen already, so there nothing grows past 100 percent.
 function Looks.ScaleFor(width, height)
     local screen = screenArea()
-    return math.min(Library.DPIScale, Library.IsMobile and 1 or math.max(1, math.min(screen.X / width, screen.Y / height)))
+    return math.min(Looks.Scale(), Library.IsMobile and 1 or math.max(1, math.min(screen.X / width, screen.Y / height)))
 end
 
 -- Where that part starts below Roblox's own top bar, measured inside the gui.

@@ -581,6 +581,13 @@ function Looks.WindowColor()
     local tint = Glass.LensTint
     local haze = Color3.new(tint.R * 0.6, tint.G * 0.6, tint.B * 0.6)
     local lift = if Glass.PaneMid.G < 0.5 then math.min(Glass.PaneTransparency, 0.3) * 0.9 else 0
-    return Looks.Blend(Glass.PaneTop:Lerp(haze, lift), Glass.PaneMid:Lerp(haze, lift), Glass.PaneBottom:Lerp(haze, lift))
+    -- The calm themes are gray by themselves: a little of the accent falls in from the top left.
+    local top, mid = Glass.PaneTop:Lerp(Glass.AccentDeep, 0.16 * Glass.Calm), Glass.PaneMid:Lerp(Glass.AccentDeep, 0.05 * Glass.Calm)
+    return Looks.Blend(top:Lerp(haze, lift), mid:Lerp(haze, lift), Glass.PaneBottom:Lerp(haze, lift))
+end
+-- Its color near the bottom, where pages run out.
+function Looks.WindowFoot()
+    local points = Looks.WindowColor().Keypoints
+    return points[math.max(1, #points - 1)].Value:Lerp(points[#points].Value, 0.6)
 end
 

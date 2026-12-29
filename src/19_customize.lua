@@ -417,7 +417,7 @@ do
                         Name = "Segment", BackgroundTransparency = 1,
                         Position = UDim2.fromOffset(3 + (i - 1) * each, 0), Size = UDim2.new(0, each, 1, 0), ZIndex = 8,
                     }, well)
-                    labels[i] = words(button, text, 12, 0, 0, each, function() return on == i and Glass.TextPrimary or Glass.TextMuted end, { Align = Enum.TextXAlignment.Center, Height = height })
+                    labels[i] = words(button, text, each < 44 and 11 or 12, 0, 0, each, function() return on == i and Glass.TextPrimary or Glass.TextMuted end, { Align = Enum.TextXAlignment.Center, Height = height })
                     if fontOf then Themed(labels[i], { FontFace = function() return fontOf(i) end }) end
                     button.MouseButton1Click:Connect(function()
                         playSound("Tab")
@@ -1157,7 +1157,7 @@ do
                     pageRender(true)
                     answer(button, "Saved")
                 end)
-                row(50, "MyCode", "Share this look with a code", "Copy my code", function(input, button)
+                row(50, "MyCode", "Share it with a code", "Copy my code", function(input, button)
                     local code = Looks.Encode(Looks.Current)
                     local copy = typeof(setclipboard) == "function" and setclipboard or typeof(toclipboard) == "function" and toclipboard
                     if copy and pcall(copy, code) then
@@ -1166,7 +1166,7 @@ do
                         input.Text = code -- no clipboard here: the code is there to select
                     end
                 end)
-                row(90, "Paste", "Paste a friend's code here", "Use it", function(input, button)
+                row(90, "Paste", "Paste a friend's code", "Use it", function(input, button)
                     local look = Looks.Decode(input.Text)
                     if not look then return answer(button, "Not a code") end
                     remember()
@@ -1365,7 +1365,7 @@ do
                 local wide, tall = Holder.Size.X.Offset, Holder.Size.Y.Offset
                 local paneHeight = math.clamp(tall, 560, 640)
                 local most = math.min(screen.X * 0.96 / (wide + CUSTOMIZE_GAP + CUSTOMIZE_WIDTH), screen.Y * L.ViewportFill / math.max(tall, paneHeight))
-                local fit = math.min(Library.DPIScale, most)
+                local fit = math.min(Looks.Scale(), most)
                 local touch = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
                 local spot, menu, scale
                 if most >= (touch and 0.78 or 0.6) then

@@ -207,11 +207,17 @@ function Library:GetScheme() return table.clone(Glass) end
 
 function Library:SetDPIScale(percent)
     self.DPIScale = (tonumber(tostring(percent):match("[%d.]+")) or 100) / 100
-    for _, scale in pairs(self.Scales) do scale.Scale = Looks.ScaleFor(200, 40) end
+    Looks.ScaleSet = true
     if self.Window then
         self.Window:_rescale()
         self.Window._W.OnViewportChanged()
     end
+    self:_rescaleRest()
+end
+
+-- All that has the menu's scale and lies outside it.
+function Library:_rescaleRest()
+    for _, scale in pairs(self.Scales) do scale.Scale = Looks.ScaleFor(200, 40) end
     if self.ActiveLoading then self.ActiveLoading:UpdateLayout() end
     self:SetNotifySide(self.NotifySide)
     self:UpdateKeybindFrame()

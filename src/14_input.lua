@@ -98,7 +98,7 @@ function Container:AddInput(idx, info)
                 ZIndex = 3,
             }), { TextColor3 = "TextMuted" })
         end
-        local sink = LockField(field, fieldStroke, Input, box)
+        local sink = LockField(field, fieldStroke, Input, box, label)
         function lock()
             box.TextEditable = not Input.Disabled
             sink()

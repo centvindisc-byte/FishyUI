@@ -616,7 +616,7 @@ function Container:AddDropdown(idx, info)
         Themed(display, { TextColor3 = function()
             return display.Text == (info.Placeholder or "Select...") and Glass.TextMuted or Glass.TextPrimary
         end })
-        local sink = LockField(field, fieldStroke, Dropdown, display)
+        local sink = LockField(field, fieldStroke, Dropdown, display, label)
         function lock()
             sink()
             if mark:IsA("ImageLabel") then mark.ImageTransparency = Dropdown.Disabled and 0.5 or 0 end

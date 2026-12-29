@@ -574,7 +574,7 @@ local function CardHeader(parent, title, icon)
     local header = New("Frame", {
         Name = "Header",
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 20),
+        Size = UDim2.new(1, 0, 0, 23),
         LayoutOrder = 1,
     }, parent)
     -- The icon a script gave, else the one that fits the title, else a bead of light.
@@ -598,7 +598,8 @@ local function CardHeader(parent, title, icon)
         Size = UDim2.new(1, -textX, 1, 0),
         ZIndex = 3,
     }), { TextColor3 = "TextPrimary" })
-    return header, label
+    local line = Themed(New("Frame", { Name = "Line", Position = UDim2.new(0, 0, 1, 3), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.9, ZIndex = 3 }, header), { BackgroundColor3 = "Rim" })
+    return header, label, line
 end
 
 -- The card stacks its own content: its material is all corner, gradient and stroke, which no layout moves.
@@ -657,7 +658,7 @@ function newGroupbox(W, host, getColumn, order, info, named)
     end
     groupbox:Mount(function()
         local card, body = newCard(nil, "Groupbox_" .. title, order)
-        local header, label = CardHeader(body, tostring(title), info.IconName or info.Icon)
+        local header, label, line = CardHeader(body, tostring(title), info.IconName or info.Icon)
         local turn
         if folds then
             label.Size -= UDim2.fromOffset(22, 0)
@@ -679,6 +680,7 @@ function newGroupbox(W, host, getColumn, order, info, named)
         function fold(instant)
             local open = groupbox.Collapsed and 0 or 1
             if turn then turn(open == 1, instant) end
+            line.Visible = open == 1
             if not spring then
                 -- The space above the content folds with it.
                 gap.Padding = UDim.new()
@@ -695,7 +697,7 @@ function newGroupbox(W, host, getColumn, order, info, named)
             full = layout.AbsoluteContentSize.Y / W.Scale.Scale + 9
             spring:Set(open)
         end
-        if groupbox.Collapsed then content.Visible = false end
+        if groupbox.Collapsed then content.Visible, line.Visible = false, false end
         if turn then
             turn(not groupbox.Collapsed, true)
             -- Out to the card's edges, and down to where the first control's own reach begins.
@@ -1236,12 +1238,29 @@ function Container:AddButton(...)
         local place = #buttons + 1
         local label, rim, armedToken, icon
 
-        -- The icon stands at the left, and the words have what is left of it.
+        -- The icon and the words stand side by side in the middle of what is free.
+        local width
+        function Button:_fit()
+            if not (icon and width) then return Controls._fit(Button) end
+            local free = width - 6 - Button._taken
+            local wide = math.clamp(textWidth(label.Text, 13, Enum.Font.GothamBold) + 2, 0, math.max(0, free - 22))
+            local x = math.floor(6 + (free - 22 - wide) / 2 + 0.5)
+            icon.Position = UDim2.new(0, x + 8, 0.5, 0)
+            label.Position, label.Size = UDim2.fromOffset(x + 22, 0), UDim2.new(0, wide, 1, 0)
+        end
         local function paintIcon()
             if icon then icon:Destroy() end
             icon = Symbol(Button.Holder, Button.Icon, nil, 15, 4)
             if icon then
                 icon.Position = UDim2.new(0, 18, 0.5, 0)
+                if not width then
+                    width = false
+                    self.Host:Track(Button.Holder, function(now)
+                        width = now
+                        return Button._fit
+                    end)
+                    Shape.Bind(label, Button._fit)
+                end
                 Themed(icon, { ImageColor3 = function() return ButtonLook.Text(Button) end, ImageTransparency = function() return Button.Disabled and 0.55 or 0 end })
             end
             label.Position = UDim2.fromOffset(icon and 30 or 6, 0)
@@ -1333,6 +1352,7 @@ function Container:AddButton(...)
             local function disarm()
                 armedToken = nil
                 label.Text = Button.Text
+                Button:_fit()
                 Tween(label, Motion.Hover, { TextColor3 = ButtonLook.Text(Button) })
                 Tween(fuse, Motion.Exit, { Size = UDim2.new(0, 0, 0, 2) })
             end
@@ -1373,6 +1393,7 @@ function Container:AddButton(...)
                     local token = {}
                     armedToken = token
                     label.Text = "Click again to confirm"
+                    Button:_fit()
                     Tween(label, Motion.Hover, { TextColor3 = Glass.Warning })
                     fuse = fuse or Themed(New("Frame", {
                         Name = "Fuse",
@@ -1401,7 +1422,10 @@ function Container:AddButton(...)
 
         function Button:SetText(text)
             Button.Text = text
-            if label and not armedToken then label.Text = text end
+            if label and not armedToken then
+                label.Text = text
+                Button:_fit()
+            end
         end
         function Button:SetIcon(name)
             Button.Icon = name
