@@ -1211,7 +1211,7 @@ check("a slider reads 1e2 as a hundred, and takes nothing once it is locked", fu
 		t.C.key("Return") t.settle(0.2)
 		return s.Value
 	end
-	same(typed("1e2"), 100, "1e2") same(typed("1,2 m"), 12, "with other marks") same(typed("-"), 12, "a bare minus")
+	same(typed("1e2"), 100, "1e2") same(typed("1,2 m"), 1, "a decimal comma, as 1.2 would be") same(typed("12 m"), 12, "with other marks") same(typed("-"), 12, "a bare minus")
 	same(typed("55", function() s:SetDisabled(true) end), 12, "locked while typing")
 end)
 check("a compact slider makes room for a longer suffix", function(t)
