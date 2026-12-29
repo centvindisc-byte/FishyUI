@@ -118,8 +118,7 @@ function Library:CreateLoading(info)
     local scroller = Themed(New("ScrollingFrame", {
         BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 2,
     }, card), { ScrollBarImageColor3 = "Rim" })
-    local room = UDim.new(0, 12)
-    New("UIPadding", { PaddingTop = room, PaddingBottom = room, PaddingLeft = room, PaddingRight = room }, scroller)
+    Pad(scroller, 12, 12, 12, 12)
     stackLayout(scroller, L.ElementGap)
     local host = newHost(W)
     local scope, Sidebar = host.Scope, newContainer(W, host)

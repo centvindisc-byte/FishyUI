@@ -320,7 +320,7 @@ function Container:SetMaxHeight(height)
             ScrollBarThickness = 3, ScrollBarImageTransparency = 0.6, ScrollingDirection = Enum.ScrollingDirection.Y,
         }, frame.Parent), { ScrollBarImageColor3 = "Glyph" })
         -- It cuts off what is outside it: the outlines get room, and its bar stands in the card's own padding.
-        New("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 1) }, scroll)
+        Pad(scroll, 8, 1, 8)
         frame.Parent = scroll
         function self.Fit()
             scroll.Visible = frame.Visible
@@ -614,12 +614,7 @@ local function newCard(column, name, order, plain)
         card.BackgroundTransparency = 1
     else
         CardMaterial(card, L.CardRadius)
-        New("UIPadding", {
-            PaddingTop = UDim.new(0, L.CardPadding),
-            PaddingBottom = UDim.new(0, L.CardPadding),
-            PaddingLeft = UDim.new(0, L.CardPadding),
-            PaddingRight = UDim.new(0, L.CardPadding),
-        }, card)
+        Pad(card, L.CardPadding, L.CardPadding, L.CardPadding, L.CardPadding)
     end
     stackLayout(card, 9)
     return card, card
@@ -687,7 +682,7 @@ function newGroupbox(W, host, getColumn, order, info, named)
             if not spring then
                 -- The space above the content folds with it.
                 gap.Padding = UDim.new()
-                New("UIPadding", { PaddingTop = UDim.new(0, 9) }, content)
+                Pad(content, 0, 9)
                 spring = Spring(Feel.Move, 1, 1 - open, function(part)
                     content.Visible = part > 0
                     content.ClipsDescendants = part < 1
@@ -1001,7 +996,7 @@ function Container:AddStats(first, second)
     local idx, info = nil, first
     if typeof(first) ~= "table" then idx, info = first, second end
     info = info or {}
-    local host, W = self.Host, self.W
+    local host = self.Host
     local Stats = self:Control({ Type = "Stats", Text = info.Text, Values = {} }, idx, nil, idx and Library.Labels)
     local rows, added, lines = {}, 0, {}
     local order, queued, wide = self:NextOrder(), false, 0

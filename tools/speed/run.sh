@@ -15,6 +15,7 @@
 #                                     top of each other, uneven rows, edges that don't line up, what leaves the screen.
 #                                     Fails when there is any. ONLY=long runs the setups whose name has that.
 #   tools/speed/run.sh feel [ref]     how the controls move under a hand: lag, overshoot, time to rest, at 30 to 240 fps.
+#   tools/speed/run.sh time [ref]     how long things take on this computer, in ms. Not exact, see time.luau.
 #   tools/speed/run.sh compat [refs]  do scripts and saved configs of older versions still work? See compat.luau. Without
 #                                     refs: the versions of main that players have had.
 #
@@ -26,7 +27,7 @@ luau=${LUAU:-$(command -v luau || true)}
 [ -n "$luau" ] || { echo "luau not found: get it from github.com/luau-lang/luau/releases, or set LUAU"; exit 2; }
 
 mode=numbers
-case ${1:-} in look | look-phone | phone | test | fit | feel | compat) mode=$1; shift ;; esac
+case ${1:-} in look | look-phone | phone | test | fit | feel | time | compat) mode=$1; shift ;; esac
 if [ $mode = compat ]; then refs=${*:-ec871f5 6670af5 e2709f5 4612aa5 c4b8a3f}; else refs=${1:-origin/main}; fi
 for ref in $refs; do git -C "$root" rev-parse -q --verify "$ref^{commit}" >/dev/null || { echo "no such version: $ref"; exit 2; }; done
 
@@ -124,6 +125,20 @@ if [ $mode = feel ]; then
   paste "$run/feel-was.txt" "$run/feel-now.txt" | awk -F'\t' -v ref="$ref" '
     BEGIN { printf "%-62s %9s %9s\n", "was: " ref, "was", "now" }
     NF < 6 { print; next } { printf "%-62s %9s %9s %s\n", $1, $2, $5, $3 }'
+  exit
+fi
+
+if [ $mode = time ]; then # one after the other and in turn, so that both have the computer to themselves
+  for go in 1 2 3; do for v in was now; do
+    echo "for _, r in require(\"../time\")(require(\"./$v/all\")) do print(r[1], (string.format(\"%.2f\", r[2]))) end" > "$run/time.luau"
+    "$luau" -O2 "$run/time.luau" > "$run/$v-$go.txt"
+  done; done
+  awk -F'\t' -v ref="$ref" '
+    { v = FILENAME ~ /was-[0-9].txt$/ ? "was" : "now"; if (!($1 in seen)) { seen[$1] = 1; order[++n] = $1 }
+      k = v SUBSEP $1; count[k]++; t[k, count[k]] = $2 }
+    function middle(k,   a, b, c) { a = t[k, 1]; b = t[k, 2]; c = t[k, 3]; return a + b + c - (a > b ? (a > c ? a : c) : (b > c ? b : c)) - (a < b ? (a < c ? a : c) : (b < c ? b : c)) }
+    END { printf "%-42s %9s %9s\n", "was: " ref ", ms", "was", "now"; for (i = 1; i <= n; i++) printf "%-42s %9.2f %9.2f\n", order[i], middle("was" SUBSEP order[i]), middle("now" SUBSEP order[i]) }
+  ' "$run"/was-?.txt "$run"/now-?.txt
   exit
 fi
 

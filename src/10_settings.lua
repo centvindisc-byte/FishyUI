@@ -29,7 +29,7 @@ Elements.Settings = function(container, parent, info)
             Size = UDim2.fromOffset(24, 24), LayoutOrder = 700, ZIndex = 5,
         }, parent:_strip()), { BackgroundColor3 = "LensTint", TextColor3 = "TextSecondary", FontFace = FONT_BOUND.Bold.FontFace })
         Corner(gear, 7)
-        Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.55 }, gear), { Color = "Rim" })
+        Outline(gear, "Rim", 0.55)
         icon = Symbol(gear, "settings", nil, 15, 5)
         if icon then
             icon.Position = UDim2.fromScale(0.5, 0.5)
@@ -49,7 +49,7 @@ Elements.Settings = function(container, parent, info)
             Name = "Content", BackgroundTransparency = 1, CanvasSize = UDim2.new(), ScrollBarThickness = 2, ScrollingDirection = Enum.ScrollingDirection.Y, ZIndex = 2,
         }, W.Overlay)
         Themed(content, { ScrollBarImageColor3 = "Accent" })
-        New("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12) }, content)
+        Pad(content, 12, 12, 12)
         layout = stackLayout(content, L.ElementGap)
         Settings.Frame, Settings.Holder, Settings.Container = content, content, content
         layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()

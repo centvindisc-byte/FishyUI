@@ -15,9 +15,7 @@ local function startLook(self, theme)
     end
     if look then
         Looks.Current = look
-        local tokens, painted = Looks.Resolve(look)
-        Looks.Painted = painted
-        for key, value in pairs(tokens) do Glass[key] = value end
+        Looks.Wear()
     end
     applyFonts()
     syncScheme()
@@ -53,15 +51,7 @@ local function newShell(W, name, radius, onTop)
         ZIndex = 1,
     }, Holder)
     local MainPane = PaneMaterial(Main, radius, 50, true)
-
-    local Sheen = New("Frame", {
-        Name = "Sheen",
-        Size = UDim2.new(1, 0, 0.55, 0),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        ZIndex = 2,
-    }, Main)
-    local SheenCorner = Corner(Sheen, radius)
-    Themed(New("UIGradient", { Rotation = 90 }, Sheen), { Transparency = sheenTransparency })
+    local SheenCorner = Sheen(Main, radius)
 
     W.ScreenGui, W.Holder, W.Scale, W.Main = ScreenGui, Holder, Scale, Main
 
@@ -172,12 +162,7 @@ local function newShell(W, name, radius, onTop)
         -- The padding is for the words; the light on the glass goes all the way round.
         pane.Edge.Position, pane.Edge.Size = UDim2.fromOffset(-9, -6), UDim2.new(1, 18, 1, 12)
         pane.Specular.Position = UDim2.new(0.5, 0, 0, -5)
-        New("UIPadding", {
-            PaddingTop = UDim.new(0, 6),
-            PaddingBottom = UDim.new(0, 6),
-            PaddingLeft = UDim.new(0, 9),
-            PaddingRight = UDim.new(0, 9),
-        }, Tooltip)
+        Pad(Tooltip, 9, 6, 9, 6)
         TooltipText = Themed(Text(Tooltip, {
             FontFace = FONT_MEDIUM,
             TextSize = 12,
@@ -303,6 +288,8 @@ function Library:CreateWindow(info)
     size = Vector2.new(math.max(size.X, L.MinWindow.X), math.max(size.Y, L.MinWindow.Y))
 
     local ScreenGui, Holder, Scale, Main, MainPane, SheenCorner = newShell(W, "Window", info.CornerRadius, info.AlwaysOnTop)
+    local before = self.ScreenGui -- a second window: the first goes with it on unload
+    if before then self:OnUnload(function() before:Destroy() end) end
     self.ScreenGui = ScreenGui -- joins the game further down, in one piece
     Holder.Position = info.Center and UDim2.fromScale(0.5, 0.5) or (info.Position + UDim2.fromOffset(size.X / 2, size.Y / 2))
     Holder.Size = UDim2.fromOffset(size.X, size.Y)
@@ -360,8 +347,7 @@ function Library:CreateWindow(info)
         ScrollingDirection = Enum.ScrollingDirection.Y,
         ZIndex = 5,
     }, Main)
-    local pad = UDim.new(0, L.SidebarPad)
-    New("UIPadding", { PaddingTop = pad, PaddingBottom = pad, PaddingLeft = pad, PaddingRight = pad }, Sidebar)
+    Pad(Sidebar, L.SidebarPad, L.SidebarPad, L.SidebarPad, L.SidebarPad)
 
     -- The sidebar's own plate, a little inside the window's edge.
     local SidePlate = Themed(New("Frame", {
@@ -802,7 +788,6 @@ function Library:CreateWindow(info)
         if W.Customizing then W.Customizing.Corner(radius) end
     end
 
-    local function showTitle() TitleLabel.Text = W.Slim and (WindowIcon and "" or Looks.Initial(title)) or title end
     function Window:SetFooter(text)
         FooterLabel.Text = text
         placeFooter()

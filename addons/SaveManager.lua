@@ -1,3 +1,4 @@
+--!optimize 0
 -------------------------------------------------------------------------------------------------------
 -- FishyUI SaveManager
 --
@@ -136,7 +137,7 @@ end
 
 function SaveManager:SetFolder(folder)
     self:Flush()
-    self.Folder, self.Current = folder, nil -- the config in use was one of the old folder's
+    self.Folder, self.Current, self.Written = folder, nil, nil -- the config in use was one of the old folder's
     self:BuildFolderTree()
     if self.Refresh then self.Refresh() end
     return self
@@ -144,7 +145,7 @@ end
 
 function SaveManager:SetSubFolder(folder)
     self:Flush()
-    self.SubFolder, self.Current = folder or "", nil
+    self.SubFolder, self.Current, self.Written = folder or "", nil, nil
     self:BuildFolderTree()
     if self.Refresh then self.Refresh() end
     return self
@@ -215,7 +216,7 @@ function SaveManager:Save(name)
     self:BuildFolderTree()
     local written = pcall(writefile, pathOf(self, name), encoded)
     if not written then return false, "write failed" end
-    self.Current, self.Dirty = name, false
+    self.Current, self.Dirty, self.Written = name, false, encoded
     return true
 end
 
@@ -258,7 +259,7 @@ function SaveManager:Load(name)
     local read, text = pcall(readfile, path)
     if not read then return false, "read failed" end
     local ok, err = self:LoadJSON(text)
-    if ok then self.Current, self.Dirty = name, false end
+    if ok then self.Current, self.Dirty, self.Written = name, false, nil end
     return ok, err
 end
 
@@ -274,7 +275,7 @@ function SaveManager:Delete(name)
     local ok, err = pcall(delfile, path)
     -- Otherwise every start would try to load a config that is gone.
     if ok and self:GetAutoloadConfig() == name then self:SetAutoloadConfig("") end
-    if ok and self.Current == name then self.Current = nil end
+    if ok and self.Current == name then self.Current, self.Written = nil, nil end
     return ok, err
 end
 
@@ -347,28 +348,29 @@ function SaveManager:GetAutosave()
     return ok and text == "on"
 end
 
--- Writes what has changed since the last save, if anything has.
+-- Writes what has changed since the last save, if anything has. A script may have set things to what they were.
 function SaveManager:Flush()
     if not self.Dirty or not self.Current then return end
     self.Dirty = false
-    self:Save(self.Current)
+    if self:SaveJSON(self.Current) ~= self.Written then self:Save(self.Current) end
 end
 
 -- Notes every change from now on.
 local function watch(self)
-    local library, latest, since = self.Library, 0, nil
+    local library, latest, since = self.Library, 0, nil -- since: the first change that waits to be written
+    local function look()
+        local now = os.clock()
+        local left = math.min(latest + 0.8, since + 10) - now -- a script may never stop changing something
+        if left > 0.01 then return task.delay(left, look) end
+        since = nil
+        self:Flush()
+    end
     library._changed = function()
         if self.Loading or library.Unloaded then return end -- a script that undoes its changes on Unload isn't the player
-        self.Dirty = true
-        latest += 1
-        since = since or os.clock()
-        local mine = latest
-        task.delay(0.8, function()
-            if mine ~= latest and os.clock() - since < 10 then return end -- a script may never stop changing something
-            since = os.clock()
-            self:Flush()
-            if mine == latest then since = nil end
-        end)
+        self.Dirty, latest = true, os.clock()
+        if since then return end
+        since = latest
+        task.delay(0.8, look)
     end
     if not self.Watched then
         self.Watched = true

@@ -203,4 +203,143 @@ return function(check, same, keys)
 		same(widths[2], widths[1], "the second time") same(widths[3], widths[1], "the third time")
 		clean(t)
 	end)
+	------------------------------------------------------------------------------------- two windows, one folder of files
+	local function decode(t, file) return t.env.game:GetService("HttpService"):JSONDecode(t.env.readfile("FishyUI/" .. file)) end
+	local function encode(t, file, data) t.env.writefile("FishyUI/" .. file, t.env.game:GetService("HttpService"):JSONEncode(data)) end
+	check("two windows keep each other's settings", function(t)
+		local box, L = t.window(), t.Library
+		t.settle(1) L:SetSoundVolume(0.3)
+		same(decode(t, "setup.json").SoundVolume, 0.3, "a setting is saved")
+		-- Another script's window writes there meanwhile.
+		local theirs = decode(t, "setup.json")
+		theirs.Folds, theirs.TabOrder, theirs.FontFamily = { ["Other/Main/Card"] = true }, { Other = { "B", "A" } }, "Mono"
+		encode(t, "setup.json", theirs)
+		L:SetSoundEnabled(false)
+		t.click(named(box.Card, "Fold")) t.settle(1)
+		local now = decode(t, "setup.json")
+		same(now.SoundEnabled, false, "ours") same(now.SoundVolume, 0.3, "ours from before") same(now.Folds["Test/Main/Card"], true, "the card folded here")
+		same(now.Folds["Other/Main/Card"], true, "the card folded there") same(now.TabOrder.Other[1], "B", "the tabs moved there") same(now.FontFamily, "Mono", "the font picked there")
+		t.click(named(box.Card, "Fold")) t.settle(1)
+		same(decode(t, "setup.json").Folds["Test/Main/Card"], nil, "opened again it is forgotten")
+		clean(t)
+	end)
+	check("two windows keep each other's saved looks", function(t)
+		t.window() t.settle(1)
+		local L = t.Library
+		L:SetTheme("Neon") t.settle(1)
+		local file = decode(t, "looks.json")
+		same(file.current, "FISHY1.bNeon", "the look in use")
+		file.saved = { { name = "Theirs", code = "FISHY1.bFrost" }, { name = "Gone soon", code = "FISHY1.bOnyx" } }
+		encode(t, "looks.json", file)
+		L:SetTheme("Ember") t.settle(1)
+		file = decode(t, "looks.json")
+		same(file.current, "FISHY1.bEmber", "our change") same(#file.saved, 2, "their looks") same(L:SetTheme("Theirs"), true, "it can be worn here too") t.settle(1)
+		same(L.Theme, "Theirs", "the look in use")
+		-- They delete one, and the player makes a look of their own over there.
+		file = decode(t, "looks.json")
+		table.remove(file.saved, 2) file.current, file.mine = "FISHY1.bSakura", true
+		encode(t, "looks.json", file)
+		L:SetTheme("Onyx") t.settle(1)
+		file = decode(t, "looks.json")
+		same(#file.saved, 1, "what they deleted stays deleted") same(file.saved[1].name, "Theirs", "the other one")
+		same(file.current, "FISHY1.bSakura", "a script's theme here isn't saved over the player's own look") same(file.mine, true, "which stays theirs")
+		L:FactoryReset() t.settle(1)
+		same(decode(t, "looks.json").current, "FISHY1.bDusk", "a reset always counts")
+		clean(t)
+	end)
+	check("a broken file of looks is no trouble", function(t)
+		t.env.makefolder("FishyUI")
+		for _, text in { "", "null", "[1,2]", '{"saved":5,"current":7}', '{"saved":[1,{"code":3},{"name":"A","code":"FISHY1.bNeon"}]}', "{" } do
+			t.env.writefile("FishyUI/looks.json", text) t.env.writefile("FishyUI/setup.json", text)
+			local L = t.chunk(t.sources.library, "Library")()
+			L:CreateWindow({ Title = "T" }):AddTab("a") t.settle(0.5)
+			L:SetTheme("Frost") L:SetSoundVolume(0.5) t.settle(0.5)
+			same(decode(t, "looks.json").current, "FISHY1.bFrost", "saved over " .. text) same(decode(t, "setup.json").SoundVolume, 0.5, "and the setup")
+			L:Unload() t.settle(0.5)
+		end
+		same(#t.C.errors, 0, "errors")
+	end)
+	check("the menu key works after a second window", function(t)
+		t.window() t.settle(1) t.window({ Title = "Second" }) t.settle(1)
+		same(t.Library.Toggled, true, "it is open")
+		t.C.key("RightControl") t.settle(1) same(t.Library.Toggled, false, "the key closes it")
+		t.C.key("RightControl") t.settle(1) same(t.Library.Toggled, true, "and opens it")
+		clean(t)
+	end)
+	check("a decimal comma in a slider's box", function(t)
+		local box = t.window()
+		local slider = box:AddSlider("S", { Min = 0, Max = 2000, Default = 3, Rounding = 2 }) t.settle(1)
+		for typed, value in { ["1,5"] = 1.5, ["0,125"] = 0.13, ["1,500"] = 1500, ["1.25"] = 1.25, ["12,75 studs"] = 12.75, ["1,234.5"] = 1234.5 } do
+			t.click(named(slider.Holder, "Type"))
+			t.C.focus.p.Text = "" t.C.enter(typed) t.C.key("Return") t.settle(0.5)
+			same(slider.Value, value, typed)
+		end
+		clean(t)
+	end)
+	check("the filter of a list finds capitals of any alphabet", function(t)
+		local box = t.window()
+		local values = { "Ёлка", "ПРИВЕТ", "Éclair", "Їжак" } for i = 1, 20 do table.insert(values, "Item " .. i) end
+		local list = box:AddDropdown("D", { Values = values }) t.settle(1)
+		for typed, found in { ["ёлка"] = "Ёлка", ["привет"] = "ПРИВЕТ", ["éclair"] = "Éclair", ["їжак"] = "Їжак" } do
+			t.click(named(list.Holder, "Field")) t.settle(1)
+			local drawer = popup(t, "DropdownDrawer")
+			t.click(drawer:FindFirstChildWhichIsA("TextBox", true)) t.C.enter(typed) t.settle(0.5)
+			same(t.find(found, drawer) ~= nil, true, typed) same(t.find("Nothing found", drawer), nil, typed)
+			t.click(named(list.Holder, "Field")) t.settle(1)
+		end
+		clean(t)
+	end)
+	check("a gradient of a script's comes back whole", function(t)
+		local E = t.env
+		t.window() t.settle(1)
+		local points = {} for i = 0, 15 do points[i + 1] = E.ColorSequenceKeypoint.new(i / 15, E.Color3.fromHSV(i / 16, 1, 1)) end
+		t.Library:SetAccentGradient(E.ColorSequence.new(points)) t.settle(1)
+		t.Library:SetTheme("Neon") t.settle(1) t.Library:SetAccentGradient(E.ColorSequence.new(points)) t.Library:SetTheme(t.Library.Theme)
+		t.Library:OpenCustomize("Paint", "Accent") t.settle(1) t.Library:CloseCustomize() t.settle(1)
+		local code = "FISHY1.bNeon.p6_0_"
+		for i = 0, 15 do code ..= E.Color3.fromHSV(i / 16, 1, 1):ToHex():upper() .. string.format("%02X", math.floor(i / 15 * 100 + 0.5)) end
+		encode(t, "looks.json", { version = 2, current = code, mine = true, saved = {} })
+		local L = t.chunk(t.sources.library, "Library")() L:CreateWindow({ Title = "T" }):AddTab("a") t.settle(1)
+		L:SetSoundVolume(0.4)
+		local ramp
+		for inst, bound in L.Registry do if inst.ClassName == "UIGradient" and #inst.Color.Keypoints > #((ramp or inst).Color.Keypoints) or not ramp and inst.ClassName == "UIGradient" then ramp = inst end end
+		same(#ramp.Color.Keypoints, 16, "its colors") same(ramp.Color.Keypoints[16].Value:ToHex(), E.Color3.fromHSV(15 / 16, 1, 1):ToHex(), "the last one")
+		L:Unload() clean(t)
+	end)
+	check("a number as a card's title", function(t)
+		t.window()
+		local card = t.Tab:AddRightGroupbox(5) card:AddToggle("T", {}) t.settle(1)
+		same(t.find("5") ~= nil, true, "the title") same(t.find("T") ~= nil, true, "what is in it") same(#t.C.logs, 0, "warnings")
+		clean(t)
+	end)
+	check("what is added to something destroyed is gone as well", function(t)
+		local box = t.window() local L = t.Library
+		local other = t.Window:AddTab("Other") t.settle(1)
+		box:Destroy()
+		box:AddDependencyBox():AddToggle("A", {}):AddKeyPicker("AK", {})
+		box:AddDependencyGroupbox():AddToggle("B", {}):AddKeyPicker("BK", {})
+		box:AddTabbox():AddTab("x"):AddToggle("C", {}):AddKeyPicker("CK", {})
+		box:AddLabel("c"):AddColorPicker("Color", {}) L.Options.Color:Open()
+		other:Show() t.settle(0.5) other:Destroy()
+		other:AddLeftGroupbox("g"):AddToggle("D", {}):AddKeyPicker("DK", {})
+		other:AddLeftTabbox():AddTab("x"):AddToggle("E", {}) other:Show()
+		t.settle(1) clean(t)
+		same(#t.C.live().connections, 0, "connections left")
+	end)
+	check("autosave writes once for many changes, and not at all for none", function(t)
+		local box = t.window() t.addons("Auto")
+		local toggle = box:AddToggle("T", {}) local slider = box:AddSlider("S", { Max = 1000 })
+		t.settle(1) same(t.Save:SetAutosave(true), true, "on") t.settle(2)
+		local E, writes, path = t.env, 0, t.Save:ConfigFolder() .. "/default.json"
+		local save = t.Save.Save t.Save.Save = function(...) writes += 1 return save(...) end
+		local waiting = 0
+		for i = 1, 60 do slider:SetValue(i) t.C.step(1 / 60) waiting = math.max(waiting, #t.C.live().threads) end
+		same(waiting <= 3, true, "timers at once: " .. waiting) same(writes, 0, "not while it changes")
+		t.settle(2) same(writes, 1, "once it has come to rest") same(E.readfile(path):find('"60"') ~= nil, true, "the last value")
+		for _ = 1, 40 * 15 do toggle:SetValue(false) t.C.step(1 / 15) end
+		same(writes, 1, "nothing new") toggle:SetValue(true) t.settle(2) same(writes, 2, "something new")
+		for i = 1, 25 * 15 do slider:SetValue(i) t.C.step(1 / 15) end
+		same(writes >= 4 and writes <= 5, true, "every ten seconds while it never stops: " .. writes)
+		clean(t)
+	end)
 end

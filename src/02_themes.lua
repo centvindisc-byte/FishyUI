@@ -584,7 +584,3 @@ function Looks.WindowColor()
     return Looks.Blend(Glass.PaneTop:Lerp(haze, lift), Glass.PaneMid:Lerp(haze, lift), Glass.PaneBottom:Lerp(haze, lift))
 end
 
-local function sheenTransparency()
-    local top = Glass.SheenTransparency
-    return Ramp(0, top, 0.55, top + (1 - top) * 0.65, 1, 1)
-end

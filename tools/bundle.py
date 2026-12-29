@@ -327,6 +327,12 @@ Enum.TextXAlignment task.delay ipairs typeof Enum.AutomaticSize Enum.UserInputTy
 Enum.TextTruncate table.clear ColorSequence.new tostring Enum.Font Enum.ScrollingDirection Enum.ApplyStrokeMode""".split()
 
 
+# Luau's compiler reads this line. Compiling is most of what a load costs, and two thirds of that is optimizing code of
+# which nearly every line runs once or on a click. Without it the file is read in in about 0.6 of the time, and a step of
+# a slider takes a few millionths of a second longer (tools/speed/run.sh time).
+QUICK = "--!optimize 0"
+
+
 def alias(tokens):
     """Reads the library functions in OFTEN once, at the top, and uses them from there."""
     out, i = [], 0
@@ -399,7 +405,7 @@ def main():
     walk = Scopes(tokens)
     walk.body()
     shorten(walk)
-    top = f"-- Generated from src/ by tools/build.sh: edit src/, not this. To write a script with it, read API.md instead.\n{header}\n"
+    top = f"{QUICK}\n-- Generated from src/ by tools/build.sh: edit src/, not this. To write a script with it, read API.md instead.\n{header}\n"
     out.write_text(top + "\n".join(line for line, _ in write(tokens, True)) + "\n")
     names.parent.mkdir(exist_ok=True)
     names.write_text(top + "\n".join(f"{line} -- {at[0]}:{at[1]}" for line, at in write(tokens, False)) + "\n")

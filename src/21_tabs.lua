@@ -623,7 +623,7 @@ function Build.Tabs(W)
                 Themed(CardMaterial(box, L.CardRadius), { Color = tone, Transparency = function() return 0.6 end })
                 -- The words stack in a frame of their own: a list lays out every child, and the sign stands beside it.
                 local words = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y }, box)
-                New("UIPadding", { PaddingTop = UDim.new(0, 11), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 52), PaddingRight = UDim.new(0, 14) }, words)
+                Pad(words, 52, 11, 14, 12)
                 stackLayout(words, 2)
                 local tile = Themed(New("Frame", {
                     Name = "Tile", BackgroundTransparency = 0.8, Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(28, 28), ZIndex = 3,
@@ -840,12 +840,7 @@ function Build.Tabs(W)
                 ZIndex = 5,
             }, Page)
             Themed(Scroller, { ScrollBarImageColor3 = "Glyph" })
-            New("UIPadding", {
-                PaddingTop = UDim.new(0, 2),
-                PaddingBottom = UDim.new(0, W.Phone and L.PagePadding or 2),
-                PaddingLeft = UDim.new(0, L.PagePadding),
-                PaddingRight = UDim.new(0, L.PagePadding - 4),
-            }, Scroller)
+            Pad(Scroller, L.PagePadding, 2, L.PagePadding - 4, W.Phone and L.PagePadding or 2)
             New("UIListLayout", { Padding = UDim.new(0, L.ColumnGap), SortOrder = Enum.SortOrder.LayoutOrder }, Scroller)
             Tab.Scroller, Tab.Frame, Tab.Container = Scroller, Scroller, Page
             if kind then

@@ -152,9 +152,7 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
         AutomaticSize = Enum.AutomaticSize.Y,
         ZIndex = 3,
     }, toast)
-    New("UIPadding", {
-        PaddingLeft = UDim.new(0, if not icon then 13 elseif slim then 50 else 59), PaddingRight = UDim.new(0, 13), PaddingTop = UDim.new(0, slim and 6 or 15), PaddingBottom = UDim.new(0, slim and 10 or 20),
-    }, body)
+    Pad(body, if not icon then 13 elseif slim then 50 else 59, slim and 6 or 15, 13, slim and 10 or 20)
     New("UIListLayout", { Padding = UDim.new(0, 1), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center }, body)
 
     local title, text

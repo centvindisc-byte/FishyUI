@@ -285,6 +285,25 @@ function GlassKnob(parent, size, radius, zIndex)
 end
 end
 
+-- A line round `parent`, in a color of the look.
+local function Outline(parent, color, transparency)
+    return Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = transparency }, parent), { Color = color })
+end
+
+-- The light that falls on a pane of the window's glass from above. Returns its corner.
+local Sheen
+do
+local function clear()
+    local top = Glass.SheenTransparency
+    return Ramp(0, top, 0.55, top + (1 - top) * 0.65, 1, 1)
+end
+function Sheen(parent, radius)
+    local sheen = New("Frame", { Name = "Sheen", Size = UDim2.new(1, 0, 0.55, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2 }, parent)
+    Themed(New("UIGradient", { Rotation = 90 }, sheen), { Transparency = clear })
+    return Corner(sheen, radius)
+end
+end
+
 -- What marks the chosen one of several, everywhere: a plate tinted with the accent, or with what the player painted
 -- the tabs. A wide one thins out to the right; a `short` one, in a strip of choices, is the same all over.
 -- A theme's palest accents tint it less, or the white name on it wouldn't read; in steps, so a change of theme rarely
@@ -306,7 +325,7 @@ local function ChosenPlate(parent, radius, zIndex, rim, short)
     Themed(New("UIGradient", {
         Transparency = NumberSequence.new(0, short and 0 or 0.63),
     }, plate), paintBinding("Tabs", 0, accentSequence))
-    if rim then Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.6 }, plate), { Color = "Accent" }) end
+    if rim then Outline(plate, "Accent", 0.6) end
     return plate
 end
 -- The accent as a tile under an icon.

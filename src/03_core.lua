@@ -174,6 +174,13 @@ local function Corner(parent, radius)
     return New("UICorner", { CornerRadius = UDim.new(0, radius) }, parent)
 end
 
+-- The room `parent` keeps free inside itself, in pixels.
+local function Pad(parent, left, top, right, bottom)
+    return New("UIPadding", {
+        PaddingLeft = UDim.new(0, left), PaddingTop = UDim.new(0, top or 0), PaddingRight = UDim.new(0, right or 0), PaddingBottom = UDim.new(0, bottom or 0),
+    }, parent)
+end
+
 -- Shape: the corners, line widths and slider height a player can change in the Customize editor. Each
 -- bound instance has one function that reads the setting; they only run when a shape setting moves.
 local Shape = { Bound = {}, Corners = {} }

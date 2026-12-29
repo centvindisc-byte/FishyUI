@@ -413,7 +413,7 @@ function Container:AddDropdown(idx, info)
                     AnchorPoint = Vector2.new(side, 1), Position = UDim2.new(side, 6 - 12 * side, 1, -6), Size = UDim2.new(0.5, -9, 0, footHeight - 8), ZIndex = 4,
                 }, panel), { TextColor3 = "TextPrimary", BackgroundColor3 = "LensTint", FontFace = FONT_BOUND.Bold.FontFace })
                 Corner(button, 8)
-                Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.6 }, button), { Color = "Rim" })
+                Outline(button, "Rim", 0.6)
                 button.MouseEnter:Connect(function() Tween(button, Motion.Hover, { BackgroundTransparency = 0.78 }) end)
                 button.MouseLeave:Connect(function() Tween(button, Motion.Leave, { BackgroundTransparency = 0.88 }) end)
                 sized(button)

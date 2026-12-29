@@ -324,7 +324,7 @@ end
 local function newPiece(class, info, size)
     local ui = New(class, { Name = "Float", BackgroundTransparency = 0, TextSize = 14, RichText = true, TextTruncate = Enum.TextTruncate.AtEnd, Text = tostring(info.Text or "") })
     local border, edge = glass(sized(Themed(ui, { FontFace = FONT_BOUND.Bold.FontFace, TextColor3 = "TextPrimary" })))
-    New("UIPadding", { PaddingLeft = UDim.new(0, SIDE), PaddingRight = UDim.new(0, SIDE) }, ui) -- the light on the glass goes all the way round
+    Pad(ui, SIDE, 0, SIDE) -- the light on the glass goes all the way round
     edge.Position, edge.Size = UDim2.fromOffset(-SIDE, 0), UDim2.new(1, SIDE * 2, 1, 0)
     local piece = setmetatable({ Connections = {}, Destroyed = false, _ui = ui, _side = info.IconPosition, _size = info.IconSize or size }, Piece)
     piece[class:sub(5)] = ui
@@ -375,11 +375,10 @@ function Library:AddDraggableMenu(name)
     local label = Themed(Text(holder, { Text = name, Size = UDim2.new(1, 0, 0, 34), Active = true }), { TextColor3 = "TextPrimary" })
     local container = New("Frame", { Name = "Container", BackgroundTransparency = 1, AutomaticSize = Enum.AutomaticSize.XY, Position = UDim2.fromOffset(0, 35), Size = UDim2.fromScale(1, 0) }, holder)
     stackLayout(container, 7)
-    local gap = UDim.new(0, 7)
-    New("UIPadding", { PaddingTop = gap, PaddingBottom = gap, PaddingLeft = gap, PaddingRight = gap }, container)
+    Pad(container, 7, 7, 7, 7)
     self:MakeDraggable(holder, label, true)
     place(holder)
-    return holder, container, label, self:MakeLine(holder, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 1) }), New("UIPadding", { PaddingLeft = UDim.new(0, SIDE) }, label)
+    return holder, container, label, self:MakeLine(holder, { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 1) }), Pad(label, SIDE)
 end
 
 local watermark

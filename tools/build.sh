@@ -17,7 +17,8 @@ python3 tools/bundle.py "$out" "$map"
 if command -v luau-compile >/dev/null; then
   # The locals that tools/bundle.py reads library functions into (its OFTEN) are written into src/ here the plain way.
   often=$(sed -n '/^OFTEN = """/,/"""\.split/p' tools/bundle.py | sed 's/OFTEN = """//; s/""".*//' | tr '\n' ' ')
-  { echo "local $(echo $often | sed 's/\./_/g; s/ /, /g') = $(echo $often | sed 's/ /, /g')"
+  { head -1 "$out" # how to compile it
+    echo "local $(echo $often | sed 's/\./_/g; s/ /, /g') = $(echo $often | sed 's/ /, /g')"
     cat src/*.lua | perl -pe "s/(?<![\\w.:])($(echo $often | sed 's/\./\\./g; s/ /|/g'))(?!\\w)/\$1 =~ tr|.|_|r/ge"; } > build/src.lua
   if (luau-compile --text -g0 "$map" 2>&1 || true) | grep "Error:"; then exit 1; fi # such as too many locals at once
   if ! cmp -s <(luau-compile --binary -g0 "$out") <(luau-compile --binary -g0 "$map") ||

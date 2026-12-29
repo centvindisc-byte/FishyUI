@@ -268,14 +268,10 @@ do
             GlassShadow(Pane, 22, "ShadowTransparency", 0)
             local Body = New("Frame", { Name = "Body", Size = UDim2.fromScale(1, 1), Active = true, ClipsDescendants = true, ZIndex = 1 }, Pane)
             local material = PaneMaterial(Body, Library.CornerRadius, 50, true)
-            local Sheen = New("Frame", {
-                Name = "Sheen", Size = UDim2.new(1, 0, 0.55, 0), BackgroundColor3 = WHITE, ZIndex = 2,
-            }, Body)
-            local sheenCorner = Corner(Sheen, Library.CornerRadius)
-            Themed(New("UIGradient", { Rotation = 90 }, Sheen), { Transparency = sheenTransparency })
+            local sheenCorner = Sheen(Body, Library.CornerRadius)
 
             -- Controls on the pane are the library's own. They get the window's context with the pane's scale.
-            local context = setmetatable({ Scale = PaneScale, Holder = Pane, PinControl = false, Found = false }, { __index = W })
+            local context = setmetatable({ Scale = PaneScale, Holder = Pane, Found = false }, { __index = W })
             function context:ShowTooltip() end
             function context:HideTooltip() end
 
@@ -820,7 +816,7 @@ do
                     Name = "Card", Position = UDim2.fromOffset(CUSTOMIZE_PAD, 0), Size = UDim2.fromOffset(box.width - CUSTOMIZE_PAD * 2, 0), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 3,
                 }, frame)
                 CardMaterial(holder, L.CardRadius)
-                New("UIPadding", { PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 14), PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, holder)
+                Pad(holder, 14, 12, 14, 14)
                 stackLayout(holder, gap)
                 local container = hosted(holder)
                 local head = New("Frame", { Name = "Title", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22), LayoutOrder = container:NextOrder() }, holder)
