@@ -3,7 +3,7 @@
 -------------------------------------------------------------------------------------------------------
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local MORPH_TIME = 0.45
-local STEP = 1 / 255 -- a screen shows no less of a change than this
+local STEP = 2 / 255 -- less of a change than this isn't seen while everything moves; the last frame sets what it all ends at
 
 function Library:Toggle(value)
     if self.Unloaded or not self.Window then return end

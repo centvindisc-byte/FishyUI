@@ -140,6 +140,7 @@ local function menu(L, long, E)
 end
 
 local MARGIN = 0.6
+local LEAST_TEXT, LEAST_TOUCH = 9, 20 -- on the screen, whatever the menu's own scale
 local ROW, GAP = 30, 8 -- a card's one-line rows, and what lies between any two
 
 -- Everything drawn, back to front: { u, x0, y0, x1, y1 (the box), c0..c3 (what clips it), fill, text = { x0, y0, x1, y1 } }
@@ -221,7 +222,7 @@ local function rhythm(content, bad, scale)
 end
 
 -- What is wrong with what is on screen now: a list of texts.
-local function look(C, W, roots, long, tucked)
+local function look(C, W, roots, long, tucked, legible)
 	local found, scale, popups, window = {}, W._W.Scale.Scale, W._W.Overlay, nil
 	do local p, s = W._W.Main.AbsolutePosition, W._W.Main.AbsoluteSize window = { p.X, p.Y, p.X + s.X, p.Y + s.Y } end
 	local function bad(kind, text) found[kind .. ": " .. text] = true end
@@ -251,6 +252,7 @@ local function look(C, W, roots, long, tucked)
 					local w, h = size(item.box)
 					local tw, th = item.wide, item.text[4] - item.text[2]
 					local label = `"{item.words:sub(1, 28)}" in {name(u)}`
+					if legible and u.TextSize * scale < LEAST_TEXT then bad("too small to read", `{label}: {string.format("%.1f", u.TextSize * scale)}`) end
 					if not u.TextWrapped and tw > w + MARGIN then
 						if u.TextTruncate == C.env.Enum.TextTruncate.None then bad("spills", `{label}: {math.ceil(tw)} wide in {math.floor(w)}`)
 						elseif not long then bad("cut off", `{label}: {math.ceil(tw)} wide in {math.floor(w)}`)
@@ -262,7 +264,11 @@ local function look(C, W, roots, long, tucked)
 			end
 			if u:IsA("GuiButton") and u.Active and u.Interactable or u.ClassName == "TextBox" then
 				local v = cut(item.box, item.clip)
-				if some(v, 1) and seen(i, v) then table.insert(buttons, { item, v }) end
+				if some(v, 1) and seen(i, v) then
+					table.insert(buttons, { item, v })
+					local w, h = size(item.box)
+					if legible and C.opt.touch and math.min(w, h) < LEAST_TOUCH and math.max(w, h) < 120 and u.Name ~= "Number" then bad("too small to touch", `{name(u)}: {math.floor(w)} x {math.floor(h)}`) end
+				end
 			end
 			-- An outline that loses a side to what clips it. A scrolled page cuts things at its top and bottom.
 			local clipper = item.clip[5]
@@ -304,7 +310,8 @@ local function look(C, W, roots, long, tucked)
 				local w, h = size(o)
 				local bw, bh = size(b[2])
 				-- A button that lies whole on a bigger one is a part of it, like the key on a switch's row.
-				if some(o, 1.2 * scale) and w * h < bw * bh * 0.98 and layer(a[1].u) == layer(b[1].u) and not inside(a[1].u, b[1].u) and not inside(b[1].u, a[1].u) then
+				-- The grip in the corner lies over a corner of what is scrolled there.
+				if some(o, 1.2 * scale) and b[1].u.Name ~= "ResizeGrip" and w * h < bw * bh * 0.98 and layer(a[1].u) == layer(b[1].u) and not inside(a[1].u, b[1].u) and not inside(b[1].u, a[1].u) then
 					bad("buttons overlap", `{name(a[1].u)} and {name(b[1].u)} by {math.floor(w)} x {math.floor(h)}`)
 				end
 			end
@@ -365,7 +372,8 @@ local function pieces(C, L)
 	for i, u in L.DraggableElements do
 		local p, s = u.AbsolutePosition, u.AbsoluteSize
 		if p.X < -0.1 or p.X + s.X > vw + 0.1 or p.Y < -0.1 or p.Y + s.Y > vh - C.opt.inset + 0.1 then table.insert(out, `off screen: piece {i}`) end
-		if low and math.abs(p.Y - low - 6) > 0.6 then table.insert(out, `uneven pieces: {i} is {string.format("%.1f", p.Y - low)} under the one before, not 6`) end
+		local last = p.Y + s.Y > vh - C.opt.inset - 1 -- pushed up by the end of a low screen
+		if low and not last and math.abs(p.Y - low - 6) > 0.6 then table.insert(out, `uneven pieces: {i} is {string.format("%.1f", p.Y - low)} under the one before, not 6`) end
 		low = p.Y + s.Y
 		local icon = u:FindFirstChild("Icon")
 		if icon and math.abs(icon.AbsolutePosition.Y + icon.AbsoluteSize.Y / 2 - p.Y - s.Y / 2) > 0.6 then table.insert(out, `not level: the icon of piece {i}`) end
@@ -396,7 +404,7 @@ local function middles(shell)
 end
 
 -- Runs one case: { screen?, viewport?, scale?, theme?, font?, code?, long?, size? } and says what is wrong and where.
--- `code` is a look's share code, worn once every page is built.
+-- `code` is a look's share code, worn once every page is built; `resize` are sizes the screen takes one after the other.
 local function run(sources, case)
 	math.randomseed(7)
 	local options = case.screen and table.clone(Screens[case.screen]) or { viewport = case.viewport or { 1280, 800 } }
@@ -425,13 +433,16 @@ local function run(sources, case)
 		for _, tab in W.Tabs do tab:Show() settle(0.2) end
 		L:SetTheme("Worn") settle(1)
 	end
+	for _, to in case.resize or {} do C.resize(to[1], to[2]) settle(1) end -- while it is open
 	local out = {}
+	-- Customize shows the menu small beside it, and a player may want it all small.
+	local legible = (case.scale or 100) >= 100 and not case.code
 	local function check(where)
 		C.leave()
 		if case.paint then case.paint(where, C.paint()) end
 		local roots = {}
 		for _, g in L.ScreenGui.Parent:GetChildren() do if g.ClassName == "ScreenGui" and g.Enabled then table.insert(roots, g) end end
-		for _, text in look(C, W, roots, case.long, where == "pill tucked") do table.insert(out, where .. "  " .. text) end
+		for _, text in look(C, W, roots, case.long, where == "pill tucked", legible and not where:find("Customize")) do table.insert(out, where .. "  " .. text) end
 	end
 	local function middle(u) local p, s = u.AbsolutePosition, u.AbsoluteSize return p.X + s.X / 2, p.Y + s.Y / 2 + C.opt.inset end
 	local function click(u) local x, y = middle(u) C.move(x, y) C.step() C.down(x, y) C.step() C.up(x, y) C.step() end

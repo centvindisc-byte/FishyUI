@@ -249,10 +249,10 @@ function Container:AddToggle(idx, info)
             BackgroundTransparency = 1,
             ZIndex = 1,
         }, row.Row), { BackgroundColor3 = "LensTint" })
-        Corner(hit, 11)
-
+        local round
         hit.MouseEnter:Connect(function()
             if not Toggle.Disabled then
+                round = round or Corner(hit, 11) -- most are never pointed at
                 Tween(hit, Motion.Hover, { BackgroundTransparency = 0.94 })
                 if view.hover then view.hover(true) end
                 playSound("Hover")

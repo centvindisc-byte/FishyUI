@@ -10,8 +10,8 @@
 #   tools/speed/run.sh look-phone [ref]   the same on a phone, both ways up.
 #   tools/speed/run.sh test [ref]     does it do what it says? The checks in test*.luau, on both versions. Fails when
 #                                     one doesn't hold in this checkout. ONLY=words runs those whose name has them.
-#   tools/speed/run.sh fit            does everything fit? Every control, page and popup on 23 setups (screens, sizes, scales,
-#                                     looks, long words), measured by fit.luau: words cut off or on other words, buttons on
+#   tools/speed/run.sh fit            does everything fit? Every control, page and popup on 60 setups (screens, sizes, scales,
+#                                     looks, long words, a screen that changes), measured by fit.luau: words cut off or on other words, buttons on
 #                                     top of each other, uneven rows, edges that don't line up, what leaves the screen.
 #                                     Fails when there is any. ONLY=long runs the setups whose name has that.
 #   tools/speed/run.sh feel [ref]     how the controls move under a hand: lag, overshoot, time to rest, at 30 to 240 fps.
@@ -129,6 +129,10 @@ laptop150|{screen="laptop",scale=150}
 svga150|{screen="svga",scale=150}
 uhd200|{screen="uhd",scale=200}
 pad150|{screen="pad-side",scale=150}
+shrunk|{resize={{1920,1017},{800,560},{1366,705}}}
+grown|{viewport={800,560},resize={{3840,2097}}}
+turned|{screen="mini-up",resize={{1133,744},{744,1133}}}
+unfolded|{screen="low-up",resize={{690,829},{829,690}}}
 SETUPS
   wait
   # One line for each fault: how often it is seen, and where first.

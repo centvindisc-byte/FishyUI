@@ -232,7 +232,7 @@ function Build.Tabs(W)
     -- The pages lie one above the other in the order of their tabs, as one strip: the open page leaves the way the
     -- new one comes from. In the bar of an upright phone they lie side by side. The new page's columns follow a little
     -- behind it, the right one last. Another tab opened on the way takes the strip as it lies and the speed it has.
-    local pager = { Whole = true, at = 0, speed = 0, lag = 0, lagSpeed = 0, strip = {} } -- `at`: how far the open page is from its place
+    local pager = { Whole = true, at = 0, speed = 0, lag = 0, lagSpeed = 0, strip = {}, put = PropertyCache() } -- `at`: how far the open page is from its place
     local function slidePages(old, new, way)
         local flat, full = W.Shape == "up", W.Holder.Size.Y.Offset + Content.Size.Y.Offset
         if flat ~= pager.flat then pager:Finish() end
@@ -254,6 +254,7 @@ function Build.Tabs(W)
         if old then table.insert(strip, { Tab = old, At = -shift }) end
         pager.new, pager.way, pager.at = new, way, pager.at + shift
         pager.lag, pager.lagSpeed = seen and 0 or 1, 0
+        if #strip < 2 then pager.put = PropertyCache() end
         pager:Render()
         Animator.Wake(pager)
     end
@@ -265,9 +266,11 @@ function Build.Tabs(W)
         return false
     end
     function pager:Place(tab, at, left, right)
-        tab.Page.Position = self.flat and UDim2.fromOffset(at, 0) or UDim2.fromOffset(0, at)
+        local put = self.put
+        put(tab.Page, "Position", self.flat and UDim2.fromOffset(at, 0) or UDim2.fromOffset(0, at))
         if self.flat or W.Phone or not tab.Left or not left then return end
-        tab.Left.Position, tab.Right.Position = UDim2.fromOffset(0, left), UDim2.new(0.5, L.ColumnGap / 2, 0, right)
+        put(tab.Left, "Position", UDim2.fromOffset(0, left))
+        put(tab.Right, "Position", UDim2.new(0.5, L.ColumnGap / 2, 0, right))
     end
     function pager:Render()
         if not self.new then return end

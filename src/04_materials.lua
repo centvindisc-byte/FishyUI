@@ -203,9 +203,18 @@ do
 local clear = Looks.Shared(function() return 1 - Glass.CardFill end)
 local rim = Looks.Shared(function() return Looks.Current.paint.Borders and 0.4 or 0.68 + Glass.BorderTransparency * 0.3 end)
 function CardMaterial(frame, radius)
-    Themed(frame, { BackgroundColor3 = plateColor("Cards"), BackgroundTransparency = clear })
+    -- Only a painted card needs a gradient, and few are. It comes after the repaint that asked for the color.
+    local wash
+    local function paint()
+        if not wash and frame.Parent then wash = Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90)) end
+    end
+    if Looks.Painted.Cards then wash = Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90)) end
+    local color = plateColor("Cards")
+    Themed(frame, { BackgroundTransparency = clear, BackgroundColor3 = function()
+        if Looks.Painted.Cards and not wash then task.defer(paint) end
+        return color()
+    end })
     Shape.Corner(frame, radius, "CardCorner", 12)
-    Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90))
     return Themed(Shape.Border(frame), { Color = "Rim", Transparency = rim })
 end
 end

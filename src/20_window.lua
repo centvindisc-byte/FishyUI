@@ -411,12 +411,13 @@ function Library:CreateWindow(info)
     end
     placeFooter()
 
+    local gripSize = Library.IsMobile and 34 or L.ResizeGrip -- a finger needs more of it than the arrow shows
     local ResizeGrip = New("TextButton", {
         Name = "ResizeGrip",
         BackgroundTransparency = 1,
         AnchorPoint = Vector2.new(1, 1),
         Position = UDim2.new(1, -2, 1, -2), -- its arrow lies below the page, clear of cards and scrollbar
-        Size = UDim2.fromOffset(L.ResizeGrip, L.ResizeGrip),
+        Size = UDim2.fromOffset(gripSize, gripSize),
         Visible = not phone and info.Resizable ~= false,
         ZIndex = 25,
     }, Main)
@@ -429,7 +430,7 @@ function Library:CreateWindow(info)
     }) do
         table.insert(gripLines, Themed(New("Frame", {
             AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromOffset(stroke.center.X, stroke.center.Y),
+            Position = UDim2.fromOffset(gripSize - L.ResizeGrip + stroke.center.X, gripSize - L.ResizeGrip + stroke.center.Y),
             Size = UDim2.fromOffset(stroke.size.X, stroke.size.Y),
             Rotation = stroke.rotation,
             BackgroundTransparency = 0.35,

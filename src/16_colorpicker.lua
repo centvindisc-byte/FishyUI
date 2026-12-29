@@ -52,7 +52,7 @@ Elements.ColorPicker = function(container, parent, idx, info)
         orbButton = New("TextButton", {
             Name = "ColorOrb",
             BackgroundTransparency = 1,
-            Size = UDim2.fromOffset(22, 22),
+            Size = UDim2.fromOffset(22, Library.IsMobile and 28 or 22),
             LayoutOrder = 600,
             ZIndex = 4,
         }, parent:_strip())
