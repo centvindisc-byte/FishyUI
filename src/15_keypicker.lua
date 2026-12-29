@@ -374,7 +374,7 @@ Elements.KeyPicker = function(container, parent, idx, info)
 
     -- The cap: the key, and its mode where that isn't the usual one. `text`: a script's own words, until it changes.
     local function paint(text)
-        if not cap then return end
+        if not cap or Library.Unloaded then return end
         text = text or bindText()
         local mode = not listening and KeyPicker.Value ~= "None" and KeyPicker.Mode ~= "Toggle" and KeyPicker.Mode ~= "Press" and " " .. tostring(KeyPicker.Mode):lower() or ""
         put(cap, "Text", (text:gsub("[<>&]", { ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;" })) .. (mode ~= "" and '<font transparency="0.4">' .. mode .. "</font>" or ""))

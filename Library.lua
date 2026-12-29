@@ -4535,7 +4535,7 @@ aj(G.Modifiers,T)end end
 G.DisplayValue=o(G.Modifiers,G.Value)end
 Q(z.DefaultModifiers)
 local function R(S)
-if not H then
+if not H or e.Unloaded then
 return end
 S=S or P()
 local T=not L and G.Value~="None"and G.Mode~="Toggle"and G.Mode~="Press"and" "..tostring(G.Mode):lower()or""
