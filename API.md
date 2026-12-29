@@ -111,6 +111,9 @@ The picker itself is `Options[idx]`:
   after CreateWindow to show it).
 - The player can search (Ctrl+F), fold cards, reorder tabs and restyle the menu. Nothing to set up.
 
+**Screens** need no code either. Where the window doesn't fit, it first gets a little smaller as a whole, then shows less of a page at once, so words stay readable; it has its own size back once there is room.
+Without a `Size` from you it is drawn at 115 % on tablets and up to 200 % on screens above 1440p. `SetDPIScale` always wins, 100 included, and `Library.DPIScale` says only what that was set to.
+
 **Phones** need no code of their own. The menu fills the screen (upright in one column, the right cards under the left ones) and minimises into a pill to tap. `SetDPIScale` stops at 100,
 notifications come at the top. Keys are hidden on toggles and buttons, so never make a key the only way to do something.
 
