@@ -174,7 +174,7 @@ callbacks, configs and keybinds all work, and reading a field that holds an inst
 | `look` | compares what is on screen through about 300 moments with another version |
 | `phone`, `look-phone` | the counts and the comparison on a phone, both ways up |
 | `test` | checks that calls do what they say. A fixed bug gets a check in one of the `tools/speed/test*.luau` files |
-| `fit` | opens every control, page and popup on 60 setups (screens, scales, looks, long words, a screen that changes). Fails when words are cut off, things lie on each other edges don't line up, or something is too small to read or to touch |
+| `fit` | opens every control, page and popup on 60 setups (screens, scales, looks, long words, a screen that changes). Fails when words are cut off, things lie on each other, edges don't line up, or something is too small to read or to touch |
 | `feel` | measures the motion: how far a control is behind the hand, how far it runs past its place and when it is still, at 30 to 240 frames a second |
 | `compat` | checks that scripts and saved configs from older versions still work, also while a player has one file of the old version and one of the new |
 
