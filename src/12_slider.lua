@@ -356,7 +356,7 @@ local function buildSlider(container, Slider, info, order, format)
     local box
     local typing = New("TextButton", {
         Name = "Type", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1),
-        Position = UDim2.new(1, 4, 1, 0), Size = UDim2.new(1, 12, 1, 7), ZIndex = 11, -- the track's own reach begins right under it
+        Position = UDim2.new(1, 4, 1, 0), Size = UDim2.new(1, 12, 1, 3), ZIndex = 11, -- the track's own reach begins right under it
     }, chip)
     typing.MouseButton1Click:Connect(function()
         if Slider.Disabled or box or info.AllowRightClickInput == false then return end

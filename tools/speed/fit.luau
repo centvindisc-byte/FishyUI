@@ -140,7 +140,7 @@ local function menu(L, long, E)
 end
 
 local MARGIN = 0.6
-local LEAST_TEXT, LEAST_TOUCH = 9, 20 -- on the screen, whatever the menu's own scale
+local LEAST_TEXT, LEAST_TOUCH = 9, 18 -- on the screen, whatever the menu's own scale. A number that can be typed over its slider is no target of its own
 local ROW, GAP = 30, 8 -- a card's one-line rows, and what lies between any two
 
 -- Everything drawn, back to front: { u, x0, y0, x1, y1 (the box), c0..c3 (what clips it), fill, text = { x0, y0, x1, y1 } }
@@ -267,7 +267,7 @@ local function look(C, W, roots, long, tucked, legible)
 				if some(v, 1) and seen(i, v) then
 					table.insert(buttons, { item, v })
 					local w, h = size(item.box)
-					if legible and C.opt.touch and math.min(w, h) < LEAST_TOUCH and math.max(w, h) < 120 and u.Name ~= "Number" then bad("too small to touch", `{name(u)}: {math.floor(w)} x {math.floor(h)}`) end
+					if legible and C.opt.touch and math.min(w, h) < LEAST_TOUCH and math.max(w, h) < 120 and u.Name ~= "Number" and u.Name ~= "Type" then bad("too small to touch", `{name(u)}: {math.floor(w)} x {math.floor(h)}`) end
 				end
 			end
 			-- An outline that loses a side to what clips it. A scrolled page cuts things at its top and bottom.

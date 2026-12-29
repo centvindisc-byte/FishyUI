@@ -3740,7 +3740,7 @@ V,_,a2=nil,0,0
 Y=af(c5.X/r.Scale.Scale*.3,-160,160)
 cX(false)end)end)
 local cY
-local cZ=c("TextButton",{Name="Type",BackgroundTransparency=1,AnchorPoint=ad(1,1),Position=d(1,4,1,0),Size=d(1,12,1,7),ZIndex=11},C)
+local cZ=c("TextButton",{Name="Type",BackgroundTransparency=1,AnchorPoint=ad(1,1),Position=d(1,4,1,0),Size=d(1,12,1,3),ZIndex=11},C)
 cZ.MouseButton1Click:Connect(function()
 if n.Disabled or cY or o.AllowRightClickInput==false then
 return end
