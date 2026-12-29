@@ -485,7 +485,7 @@ function Build.Tabs(W)
             local names = Window:GetTabOrder()
             if Window.OnTabOrderChanged then return task.spawn(Window.OnTabOrderChanged, names) end
             Prefs.TabOrder[W.Info.Title] = names
-            savePrefs()
+            savePrefs("TabOrder", W.Info.Title)
         end
 
         if instant then return land() end

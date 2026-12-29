@@ -250,10 +250,11 @@ local function leave(W, inst, items)
     end
 end
 
--- `box` is one of what this one holds, and goes when it goes.
+-- `box` is one of what this one holds, and goes when it goes. One that a script adds later goes at once.
 function Container:Hold(box)
     box.List = self.Elements
     table.insert(self.Elements, box)
+    if self.Destroyed then box:Destroy() end
 end
 -- What it looks like is built: the frame that shows and hides, and the one that holds its elements.
 function Container:View(card, content)
@@ -661,7 +662,7 @@ function newGroupbox(W, host, getColumn, order, info, named)
     end
     groupbox:Mount(function()
         local card, body = newCard(nil, "Groupbox_" .. title, order)
-        local header, label = CardHeader(body, title, info.IconName or info.Icon)
+        local header, label = CardHeader(body, tostring(title), info.IconName or info.Icon)
         local turn
         if folds then
             label.Size -= UDim2.fromOffset(22, 0)
@@ -707,7 +708,7 @@ function newGroupbox(W, host, getColumn, order, info, named)
             hit.MouseButton1Click:Connect(function()
                 groupbox:SetCollapsed(not groupbox.Collapsed)
                 Prefs.Folds[key] = if groupbox.Collapsed == collapsed then nil else groupbox.Collapsed
-                savePrefs()
+                savePrefs("Folds", key)
                 playSound(groupbox.Collapsed and "ToggleOff" or "ToggleOn")
             end)
         end
@@ -910,9 +911,9 @@ local function newDependent(parent, build, follows)
         box:Update()
     end
     box:Mount(function() box:View(build()) end)
+    table.insert(Library.DependencyBoxes, box)
     parent:Hold(box)
     box:Update()
-    table.insert(Library.DependencyBoxes, box)
     return box
 end
 

@@ -123,13 +123,13 @@ Library.SoundVolume = 0.6
 function Library:SetSoundEnabled(enabled)
     self.SoundEnabled = enabled == true
     Prefs.SoundEnabled = self.SoundEnabled
-    savePrefs()
+    savePrefs("SoundEnabled")
 end
 
 function Library:SetSoundVolume(volume)
     self.SoundVolume = math.clamp(tonumber(volume) or 0.6, 0, 1)
     Prefs.SoundVolume = self.SoundVolume
-    savePrefs()
+    savePrefs("SoundVolume")
 end
 
 function Library:PlaySound(name)

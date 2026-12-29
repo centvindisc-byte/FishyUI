@@ -371,7 +371,11 @@ local function buildSlider(container, Slider, info, order, format)
         }, box)
         chip.Visible = false
         box.FocusLost:Connect(function()
-            local number = not Slider.Disabled and (tonumber(box.Text) or tonumber((box.Text:gsub("[^%d%.%-]", ""))))
+            local text = box.Text
+            -- Half the world writes 1,5 for 1.5. Before three digits a comma parts the thousands, unless a zero leads.
+            local whole, part = text:match("^(%D*%d+),(%d+)%D*$")
+            if part and (#part ~= 3 or whole:match("^%D*0$")) then text = text:gsub(",", ".") end
+            local number = not Slider.Disabled and (tonumber(text) or tonumber((text:gsub("[^%d%.%-]", ""))))
             box:Destroy()
             box, chip.Visible = nil, true
             if number then task.spawn(Slider.SetValue, Slider, number) end

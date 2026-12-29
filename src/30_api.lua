@@ -124,7 +124,7 @@ function Library:SetTheme(name)
     look.name, look.mine = name, saved ~= nil
     self.AccentGradient = nil
     self:_showLook(look, MORPH_TIME)
-    Looks.Save()
+    Looks.Save(self.PlayerActed)
     return true
 end
 
@@ -156,7 +156,7 @@ function Library:FactoryReset()
     applySoundPrefs()
     self.AccentGradient = nil
     self:_showLook({ base = Looks.START, paint = {}, set = {} }, MORPH_TIME)
-    Looks.Save()
+    Looks.Save(true)
     return true
 end
 
@@ -198,7 +198,7 @@ function Library:ApplyScheme(scheme, light)
         given.WindowClear, given.PopupClear = math.min(scheme.PaneTransparency * 0.5, 0.16), 0
     end
     self:_showLook(look, nil, light)
-    if self.PlayerActed and not light then Looks.Save() end
+    if self.PlayerActed and not light then Looks.Save(true) end
     return true
 end
 

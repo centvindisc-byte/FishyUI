@@ -75,7 +75,7 @@ local Glass = table.clone(Themes.Dusk)
 -- Everything a player left alone follows from the window's colour, so the text always fits it.
 -------------------------------------------------------------------------------------------------------
 local Looks = {
-    MAX_STOPS = 8,
+    MAX_STOPS = 8, -- that a player can add; a script's gradient may have the 20 a ColorSequence takes
     DEFAULT_NAME = "My look",
     START = "Dusk", -- the theme a player who never changed anything sees, and what a reset goes back to
     READABLE = 3.4, -- the least contrast small text may have with what is behind it
@@ -384,7 +384,7 @@ function Looks.Decode(code)
             local part = index and Looks.Parts[tonumber(index)]
             if part and #hexes % 8 == 0 then
                 local stops = {}
-                for i = 1, math.min(#hexes / 8, part.Fill and Looks.MAX_STOPS or 1) do
+                for i = 1, math.min(#hexes / 8, part.Fill and 20 or 1) do
                     local at = (i - 1) * 8
                     table.insert(stops, { color = color(hexes:sub(at + 1, at + 6)), position = math.clamp(tonumber(hexes:sub(at + 7, at + 8), 16) / 100, 0, 1) })
                 end
@@ -415,6 +415,15 @@ function Looks.Decode(code)
         end
     end
     return look
+end
+
+-- string.lower knows only English: the capitals of Cyrillic and of the accented Latin letters are done here.
+function Looks.Lower(text)
+    return (text:lower():gsub("([\195\208])([\128-\175])", function(lead, c)
+        local at = c:byte()
+        if lead == "\195" then return at < 159 and lead .. string.char(at + 32) or nil end
+        return if at < 144 then "\209" .. string.char(at + 16) elseif at < 160 then lead .. string.char(at + 32) else "\209" .. string.char(at - 32)
+    end))
 end
 
 function Looks.CleanName(name)
@@ -468,33 +477,69 @@ function Looks.Write(file, data)
     end)
 end
 
-function Looks.Save()
-    local saved = {}
-    for i, entry in ipairs(Looks.Saved) do saved[i] = { name = entry.name, code = Looks.Encode(entry.look) } end
-    Looks.Write("looks.json", { version = 2, current = Looks.Encode(Looks.Current), mine = Looks.Current.mine == true, saved = saved })
+do
+local known -- what the file held when this window last read or wrote it
+local function onDisk()
+    local text = Looks.Read("looks.json")
+    if not text then return end
+    local ok, data = pcall(HttpService.JSONDecode, HttpService, text)
+    data = ok and typeof(data) == "table" and data or {}
+    local names = {}
+    if typeof(data.saved) ~= "table" then data.saved = {} end
+    for _, entry in ipairs(data.saved) do
+        if typeof(entry) == "table" then names[entry.name or ""] = true end
+    end
+    return data, names
+end
+local function keep(entry)
+    local look = typeof(entry) == "table" and Looks.Decode(entry.code)
+    local name = look and Looks.FreeName(Looks.CleanName(entry.name)) -- "Dusk" was free before the library had one
+    if look and name ~= "" and #Looks.Saved < 24 then table.insert(Looks.Saved, { name = name, look = look }) end
+end
+
+-- Another script's window may have written there since: the looks it saved or deleted by name are taken over, and the
+-- look in use is only written where it changed here, and a script's never over one the player made there. `anyway`: the
+-- player asked for this one.
+function Looks.Save(anyway)
+    local current, mine = Looks.Encode(Looks.Current), Looks.Current.mine == true
+    local now = { version = 2, current = current, mine = mine, saved = {} }
+    local there, names = onDisk()
+    if there and known then
+        for i = #Looks.Saved, 1, -1 do
+            local name = Looks.Saved[i].name
+            if known.names[name] and not names[name] then table.remove(Looks.Saved, i) end
+        end
+        for _, entry in ipairs(there.saved) do
+            if typeof(entry) == "table" and not known.names[entry.name] and not Looks.Find(entry.name) then keep(entry) end
+        end
+        Looks.Relist()
+        if not anyway and there.current and (current == known.current or there.mine == true and not known.mine and not mine) then
+            now.current, now.mine = there.current, there.mine == true
+        end
+    end
+    names = {}
+    for i, entry in ipairs(Looks.Saved) do now.saved[i], names[entry.name] = { name = entry.name, code = Looks.Encode(entry.look) }, true end
+    known = { current = current, mine = mine, names = names }
+    Looks.Write("looks.json", now)
 end
 
 -- The look from last time, or the theme an earlier version of the library saved. nil for a new player.
 function Looks.Load()
-    local text, look = Looks.Read("looks.json"), nil
-    if not text then
+    local data, names = onDisk()
+    known = { names = names or {} }
+    if not data then
         local name = Looks.Read("theme.txt")
         return if name and name ~= "Amethyst" and rawget(Themes, name) then { base = name, paint = {}, set = {} } else nil
     end
-    pcall(function()
-        local data = HttpService:JSONDecode(text)
-        look = Looks.Decode(data.current)
-        if look then look.mine = data.mine == true end
-        -- Violet was the start before Dusk, and a file from then says so even where nobody chose it.
-        if not data.version and data.current == "FISHY1.bAmethyst" and not look.mine then look = nil end
-        table.clear(Looks.Saved)
-        for _, entry in ipairs(typeof(data.saved) == "table" and data.saved or {}) do
-            local kept = typeof(entry) == "table" and Looks.Decode(entry.code)
-            local name = kept and Looks.FreeName(Looks.CleanName(entry.name)) -- "Dusk" was free before the library had one
-            if kept and name ~= "" and #Looks.Saved < 24 then table.insert(Looks.Saved, { name = name, look = kept }) end
-        end
-    end)
+    local look = Looks.Decode(data.current)
+    if look then look.mine = data.mine == true end
+    -- Violet was the start before Dusk, and a file from then says so even where nobody chose it.
+    if not data.version and data.current == "FISHY1.bAmethyst" and not look.mine then look = nil end
+    known.current, known.mine = look and Looks.Encode(look), look ~= nil and look.mine
+    table.clear(Looks.Saved)
+    for _, entry in ipairs(data.saved) do keep(entry) end
     return look
+end
 end
 
 function Looks.Find(name)

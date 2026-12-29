@@ -26,7 +26,6 @@ local L = {
     FooterHeight = 28,
     ResizeGrip = 18,
     HeaderButton = 32,
-    HeaderButtons = 3, -- search, customize and minimise
     SliceBaseRadius = 18, -- GlassEdge / GlassGlow textures are authored for an 18px corner
     GlowRingInset = 28, -- GlassGlow's hollow centre starts this far in (at SliceScale 1)
 
@@ -63,8 +62,6 @@ local L = {
 }
 L.RailX = L.IconX + L.IconSize / 2 -- the middle of a tab's icon
 L.LabelX = L.IconX + L.IconSize + 12 -- where names start: a tab's, and those of its cards under it
--- Width a page header must leave clear on the right so its title never runs under the header buttons.
-L.HeaderReserve = 14 + L.HeaderButtons * L.HeaderButton + 14
 
 -- How the controls move. Everything a hand holds is on the pointer; what springs does so at one of four paces, and
 -- none of them wobbles.

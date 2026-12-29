@@ -293,14 +293,10 @@ function Library:CreateWindow(info)
     local phone = Library.IsMobile and math.min(screen.X, screen.Y) < 600
     W.Phone, W.Flat = phone, phone -- Flat: no cards listed under a tab
     W.Shape = phone and (screen.X > screen.Y and "side" or "up") or "desk"
-    if info.DisableSearch then
-        L.HeaderButtons -= 1
-        L.HeaderReserve -= L.HeaderButton
-    end
-    if phone then
-        L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10
-        L.HeaderReserve = L.PagePadding + L.HeaderButtons * L.HeaderButton + 8
-    end
+    L.HeaderButtons = info.DisableSearch and 2 or 3
+    if phone then L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10 end
+    -- What the title of a page leaves clear on the right, so it never runs under the header's buttons.
+    L.HeaderReserve = L.PagePadding + L.HeaderButtons * L.HeaderButton + (phone and 8 or 14)
 
     local vp = viewportSize()
     local size = Vector2.new(info.Size.X.Scale * vp.X + info.Size.X.Offset, info.Size.Y.Scale * vp.Y + info.Size.Y.Offset)
@@ -786,7 +782,7 @@ function Library:CreateWindow(info)
             local at, topLeft, extent = input.Position, Holder.AbsolutePosition, Holder.AbsoluteSize
             Library.PlayerActed = at.X >= topLeft.X and at.Y >= topLeft.Y and at.X <= topLeft.X + extent.X and at.Y <= topLeft.Y + extent.Y
         end
-        if UserInputService:GetFocusedTextBox() then return end
+        if Library.Window ~= Window or UserInputService:GetFocusedTextBox() then return end -- keys are for the newest window
         if input.KeyCode == Enum.KeyCode.F and W.OpenSearch and not W.Listening and UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then W:OpenSearch() end
         local key = resolveKeyCode(Library.ToggleKeybind)
         if key and input.KeyCode == key and not W.Listening then Library:Toggle() end

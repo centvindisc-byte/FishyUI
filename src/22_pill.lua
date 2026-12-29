@@ -760,7 +760,7 @@ function Build.Pill(W)
             local side, u = sideAt(self.sGoal)
             Prefs.Pill = if self.docked then string.format("%s:%.4f", PILL_SIDES[side], u / sideLength(side))
                 else string.format("Float:%.4f:%.4f", self.at.X / screen.X, self.at.Y / screen.Y)
-            savePrefs()
+            savePrefs("Pill")
         end
 
         local WAYS = { Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(-1, 0), Vector2.new(0, -1) } -- clockwise along each side

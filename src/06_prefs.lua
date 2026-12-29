@@ -11,19 +11,37 @@ local Prefs = {
     SoundVolume = 0.6,
 }
 
-local function savePrefs() Looks.Write("setup.json", Prefs) end
-
-function Looks.LoadPrefs()
+-- What the file holds now, as far as it can be used.
+local function prefsOnDisk()
+    local found = {}
     pcall(function()
         for key, value in pairs(HttpService:JSONDecode(Looks.Read("setup.json"))) do
-            if typeof(value) == typeof(Prefs[key]) then Prefs[key] = value end
+            if typeof(value) == typeof(Prefs[key]) then found[key] = value end
         end
     end)
+    return found
+end
+
+-- Saves Prefs[key], or only what it holds for `part`. The rest of the file stays as it is: another script's window may
+-- have written there since this one read it.
+local function savePrefs(key, part)
+    local all = prefsOnDisk()
+    if part then
+        all[key] = all[key] or {}
+        all[key][part] = Prefs[key][part]
+    else
+        all[key] = Prefs[key]
+    end
+    Looks.Write("setup.json", all)
+end
+
+function Looks.LoadPrefs()
+    for key, value in pairs(prefsOnDisk()) do Prefs[key] = value end
 end
 
 function Looks.ClearPrefs()
     Prefs.FontFamily, Prefs.Pill, Prefs.SoundEnabled, Prefs.SoundVolume, Prefs.TabOrder, Prefs.Folds = "Gotham", "", true, 0.6, {}, {}
-    if typeof(delfile) ~= "function" then return savePrefs() end
+    if typeof(delfile) ~= "function" then return Looks.Write("setup.json", Prefs) end
     pcall(function()
         for _, file in ipairs({ "setup.json", "theme.txt" }) do
             if Looks.Read(file) then delfile("FishyUI/" .. file) end
@@ -110,7 +128,7 @@ function Library:SetFontFamily(name)
     local look = Looks.Current
     if look.font and not self:_mayRestyle() then return true end -- the player's own look keeps its font
     Prefs.FontFamily = (Looks.Fonts[name] or Looks.Families[1]).Name
-    savePrefs()
+    savePrefs("FontFamily")
     if look.font then
         look.font = nil
         Looks.Save()

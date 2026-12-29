@@ -377,12 +377,12 @@ function Container:AddDropdown(idx, info)
             table.clear(shown)
             table.clear(built)
             table.clear(reveals)
-            local needle = filter and filter ~= "" and filter:lower() or nil
+            local needle = filter and filter ~= "" and Looks.Lower(filter) or nil
             local divider -- shows once something under it does
             for _, entry in ipairs(list) do
                 if needle and entry.Divider then
                     divider = entry
-                elseif not needle or entry.Plain:lower():find(needle, 1, true) then
+                elseif not needle or Looks.Lower(entry.Plain):find(needle, 1, true) then
                     if divider then table.insert(shown, divider) end
                     divider = nil
                     table.insert(shown, entry)
