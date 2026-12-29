@@ -5,9 +5,10 @@
 -- 9-sliced rim: crisp on the boundary, falling away inward, so a surface reads as lensed glass.
 local GlassEdge
 do
-local function light() -- along it, from the top left
+local light = Looks.Shared(function() -- along it, from the top left
     return Looks.Blend(Looks.Current.paint.Edge and Glass.EdgeMid or Color3.new(1, 1, 1), Glass.EdgeMid, Glass.EdgeLow, 0.4)
-end
+end)
+local rim = Looks.Shared(function() return Looks.Current.paint.Edge and Color3.new(1, 1, 1) or Glass.Rim end)
 function GlassEdge(parent, radius, transparency, zIndex)
     local edge = Themed(New("ImageLabel", {
         Name = "GlassEdge",
@@ -19,7 +20,7 @@ function GlassEdge(parent, radius, transparency, zIndex)
         SliceScale = math.max(radius, 1) / L.SliceBaseRadius,
         ImageTransparency = transparency,
         ZIndex = zIndex,
-    }, parent), { ImageColor3 = function() return Looks.Current.paint.Edge and Color3.new(1, 1, 1) or Glass.Rim end })
+    }, parent), { ImageColor3 = rim })
     Themed(New("UIGradient", {
         Rotation = 104,
         Transparency = Ramp(0, 0, 0.50, 0.30, 1, 0.08),
@@ -72,7 +73,7 @@ local function glassAt(t)
     if t < 0.5 then return top:Lerp(mid, t * 2) end
     return mid:Lerp(low, t * 2 - 1)
 end
-local function solidGlass() return Looks.Blend(glassAt(0), glassAt(0.5), glassAt(1)) end
+local solidGlass = Looks.Shared(function() return Looks.Blend(glassAt(0), glassAt(0.5), glassAt(1)) end)
 -- The accent as words and small marks on it, moved toward the text's color until it can be read.
 local function solidAccent()
     local on, color = glassAt(0.5), Glass.Accent
@@ -120,12 +121,14 @@ local PopupMaterial = PaneMaterial
 
 -- What sits behind words, on a card and in the sidebar: a quiet fill of the window's own deep colour, so
 -- the game stays out of the text.
+local plateColors = {}
 local function plateColor(part)
-    return function() return Looks.Painted[part] and Color3.new(1, 1, 1) or Glass.Deep end
+    plateColors[part] = plateColors[part] or Looks.Shared(function() return Looks.Painted[part] and Color3.new(1, 1, 1) or Glass.Deep end)
+    return plateColors[part]
 end
 
 -- The empty part of a switch or a slider.
-local function trackTransparency() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end
+local trackTransparency = Looks.Shared(function() return 0.5 + 0.28 * math.max(paleness(), Glass.Field.G) end)
 -- The knob of a switch that is off, sunk a little into the card. On a pale track it isn't, or it would be gone. A
 -- window the player painted keeps the look it was saved with.
 local function restingMark()
@@ -133,9 +136,9 @@ local function restingMark()
     return Glass.Glyph:Lerp(Glass.Deep, 0.4 * (1 - pale))
 end
 -- A control keeps an outline a finger can find where the window's own border has gone quiet.
-local function trackRim()
+local trackRim = Looks.Shared(function()
     return if Looks.Current.paint.Borders then Glass.Rim else Glass.Rim:Lerp(Glass.LensTint, math.max(paleness(), 0.85))
-end
+end)
 
 -- Joins: the hollow curves where a piece of solid glass meets the edge of the screen it is stuck to. Each is
 -- a square window onto a ring: the ring's hole is the curve, the ring itself is the glass.
@@ -191,8 +194,8 @@ end
 -- Groupbox card: a surface of its own on the pane.
 local CardMaterial
 do
-local function clear() return 1 - Glass.CardFill end
-local function rim() return Looks.Current.paint.Borders and 0.4 or 0.68 + Glass.BorderTransparency * 0.3 end
+local clear = Looks.Shared(function() return 1 - Glass.CardFill end)
+local rim = Looks.Shared(function() return Looks.Current.paint.Borders and 0.4 or 0.68 + Glass.BorderTransparency * 0.3 end)
 function CardMaterial(frame, radius)
     Themed(frame, { BackgroundColor3 = plateColor("Cards"), BackgroundTransparency = clear })
     Shape.Corner(frame, radius, "CardCorner", 12)
@@ -205,15 +208,21 @@ end
 -- the lip casts a shadow. Kept at least half-opaque so the field stays visible over busy content on
 -- see-through themes.
 -- `plain` is for a check box: one filled with the painted color of the fields would look ticked.
-local function FieldMaterial(frame, radius, plain)
+local FieldMaterial
+do
+local function well(plain)
     local function painted() return not plain and Looks.Painted.Fields end
-    Themed(frame, {
-        BackgroundColor3 = function() return painted() and Color3.new(1, 1, 1) or Glass.Field end,
-        BackgroundTransparency = function()
+    return {
+        BackgroundColor3 = Looks.Shared(function() return painted() and Color3.new(1, 1, 1) or Glass.Field end),
+        BackgroundTransparency = Looks.Shared(function()
             if painted() then return 0.12 end
             return math.min(Glass.FieldTransparency, 0.5 + 0.4 * math.max(paleness(), Glass.Field.G))
-        end,
-    })
+        end),
+    }
+end
+local PLAIN, PAINTED = well(true), well(false)
+function FieldMaterial(frame, radius, plain)
+    Themed(frame, plain and PLAIN or PAINTED)
     Shape.Corner(frame, radius, "ButtonCorner", 9)
     local shade = New("UIGradient", {
         Transparency = Ramp(0, 0, 1, 0.35),
@@ -221,6 +230,7 @@ local function FieldMaterial(frame, radius, plain)
     }, frame)
     if not plain then Themed(shade, paintBinding("Fields", 90)) end
     return Themed(Shape.Border(frame, 0.78), { Color = trackRim })
+end
 end
 
 -- A locked field sinks back into its card. Returns the function that looks again.
@@ -256,32 +266,33 @@ local function AccentFill(parent, zIndex, color, part)
 end
 
 -- The bright squircle a finger holds on to.
-local function GlassKnob(parent, size, radius, zIndex)
+local GlassKnob
+do
+-- Themes with a pale accent have a dark Knob, which would vanish on an empty track.
+local body = Looks.Shared(function() return (Looks.Current.paint.Knobs or Glass.Knob.G > 0.5) and Glass.Knob or Color3.new(1, 1, 1) end)
+local ring = Looks.Shared(function() return Looks.Current.paint.Knobs and Looks.Luminance(Glass.Knob) < 0.2 and Color3.new(1, 1, 1) or Glass.Ink end)
+function GlassKnob(parent, size, radius, zIndex)
     local knob = Themed(New("Frame", {
         Name = "Knob",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Size = UDim2.fromOffset(size, size),
         ZIndex = zIndex,
-    }, parent), {
-        -- Themes with a pale accent have a dark Knob, which would vanish on an empty track.
-        BackgroundColor3 = function() return (Looks.Current.paint.Knobs or Glass.Knob.G > 0.5) and Glass.Knob or Color3.new(1, 1, 1) end,
-    })
+    }, parent), { BackgroundColor3 = body })
     if radius then Corner(knob, radius) end
     -- A dark knob is ringed in light, or it would be a hole in the track.
-    Themed(New("UIStroke", { Transparency = 0.65 }, knob), {
-        Color = function() return Looks.Current.paint.Knobs and Looks.Luminance(Glass.Knob) < 0.2 and Color3.new(1, 1, 1) or Glass.Ink end,
-    })
+    Themed(New("UIStroke", { Transparency = 0.65 }, knob), { Color = ring })
     return knob
+end
 end
 
 -- What marks the chosen one of several, everywhere: a plate tinted with the accent, or with what the player painted
 -- the tabs. A wide one thins out to the right; a `short` one, in a strip of choices, is the same all over.
 -- A theme's palest accents tint it less, or the white name on it wouldn't read; in steps, so a change of theme rarely
 -- repaints it.
-local function plateClear()
+local plateClear = Looks.Shared(function()
     if Looks.Painted.Tabs then return 0.25 end
     return if Looks.Painted.Accent or Looks.Painted.Window then 0.62 else 0.62 + 0.04 * math.ceil(math.max(0, Looks.Luminance(Glass.Accent) - 0.5) * 12.5)
-end
+end)
 local function ChosenPlate(parent, radius, zIndex, rim, short)
     local plate = Themed(New("Frame", {
         Name = "Lens",

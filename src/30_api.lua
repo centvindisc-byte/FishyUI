@@ -3,6 +3,7 @@
 -------------------------------------------------------------------------------------------------------
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
 local MORPH_TIME = 0.45
+local STEP = 1 / 255 -- a screen shows no less of a change than this
 
 function Library:Toggle(value)
     if self.Unloaded or not self.Window then return end
@@ -56,7 +57,9 @@ function Library:_showLook(look, seconds, light)
         if self.ThemeMorph then self.ThemeMorph:Disconnect() end
         local tokens, painted = Looks.Resolve(look)
         local from, elapsed, drawn = {}, 0, 0
-        for key in pairs(tokens) do from[key] = Glass[key] end
+        for key, target in pairs(tokens) do
+            if Glass[key] ~= target then from[key] = Glass[key] end
+        end
         -- Painted gradients cross over as five samples of the old one moving to the new one.
         local mixes = {}
         for key, paint in pairs(painted) do
@@ -70,12 +73,16 @@ function Library:_showLook(look, seconds, light)
             if elapsed - drawn < 1 / 61 then return end -- a screen of 120 or 240 Hz gets 60 steps a second too
             drawn = elapsed
             local alpha = TweenService:GetValue(elapsed / seconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-            for key, target in pairs(tokens) do
-                local start = from[key]
+            -- A color stays the one it was until the difference can be seen, and whatever has it is left alone. Toward
+            -- the end of a change that is most of them.
+            for key, start in pairs(from) do
+                local target, now = tokens[key], Glass[key]
                 if typeof(start) == "number" then
-                    Glass[key] = start + (target - start) * alpha
-                elseif start then
-                    Glass[key] = start:Lerp(target, alpha)
+                    local value = start + (target - start) * alpha
+                    if math.abs(value - now) >= STEP then Glass[key] = value end
+                else
+                    local color = start:Lerp(target, alpha)
+                    if math.max(math.abs(color.R - now.R), math.abs(color.G - now.G), math.abs(color.B - now.B)) >= STEP then Glass[key] = color end
                 end
             end
             for key, mix in pairs(mixes) do

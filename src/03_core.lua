@@ -346,13 +346,32 @@ end
 -- to a destroyed instance is harmless; the sweep and full repaints prune them). A full repaint writes
 -- every bound property of everything but closed tabs, which do the same when they open. `noTabs` leaves the
 -- open tab out as well, for the in-between frames of a morph while the window is hidden.
-local function repaint(inst, bound, changedOnly)
+--
+-- `worked` holds what this repaint has found out so far of the values that many instances share: the same gradient is
+-- on every slider, and the same font on every word. Only functions that said so by Looks.Shared are in there, which
+-- look at nothing but the look itself; one that asks a control, or a script's own, is asked for each instance.
+local Shared = {}
+function Looks.Shared(source)
+    Shared[source] = true
+    return source
+end
+
+local function repaint(inst, bound, changedOnly, worked)
     if not changedOnly and inst.Parent == nil then
         return forget(inst) -- closed popups and destroyed rows
     end
     local written = ThemeWritten[inst]
     for property, source in pairs(bound) do
-        local value = resolveToken(source)
+        local value
+        if Shared[source] then
+            value = worked[source]
+            if value == nil then
+                value = source()
+                worked[source] = value
+            end
+        else
+            value = resolveToken(source)
+        end
         -- A gradient's angle belongs to the look alone, so it is never written twice.
         -- A script may have bound one to something the look doesn't have.
         if value ~= nil and (written[property] ~= value or not (changedOnly or property == "Rotation")) then
@@ -364,12 +383,13 @@ end
 
 -- `skip` is a set of instances nobody can see right now; whoever passes it paints them later.
 function applyTheme(changedOnly, noTabs, skip)
+    local worked = {}
     for _, scope in ipairs(ThemeScopes) do
         if scope.hidden or (noTabs and scope ~= Loose) then
             scope.stale = true
         else
             for inst, bound in pairs(scope.Members) do
-                if not (skip and skip[inst]) then repaint(inst, bound, changedOnly) end
+                if not (skip and skip[inst]) then repaint(inst, bound, changedOnly, worked) end
             end
         end
     end
@@ -379,7 +399,8 @@ end
 function freshenScope(scope)
     if not scope.stale then return end
     scope.stale = false
-    for inst, bound in pairs(scope.Members) do repaint(inst, bound, false) end
+    local worked = {}
+    for inst, bound in pairs(scope.Members) do repaint(inst, bound, false, worked) end
 end
 
 function Looks.Forget() -- on unload
@@ -435,9 +456,18 @@ local function PropertyCache()
 end
 
 -- The gradient of the accent fills: the part's own paint, else the accent's, else the theme's two colours.
-local function accentSequence()
+local accentSequence
+do
+local deep, accent, sequence -- the last one, which every lit switch and slider asks for again
+accentSequence = Looks.Shared(function()
     local paint = Looks.Painted.Accent
-    return paint and paint.Sequence or ColorSequence.new(Glass.AccentDeep, Glass.Accent)
+    if paint then return paint.Sequence end
+    if deep ~= Glass.AccentDeep or accent ~= Glass.Accent then
+        deep, accent = Glass.AccentDeep, Glass.Accent
+        sequence = ColorSequence.new(deep, accent)
+    end
+    return sequence
+end)
 end
 local function toggleSequence()
     local paint = Looks.Painted.Toggles
@@ -450,18 +480,24 @@ end
 
 -- A painted surface's gradient and its direction, or what the surface has when nobody painted it.
 Looks.PLAIN = ColorSequence.new(Color3.new(1, 1, 1))
+local paintBindings = {}
 local function paintBinding(part, rotation, color)
-    return {
-        Color = function()
+    local id = part .. rotation .. (color and "+" or "") -- a part has one color of its own
+    local binding = paintBindings[id]
+    if binding then return binding end
+    binding = {
+        Color = Looks.Shared(function()
             local paint = Looks.Painted[part]
             if paint then return paint.Sequence end
             return color and color() or Looks.PLAIN
-        end,
-        Rotation = function()
+        end),
+        Rotation = Looks.Shared(function()
             local paint = Looks.Painted[part]
             return paint and paint.Angle or rotation
-        end,
+        end),
     }
+    paintBindings[id] = binding
+    return binding
 end
 
 -- A short line for the activity log, which scripts can read or listen to. Notifications feed it too.
@@ -483,9 +519,9 @@ syncScheme()
 
 -- A label is bound to the font role it was built with, so a later font change reaches it.
 local FONT_BOUND = {
-    Bold = { FontFace = function() return Fonts.Bold end },
-    Medium = { FontFace = function() return Fonts.Medium end },
-    Mono = { FontFace = function() return Fonts.Mono end },
+    Bold = { FontFace = Looks.Shared(function() return Fonts.Bold end) },
+    Medium = { FontFace = Looks.Shared(function() return Fonts.Medium end) },
+    Mono = { FontFace = Looks.Shared(function() return Fonts.Mono end) },
 }
 
 -- `fixed` keeps a label at its own size whatever the look says, for places with no room to give.
