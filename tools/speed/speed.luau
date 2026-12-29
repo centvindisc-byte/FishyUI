@@ -106,6 +106,10 @@ return function(sources, part, screen)
 		put("config.worst_frame", config.worst)
 		put("config.forced_layouts", config.forced)
 		put("config.callbacks", #fired)
+		settle(3)
+		-- Scripts that say the same thing all the time: a toggle set to what it is on every frame.
+		local again = stretch(1, nil, function() Library.Toggles.Main1Fast:SetValue(true) Library.Toggles.Main3Auto:SetValue(true) end)
+		put("toggle_again.writes_per_frame", perFrame(again.writes, again))
 		detail.theme, detail.config = theme, config
 	end
 

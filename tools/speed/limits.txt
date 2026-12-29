@@ -11,11 +11,12 @@ tab_first.created	330	instances built the first time a tab opens
 tab_first.writes	2700	properties set the first time a tab opens, animation included
 tab_again.writes	920	properties set when an open tab is shown again
 tab_again.worst_frame	60	the busiest frame of that
-theme.writes	6800	properties set by one theme change
+theme.writes	3200	properties set by one theme change
 theme.worst_frame	340	the busiest frame of that
 config.writes	780	properties set when a saved config fills 24 cards
 config.worst_frame	110	the busiest frame of that
 config.forced_layouts	0	forced layouts while a saved config loads
+toggle_again.writes_per_frame	4	properties set per frame while a script sets two toggles to what they are already, on every frame
 slider.writes_per_frame	5.2	properties set per step of a slider drag
 slider.forced_layouts_per_frame	0	forced layouts per step of a slider drag
 hand_slider.writes_per_frame	8.6	the same with a pointer on the track, value bubble included
@@ -29,7 +30,7 @@ minimise.writes	520	properties set to minimise
 tuck.writes	200	properties set once, as the minimised pill rests and tucks itself away
 minimised.redrawn	5	frames redrawn in 5 s while minimised (the readout, once a second)
 minimised.writes	20	properties set in 5 s while minimised
-restore.writes	360	properties set to bring the menu back from the pill
+restore.writes	200	properties set to bring the menu back from the pill
 restore.worst_frame	40	the busiest frame of that
 restore.forced_layouts	6	forced layouts while it comes back
 all_open.objects	2950	instances once every tab has been opened
@@ -37,8 +38,8 @@ all_open.connections	1080	connections once every tab has been opened
 all_open.idle_writes	0	properties set in 3 s after that, untouched
 resize.writes_per_frame	10	properties set per frame while the menu is pulled bigger, every tab opened
 resize.forced_layouts_per_frame	0.5	forced layouts per frame of that pull
-all_open.theme_writes	5200	a theme change with every tab opened
-all_open.restore_writes	340	bringing the menu back with every tab opened: closed tabs must cost nothing
+all_open.theme_writes	2600	a theme change with every tab opened
+all_open.restore_writes	170	bringing the menu back with every tab opened: closed tabs must cost nothing
 turn.writes	450	phones: properties set when the phone is turned, every tab built
 turn.forced_layouts	5	phones: forced layouts while it turns
 turned.idle_writes	0	phones: properties set in 3 s after that, untouched

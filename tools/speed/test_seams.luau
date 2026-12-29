@@ -147,4 +147,60 @@ return function(check, same, keys)
 		local image = E.Instance.new("ImageLabel") L:ApplyLucideIcon(image, "settings", 45) same(image.Rotation, 45, "an icon's turn") image:Destroy()
 		t.settle(0.5) clean(t)
 	end)
+	check("a toggle shows what it is, however often and wherever it is set", function(t)
+		local box, L = t.window(), t.Library
+		local said = 0
+		local ways = {
+			{ "set again and again", function(x) for _ = 1, 20 do x:SetValue(true) t.settle(1 / 30) end end, true },
+			{ "on and off in one go", function(x) x:SetValue(true) x:SetValue(false) end, false },
+			{ "off and on in one go", function(x) x:SetValue(true) t.settle(1) x:SetValue(false) x:SetValue(true) end, true },
+			{ "on, the same, then off halfway", function(x) x:SetValue(true) t.settle(0.05) x:SetValue(true) t.settle(0.05) x:SetValue(false) x:SetValue(false) end, false },
+			{ "set while the menu is closed", function(x) L:Toggle(false) t.settle(2) x:SetValue(true) x:SetValue(true) x:SetValue(false) x:SetValue(true) t.settle(1) L:Toggle(true) end, true },
+			{ "flipped just before the menu closes", function(x) x:SetValue(true) L:Toggle(false) t.settle(2) x:SetValue(false) x:SetValue(false) L:Toggle(true) end, false },
+			{ "locked and freed", function(x) x:SetValue(true) x:SetDisabled(true) x:SetValue(true) x:SetDisabled(false) end, true },
+		}
+		local function look(control)
+			local out = {}
+			for _, inst in control.Holder:GetDescendants() do
+				local has = inst.Name .. "." .. inst.ClassName
+				if inst:IsA("GuiObject") then has ..= ` {inst.Size} {inst.Position} {inst.BackgroundColor3} {string.format("%.3f", inst.BackgroundTransparency)} {inst.Visible}` end
+				if inst:IsA("TextLabel") then has ..= ` {inst.TextColor3} {inst.TextTransparency}` end
+				if inst:IsA("UIStroke") then has ..= ` {inst.Color} {inst.Transparency}` end
+				table.insert(out, has)
+			end
+			table.sort(out)
+			return table.concat(out, "\n")
+		end
+		for _, kind in { "AddToggle", "AddCheckbox" } do
+			local plain = {}
+			for _, on in { true, false } do -- flipped once each time and left alone, as nothing else is to look
+				plain[on] = box[kind](box, kind .. tostring(on), { Text = "Same" })
+				plain[on]:SetValue(true) t.settle(3)
+				if not on then plain[on]:SetValue(false) end
+			end
+			t.settle(6)
+			for i, way in ways do
+				local control = box[kind](box, kind .. i, { Text = "Same" })
+				t.settle(1) way[2](control) t.settle(6)
+				same(control.Value, way[3], way[1]) same(look(control), look(plain[way[3]]), `{kind}, {way[1]}`)
+			end
+			local told = box[kind](box, kind .. "Told", { Callback = function() said += 1 end })
+			t.settle(1) for _ = 1, 5 do told:SetValue(true) end
+		end
+		same(said, 10, "a script hears of every time it is set")
+		clean(t)
+	end)
+	check("a list keeps its width when it opens again", function(t)
+		local box = t.window()
+		local list = box:AddDropdown("D", { Text = "Pick", Values = { "short", "one with a much longer name than the field has room for" } })
+		t.settle(8)
+		local widths = {}
+		for i = 1, 3 do
+			t.click(named(list.Holder, "Field")) t.settle(1)
+			widths[i] = popup(t, "DropdownDrawer").AbsoluteSize.X
+			t.click(named(list.Holder, "Field")) t.settle(1)
+		end
+		same(widths[2], widths[1], "the second time") same(widths[3], widths[1], "the third time")
+		clean(t)
+	end)
 end
