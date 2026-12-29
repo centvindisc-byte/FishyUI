@@ -32,6 +32,9 @@ local function savePrefs(key, part)
     else
         all[key] = Prefs[key]
     end
+    for name, value in pairs(Prefs) do
+        if all[name] == nil then all[name] = value end
+    end
     Looks.Write("setup.json", all)
 end
 

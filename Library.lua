@@ -1405,6 +1405,9 @@ if j then
 k[i]=k[i]or{}
 k[i][j]=aF[i][j]else
 k[i]=aF[i]end
+for l,m in pairs(aF)do
+if k[l]==nil then
+k[l]=m end end
 a.Write("setup.json",k)end
 function a.LoadPrefs()
 for i,j in pairs(cy())do
@@ -6743,7 +6746,10 @@ k={base=j,paint={},set={},name=j}
 i.Theme=j end
 if k then
 a.Current=k
-a.Wear()end
+local l,m=a.Resolve(k)
+a.Painted=m
+for n,o in pairs(l)do
+aa[n]=o end end
 b4()
 bA()
 if i.ActiveLoading then

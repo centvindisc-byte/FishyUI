@@ -352,7 +352,7 @@ end
 function SaveManager:Flush()
     if not self.Dirty or not self.Current then return end
     self.Dirty = false
-    if self:SaveJSON(self.Current) ~= self.Written then self:Save(self.Current) end
+    if self:SaveJSON(self.Current) ~= self.Written or not safeIsFile(pathOf(self, self.Current)) then self:Save(self.Current) end
 end
 
 -- Notes every change from now on.

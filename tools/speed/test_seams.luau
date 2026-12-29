@@ -342,4 +342,30 @@ return function(check, same, keys)
 		same(writes >= 4 and writes <= 5, true, "every ten seconds while it never stops: " .. writes)
 		clean(t)
 	end)
+	check("a config whose file is gone is written again", function(t)
+		local box = t.window() t.addons("Gone")
+		local toggle = box:AddToggle("T", {}) t.settle(1)
+		same(t.Save:SetAutosave(true), true, "on") toggle:SetValue(true) t.settle(2)
+		local E, path = t.env, t.Save:ConfigFolder() .. "/default.json"
+		same(E.isfile(path), true, "written") E.delfile(path)
+		toggle:SetValue(false) toggle:SetValue(true) t.settle(2)
+		same(E.isfile(path), true, "written again") clean(t)
+	end)
+	check("a theme set before the window is there comes through on what is already on screen", function(t)
+		local L = t.Library
+		local made = L:AddDraggableLabel("First") t.settle(1)
+		L:SetTheme("Frost") t.settle(0.1)
+		t.window({ Title = "T" }) t.settle(2)
+		local glass, checked = L:GetScheme(), 0
+		for inst, bound in L.Registry do
+			local at = inst
+			while at and at.ClassName ~= "ScreenGui" and (not at:IsA("GuiObject") or at.Visible) do at = at.Parent end
+			if not at or at.ClassName ~= "ScreenGui" then continue end
+			for prop, source in bound do
+				local want = if type(source) == "function" then source() else glass[source]
+				if t.env.typeof(want) == "Color3" then checked += 1 same(inst[prop]:ToHex(), want:ToHex(), `{inst:GetFullName()}.{prop}`) end
+			end
+		end
+		same(checked > 5, true, "colors looked at") same(made ~= nil, true, "the label") clean(t)
+	end)
 end

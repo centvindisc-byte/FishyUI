@@ -15,7 +15,9 @@ local function startLook(self, theme)
     end
     if look then
         Looks.Current = look
-        Looks.Wear()
+        local tokens, painted = Looks.Resolve(look)
+        Looks.Painted = painted
+        for key, value in pairs(tokens) do Glass[key] = value end -- not Looks.Wear: a fade a script began before the window still has to end
     end
     applyFonts()
     syncScheme()
