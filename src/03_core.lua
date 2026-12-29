@@ -539,9 +539,24 @@ end
 
 -- How wide a text comes out at a design size. The engine only measures its older fonts at once, so this
 -- measures Gotham and leaves the room the look's own font, weight and size may need on top.
-local function textWidth(text, size, font)
-    local width = TextService:GetTextSize(text, size, font, Vector2.new(4000, 200)).X
+-- What it measured it keeps: a card that is resized asks for the same names on every frame, and so does a list each
+-- time it opens. Not in the first seconds, when the engine may still be loading the font.
+local textWidth
+do
+local known, count, from = {}, 0, os.clock() + 5
+function textWidth(text, size, font)
+    local id = text .. "\0" .. size .. font.Name
+    local width = known[id]
+    if not width then
+        width = TextService:GetTextSize(text, size, font, Vector2.new(4000, 200)).X
+        if os.clock() > from then
+            if count >= 2000 then known, count = {}, 0 end
+            known[id] = width
+            count += 1
+        end
+    end
     return math.ceil(width * textScale() * Fonts.Room)
+end
 end
 -- And how high, wrapped to `width`.
 local function textHeight(text, size, width)

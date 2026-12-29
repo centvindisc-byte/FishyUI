@@ -5,6 +5,22 @@
 -- mark stroke by stroke inside an etched well.
 -------------------------------------------------------------------------------------------------------
 do -- a block of its own: Luau allows 200 locals in one scope, and all files share one
+-- Many scripts set a toggle to what it is already, some on every frame. told.already(on, instant): is that what it
+-- shows, or is on its way to? told.forget(): something else has moved it.
+local function Told()
+    local shown, moved, still = nil, 0, false -- `still`: put there at once, with nothing on its way any more
+    return {
+        already = function(on, instant)
+            local now = os.clock()
+            if on == shown and (still or not instant) then return true end
+            shown, still = on, instant and now - moved > 0.5
+            if not instant then moved = now end
+            return false
+        end,
+        forget = function() shown = nil end,
+    }
+end
+
 local SWITCH_WIDTH, SWITCH_HEIGHT, SWITCH_KNOB = 44, 24, 18
 local SWITCH_OFF = 14 -- the knob of a switch that is off
 local SWITCH_RADIUS, SWITCH_KNOB_RADIUS = 8, 5 -- plain arcs this size are within 0.2 px of a true squircle
@@ -75,10 +91,14 @@ local function buildSwitch(row, Toggle)
     })
     local function fillClear() return Toggle.Value and (Toggle.Disabled and 0.6 or 0) or 1 end
 
-    local view = {}
+    local view, told = {}, Told()
     local hovered = false
     function view.render(instant)
         local on = Toggle.Value
+        if told.already(on, instant) then
+            if on and not instant then pixels:Wake(1.2) end
+            return
+        end
         if on and not fill then light() end
         if fill then
             pixels:Show(on and not Toggle.Disabled, instant)
@@ -99,6 +119,7 @@ local function buildSwitch(row, Toggle)
         end
     end
     function view.dim()
+        told.forget()
         view.render(true)
         if not fill then return end
         shade.Color = lit()
@@ -129,6 +150,7 @@ local function buildSwitch(row, Toggle)
                 from, view.sliding = travel - away.X / scale / room, true
                 page = input.UserInputType == Enum.UserInputType.Touch and track:FindFirstAncestorWhichIsA("ScrollingFrame")
                 if page then page.ScrollingEnabled = false end
+                told.forget()
             end
             travelSpring:Snap(math.clamp(from + away.X / scale / room, 0, 1))
         end, function(speed, cancelled)
@@ -166,9 +188,10 @@ local function buildCheckbox(row, Toggle)
     local function size() return UDim2.fromScale(Toggle.Value and 1 or 0.6, Toggle.Value and 1 or 0.6) end
     local reveal = CheckMark(box, 5)
 
-    local view = {}
+    local view, told = {}, Told()
     function view.render(instant)
         local on = Toggle.Value
+        if told.already(on, instant) then return end
         if instant then
             fill.BackgroundTransparency, fill.Size = clear(), size()
         else
@@ -179,6 +202,7 @@ local function buildCheckbox(row, Toggle)
     end
     function view.dim()
         shade.Color = lit()
+        told.forget()
         view.render(true)
         Tween(fill, Motion.Now, { BackgroundTransparency = clear() })
     end
@@ -199,6 +223,7 @@ function Container:AddToggle(idx, info)
     local order = self:NextOrder()
 
     local row, view -- the row, and what draws the switch or the checkbox in it
+    local aim -- the color its name is on its way to
     local function labelColor()
         if Toggle.Risky then return Looks.RiskyText() end
         return Toggle.Value and Glass.TextPrimary or Glass.TextSecondary
@@ -274,13 +299,14 @@ function Container:AddToggle(idx, info)
     function Toggle:SetValue(value)
         Toggle.Value = value == true
         if row then
-            local seen = host:Seen()
+            local seen, color = host:Seen(), labelColor()
             view.render(not seen)
-            if seen then
-                Tween(row.Label, Motion.Hover, { TextColor3 = labelColor() })
-            else
-                row.Label.TextColor3 = labelColor()
+            if not seen then
+                row.Label.TextColor3 = color
+            elseif color ~= aim or row.Label.TextColor3 ~= color then
+                Tween(row.Label, Motion.Hover, { TextColor3 = color })
             end
+            aim = color
         end
         for _, addon in ipairs(Toggle.Addons) do if addon.SyncToggleState then addon.Toggled = Toggle.Value end end
         changed(Toggle)

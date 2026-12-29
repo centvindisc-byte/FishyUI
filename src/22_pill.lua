@@ -375,6 +375,10 @@ function Build.Pill(W)
         local cornered = false
         self.Whole = true
         function self:Step(dt)
+            if self.mode == "Hidden" then -- nobody sees where it goes: the next time it starts from the window
+                self.s, self.sSpeed = self.sGoal, 0
+                return false
+            end
             local moving = false
             -- `slack` is how far it still is from the hand after a turn around a corner; let go, it glides to `sGoal`.
             local gap, rate = self.s - self.sGoal, press and Feel.Grip or self.glide or Feel.Glide

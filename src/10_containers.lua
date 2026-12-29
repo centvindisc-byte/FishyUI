@@ -90,11 +90,12 @@ function Host:Build()
     -- a read after a write makes the engine lay the window out again on the spot.
     local tracks = self.Tracks
     self.Tracks = nil
+    local scale = self.W.Scale.Scale
     for _, early in ipairs({ true, false }) do
         local changes = {}
         for _, track in ipairs(tracks) do
             if track.Early == early then
-                track:Measure()
+                track:Measure(scale)
                 table.insert(changes, track.Read(track.Width))
             end
         end
@@ -105,8 +106,8 @@ end
 -- A width somebody follows, in the design's own pixels: what the scale of the window does to it is taken out.
 local Track = {}
 Track.__index = Track
-function Track:Measure()
-    self.Scale = self.W.Scale.Scale
+function Track:Measure(scale)
+    self.Scale = scale
     self.Width = self.Inst.AbsoluteSize.X / self.Scale
 end
 
@@ -118,12 +119,14 @@ local function answerResized(now)
     local tracks = resized
     resized = {}
     if Library.Unloaded then return end
+    local scales = {}
     for _, early in ipairs({ true, false }) do
         local changes = {}
         for track in pairs(tracks) do
             if track.Early == early then
                 local width, scale = track.Width, track.Scale
-                track:Measure()
+                scales[track.W] = scales[track.W] or track.W.Scale.Scale
+                track:Measure(scales[track.W])
                 local moved = math.abs(track.Width - width)
                 if moved < 1 and track.Scale ~= scale and not now then
                     track.Width = width
@@ -162,7 +165,7 @@ function Host:Track(inst, read, early)
     if self.Building then
         table.insert(self.Tracks, track)
     else
-        track:Measure()
+        track:Measure(self.W.Scale.Scale)
         read(track.Width)()
     end
 end
