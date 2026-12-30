@@ -469,7 +469,8 @@ check("a tab is picked up at once, and its new place is kept for next time", fun
 	t.window()
 	for _, name in { "Two", "Three", "Four" } do t.Window:AddTab(name) end
 	t.settle(1)
-	drag(t, t.Window.Tabs[1].Button, 0, 100, 10)
+	local step = t.Window.Tabs[3].Button.AbsolutePosition.Y - t.Window.Tabs[2].Button.AbsolutePosition.Y
+	drag(t, t.Window.Tabs[1].Button, 0, step * 2.4, 10)
 	same(table.concat(t.Window:GetTabOrder(), " "), "Two Three Main Four", "order")
 	same(t.Window.ActiveTab.Name, "Main", "open tab")
 	t.Library:Unload()
@@ -776,7 +777,7 @@ check("a dropdown's disabled value can't be picked, and values can be added", fu
 end)
 
 -- The calls taken over from Obsidian, by part.
-for _, more in { require("./test_media"), require("./test_elements"), require("./test_window"), require("./test_library"), require("./test_seams"), require("./test_screens"), require("./test_glass") } do more(check, same, keys) end
+for _, more in { require("./test_media"), require("./test_elements"), require("./test_window"), require("./test_library"), require("./test_seams"), require("./test_screens"), require("./test_glass"), require("./test_sidebar") } do more(check, same, keys) end
 check("every sound is written once, is a whole WAV file and never too loud", function(t)
 	t.window() t.settle(1)
 	local names = ("Hover Tick End Press ToggleOn ToggleOff Tab Open Close Lift Drop Deploy Ask Notify Success Warning Error"):split(" ")

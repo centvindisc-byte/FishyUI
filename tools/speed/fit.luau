@@ -10,9 +10,18 @@ local Screens = require("./screens")
 local LONG = "A name that goes on for a good while longer than anybody would expect"
 
 -- One of everything. `long` gives every name more words than there is room for.
-local function menu(L, long, E)
+local function menu(L, long, E, extras)
 	local function say(text) return long and text .. ", " .. LONG:lower() or text end
-	local W = L:CreateWindow({ Title = say("Fit"), Footer = say("Footer") })
+	local W = L:CreateWindow({ Title = say("Fit"), Footer = say("Footer"), Profile = extras })
+	if extras then -- groups, and a badge of every kind
+		local add, count = W.AddTab, 0
+		function W:AddTab(name, icon, about)
+			local info = typeof(name) == "table" and name or { Name = name, Icon = icon, Description = about }
+			count += 1
+			info.Group, info.Badge = ({ say("Play"), say("Play"), say("World") })[count], ({ "NEW", 12, true, say("Soon") })[count]
+			return add(W, info)
+		end
+	end
 	local A = W:AddTab(say("Controls"), "house", say("What this page is for"))
 	local B = W:AddTab(say("Fields"), nil, say("What this page is for"))
 	local C = W:AddTab(say("Text"), "zap")
@@ -403,7 +412,7 @@ local function middles(shell)
 	return out
 end
 
--- Runs one case: { screen?, viewport?, scale?, theme?, font?, code?, long?, size? } and says what is wrong and where.
+-- Runs one case: { screen?, viewport?, scale?, theme?, font?, code?, long?, size?, extras? } and says what is wrong and where.
 -- `code` is a look's share code, worn once every page is built; `resize` are sizes the screen takes one after the other.
 local function run(sources, case)
 	math.randomseed(7)
@@ -418,7 +427,7 @@ local function run(sources, case)
 	end
 	local L = assert(E.loadstring(sources.library, "=Library"))()
 	local function settle(s) local stop = C.time + s while C.time < stop do C.step(1 / 30) end end
-	local W = menu(L, case.long, E)
+	local W = menu(L, case.long, E, case.extras)
 	local Theme, Save = assert(E.loadstring(sources.theme, "=ThemeManager"))(), assert(E.loadstring(sources.save, "=SaveManager"))()
 	local setup = W:AddTab("Setup", "settings")
 	Theme:SetLibrary(L) Theme:SetFolder("Fit") Theme:ApplyToTab(setup)

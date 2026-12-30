@@ -157,13 +157,15 @@ notifications come at the top. Keys are hidden on toggles and buttons, so never 
 
 - `CreateWindow`: `Center=true Position=UDim2.fromOffset(6, 6)` (with Center=false) `CornerRadius=14 NotifySide="Right" AlwaysOnTop=false Font? BackgroundImage? Resizable=true DisableSearch=false`
   `Compact=false` (icons alone in the sidebar) `UnlockMouseWhileOpen=false` (frees the mouse in first person) `BubbleText?` (the pill's words; Title) `MobileButtonsSide="Right"` (the pill's first place on a phone)
+  `Profile?` (true: the player's picture, name and the footer at the bottom of the sidebar; or `{ Name?, Text?, Image? }`; not on phones)
   `Bubble=true` (false: no pill, the menu just hides, and a phone can't open it again unless you call `Library:Toggle()`)
 - Window: `SetTitle(s)` or `ChangeTitle`, `SetFooter(s) SetCornerRadius(n) SetAlwaysOnTop(bool) SetBackgroundImage(id)` ("" removes it) `Toggle(bool?) GetTabOrder() SetTabOrder({ names })`
-  `ShowTabInfo(title, description?)` (what the open page's header says) `HideTabInfo()` (back to its own). Not on phones: `SetCompact(bool) IsSidebarCompacted() GetSidebarWidth() SetSidebarWidth(n)`.
+  `ShowTabInfo(title, description?)` (what the open page's header says) `HideTabInfo()` (back to its own). Not on phones: `SetCompact(bool) IsSidebarCompacted() GetSidebarWidth() SetSidebarWidth(n) SetProfile(true, table or nil)`.
   Fields you may set: `OnTabOrderChanged = function(names)`, `OnThemeChanged = function(name)`.
-- `AddTab(name, icon?, description?, order?)` or `({ Name, Icon?, Description?, Tooltip?, Order?, SubTabs=false })`. With SubTabs the Tab holds only `Tab:AddSubTab(...)` (same arguments), each a Tab of its own in a bar on the page.
+- `AddTab(name, icon?, description?, order?)` or `({ Name, Icon?, Description?, Tooltip?, Order?, Group?, Badge?, SubTabs=false })`. Tabs with the same Group (a text) stand together under it as a heading. Badge: a short text, a number, or true for a dot.
+  With SubTabs the Tab holds only `Tab:AddSubTab(...)` (same arguments), each a Tab of its own in a bar on the page.
   `AddKeyTab(...)` is a page of one card, a Box with `AddKeyBox(function(key) end)`. `AddCustomTab(...)` returns an empty Frame to fill yourself, and its Tab.
-- Tab: `SetOrder(n) SetTooltip(s) SelectSection(cardName)`, `AddLeftGroupbox(name, icon?, visible=true, collapsed=false, fixed=false)` (fixed: the player can't fold it), `AddLeftTabbox(name?)`, the right ones too.
+- Tab: `SetOrder(n) SetTooltip(s) SetBadge(text, number, true or nil) SelectSection(cardName)`, `AddLeftGroupbox(name, icon?, visible=true, collapsed=false, fixed=false)` (fixed: the player can't fold it), `AddLeftTabbox(name?)`, the right ones too.
   `AddGroupbox({ Side=1, Name, IconName?, Description?, Visible=true, Collapsed=false, DisableCollapsing=false, MaxHeight? })`, `AddTabbox({ Side=1, Name?, MaxHeight? })`: Side 1 "Left", 2 "Right"; a card higher than MaxHeight scrolls.
 - Box: `Show() Hide() SetMaxHeight(n?) AddTabbox({ MaxHeight? })` (inside the card). A groupbox also `SetCollapsed(bool) ToggleCollapsed() SetDescription(s?)`, fields `Visible Collapsed`. `Tabbox:AddTab(name, icon?, maxHeight?)`.
 - `Window:AddDialog(idx, { Title, Description, Icon?, TitleColor?, DescriptionColor?, AutoDismiss=true, OutsideClickDismiss=true, FooterButtons={ [key]={ Title, Variant="Primary", Order=0, WaitTime=0, Callback(dialog)? } } })`:

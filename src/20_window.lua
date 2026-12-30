@@ -201,6 +201,9 @@ local function newShell(W, name, radius, onTop)
             local above = under + 12 + textHeight(text, 12, width) + 8 > W:ToLocal(ScreenGui.AbsolutePosition + screenArea()).Y
             Tooltip.AnchorPoint = Vector2.new(0, above and 1 or 0)
             Tooltip.Position = UDim2.fromOffset(math.clamp(topLeft.X, left + 8, math.max(left + 8, right - width - 26)), above and topLeft.Y - 6 or under)
+            if W.Slim and (target == W.SearchButton or target:IsDescendantOf(W.Sidebar)) then -- beside its icon, clear of the next one
+                Tooltip.AnchorPoint, Tooltip.Position = Vector2.new(0, 0.5), UDim2.fromOffset(L.SidebarWidth + 4, topLeft.Y + targetSize.Y / 2)
+            end
             if not Tooltip.Visible then
                 TooltipScale.Scale = 0.92
                 fadeTooltip(0)
@@ -250,6 +253,7 @@ function Library:CreateWindow(info)
         Blur = false, -- the game behind is no longer blurred; Blur and BlurSize are accepted and do nothing
         Bubble = true, -- minimise into a glass pill on the edge of the screen instead of vanishing
         Satellites = false, -- the floating info pods are gone; the option is accepted and does nothing
+        Profile = nil, -- true: who is playing, at the bottom of the sidebar; or { Name, Text, Image }
         -- Also taken: Resizable, DisableSearch, BackgroundImage, Font, UnlockMouseWhileOpen, Compact, and on phones
         -- MobileButtonsSide.
         BubbleText = nil, -- defaults to Title, or "Menu" when there is no title
@@ -282,7 +286,12 @@ function Library:CreateWindow(info)
     Looks.SizeSet = ownSize and not phone
     W.Phone, W.Flat = phone, phone -- Flat: no cards listed under a tab
     W.Shape = phone and (screen.X > screen.Y and "side" or "up") or "desk"
-    L.HeaderButtons = info.DisableSearch and 2 or 3
+    local above = not phone and not info.DisableSearch -- the search stands above the tabs; a phone has it in the header
+    L.HeaderButtons = (above or info.DisableSearch) and 2 or 3
+    if Library.IsMobile then
+        L.TabHeight, L.SubHeight, L.SearchHeight = 38, 28, 36
+        Springs.TabLens.Height, Springs.Slot.Height = L.TabHeight, L.TabHeight
+    end
     if phone then L.SidebarWidth, L.HeaderButton, L.PageHeaderHeight, L.FooterHeight, L.PagePadding = 172, 36, 48, 0, 10 end
     -- What the title of a page leaves clear on the right, so it never runs under the header's buttons.
     L.HeaderReserve = L.PagePadding + L.HeaderButtons * L.HeaderButton + (phone and 8 or 14)
@@ -341,7 +350,8 @@ function Library:CreateWindow(info)
     ---------------------------------------------------------------------------------------------------
     -- Sidebar and content area
     ---------------------------------------------------------------------------------------------------
-    local sidebarTop = L.PageHeaderHeight + 2 - L.SidebarPad -- the first tab starts where the cards do
+    local sidebarTop = L.PageHeaderHeight + 2 - L.SidebarPad -- the first tab starts where the cards do, or the search above it
+    if above then sidebarTop += L.SearchHeight + 3 end
     local Sidebar = New("ScrollingFrame", {
         Name = "Sidebar",
         BackgroundTransparency = 1,
@@ -399,17 +409,57 @@ function Library:CreateWindow(info)
     }), { TextColor3 = "TextMuted" })
     -- The footer closes the sidebar, and the cards get its strip along the bottom. One too long for that keeps the
     -- strip to itself, and leaves the sidebar to the tabs, as no footer does.
+    local placeProfile -- the card of who is playing takes the footer's place, and shows its words
     local function placeFooter()
         if phone then return end
         local room = L.SidebarWidth - L.SidebarInset * 2 - 12
+        if placeProfile then room = L.SidebarWidth - 74 end
         local short = textWidth(FooterLabel.Text, 11, Enum.Font.GothamMedium) <= room
         FooterLabel.TextXAlignment = short and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
         FooterLabel.Position = short and UDim2.new(0, L.SidebarInset + 6, 1, -14) or UDim2.new(0, L.SidebarWidth, 1, 0)
         FooterLabel.Size = short and UDim2.fromOffset(room, 18) or UDim2.new(1, -L.SidebarWidth - 30, 0, L.FooterHeight)
         Content.Size = UDim2.new(1, -L.SidebarWidth, 1, short and -15 or -L.FooterHeight)
         Sidebar.Size = UDim2.new(0, L.SidebarWidth - 8, 1, -sidebarTop - (short and FooterLabel.Text ~= "" and L.FooterHeight + 6 or 8))
+        FooterLabel.Visible = not (placeProfile and short)
+        if placeProfile then placeProfile(short and FooterLabel.Text or "") end
+        if W.FadeTabs then W.FadeTabs() end
     end
     placeFooter()
+
+    -- Who is playing: a picture, a name and a line under it. Only where a script asks for it, and not on phones,
+    -- whose sidebar has no room to spare.
+    local ProfileCard
+    function Window:SetProfile(who)
+        if phone then return end
+        if ProfileCard then ProfileCard:Destroy() end
+        ProfileCard, placeProfile = nil, nil
+        if not who then return placeFooter() end
+        who = typeof(who) == "table" and who or {}
+        local player = Players.LocalPlayer
+        local name = tostring(who.Name or player and player.DisplayName or "Player")
+        local card = Themed(New("Frame", {
+            Name = "Profile", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, L.SidebarInset + 2, 1, -14), BackgroundTransparency = 0.94, ZIndex = 15,
+        }, Main), { BackgroundColor3 = "LensTint" })
+        Corner(card, 10)
+        GlassEdge(card, 10, 18)
+        local face = Themed(New("Frame", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 18, 0.5, 0), Size = UDim2.fromOffset(26, 26), BackgroundTransparency = 0.86, ZIndex = 16 }, card), { BackgroundColor3 = "LensTint" })
+        Corner(face, 13)
+        -- The first letter shows until the picture is there.
+        Themed(Text(face, { Text = Looks.Initial(name), TextSize = 13, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None, Size = UDim2.fromScale(1, 1), ZIndex = 16 }, true), { TextColor3 = "TextPrimary" })
+        local image = resolveIcon(who.Image) or not who.Image and player and "rbxthumb://type=AvatarHeadShot&id=" .. player.UserId .. "&w=48&h=48"
+        if image then Corner(New("ImageLabel", { Name = "Picture", BackgroundTransparency = 1, Image = image, Size = UDim2.fromScale(1, 1), ZIndex = 17 }, face), 13) end
+        local title = Themed(Text(card, { Name = "Title", Text = name, TextSize = 13, AnchorPoint = Vector2.new(0, 0.5), Size = UDim2.new(1, -46, 0, 16), ZIndex = 16 }), { TextColor3 = "TextPrimary" })
+        local line = Themed(Text(card, { Name = "Footer", FontFace = FONT_MEDIUM, TextSize = 11, Position = UDim2.fromOffset(38, 21), Size = UDim2.new(1, -46, 0, 14), ZIndex = 16 }), { TextColor3 = "TextMuted" })
+        ProfileCard = card
+        function placeProfile(footer)
+            local slim, text = L.SidebarWidth < 104, tostring(who.Text or footer)
+            card.Size = UDim2.fromOffset(slim and 36 or L.SidebarWidth - 20, slim and 36 or 40)
+            line.Text, line.Visible, title.Visible = text, text ~= "" and not slim, not slim
+            title.Position = UDim2.new(0, 38, 0.5, text ~= "" and -8 or 0)
+            Sidebar.Size = UDim2.new(0, L.SidebarWidth - 8, 1, -sidebarTop - (slim and 53 or 57))
+        end
+        placeFooter()
+    end
 
     local gripSize = Library.IsMobile and 34 or L.ResizeGrip -- a finger needs more of it than the arrow shows
     local ResizeGrip = New("TextButton", {
@@ -695,10 +745,24 @@ function Library:CreateWindow(info)
     local CustomizeButton = HeaderButton(Main, "Customize", 1)
     Looks.CustomizeSign(CustomizeButton, 21)
     CustomizeButton.MouseButton1Click:Connect(function() Library:OpenCustomize() end)
-    local SearchButton = not info.DisableSearch and HeaderButton(Main, "Search", 2)
+    local SearchButton, SearchWords = not info.DisableSearch and not above and HeaderButton(Main, "Search", 2), nil
+    if above then
+        SearchButton = Themed(New("TextButton", {
+            Name = "Search", Position = UDim2.fromOffset(L.SidebarInset + 4, sidebarTop - L.SearchHeight - 5), Size = UDim2.fromOffset(L.SidebarWidth - 24, L.SearchHeight), ZIndex = 9,
+        }, Main), { BackgroundColor3 = "Field", BackgroundTransparency = trackTransparency })
+        Corner(SearchButton, L.TabRadius)
+        local rim = Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = 0.78 }, SearchButton), { Color = trackRim })
+        SearchWords = Themed(Text(SearchButton, {
+            Name = "Hint", Text = "Find a tab or setting", FontFace = FONT_MEDIUM, TextSize = 12, Position = UDim2.fromOffset(L.LabelX - 4, 0), Size = UDim2.new(1, -(L.LabelX + 4), 1, 0), ZIndex = 10,
+        }), { TextColor3 = "TextMuted" })
+        SearchButton.MouseEnter:Connect(function() Tween(rim, Motion.Hover, { Transparency = 0.5 }) end)
+        SearchButton.MouseLeave:Connect(function() Tween(rim, Motion.Leave, { Transparency = 0.78 }) end)
+        SearchButton.MouseButton1Click:Connect(function() playSound("Press") end)
+        bindTooltip(SearchButton, function() return W.Slim and "Find a tab or setting" end, W)
+    end
     local lens = SearchButton and Symbol(SearchButton, "search", nil, 15, 21)
     if lens then
-        lens.Position = UDim2.fromScale(0.5, 0.5)
+        lens.Position = above and UDim2.new(0, L.RailX - 4, 0.5, 0) or UDim2.fromScale(0.5, 0.5) -- in line with the tabs' icons
         Themed(lens, { ImageColor3 = "TextPrimary" })
     end
     W.MinimizeButton, W.CustomizeButton, W.SearchButton = MinimizeButton, CustomizeButton, SearchButton
@@ -706,7 +770,7 @@ function Library:CreateWindow(info)
     -- A button that is Modal frees the mouse for as long as it shows.
     if info.UnlockMouseWhileOpen then MinimizeButton.Modal = true end
 
-    function W:OnThemeChanged() end
+    function W:OnThemeChanged() W.FadeTabs() end
 
     ---------------------------------------------------------------------------------------------------
     -- Keybind list and scale
@@ -857,6 +921,7 @@ function Library:CreateWindow(info)
         TitleLabel.Position = UDim2.new(0, slim and 8 or textX, 0.5, hasBrand and not slim and -9 or 0)
         if WindowIcon then WindowIcon.Position = UDim2.new(0, slim and 14 or 12, 0.5, 0) end -- in the middle of the plate
         if BrandLabel then BrandLabel.Visible = not slim end
+        if SearchWords then SearchWords.Visible, SearchButton.Size = not slim, UDim2.fromOffset(width - 24, L.SearchHeight) end
         W.SlimTabs()
     end
 
@@ -887,6 +952,7 @@ function Library:CreateWindow(info)
         if callback then callback() else Library:Toggle(true) end
     end
 
+    if info.Profile then Window:SetProfile(info.Profile) end
     if info.Compact or info.SidebarCompacted then Window:SetCompact(true) end
     if info.Font then Library[typeof(info.Font) == "string" and "SetFontFamily" or "SetFont"](Library, info.Font) end
     if info.AutoShow then Library:Toggle(true) end

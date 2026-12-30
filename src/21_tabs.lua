@@ -6,13 +6,31 @@
 -- A tab can be pulled to another place (a finger holds it for a moment first): it stays on the pointer, the others
 -- make way, the list scrolls at its ends, and the order is there again next time. Pulled away from the list and let
 -- go there, it goes back to where it was.
+-- The open tab and its cards lie on one piece of glass, which glides from tab to tab. A script can put tabs in groups
+-- with a heading (Group), and a badge on one (Badge).
 -------------------------------------------------------------------------------------------------------
 function Build.Tabs(W)
     local Window, Sidebar, Content, DragLayer, Scale = W.Window, W.Sidebar, W.Content, W.DragLayer, W.Scale
     local PAD = L.SidebarPad
     local TabDrag -- the lifted tab, if any
     local All = {} -- every tab in its order; Window.Tabs has those that aren't hidden
+    -- Tabs of a group stand together, where the first of them is.
+    local grouped = false
+    local function together(list)
+        if not grouped then return list end
+        local out, taken = {}, {}
+        for _, tab in ipairs(list) do
+            if not tab.Group then
+                table.insert(out, tab)
+            elseif not taken[tab.Group] then
+                taken[tab.Group] = true
+                for _, other in ipairs(list) do if other.Group == tab.Group then table.insert(out, other) end end
+            end
+        end
+        return out
+    end
     local function shownTabs()
+        All = together(All)
         local list = {}
         for _, tab in ipairs(All) do if tab.Visible then table.insert(list, tab) end end
         return list
@@ -25,8 +43,6 @@ function Build.Tabs(W)
         for i = #list, 1, -1 do if list[i].Rank > order then at = i end end
         table.insert(list, at, item)
     end
-    -- The plate behind the open part of a tab is fainter than the tab's own.
-    local function beadClear() return 1 - (1 - plateClear()) * 0.6 end
 
     ---------------------------------------------------------------------------------------------------
     -- Active-tab lens and drop slot
@@ -38,15 +54,40 @@ function Build.Tabs(W)
         Visible = false,
         ZIndex = 6,
     }, Sidebar)
-    local IndicatorLens = ChosenPlate(IndicatorTrack, L.TabRadius, 6, true)
-    GlassEdge(IndicatorLens, L.TabRadius, 8)
-    LitTile(IndicatorLens, 7, 28, 28).Position = UDim2.new(0, L.RailX, 0.5, 0)
-    local grain = Looks.Grain(IndicatorLens, 7, 78, 30, 424, Ramp(0, 1, 0.3, 0.9, 1, 0.3), { ImageColor3 = "Accent", ImageTransparency = function() return Looks.Faint(0.25) end })
-    if grain then
-        grain.AnchorPoint = Vector2.new(1, 0.5)
-        grain.Position = UDim2.new(1, W.Phone and -6 or -30, 0.5, 0) -- clear of the arrow, which phones don't have
+    -- As tall as the open tab with its cards. The tab's own part, at the top, is lit, and has the arrow.
+    local Body = Themed(New("Frame", {
+        Name = "Body", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 0.93, ZIndex = 5,
+    }, IndicatorTrack), { BackgroundColor3 = "LensTint" })
+    Corner(Body, L.TabRadius)
+    GlassEdge(Body, L.TabRadius, 8)
+    local Head = ChosenPlate(Body, L.TabRadius, 6)
+    Head.AnchorPoint, Head.Position = Vector2.new(0.5, 0), UDim2.fromScale(0.5, 0)
+    local tileSize = Library.IsMobile and 28 or 24
+    LitTile(Head, 7, tileSize, tileSize, tileSize / 4 + 1).Position = UDim2.new(0, L.RailX, 0.5, 0)
+    local fold, Arrow = FoldMark(Head, 8, "TextSecondary")
+    Arrow.Visible = false
+
+    local Indicator = LiquidMover(IndicatorTrack, Body, Springs.TabLens)
+    -- Its height is that of the lists that are open. While one closes and the next one opens it is that of both, so
+    -- the glass takes what it holds along.
+    local renderLens, snapLens, putHead = Indicator.Render, Indicator.Snap, PropertyCache()
+    local function measure()
+        local open = 0
+        for _, tab in ipairs(Window.Tabs) do
+            if not (TabDrag and TabDrag.tab == tab) then open += tab.Mover.drawer end
+        end
+        open = math.floor(open + 0.5)
+        Indicator.length = L.TabHeight + open
+        putHead(Head, "Size", UDim2.new(1, 0, 1, -open))
     end
-    local Indicator = LiquidMover(IndicatorTrack, IndicatorLens, Springs.TabLens)
+    function Indicator.Render()
+        measure()
+        renderLens()
+    end
+    function Indicator:Snap()
+        measure()
+        snapLens(self)
+    end
     Indicator:SetTarget(function()
         local tab = Window.ActiveTab
         if not tab then return 0 end
@@ -113,6 +154,7 @@ function Build.Tabs(W)
             local at = math.floor(self.at + 0.5)
             if W.Shape == "up" then return put(tab.Entry, "Position", UDim2.fromOffset(at, 0)) end
             put(tab.Entry, "Position", UDim2.new(0.5, 0, 0, at))
+            if not tab.Drawer then return end -- a heading
             local drawer = math.floor(self.drawer + 0.5)
             put(tab.Drawer, "Size", UDim2.new(1, 0, 0, drawer))
             put(tab.Entry, "Size", UDim2.new(1, 0, 0, L.TabHeight + drawer))
@@ -126,9 +168,64 @@ function Build.Tabs(W)
         return mover
     end
 
+    -- What a tab needs above it when it starts a group: its heading, or only a line between the two.
+    local function lead(tab, before)
+        if not grouped or W.Shape == "up" or tab.Group == (before and before.Group) then return 0 end
+        if W.Slim or W.Phone then return before and L.GroupLine or 0 end
+        if not tab.Group then return L.GroupLine end
+        return L.GroupHeight + (before and 4 or 0)
+    end
+    -- `rooms`: where the headings end, by their group, or by the tab for one that starts a stretch without a group.
+    local Heads = {}
+    local function layoutHeads(rooms, animate)
+        for key, head in pairs(Heads) do
+            if not rooms[key] then head.Entry.Visible, head.Fresh = false, true end
+        end
+        for key, bottom in pairs(rooms) do
+            local head = Heads[key]
+            if not head then
+                head = { Fresh = true, Entry = Themed(Text(Sidebar, {
+                    Name = "Heading", FontFace = FONT_MEDIUM, TextSize = 11, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.new(1, -22, 0, L.GroupHeight), ZIndex = 10,
+                }), { TextColor3 = "TextMuted" }) }
+                head.Mover = newMover(head)
+                Heads[key] = head
+            end
+            local words = typeof(key) == "string" and not W.Slim and not W.Phone
+            if not words and not head.Line then
+                head.Line = Themed(New("Frame", { Name = "Line", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 0.85, ZIndex = 10 }, head.Entry), { BackgroundColor3 = "Rim" })
+            end
+            head.Entry.Text = words and key or ""
+            if head.Line then head.Line.Visible = not words end
+            local moves = animate and not head.Fresh
+            head.Mover:Go(words and bottom - L.GroupHeight or bottom - math.floor((L.GroupHeight + L.GroupLine + L.TabGap) / 2), 0, moves)
+            if not moves then head.Mover:Render() end
+            head.Fresh, head.Entry.Visible = false, true
+        end
+    end
+
+    local canvasHeight = nil
+    -- A list that goes on further down fades out where it ends. Not over a sidebar or a window painted in colors of its own.
+    local More = Themed(New("Frame", { Name = "More", AnchorPoint = Vector2.new(0, 1), Visible = false, ZIndex = 14 }, W.Main), {
+        BackgroundColor3 = function() return Looks.WindowFoot():Lerp(Glass.Deep, Glass.CardFill * 0.84) end,
+    })
+    Shape.Corner(More, 10, "CardCorner", 12)
+    New("UIGradient", { Rotation = 90, Transparency = Ramp(0, 1, 0.7, 0.12, 1, 0) }, More)
+    local putMore = PropertyCache()
+    function W.FadeTabs()
+        local place, size = Sidebar.Position.Y.Offset, Sidebar.Size.Y.Offset
+        local left = W.Shape ~= "up" and canvasHeight and canvasHeight + PAD - (W.Holder.Size.Y.Offset + size - PAD) - Sidebar.CanvasPosition.Y / Scale.Scale or 0
+        local on = left > 1 and not Looks.Painted.Sidebar and Looks.Foot.BackgroundTransparency() ~= 1
+        putMore(More, "Visible", on)
+        if not on then return end
+        putMore(More, "BackgroundTransparency", 1 - math.min(1, math.ceil(left / 4) / 6))
+        putMore(More, "Position", UDim2.new(0, 8, 1, place + size))
+        putMore(More, "Size", UDim2.fromOffset(L.SidebarWidth - 8, 34))
+    end
+    Sidebar:GetPropertyChangedSignal("CanvasPosition"):Connect(function() W.FadeTabs() end)
+    W.Holder:GetPropertyChangedSignal("Size"):Connect(function() W.FadeTabs() end)
+
     -- Stacks tabs with each open drawer pushing the rest down. A `floating` tab (being carried) keeps a
     -- tab-height gap reserved but its entry is left where it is.
-    local canvasHeight = nil
     local barTile -- under the open tab's icon, in the bar of an upright phone
     local barStep = 0 -- how wide a tab of the bar is
     local function layoutBar(animate, order)
@@ -159,9 +256,17 @@ function Build.Tabs(W)
     end
 
     local function layout(animate, order)
-        if W.Shape == "up" then return layoutBar(animate, order) end
-        local y = 0
+        if W.Shape == "up" then
+            if grouped then layoutHeads({}) end
+            W.FadeTabs()
+            return layoutBar(animate, order)
+        end
+        local y, before, rooms = 0, nil, {}
         for _, tab in ipairs(order or Window.Tabs) do
+            local room = lead(tab, before)
+            if room > 0 then rooms[tab.Group or tab] = y + room end
+            y += room
+            before = tab
             local mover, drawer = tab.Mover, drawerHeight(tab)
             tab.SlotY = y
             -- A tab already resting where it belongs is left alone.
@@ -176,7 +281,38 @@ function Build.Tabs(W)
             canvasHeight = canvas
             Sidebar.CanvasSize = UDim2.fromOffset(0, canvas + PAD * 2)
         end
+        if grouped then layoutHeads(rooms, animate) end
+        local open = Window.ActiveTab
+        local lists = open ~= nil and #open.Sections > 0 and not W.Flat and not (TabDrag and TabDrag.tab == open)
+        if Arrow.Visible ~= lists then Arrow.Visible = lists end
+        if lists then fold(open.Open, not animate) end
         if animate then Indicator:Wake(0.7) else Indicator:Snap() end
+        W.FadeTabs()
+    end
+
+    -- A tab's badge: a word or a number at its end, or a dot, which is also what is left of it on an icon alone. The
+    -- open tab shows none.
+    local function dressBadge(tab)
+        local value, tag = tab.Badge, tab.Tag
+        local up = W.Shape == "up"
+        local narrow = up or W.Slim
+        local words = value and value ~= true and not narrow and tostring(value)
+        local wide = words and math.clamp(math.ceil(textWidth(words, 10, Enum.Font.GothamBold) * 1.08) + 12, 18, 64) or 0
+        if not up then tab.Label.Size = UDim2.new(1, -(L.LabelX + math.max(W.Phone and 20 or 28, wide + 16)), 1, 0) end
+        if not value then
+            if tag then tag.Visible = false end
+            return
+        end
+        if not tag then
+            tag = Themed(Text(tab.Button, { Name = "Badge", TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 12 }), { TextColor3 = solidAccent, BackgroundColor3 = "Accent" })
+            tab.Tag, tab.TagCorner = tag, Corner(tag, 6)
+        end
+        tag.Text, tag.BackgroundTransparency = words or "", words and 0.82 or 0
+        tab.TagCorner.CornerRadius = UDim.new(0, words and 6 or 2)
+        tag.AnchorPoint = words and Vector2.new(1, 0.5) or Vector2.new(0.5, 0.5)
+        tag.Size = words and UDim2.fromOffset(wide, 16) or UDim2.fromOffset(6, 6)
+        tag.Position = if words then UDim2.new(1, -8, 0.5, 0) elseif up then UDim2.new(0.5, 11, 0, 11) elseif W.Slim then UDim2.new(0, L.RailX + 10, 0.5, -9) else UDim2.new(1, -16, 0.5, 0)
+        tag.Visible = tab ~= Window.ActiveTab
     end
 
     -- `new`: a tab just added has nothing in flight, so what already looks right is left alone.
@@ -188,10 +324,8 @@ function Build.Tabs(W)
         ease(tab.Label, "TextColor3", on and Glass.TextPrimary or Glass.TextSecondary)
         tab.Label.FontFace = on and Fonts.Bold or Fonts.Medium
         ease(tab.Mark, tab.MarkColor, on and onAccent() or Glass.Glyph)
-        if tab.MarkTile then ease(tab.MarkTile, "BackgroundTransparency", on and 1 or 0.9) end
-        for _, part in ipairs(tab.ChevronParts) do
-            ease(part, tab.ChevronColor, on and Glass.TextSecondary or Glass.TextMuted)
-        end
+        if tab.MarkLine then ease(tab.MarkLine, "Transparency", on and 1 or 0.35) end
+        if tab.Tag then dressBadge(tab) end
         ease(tab.Button, "BackgroundTransparency", 1)
     end
 
@@ -201,7 +335,6 @@ function Build.Tabs(W)
         tab.Open = true
         tab.EffectToken += 1
         local token = tab.EffectToken
-        tab.Fold(true)
         tab.BuildDrawer()
         for i, section in ipairs(tab.Sections) do
             local label = section.Label
@@ -212,19 +345,12 @@ function Build.Tabs(W)
                 Tween(label, Motion.Enter, { TextTransparency = 0, Position = UDim2.fromOffset(L.LabelX, 0) })
             end)
         end
-        tab.BeadBody.BackgroundTransparency = 1
-        task.delay(0.14, function()
-            if tab.EffectToken ~= token then return end
-            Tween(tab.BeadBody, Motion.Enter, { BackgroundTransparency = beadClear() })
-        end)
     end
 
     local function closeDrawer(tab)
         tab.Open = false
         tab.EffectToken += 1
-        tab.Fold(false)
         if not tab.Bead then return end
-        Tween(tab.BeadBody, Motion.Exit, { BackgroundTransparency = 1 })
         for _, section in ipairs(tab.Sections) do
             Tween(section.Label, Motion.Exit, { TextTransparency = 1, Position = UDim2.fromOffset(L.LabelX, 0) })
         end
@@ -332,13 +458,27 @@ function Build.Tabs(W)
     -- Which place the carried tab is nearest to, measured among the others laid out without it, so the answer doesn't
     -- flicker as the gap opens and closes.
     local function slotFor(at, others)
-        local place = 0
+        local place, before = 0, nil
         for i, tab in ipairs(others) do
+            place += lead(tab, before)
+            before = tab
             local size = if W.Shape == "up" then barStep else L.TabHeight + L.TabGap + drawerHeight(tab)
             if at < place + size / 2 then return i end
             place += size
         end
         return #others + 1
+    end
+
+    -- A tab stays in its group, and one that is none of a group doesn't come between those that are.
+    local function allowed(tab, slot, others)
+        if not grouped then return slot end
+        local first, last
+        for i, other in ipairs(others) do
+            if tab.Group and other.Group == tab.Group then first, last = first or i, i end
+        end
+        if first then return math.clamp(slot, first, last + 1) end
+        while others[slot - 1] and others[slot] and others[slot].Group and others[slot].Group == others[slot - 1].Group do slot += 1 end
+        return slot
     end
 
     -- The tab in the hand. It is on the pointer for as long as it is held, and goes to its place on a spring with the
@@ -374,7 +514,7 @@ function Build.Tabs(W)
         local away = up and math.abs(drag.dy) > 90 or not up and self.x - place.X.Offset > 144
         local others = table.clone(drag.first)
         drop(others, tab)
-        local slot = away and drag.slot0 or slotFor(at + now, others)
+        local slot = away and drag.slot0 or allowed(tab, slotFor(at + now, others), others)
         if slot ~= drag.slot then
             drag.slot = slot
             table.insert(others, slot, tab)
@@ -400,10 +540,8 @@ function Build.Tabs(W)
         if wasOpen then
             tab.Open = false
             tab.EffectToken += 1
-            tab.Fold(false)
         end
         if tab.Bead then
-            tab.BeadBody.BackgroundTransparency = 1
             for _, section in ipairs(tab.Sections) do section.Label.TextTransparency = 1 end
         end
         local start = slotInWindow(up and tab.Entry.Position.X.Offset or tab.Entry.Position.Y.Offset)
@@ -731,17 +869,19 @@ function Build.Tabs(W)
             Themed(Tab.IconImage, { ImageColor3 = markColor })
             Tab.Mark, Tab.MarkColor = Tab.IconImage, "ImageColor3"
         else
-            -- Its first letter on a tile, which the open tab's own tile takes the place of.
-            Tab.MarkTile = Themed(New("Frame", {
+            -- Its first letter in a line like the icons', which the open tab's own tile takes the place of.
+            Tab.MarkTile = New("Frame", {
                 Name = "Icon",
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.new(0, L.RailX, 0.5, 0),
-                Size = UDim2.fromOffset(22, 22),
+                Size = UDim2.fromOffset(17, 17),
+                BackgroundTransparency = 1,
                 ZIndex = 11,
-            }, Button), { BackgroundColor3 = "LensTint", BackgroundTransparency = function() return isActive() and 1 or 0.9 end })
-            Corner(Tab.MarkTile, 7)
+            }, Button)
+            Corner(Tab.MarkTile, 5)
+            Tab.MarkLine = Themed(New("UIStroke", { Thickness = 1.4 }, Tab.MarkTile), { Color = "Glyph", Transparency = function() return isActive() and 1 or 0.35 end })
             Tab.Mark, Tab.MarkColor = Themed(Text(Tab.MarkTile, {
-                Text = Looks.Initial(name), TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None,
+                Text = Looks.Initial(name), TextSize = 11, TextXAlignment = Enum.TextXAlignment.Center, TextTruncate = Enum.TextTruncate.None,
                 Size = UDim2.fromScale(1, 1), ZIndex = 12,
             }, true), { TextColor3 = markColor }), "TextColor3"
         end
@@ -758,9 +898,6 @@ function Build.Tabs(W)
             FontFace = function() return isActive() and Fonts.Bold or Fonts.Medium end,
         })
 
-        Tab.Fold, Tab.Chevron, Tab.ChevronParts, Tab.ChevronColor = FoldMark(Button, 11, function() return isActive() and Glass.TextSecondary or Glass.TextMuted end)
-        Tab.Chevron.Visible = false
-
         local Drawer = New("Frame", {
             Name = "Drawer",
             BackgroundTransparency = 1,
@@ -770,6 +907,14 @@ function Build.Tabs(W)
             ZIndex = 10,
         }, Entry)
         Tab.Entry, Tab.Button, Tab.Drawer = Entry, Button, Drawer
+        Tab.Fold = function() end -- turned the arrow each tab had; the open tab's turns by itself now
+        if (info.Group or "") ~= "" then Tab.Group, grouped = tostring(info.Group), true end
+        -- `value`: a word, a number, or true for a dot; nothing takes it away.
+        function Tab:SetBadge(value)
+            Tab.Badge = value ~= "" and value or nil
+            dressBadge(Tab)
+        end
+        if info.Badge then Tab:SetBadge(info.Badge) end
 
         -----------------------------------------------------------------------------------------------
         -- Page: header, warning box, two columns of cards
@@ -1067,27 +1212,32 @@ function Build.Tabs(W)
             end)
         end
 
-        -- What marks the open card in the list, moved along by `Tab.Bead`: a plate behind its name. Another marker
-        -- only has to be drawn here, and its height given as L.BeadHeight.
+        -- A line from the tab's icon down along its cards, and on it what marks the open one, moved along by `Tab.Bead`:
+        -- three of the menu's pixels. Another marker only has to be drawn here, and its height given as L.BeadHeight.
         local function buildMarker()
+            Tab.Line = Themed(New("Frame", {
+                Name = "Line", BackgroundTransparency = 0.82, Position = UDim2.fromOffset(L.RailX - 1, L.DrawerPadTop + 1), ZIndex = 10,
+            }, Drawer), { BackgroundColor3 = "LensTint" })
             local track = New("Frame", {
                 Name = "Bead",
                 BackgroundTransparency = 1,
-                Position = UDim2.fromOffset(L.LabelX - 12, 0),
-                Size = UDim2.new(1, 12 - L.LabelX, 0, L.BeadHeight),
+                Position = UDim2.fromOffset(L.RailX - 2, 0),
+                Size = UDim2.new(0, 4, 0, L.BeadHeight),
                 ZIndex = 11,
             }, Drawer)
-            local plate = ChosenPlate(track, 8, 11)
-            Themed(plate, { BackgroundTransparency = function() return Tab.Open and beadClear() or 1 end })
-            return track, plate
+            local mark = Themed(New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), ZIndex = 11 }, track), { BackgroundColor3 = "Accent" })
+            Looks.Cells(mark, 1, 3, 12)
+            return track, mark
         end
+
+        local function fitLine() Tab.Line.Size = UDim2.fromOffset(2, #Tab.Sections * L.SubHeight - 4) end
 
         -- The marker and the sub-tabs, built the first time the drawer opens.
         function Tab.BuildDrawer()
             if Tab.Bead then return end
-            local BeadTrack, body = buildMarker()
-            Tab.BeadBody = body
-            Tab.Bead = LiquidMover(BeadTrack, Tab.BeadBody, Springs.Bead)
+            local track, mark = buildMarker()
+            Tab.Bead = LiquidMover(track, mark, Springs.Bead)
+            fitLine()
             for _, section in ipairs(Tab.Sections) do buildSubTab(section) end
             if Tab.ActiveSection then
                 Tab.Bead:SetTarget(beadY(Tab.ActiveSection.Index))
@@ -1108,7 +1258,6 @@ function Build.Tabs(W)
             end
             Tab.Sections = list
             if not table.find(list, Tab.ActiveSection) then Tab.ActiveSection = list[1] end
-            Tab.Chevron.Visible = #list > 0 and not W.Flat
             if Tab.Bead then
                 Drawer:ClearAllChildren()
                 Tab.Bead = nil
@@ -1128,15 +1277,15 @@ function Build.Tabs(W)
             end
             if not box.Visible then return Section end
             table.insert(Tab.Sections, Section)
-            if index == 1 then Tab.Chevron.Visible = not W.Flat end -- a phone has no room for the list of cards under a tab
             if not Tab.ActiveSection then Tab.ActiveSection = Section end
 
-            if Tab.Bead then buildSubTab(Section) end
+            if Tab.Bead then
+                buildSubTab(Section)
+                fitLine()
+            end
             if Window.ActiveTab == Tab and not Tab.Open and not W.Flat then
                 Tab.Open = true
                 Tab.BuildDrawer()
-                Tab.Fold(true)
-                Tab.BeadBody.BackgroundTransparency = beadClear()
                 for _, s in ipairs(Tab.Sections) do s.Label.TextTransparency = 0 end
             end
             if W.Shape ~= "up" then layout(false) end -- the bar of an upright phone doesn't show cards
@@ -1254,13 +1403,12 @@ function Build.Tabs(W)
     -- A slim sidebar shows the icons alone: no names, and no cards under them.
     function W.SlimTabs()
         W.EndTabDrag()
-        if grain then grain.Visible = not W.Slim end
         for _, tab in ipairs(All) do
             if tab.Open == W.Slim then
                 if tab.Open then closeDrawer(tab) elseif tab == Window.ActiveTab and #tab.Sections > 0 then openDrawer(tab) end
             end
             tab.Label.Visible = not W.Slim
-            tab.Chevron.Visible = not W.Flat and #tab.Sections > 0
+            if tab.Badge then dressBadge(tab) end
             tab:SetTooltip(tab.Tooltip)
         end
         layout(false)
@@ -1276,7 +1424,8 @@ function Build.Tabs(W)
         if not up then sized(label) end
         label.TextXAlignment = up and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
         label.Position = up and UDim2.fromOffset(1, 35) or UDim2.fromOffset(L.LabelX, 0)
-        label.Size = up and UDim2.new(1, -2, 0, 15) or UDim2.new(1, -(L.LabelX + 20), 1, 0)
+        if up then label.Size = UDim2.new(1, -2, 0, 15) end
+        dressBadge(tab)
         if not up then tab.Entry.AnchorPoint = Vector2.new(0.5, 0) end
     end
     -- One column where there is only room for one, the right one's cards after the left one's.

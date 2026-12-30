@@ -48,4 +48,4 @@ turned_20.connections_left	0	phones: connections left behind after 20 turns
 scroll.writes_per_frame	2	phones: properties set per frame while a page scrolls
 unload.objects_left	0	instances left behind by Unload
 unload.connections_left	0	connections left behind by Unload
-file.bytes	360000	the size of Library.lua. The features Obsidian has and this lacked took it from 275,000; as a second file they would save 3 ms of a load and cost a download of their own. Fitting every screen and the polish of the look took 3,000 more, and 188 icons in place of 34 with the words that find them 25,000
+file.bytes	367000	the size of Library.lua. The features Obsidian has and this lacked took it from 275,000; as a second file they would save 3 ms of a load and cost a download of their own. Fitting every screen and the polish of the look took 3,000 more, and 188 icons in place of 34 with the words that find them 25,000, and the sidebar with search, groups, badges and a player card 7,000

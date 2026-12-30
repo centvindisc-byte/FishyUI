@@ -63,7 +63,7 @@ A complete, game-agnostic showcase of every element and setting lives in
 - **Motion that stays on your hand**: sliders, tabs, the window and the pill sit exactly on the pointer while you hold them,
   keep their speed when you let go, and settle at once. It is the same at 30 and at 240 frames a second, anything
   can be caught or turned around half-way, and one shared driver sleeps when nothing moves.
-- **Search**: the glass in the header, or Ctrl+F, finds any tab, card or control by its words, goes there and rings it.
+- **Search**: the field above the tabs (on phones the glass in the header), or Ctrl+F, finds any tab, card or control by its words, goes there and rings it.
 - **Cards that fold**: a click on a card's title folds it, and it is still folded next time.
 - **Customize**: an editor of the same glass opens beside the menu. Tap any part of the menu to paint it, in
   one colour or a gradient of up to eight at any angle; change the glass, corners, borders, font, boldness and text size;
@@ -89,8 +89,8 @@ option there is and that the size it gives is right, and `run.sh test` that its 
 
 | Call | What |
 |------|------|
-| `Library:CreateWindow(info)` | the window: `Title`, `Footer`, `Brand`, `Size`, `ToggleKeybind`, `Theme`, ... |
-| `Window:AddTab(name, icon, description)` | a tab in the sidebar; with `SubTabs = true` it holds more tabs, added with `AddSubTab` |
+| `Library:CreateWindow(info)` | the window: `Title`, `Footer`, `Brand`, `Size`, `ToggleKeybind`, `Theme`, `Profile` (a player card under the tabs), ... |
+| `Window:AddTab(name, icon, description)` | a tab in the sidebar; as a table it also takes `Group` (a heading above its tabs) and `Badge`; with `SubTabs = true` it holds more tabs, added with `AddSubTab` |
 | `Window:AddKeyTab(name)`, `AddCustomTab(name)` | a page with a box to type a key in; an empty page to fill yourself |
 | `Tab:AddLeftGroupbox(name, icon)`, `AddRightGroupbox`, `AddLeftTabbox`, `AddRightTabbox` | cards in its two columns |
 | `AddToggle`, `AddCheckbox`, `AddSlider`, `AddDropdown`, `AddInput` | controls with a `Value`, kept in `Library.Toggles` or `Library.Options` |
@@ -177,7 +177,7 @@ callbacks, configs and keybinds all work, and reading a field that holds an inst
 | `look` | compares what is on screen through about 300 moments with another version |
 | `phone`, `look-phone` | the counts and the comparison on a phone, both ways up |
 | `test` | checks that calls do what they say. A fixed bug gets a check in one of the `tools/speed/test*.luau` files |
-| `fit` | opens every control, page and popup on 60 setups (screens, scales, looks, long words, a screen that changes). Fails when words are cut off, things lie on each other, edges don't line up, or something is too small to read or to touch |
+| `fit` | opens every control, page and popup on 65 setups (screens, scales, looks, long words, a screen that changes). Fails when words are cut off, things lie on each other, edges don't line up, or something is too small to read or to touch |
 | `feel` | measures the motion: how far a control is behind the hand, how far it runs past its place and when it is still, at 30 to 240 frames a second |
 | `compat` | checks that scripts and saved configs from older versions still work, also while a player has one file of the old version and one of the new |
 

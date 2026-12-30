@@ -1,6 +1,7 @@
 -------------------------------------------------------------------------------------------------------
--- Search: finds any tab, card or control by its words and goes there. The glass in the header opens it, or
--- Ctrl+F while the menu is open. What there is to find is read when somebody types, so it costs nothing until then.
+-- Search: finds any tab, card or control by its words and goes there. The field above the tabs opens it, or on a phone
+-- the glass in the header, or Ctrl+F while the menu is open. What there is to find is read when somebody types, so it
+-- costs nothing until then.
 -------------------------------------------------------------------------------------------------------
 do
 local WIDTH, HEAD, ROW, SHOWN, MOST = 290, 44, 40, 7, 40
@@ -142,7 +143,7 @@ function Build.Search(W, button)
             end
             made = { Button = button, Name = words(13, 4, 16, "TextPrimary"), Path = words(11, 20, 14, "TextMuted") }
             made.Letter = Themed(Text(button, { TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, Position = UDim2.fromOffset(9, 9), Size = UDim2.fromOffset(20, 20), ZIndex = 4 }), { TextColor3 = tint })
-            if not first then -- a letter has a tile, as in the sidebar
+            if not first then -- a letter has a tile
                 Themed(made.Letter, { BackgroundColor3 = "LensTint" })
                 made.Letter.BackgroundTransparency = 0.9
                 Corner(made.Letter, 6)
