@@ -77,8 +77,8 @@ function Build.Pill(W)
 
         -- Solid, so that body and joins read as one piece.
         Themed(New("UIGradient", { Rotation = 90 }, Body), { Color = solidGlass })
-        local BodyEdge = GlassEdge(Body, size.Rest.Radius, 0.8, 3)
-        local BodyRim = Themed(New("UIStroke", { Transparency = solidRim() }, Body), { Color = "Rim" })
+        local BodyEdge = GlassEdge(Body, size.Rest.Radius, 3)
+        local BodyRim = Looks.LitLine(Themed(New("UIStroke", { Transparency = solidRim() }, Body), { Color = "Rim" }))
 
         local joins = {}
         for i = 1, 2 do
@@ -452,7 +452,7 @@ function Build.Pill(W)
             put(Shape, "Position", UDim2.fromOffset(bx0, by0))
             put(Shape, "Size", UDim2.fromOffset(bx1 - bx0, by1 - by0))
             put(BodyCorner, "CornerRadius", UDim.new(0, r))
-            put(BodyEdge, "SliceScale", math.max(r, 1) / L.SliceBaseRadius)
+            put(BodyEdge, "SliceScale", Looks.EdgeScale(r))
             -- The shadow's hollow has to follow the corners, or a light gap shows beside round ones.
             local spread = math.clamp(r * 1.3, 12, 28)
             put(Shadow, "SliceScale", spread / L.GlowRingInset)
@@ -913,7 +913,7 @@ function Build.Pill(W)
             for _, tween in ipairs(fading) do tween:Cancel() end
             table.clear(fading)
             for _, item in ipairs({
-                { Body, "BackgroundTransparency", 0 }, { BodyRim, "Transparency", solidRim() }, { BodyEdge, "ImageTransparency", 0.8 }, { Shadow, "ImageTransparency", Glass.ShadowTransparency },
+                { Body, "BackgroundTransparency", 0 }, { BodyRim, "Transparency", solidRim() }, { BodyEdge, "ImageTransparency", Looks.EdgeClear() }, { Shadow, "ImageTransparency", Glass.ShadowTransparency },
             }) do
                 local value = 1 - (1 - item[3]) * alpha
                 if tweenInfo then

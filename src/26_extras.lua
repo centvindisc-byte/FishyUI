@@ -192,7 +192,7 @@ end
 -- Words lie right on it, so it is one color: a gradient would run through them too.
 function glass(ui)
     Corner(ui, 10)
-    return Library:AddOutline(Themed(ui, { BackgroundColor3 = function() return glassAt(0.5) end })), GlassEdge(ui, 10, 0.8, 1)
+    return Library:AddOutline(Themed(ui, { BackgroundColor3 = function() return glassAt(0.5) end })), GlassEdge(ui, 10, 1)
 end
 end
 

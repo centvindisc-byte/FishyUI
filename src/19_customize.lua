@@ -268,7 +268,7 @@ do
             GlassShadow(Pane, 22, "ShadowTransparency", 0)
             local Body = New("Frame", { Name = "Body", Size = UDim2.fromScale(1, 1), Active = true, ClipsDescendants = true, ZIndex = 1 }, Pane)
             local material = PaneMaterial(Body, Library.CornerRadius, 50, true)
-            local sheenCorner = Sheen(Body, Library.CornerRadius)
+            local roundSheen = Sheen(Body, Library.CornerRadius)
 
             -- Controls on the pane are the library's own. They get the window's context with the pane's scale.
             local context = setmetatable({ Scale = PaneScale, Holder = Pane, Found = false }, { __index = W })
@@ -1413,9 +1413,9 @@ do
                 Show = show,
                 Refresh = function() if pageRender then pageRender(true) end end,
                 Corner = function(radius)
-                    material.Corner.CornerRadius, sheenCorner.CornerRadius = UDim.new(0, radius), UDim.new(0, radius)
-                    material.Specular.Size = UDim2.new(1, -radius * 4, 0, 1)
-                    material.Edge.SliceScale = math.max(radius, 1) / L.SliceBaseRadius
+                    material.Corner.CornerRadius = UDim.new(0, radius)
+                    roundSheen(radius)
+                    material.Edge.SliceScale = Looks.EdgeScale(radius)
                 end,
                 Close = function(instant)
                     if closed then return end

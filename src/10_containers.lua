@@ -1204,7 +1204,7 @@ function ButtonLook.Clear(button)
     if button.Disabled then return 0.95 end
     return Looks.Painted.Buttons and 0.15 or button.Risky and 0.82 or 0.83
 end
-function ButtonLook.Rim(button) return button.Disabled and 0.9 or button.Risky and 0.55 or 0.76 end
+function ButtonLook.Rim(button) return button.Disabled and 0.9 or button.Risky and 0.4 or 0.6 end
 function ButtonLook.Light(button) return button.Risky and Glass.Danger or Glass.Accent end
 function ButtonLook.Text(button) return button.Risky and Looks.RiskyText() or Glass.TextPrimary end
 
@@ -1233,24 +1233,31 @@ function Container:AddButton(...)
             Func = buttonInfo.Func or buttonInfo.Callback,
             Risky = buttonInfo.Risky == true,
             DoubleClick = buttonInfo.DoubleClick == true,
-            Icon = buttonInfo.Icon or buttonInfo.IconName,
+            Icon = if buttonInfo.Icon ~= nil then buttonInfo.Icon else buttonInfo.IconName,
         }, idx, buttonInfo, Library.Buttons)
         local place = #buttons + 1
         local label, rim, armedToken, icon
+        local own = Button.Icon ~= nil -- a script said which icon, or false for none; else one that fits the words
 
         -- The icon and the words stand side by side in the middle of what is free.
         local width
         function Button:_fit()
             if not (icon and width) then return Controls._fit(Button) end
             local free = width - 6 - Button._taken
-            local wide = math.clamp(textWidth(label.Text, 13, Enum.Font.GothamBold) + 2, 0, math.max(0, free - 22))
+            local need = textWidth(label.Text, 13, Enum.Font.GothamBold) + 2
+            icon.Visible = own or need <= free - 22 -- one that nobody asked for never costs the words their room
+            if not icon.Visible then
+                label.Position = UDim2.fromOffset(6, 0)
+                return Controls._fit(Button)
+            end
+            local wide = math.clamp(need, 0, math.max(0, free - 22))
             local x = math.floor(6 + (free - 22 - wide) / 2 + 0.5)
             icon.Position = UDim2.new(0, x + 8, 0.5, 0)
             label.Position, label.Size = UDim2.fromOffset(x + 22, 0), UDim2.new(0, wide, 1, 0)
         end
         local function paintIcon()
             if icon then icon:Destroy() end
-            icon = Symbol(Button.Holder, Button.Icon, nil, 15, 4)
+            icon = Symbol(Button.Holder, Button.Icon, not own and Button.Text or nil, 15, 4)
             if icon then
                 icon.Position = UDim2.new(0, 18, 0.5, 0)
                 if not width then
@@ -1294,7 +1301,7 @@ function Container:AddButton(...)
             Themed(New("UIGradient", {
                 Transparency = Ramp(0, 0, 1, 0.2),
             }, holder), paintBinding("Buttons", 90))
-            rim = Themed(Shape.Border(holder), { Color = Button.Risky and "Danger" or "Rim" })
+            rim = Looks.LitLine(Themed(Shape.Border(holder), { Color = Button.Risky and "Danger" or "Rim" }))
 
             label = Themed(Text(holder, {
                 Text = Button.Text,
@@ -1415,7 +1422,7 @@ function Container:AddButton(...)
                 Library:SafeCallback(Button.Func)
             end)
             Button.Holder, Button._field, Button._words, Button._inset, Button._taken = holder, holder, label, 4, 6
-            if Button.Icon then paintIcon() end
+            if Button.Icon ~= false then paintIcon() end
             holder.Parent = strip
             relayout()
         end
@@ -1424,11 +1431,11 @@ function Container:AddButton(...)
             Button.Text = text
             if label and not armedToken then
                 label.Text = text
-                Button:_fit()
+                if own then Button:_fit() else paintIcon() end
             end
         end
         function Button:SetIcon(name)
-            Button.Icon = name
+            Button.Icon, own = name, true
             if label then paintIcon() end
         end
         function Button:SetVisible(visible)

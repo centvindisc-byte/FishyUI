@@ -42,7 +42,7 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
     local ox, oy = hangs and 4000 or 0, if not hangs then 0 elseif up then 4000 - from else -from
     local inner = New("Frame", { Name = "Inner", BackgroundTransparency = 1, Size = UDim2.fromOffset(width, height), ZIndex = 2 })
     for _, child in ipairs(panel:GetChildren()) do
-        if child:IsA("GuiObject") and child.Name ~= "Specular" and child.Name ~= "GlassEdge" then child.Parent = inner end
+        if child:IsA("GuiObject") and child.Name ~= "GlassEdge" then child.Parent = inner end
     end
     inner.Parent = panel
     -- W:OpenPopup keeps clicks inside a popup by itself, but the shell is as big as the window, and a click beside

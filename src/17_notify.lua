@@ -130,8 +130,8 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
     }, slot)
     Corner(toast, 14)
     New("UIGradient", { Rotation = 90, Color = solidGlass() }, toast)
-    New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Glass.Rim, Transparency = solidRim() }, toast)
-    GlassEdge(toast, 14, 0.8, 3)
+    Looks.LitLine(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = Glass.Rim, Transparency = solidRim() }, toast))
+    GlassEdge(toast, 14, 3)
 
     -- The icon: the one asked for, else the one for its type, else one that fits its words.
     local icon = Symbol(toast, info.BigIcon or info.Icon, nil, 19, 5) or Symbol(toast, kind and kind[1], not kind and tostring((info.Title or "") ~= "" and info.Title or info.Description) or nil, 19, 5)

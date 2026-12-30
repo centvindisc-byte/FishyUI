@@ -39,6 +39,7 @@ function Build.Tabs(W)
         ZIndex = 6,
     }, Sidebar)
     local IndicatorLens = ChosenPlate(IndicatorTrack, L.TabRadius, 6, true)
+    GlassEdge(IndicatorLens, L.TabRadius, 8)
     LitTile(IndicatorLens, 7, 28, 28).Position = UDim2.new(0, L.RailX, 0.5, 0)
     local grain = Looks.Grain(IndicatorLens, 7, 78, 30, 424, Ramp(0, 1, 0.3, 0.9, 1, 0.3), { ImageColor3 = "Accent", ImageTransparency = function() return Looks.Faint(0.25) end })
     if grain then

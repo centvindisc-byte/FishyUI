@@ -2,43 +2,53 @@
 -- Materials
 -------------------------------------------------------------------------------------------------------
 
--- 9-sliced rim: crisp on the boundary, falling away inward, so a surface reads as lensed glass.
-local GlassEdge
+-- The glass itself: a rim that catches the light, a spot of it that lies on the pane, and the shadow below. The light
+-- always comes from the top left. The three are pictures of the library's own (tools/art/glass.py draws them); where an
+-- executor can't show a file, older ones from Roblox take the place of the first and the last.
+-- How much of the light an edge catches. The setting runs over all of its range, but the eye asks for more of the
+-- little that a calm look has.
+Looks.EdgeClear = Looks.Shared(function() return 1 - (1 - Glass.EdgeTransparency) ^ 0.32 end)
+
+-- A 9-sliced rim, for a pane whose corner is `radius`. Without `transparency` it is as clear as the look says.
+local GlassEdge, GlassShadow, Sheen
 do
-local light = Looks.Shared(function() -- along it, from the top left
-    return Looks.Blend(Looks.Current.paint.Edge and Glass.EdgeMid or Color3.new(1, 1, 1), Glass.EdgeMid, Glass.EdgeLow, 0.4)
+local RIM_PNG = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgBAMAAAAQtmoLAAAAMFBMVEX///////////////////////////////////////////////////////////////9Or7hAAAAAEHRSTlMAmYh3qrvM3e5m/1VEMyIR6eF2PQAAAzVJREFUeAFiQAOCaEDJmAEfcE2v6EAB7WUhQpY4lbOkr0IHHR3lqY7KE7CrZ60CqmhPdUEGjiIuoaE4dLB2Adoxayi3gSCATpiZmZmZmZMmTFWYqjBV4bSGSgdVWM1Rc4zVPe/6uTzw6qWPtee+kLNjtgVeBTr/ev79GelYVb/uW1DakEudf97EccsqrecfL2ukLJ9wwD9//jaTMVDsc7WUMo2b0IWyobQVcrmoqtfKKOOWsICiNEIOg1X1QRnFD98Xy8cQkUBdY27invplB86bxxFDGA00N/B9Gs7H7OA6IaGcwMNGZj+PEZ3Q7MC3Fal5MJFsMPoTUlxWHzZp8f3BijFJQ0u/AwzYziOJpbRUYor6RgQc5tHABE+fPCMeiIKzoWupjT6XYSAKTsQTiZ2GqNcpBsAJPN1ICse/rzAFrIXkTve+lKMAhRBHsMQJD3GjqISAR+BrPiETQMFgIXwL31bKCXg1w5u/lONGUoKOwuXXVASkhJhOAfrfux7EjSSFEPR7KXUzIgQSgoEfZ2p4grzwYSeXFgzSCpue4EMCWYHCpsdNPCYtBIRw1a1wjboRGmHT6aA7YeOZID6k/yV0/n+hKBSFolAUDrgSymCdW8HrRuBC8E2QFfCHYk0ZVLsVaha4ECL+MhjmQjAi6z0wbENQ/odo73wPjNjQhL+NyQnd8ythpF9e4B0TKgHqUJB8SNUTACDQKC+smwYoaCjInPBr4QoAGCknjMGbD64FgFFECFG5E055QECo3O+URmTjaUDCKMhs1DvpGCCjmISAv3q3n5sLyGhW+AgMRDbd8AACuib8woHuw2cgAWd9BYz4HyhVt6ZBgtGYcFpqDAZ6Jz/2QBIdE/bGmHig+nZyo8TZaMTs5zHwBJ9ROsFjiFUk+Zei985pAFPC5KT/Tuw88j4rgAk07DB476Zn2QF82w6GwcPeO48xkAULU41bz3Me9l34MAEgL0Go5d+7HOcPPzvtgXwjTIiImGEBMX9qLYDJIA0NjcTifw7zzj/FeUtDUZSGOiWbDfMOnb+5by1YMpLU+TfMnz8um4OHzh2c4AE7REMY2Ywbv2AbOCEOUXJogFx+A/cKp6h0Qnr2AAAAAElFTkSuQmCC"
+local SHADOW_PNG = "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAMAAAD04JH5AAAAkFBMVEX///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9oY44IAAAAL3RSTlMABQsQFhshJisxNjxBR0xRV1xiZ3J9bXeCjYiSmJ2jqK6zw77OydneuOTp1O/0+shYPioAAASgSURBVHgB7JJBcsMgEARJSJwQQIBt//+rGU2tpCsLXFy1fbarm9U4400wDMMwDMP4GGChfJxl+s8BViRccq/mipjUi/xLiUTMJBx6yr/VMOJIGNTTTvkN/Ci4AUawYSRBXk893b9KWMEEucKAn3rYIQ8h/KnAHxCBBiawQO+nHna4Y4wpxW74W1SggQnKAvq9x/Gphz3l7JTkjAgm7B/Ce02BnJ/Phz7lTasn+FtCAo8gn0H3/lNf3CDlTDhuoPbv+uqGqXuCskD2Rz+eX2pzE7RacAQW9C7x8uP8W2l3N8W9lQ2f4Sro9wf4a3u4SR6toiB0F8gAOvzqAplB3wGwP/qf8wFPFmCJHSdggAwA+6N/SQGWKDNgQM8BIv2vFQEvFsR/duxAQ2AYCAKoE7RahTZtk2a37f9/5cnaRSEXLA7zBXlmsjBdEVgAUsB6yPsOgmOVEiyC7gDO5ANIZ2cEegIWQNyzDyDv0SKQQ2gBPgFcxQdQrk8EAmg1MIz6AzL5ACjrLxiHdgcCsAa2mAr7ALikuGkHfwFC0BuoDZAXgGoHegchAAAAAAAAAAAAAAAAAAAAAAAAAAAA8M8BspPqSke3D+Am2+lsK+2YCetKx48P4OG608lQ2AeY5kV2Un59AC/LVrrMUxvwIwDbKeMv72aZZjcMQ9Ey93HIAYc50/3vrle2frg48nv5Rhs4x1dxBqTEaVHtI1AV+Eeh859KgP4VwMsIvJEIXPcWuPoJcAL1HvyaE/AWSPK9BPLEW4BvQdM+zm8bvgUeAvY9oDK9j4DOlH0PPCvgzitCehNWXf8ov+8qehOGzsQCIMnABE8h9WB4jD9QB+gSnMVvQmdklOmx66dH+FPfjTpzhkb/FeCZFU8twwgXkSKY7+fPFAAuYRTy7JKnVtKxJSKo6mVY7+Wvw1JXCEA6uoSA2wOKINcjGWz34DfijzqnALgD/xdwJ8ccgUITxm4Z5u3JF/+0zcPSjWiA4gCc6bF4do4mwKBu+wkKPzwK+Klva/DRAPH8nAU4AtsEY9B0CxTWdRPWugK/dI3h2wZwAP8X4HvAEaAJ1iDX1Vh37dIPwySqYeiXtqvHSueWjwZwAHwHhAsceAxgoNK8KKuxgYO0QG/GqizyVIGPB0C4xOGu8Hw2TSCDQCGEQsNhbIQ1gq4LHF8FxDcN+Oys8ogiYINLeAsQAhQKrUthaV0Aj+MHt/DCfEkAHIFrgOfgeougkKRZlosry9IE+Oh2Rf9/5Yu2WFwDagMpxEol4lIqJjzF7/I5AEkEbGBWqRBCCIcogIWsgiACPcTxzSIV890AfAwOpGAcPIrohD948t2bwAZW4XQmCXEBfj5ZPPP91ukQAWdgQoDC4QgJWMjqBPjxALw5Pp/fBOC9T4oQbApwgIWwDijeqMTxvfdKHQOEYBTIAUFIC0cnusFT/J58NuAHgRTIARLyApzohOf2+2+1cgisAAe/Ap3xfHzU3XvVvFXtt9YMOuO9+Y4BK6A+UHksdgOOEqyXyxTuXG73x8u3+/33+1/2+waGi/DyDzw82ft85PHqta2fI3eLCeNQ22VD/31Go2AUAADM4AHK4zgnUwAAAABJRU5ErkJggg=="
+local GLOW_PNG = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAYFBMVEX///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8GYpHzAAAAH3RSTlMACBAZISkxOkJKUlpja3N7hIyUnKWttb3Fztbe5u/3CRh9FwAAAWNJREFUeAG00oEKgzAMRVGT///mOgxedzEEELFdt4G8Y581tpfjS4DL+xNgvrA/AoIfwoMxADHuwMQIhJbzrBlwXILzEDMQ/hjwZwLIhwCOkeguoQNEa5JHYNbfAQhPlSClqVDLn1/kJVTUggHnUVSBrAUDytdCYJBnSYj/L1kBQRwAgbMwEEQt1HD+YgSQJy6B94A8BIIB0hauCuRlCFABjVZBQyUA2H92oeUXLQC8AYgZWN6CAO5vwRWcZw8GfP80EBwCee8BgAbE0x1oQB6CDkEDx3MAlgg6xL1BnhBvAm8BwaUODaiwO3AKalDIHeARmOgVFOchGHB+3oEFAA6hqkMcq+Azvx0R4vWXY5iAbBXW18CLCr/e64QEAAAIQmD/1oYYMMK9q9xEH6Mvkq8yHZOfsz8Uf2n8VPmte7BwtHm4crw7YDDiOGQ55jloOuo6bDvuu3C48rh0ufa5eLr6vvYell6Ibj8Hbi0AAAAASUVORK5CYII="
+local own -- the picture is the library's
+function Looks.EdgeScale(radius) return math.max(radius, 1) / (own and 36 or L.SliceBaseRadius) end
+local light = Looks.Shared(function() -- along it, from the top left: white, then the glass's own, then a little of the accent
+    if Looks.Current.paint.Edge then return Looks.Blend(Glass.EdgeMid, Glass.EdgeMid, Glass.EdgeLow, 0.4) end
+    local white = Color3.new(1, 1, 1)
+    return Looks.Blend(white, Glass.EdgeMid:Lerp(white, 0.3), Glass.Accent:Lerp(white, 0.35), 0.5)
 end)
-local rim = Looks.Shared(function() return Looks.Current.paint.Edge and Color3.new(1, 1, 1) or Glass.Rim end)
-function GlassEdge(parent, radius, transparency, zIndex)
+local rim = Looks.Shared(function() return Looks.Current.paint.Edge and Color3.new(1, 1, 1) or Glass.Rim:Lerp(Color3.new(1, 1, 1), 0.6) end)
+function GlassEdge(parent, radius, zIndex)
+    own = Looks.Picture("rim1.png", RIM_PNG)
     local edge = Themed(New("ImageLabel", {
         Name = "GlassEdge",
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
-        Image = "rbxassetid://108437916503362",
+        Image = own or "rbxassetid://108437916503362",
         ScaleType = Enum.ScaleType.Slice,
-        SliceCenter = Rect.new(50, 50, 78, 78),
-        SliceScale = math.max(radius, 1) / L.SliceBaseRadius,
-        ImageTransparency = transparency,
+        SliceCenter = own and Rect.new(47, 47, 49, 49) or Rect.new(50, 50, 78, 78),
         ZIndex = zIndex,
-    }, parent), { ImageColor3 = rim })
-    Themed(New("UIGradient", {
-        Rotation = 104,
-        Transparency = Ramp(0, 0, 0.50, 0.30, 1, 0.08),
-    }, edge), { Color = light })
+    }, parent), { ImageColor3 = rim, ImageTransparency = Looks.EdgeClear })
+    edge.SliceScale = Looks.EdgeScale(radius)
+    Themed(New("UIGradient", { Rotation = 60, Transparency = Ramp(0, 0, 0.5, 0.35, 1, 0) }, edge), { Color = light })
     return edge
 end
-end
 
--- Soft halo around a glass surface. GlassGlow is a hollow ring, so its inner edge has to line up with
--- the surface edge: `spread` px of halo per side needs SliceScale = spread / GlowRingInset.
-local function GlassShadow(parent, spread, transparency, zIndex)
+-- Soft halo around a glass surface, heavier below it. The picture is a hollow ring, so its inner edge has to line up
+-- with the surface edge: `spread` px of halo per side needs SliceScale = spread / GlowRingInset.
+function GlassShadow(parent, spread, transparency, zIndex)
     local shadow = Themed(New("ImageLabel", {
         Name = "Shadow",
         AnchorPoint = Vector2.new(0.5, 0.5),
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.new(1, spread * 2, 1, spread * 2),
         BackgroundTransparency = 1,
-        Image = "rbxassetid://99623734860368",
+        Image = Looks.Picture("shadow1.png", SHADOW_PNG) or "rbxassetid://99623734860368",
         ScaleType = Enum.ScaleType.Slice,
         SliceCenter = Rect.new(50, 50, 78, 78),
         SliceScale = spread / L.GlowRingInset,
@@ -46,6 +56,47 @@ local function GlassShadow(parent, spread, transparency, zIndex)
     }, parent), { ImageColor3 = "Shadow" })
     if typeof(transparency) == "number" then shadow.ImageTransparency = transparency else Themed(shadow, { ImageTransparency = transparency }) end
     return shadow
+end
+
+-- The light that falls on a pane of the window's glass, from above and the left, and what of it gathers in the accent's
+-- color at the far corner, as it does under a thick piece of glass. Returns the function that makes them fit another corner.
+local function clear()
+    local top = Glass.SheenTransparency
+    return Ramp(0, top, 0.55, top + (1 - top) * 0.65, 1, 1)
+end
+local spot = Looks.Shared(function() return 1 - (1 - Glass.SheenTransparency) ^ 0.7 end)
+local pooled = Looks.Shared(function() return 1 - math.min(0.13, (1 - spot()) * 1.1) end)
+function Sheen(parent, radius)
+    local own, corners = Looks.Picture("glow1.png", GLOW_PNG), {}
+    local sheen = New(own and "ImageLabel" or "Frame", { Name = "Sheen", Size = UDim2.new(1, 0, 0.55, 0), ZIndex = 2 }, parent)
+    if own then
+        -- Not all of the spot's width, so that its middle lies a quarter of the way along.
+        sheen.BackgroundTransparency, sheen.Image = 1, own
+        sheen.ImageRectOffset, sheen.ImageRectSize = Vector2.new(16, 32), Vector2.new(48, 32)
+        Themed(sheen, { ImageColor3 = "LensTint", ImageTransparency = spot })
+        -- Over the cards, as what lies on a pane does, and too faint to cost their words anything.
+        local pool = Themed(New("ImageLabel", {
+            Name = "Pool", BackgroundTransparency = 1, Image = own, ImageRectOffset = Vector2.new(0, 0), ImageRectSize = Vector2.new(48, 32),
+            AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.fromScale(0.7, 0.6), ZIndex = 49,
+        }, parent), { ImageColor3 = "Accent", ImageTransparency = pooled })
+        corners[2] = Corner(pool, radius)
+    else
+        sheen.BackgroundColor3 = Color3.new(1, 1, 1)
+        Themed(New("UIGradient", { Rotation = 90 }, sheen), { Transparency = clear })
+    end
+    corners[1] = Corner(sheen, radius)
+    return function(value)
+        for _, corner in ipairs(corners) do corner.CornerRadius = UDim.new(0, value) end
+    end
+end
+end
+
+-- A line of light round a pane of glass instead of an even outline: bright where it faces the light, nearly gone along
+-- the sides, and back a little at the far corner.
+Looks.LIT = Ramp(0, 0, 0.45, 0.6, 1, 0.25)
+function Looks.LitLine(stroke)
+    New("UIGradient", { Rotation = 65, Transparency = Looks.LIT }, stroke)
+    return stroke
 end
 
 -- 0 on a dark theme, 1 on a pale one like Frost, whose wells and cards have to be lighter than its pane
@@ -86,7 +137,7 @@ end
 -- Its rim is a little stronger than the window's, as it has no edge of glass to stand out by.
 local function solidRim() return math.max(0, Glass.BorderTransparency - 0.12) end
 
--- Window-grade glass: theme-tinted body lit from the top-left, rim, top-edge specular and lensed edge. The popups are
+-- Window-grade glass: theme-tinted body lit from the top-left, and a rim. The popups are
 -- of it too, so they read as one material; they sit over the menu's own words, so theirs lets less through.
 local function PaneMaterial(frame, radius, edgeZ, isWindow)
     frame.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -99,23 +150,9 @@ local function PaneMaterial(frame, radius, edgeZ, isWindow)
         Themed(wash, { Transparency = function() return Ramp(0, 0.05 * (1 - Glass.Calm), 1, 0.08 * (1 - Glass.Calm)) end })
     end
 
-    local border = Themed(Shape.Border(frame), { Color = "Rim", Transparency = "BorderTransparency" })
-    New("UIGradient", {
-        Rotation = 110,
-        Transparency = Ramp(0, 0, 0.45, 0.72, 1, 0.4),
-    }, border)
+    local border = Looks.LitLine(Themed(Shape.Border(frame), { Color = "Rim", Transparency = "BorderTransparency" }))
 
-    local specular = Themed(New("Frame", {
-        Name = "Specular",
-        AnchorPoint = Vector2.new(0.5, 0),
-        Position = UDim2.new(0.5, 0, 0, 1),
-        Size = UDim2.new(1, -radius * 4, 0, 1),
-        BackgroundColor3 = Color3.new(1, 1, 1),
-        ZIndex = edgeZ - 1,
-    }, frame), { BackgroundTransparency = function() return 1 - 0.65 * (1 - Glass.Calm) end })
-    New("UIGradient", { Transparency = Ramp(0, 1, 0.5, 0, 1, 1) }, specular)
-    local edge = Themed(GlassEdge(frame, radius, nil, edgeZ), { ImageTransparency = "EdgeTransparency" })
-    return { Corner = corner, Border = border, Specular = specular, Edge = edge }
+    return { Corner = corner, Border = border, Edge = GlassEdge(frame, radius, edgeZ) }
 end
 local PopupMaterial = PaneMaterial
 
@@ -197,25 +234,20 @@ local function EdgeJoin(parent, zIndex)
     return join
 end
 
--- Groupbox card: a surface of its own on the pane.
+-- Groupbox card: a surface of its own on the pane, a little lighter where the light falls on it.
 local CardMaterial
 do
 local clear = Looks.Shared(function() return 1 - Glass.CardFill end)
-local rim = Looks.Shared(function() return Looks.Current.paint.Borders and 0.4 or 0.68 + Glass.BorderTransparency * 0.3 end)
+local rim = Looks.Shared(function() return Looks.Current.paint.Borders and 0.25 or 0.45 + Glass.BorderTransparency * 0.3 end)
+local fill = paintBinding("Cards", 90, Looks.Shared(function()
+    return Looks.Blend(Glass.Deep:Lerp(Glass.LensTint, 0.07), Glass.Deep, Glass.Deep, 0.4)
+end))
 function CardMaterial(frame, radius)
-    -- Only a painted card needs a gradient, and few are. It comes after the repaint that asked for the color.
-    local wash
-    local function paint()
-        if not wash and frame.Parent then wash = Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90)) end
-    end
-    if Looks.Painted.Cards then wash = Themed(New("UIGradient", {}, frame), paintBinding("Cards", 90)) end
-    local color = plateColor("Cards")
-    Themed(frame, { BackgroundTransparency = clear, BackgroundColor3 = function()
-        if Looks.Painted.Cards and not wash then task.defer(paint) end
-        return color()
-    end })
+    frame.BackgroundColor3 = Color3.new(1, 1, 1)
+    Themed(frame, { BackgroundTransparency = clear })
+    Themed(New("UIGradient", {}, frame), fill)
     Shape.Corner(frame, radius, "CardCorner", 12)
-    return Themed(Shape.Border(frame), { Color = "Rim", Transparency = rim })
+    return Looks.LitLine(Themed(Shape.Border(frame), { Color = "Rim", Transparency = rim }))
 end
 end
 
@@ -304,20 +336,6 @@ end
 -- A line round `parent`, in a color of the look.
 local function Outline(parent, color, transparency)
     return Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Transparency = transparency }, parent), { Color = color })
-end
-
--- The light that falls on a pane of the window's glass from above. Returns its corner.
-local Sheen
-do
-local function clear()
-    local top = Glass.SheenTransparency
-    return Ramp(0, top, 0.55, top + (1 - top) * 0.65, 1, 1)
-end
-function Sheen(parent, radius)
-    local sheen = New("Frame", { Name = "Sheen", Size = UDim2.new(1, 0, 0.55, 0), BackgroundColor3 = Color3.new(1, 1, 1), ZIndex = 2 }, parent)
-    Themed(New("UIGradient", { Rotation = 90 }, sheen), { Transparency = clear })
-    return Corner(sheen, radius)
-end
 end
 
 -- What marks the chosen one of several, everywhere: a plate tinted with the accent, or with what the player painted

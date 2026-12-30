@@ -53,7 +53,7 @@ local function newShell(W, name, radius, onTop)
         ZIndex = 1,
     }, Holder)
     local MainPane = PaneMaterial(Main, radius, 50, true)
-    local SheenCorner = Sheen(Main, radius)
+    local roundSheen = Sheen(Main, radius)
 
     W.ScreenGui, W.Holder, W.Scale, W.Main = ScreenGui, Holder, Scale, Main
 
@@ -163,7 +163,6 @@ local function newShell(W, name, radius, onTop)
         local pane = PopupMaterial(Tooltip, 8, 20)
         -- The padding is for the words; the light on the glass goes all the way round.
         pane.Edge.Position, pane.Edge.Size = UDim2.fromOffset(-9, -6), UDim2.new(1, 18, 1, 12)
-        pane.Specular.Position = UDim2.new(0.5, 0, 0, -5)
         Pad(Tooltip, 9, 6, 9, 6)
         TooltipText = Themed(Text(Tooltip, {
             FontFace = FONT_MEDIUM,
@@ -175,8 +174,8 @@ local function newShell(W, name, radius, onTop)
         }), { TextColor3 = "TextSecondary" })
         TooltipScale = New("UIScale", { Scale = 1 }, Tooltip)
         fadeTooltip = Fader({
-            { Tooltip, "BackgroundTransparency", "PopupClear" }, { pane.Border, "Transparency", "BorderTransparency" }, { pane.Specular, "BackgroundTransparency" },
-            { pane.Edge, "ImageTransparency", "EdgeTransparency" }, { TooltipText, "TextTransparency" },
+            { Tooltip, "BackgroundTransparency", "PopupClear" }, { pane.Border, "Transparency", "BorderTransparency" },
+            { pane.Edge, "ImageTransparency", Looks.EdgeClear }, { TooltipText, "TextTransparency" },
         })
     end
 
@@ -224,7 +223,7 @@ local function newShell(W, name, radius, onTop)
             if token == tooltipToken then Tooltip.Visible = false end
         end)
     end
-    return ScreenGui, Holder, Scale, Main, MainPane, SheenCorner
+    return ScreenGui, Holder, Scale, Main, MainPane, roundSheen
 end
 
 function Library:CreateWindow(info)
@@ -291,7 +290,7 @@ function Library:CreateWindow(info)
     local size = Vector2.new(info.Size.X.Scale * vp.X + info.Size.X.Offset, info.Size.Y.Scale * vp.Y + info.Size.Y.Offset)
     size = Vector2.new(math.max(size.X, L.MinWindow.X), math.max(size.Y, L.MinWindow.Y))
 
-    local ScreenGui, Holder, Scale, Main, MainPane, SheenCorner = newShell(W, "Window", info.CornerRadius, info.AlwaysOnTop)
+    local ScreenGui, Holder, Scale, Main, MainPane, roundSheen = newShell(W, "Window", info.CornerRadius, info.AlwaysOnTop)
     local before = self.ScreenGui -- a second window: the first goes with it on unload
     if before then self:OnUnload(function() before:Destroy() end) end
     self.ScreenGui = ScreenGui -- joins the game further down, in one piece
@@ -811,10 +810,9 @@ function Library:CreateWindow(info)
     function Window:SetCornerRadius(radius)
         Library.CornerRadius = radius
         MainPane.Corner.CornerRadius = UDim.new(0, radius)
-        MainPane.Specular.Size = UDim2.new(1, -radius * 4, 0, 1)
-        MainPane.Edge.SliceScale = math.max(radius, 1) / L.SliceBaseRadius
-        SheenCorner.CornerRadius = UDim.new(0, radius)
-        if picture then picture.UICorner.CornerRadius = SheenCorner.CornerRadius end
+        MainPane.Edge.SliceScale = Looks.EdgeScale(radius)
+        roundSheen(radius)
+        if picture then picture.UICorner.CornerRadius = UDim.new(0, radius) end
         if W.Customizing then W.Customizing.Corner(radius) end
     end
 

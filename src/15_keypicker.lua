@@ -141,7 +141,7 @@ function Build.KeybindFrame(screenGui)
     Corner(body, KEYS.Radius)
     Themed(New("UIGradient", { Rotation = 90 }, body), { Color = solidGlass })
     Themed(New("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, body), { Color = "Rim", Transparency = solidRim })
-    GlassEdge(body, KEYS.Radius, 0.8, 2)
+    GlassEdge(body, KEYS.Radius, 2)
     local shadow = GlassShadow(body, 21, "ShadowTransparency", 0)
     shadow.Parent = frame
     local joins = { EdgeJoin(frame, 2), EdgeJoin(frame, 2) }
