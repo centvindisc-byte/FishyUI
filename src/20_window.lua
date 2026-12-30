@@ -667,6 +667,7 @@ function Library:CreateWindow(info)
     }, Main), { BackgroundColor3 = "LensTint" })
     Corner(HeaderKey, 10)
     Themed(New("UIStroke", { Transparency = 0.7 }, HeaderKey), { Color = "Rim" })
+    GlassEdge(HeaderKey, 10, 19)
     for i = 1, L.HeaderButtons - 1 do
         Themed(New("Frame", {
             Name = "Split",

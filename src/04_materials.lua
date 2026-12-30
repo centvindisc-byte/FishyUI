@@ -7,7 +7,7 @@
 -- executor can't show a file, older ones from Roblox take the place of the first and the last.
 -- How much of the light an edge catches. The setting runs over all of its range, but the eye asks for more of the
 -- little that a calm look has.
-Looks.EdgeClear = Looks.Shared(function() return 1 - (1 - Glass.EdgeTransparency) ^ 0.32 end)
+Looks.EdgeClear = Looks.Shared(function() return 1 - (1 - Glass.EdgeTransparency) ^ 0.22 end)
 
 -- A 9-sliced rim, for a pane whose corner is `radius`. Without `transparency` it is as clear as the look says.
 local GlassEdge, GlassShadow, Sheen
@@ -84,7 +84,12 @@ local function clear()
     local top = Glass.SheenTransparency
     return Ramp(0, top, 0.55, top + (1 - top) * 0.65, 1, 1)
 end
-local spot = Looks.Shared(function() return 1 - (1 - Glass.SheenTransparency) ^ 0.7 end)
+local spot = Looks.Shared(function()
+    local shine = 1 - Glass.SheenTransparency
+    return 1 - math.min(shine ^ 0.6, 0.1 + shine * 0.7)
+end)
+-- White on pale glass, whose own tint is a dark one.
+local spotColor = Looks.Shared(function() return Looks.Luminance(Glass.LensTint) < 0.4 and Color3.new(1, 1, 1) or Glass.LensTint end)
 local pooled = Looks.Shared(function() return 1 - math.min(0.13, (1 - spot()) * 1.1) end)
 function Sheen(parent, radius)
     local own, corners = Looks.Picture("glow1.png", GLOW_PNG), {}
@@ -93,7 +98,7 @@ function Sheen(parent, radius)
         -- Not all of the spot's width, so that its middle lies a quarter of the way along.
         sheen.BackgroundTransparency, sheen.Image = 1, own
         sheen.ImageRectOffset, sheen.ImageRectSize = Vector2.new(16, 32), Vector2.new(48, 32)
-        Themed(sheen, { ImageColor3 = "LensTint", ImageTransparency = spot })
+        Themed(sheen, { ImageColor3 = spotColor, ImageTransparency = spot })
         -- Over the cards, as what lies on a pane does, and too faint to cost their words anything.
         local pool = Themed(New("ImageLabel", {
             Name = "Pool", BackgroundTransparency = 1, Image = own, ImageRectOffset = Vector2.new(0, 0), ImageRectSize = Vector2.new(48, 32),
