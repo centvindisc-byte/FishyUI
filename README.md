@@ -4,7 +4,7 @@ A liquid-glass Roblox UI library by Fishy Studios, with the file layout and the 
 [deividcomsono/Obsidian](https://github.com/deividcomsono/Obsidian).
 
 **Writing a script with an AI? Give it [`API.md`](API.md) and nothing else.** It has every call, option, default and value, a
-template to start from and the usual mistakes, in about 5,700 tokens, with what nearly every script uses in the first 2,700
+template to start from and the usual mistakes, in about 6200 tokens, with what nearly every script uses in the first 2,700
 (`Library.lua` is over 90,000):
 
 ```
@@ -58,9 +58,10 @@ A complete, game-agnostic showcase of every element and setting lives in
 
 ## What makes it different
 
-- **Liquid glass**: panes with a bright edge, and popups that pour out of what was tapped.
+- **Liquid glass**: panes whose edge catches the light from one side, a light that runs along it while the window moves, and
+  popups that pour out of what was tapped. A switch or a slider turns to clear glass under the finger.
 - **Motion that stays on your hand**: sliders, tabs, the window and the pill sit exactly on the pointer while you hold them,
-  keep their speed when you let go, and settle without a wobble. It is the same at 30 and at 240 frames a second, anything
+  keep their speed when you let go, and settle at once. It is the same at 30 and at 240 frames a second, anything
   can be caught or turned around half-way, and one shared driver sleeps when nothing moves.
 - **Search**: the glass in the header, or Ctrl+F, finds any tab, card or control by its words, goes there and rings it.
 - **Cards that fold**: a click on a card's title folds it, and it is still folded next time.
@@ -76,7 +77,9 @@ A complete, game-agnostic showcase of every element and setting lives in
   nothing is downloaded. What repeats, like slider steps, is far quieter than what happens once.
 - **Pixel sliders and switches**: small pixels move in the filled part of a slider while it is used,
   then rest. A menu nobody touches redraws nothing.
-- **Icons**: tabs, cards and notifications without one get one that fits their name. A script's own icon always wins.
+- **Reduce Motion**: a player who turned it on in Roblox's settings sees everything at its place at once.
+- **Icons**: 188 of them come along. Tabs, cards, buttons and notifications without one get one that fits their words. A script's
+  own icon always wins, and `Icon = false` is none.
 - **Every screen**: phones and tablets both ways up, small windows, 4K. The menu fits itself without a line of code.
 
 ## API
@@ -198,7 +201,7 @@ client, so none says anything about frame rate.
 | `tools/check_api.py` | Fails the build when `API.md` lacks a call or an option, or names one that isn't there, and when the size it gives is wrong |
 | `tools/speed/` | The counts, comparisons and checks above, and the stand-in for Roblox they run in |
 | `tools/sound.sh` | Writes every sound to `build/sounds/` and measures how loud it is |
-| `tools/art/` | Draws the two shared pictures (pixels and icons) and writes them into `src/09_pixels.lua` and `src/09_symbols.lua` |
+| `tools/art/` | Draws the shared pictures (pixels, icons, glass) and writes them into `src/09_pixels.lua`, `src/09_symbols.lua` and `src/04_materials.lua` |
 
 ## Building
 
@@ -222,3 +225,5 @@ It also writes two files into `build/`, which isn't in the repository:
 ## Licence
 
 MIT.
+
+The icons are from [Lucide](https://lucide.dev) (ISC, some from Feather, MIT): see `LICENSE-LUCIDE`.

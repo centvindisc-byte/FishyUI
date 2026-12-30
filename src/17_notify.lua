@@ -214,6 +214,7 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
         local place = table.find(toastsShown, notification)
         if place then table.remove(toastsShown, place) end
         if tick then pcall(task.cancel, tick) end
+        if glide then glide = glide:Stop() end
         Tween(toast, Motion.Leave, { Position = away })
         task.delay(Motion.Exit.Time, function()
             Tween(slot, Motion.Move, { Size = UDim2.new(1, 0, 0, 0) })
@@ -223,10 +224,17 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
     end
 
     task.defer(function()
-        if closed then return end
+        if closed or not toast.Parent then return end
         playSound(kind and kind[3] or "Notify")
         open()
-        glide = Tween(toast, Motion.Move, { Position = UDim2.new() })
+        -- It comes in small and fast, grows on the way and settles, like a drop that lands.
+        local grown = New("UIScale", { Scale = 0.8 }, toast)
+        glide = Spring(Feel.Move * 0.6, Feel.Drop, 1, function(off)
+            toast.Position = UDim2.fromOffset(math.floor(away.X.Offset * off + 0.5), math.floor(away.Y.Offset * off + 0.5))
+            grown.Scale = 1 - 0.2 * off
+        end, 0.002)
+        glide:Set(0)
+        Looks.Swing(toast.GlassEdge)(120)
         -- The pixels are the clock: one goes out at a time, and none while the pointer rests on the toast.
         local function burn()
             if stays or Library.Unloaded then return end -- until the last step, or until a script or the player takes it away
@@ -271,12 +279,15 @@ local function showToast(info, lifetime) -- `info` is the object the script has,
             if not moved then return end
             far = delta.X * way.X + delta.Y * way.Y
             if far < 0 then far = far / (1 - far / 24) end
-            if glide then glide:Cancel() end
+            if glide then
+                glide = glide:Stop()
+                toast.UIScale.Scale = 1
+            end
             toast.Position = UDim2.fromOffset(math.floor(far * way.X + 0.5), math.floor(far * way.Y + 0.5))
         end, function(speed, cancelled)
             if closed or cancelled and not moved then return end
             if not moved or not cancelled and (far > 90 or far > 8 and speed:Dot(way) > 500) then return notification:Destroy("user") end
-            glide = Tween(toast, Motion.Move, { Position = UDim2.new() })
+            Tween(toast, Motion.Move, { Position = UDim2.new() })
         end)
     end)
 end

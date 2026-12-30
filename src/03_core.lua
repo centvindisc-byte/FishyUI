@@ -15,6 +15,13 @@ Motion = {
     Exit = pace(0.16, "Quad"), -- and goes
     Move = pace(0.4, "Quint"), -- something goes to another place or size
 }
+-- Players who turn on Reduce Motion in Roblox's own settings see everything at its place at once: springs arrive on
+-- the next frame, tweens that move or grow something end where they start, and only colors still fade.
+function Motion.Look() -- asked for whenever the menu opens
+    local ok, less = pcall(function() return GuiService.ReducedMotionEnabled end)
+    Motion.Less = ok and less == true
+end
+Motion.Look()
 end
 
 -- Makes the parts of a window: Tabs, Pill, Search, Dialog, Customize and the KeybindFrame. Each is in its own file.
@@ -64,18 +71,20 @@ local L = {
 L.RailX = L.IconX + L.IconSize / 2 -- the middle of a tab's icon
 L.LabelX = L.IconX + L.IconSize + 12 -- where names start: a tab's, and those of its cards under it
 
--- How the controls move. Everything a hand holds is on the pointer; what springs does so at one of four paces, and
--- none of them wobbles.
+-- How the controls move. Everything a hand holds is on the pointer; what springs does so at one of four paces. What a
+-- hand sets down stops where it is; what comes by itself, like a list or the window, runs a hair past its place and
+-- settles, as a drop does.
 local Feel = {
     Grip = 1400, -- what is taken hold of comes to the hand
     Quick = 900, -- a press, a soft end
     Move = 520, -- a knob, a tab, a card going to its place
     Glide = 150, -- the window
     Give = 0.9, -- their damping
+    Drop = 0.76, -- and that of what comes by itself: 2.5 percent past its place
 }
 
 local Springs = {
-    TabLens = { Height = L.TabHeight, MaxStretch = 22, StretchPerSpeed = 0.045, Squash = 5, PressX = 4, PressY = 2, FlareRest = 0.62, FlarePeak = 0.24 },
+    TabLens = { Height = L.TabHeight, MaxStretch = 30, StretchPerSpeed = 0.055, Squash = 6, PressX = 4, PressY = 2, FlareRest = 0.62, FlarePeak = 0.24 },
     Bead = { Height = L.BeadHeight, MaxStretch = 9, StretchPerSpeed = 0.035, Squash = 1, PressX = 0, PressY = 0 },
     Slot = { Height = L.TabHeight, MaxStretch = 12, StretchPerSpeed = 0.04, Squash = 3, PressX = 0, PressY = 0 },
     ListLens = { Height = 28, MaxStretch = 10, StretchPerSpeed = 0.03, Squash = 3, PressX = 0, PressY = 0 },
@@ -165,7 +174,13 @@ function New(class, props, parent)
 end
 end
 
+local MOVES = { Position = true, Size = true, Rotation = true, Scale = true, Offset = true, CanvasPosition = true }
 local function Tween(inst, info, goal)
+    if Motion.Less then
+        for property in pairs(goal) do
+            if MOVES[property] then info = Motion.Now end
+        end
+    end
     local t = TweenService:Create(inst, info, goal)
     t:Play()
     return t
@@ -777,6 +792,7 @@ local Animator = { active = {}, pending = {}, stepping = false, connection = nil
 
 -- A damped spring `dt` seconds on: its value and its velocity. `give` is the damping ratio; 1 never overshoots.
 function Animator.Solve(value, velocity, target, stiffness, give, dt)
+    if Motion.Less then return target, 0 end
     local rate, off = math.sqrt(stiffness), value - target
     local fade = math.exp(-rate * give * dt)
     if give >= 1 then
@@ -879,6 +895,10 @@ local function Spring(stiffness, dampingRatio, value, onStep, epsilon)
     function spring:Snap(target)
         self.value, self.target, self.velocity = target, target, 0
         onStep(target, 0)
+    end
+
+    function spring:Stop() -- where it is
+        self.Step, self.Render = function() return false end, nil
     end
 
     onStep(value, 0)

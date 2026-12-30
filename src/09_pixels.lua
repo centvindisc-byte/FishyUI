@@ -251,13 +251,13 @@ function PixelField(parent, zIndex, color, rest)
     end
 
     function field:Wake(seconds)
-        if Library.Unloaded or Looks.Current.still or not self.showing then return end
+        if Library.Unloaded or Looks.Current.still or Motion.Less or not self.showing then return end
         self.restAt = math.max(self.restAt, os.clock() + seconds)
         start()
     end
 
     function field:Hold(held)
-        self.held = held and not Looks.Current.still
+        self.held = held and not (Looks.Current.still or Motion.Less)
         self.soft = true
         if held then self:Wake(0) end
     end
@@ -268,7 +268,7 @@ function PixelField(parent, zIndex, color, rest)
             self.soft = true
             return self:Wake(0.9)
         end
-        self.hovered = hovered and not Looks.Current.still
+        self.hovered = hovered and not (Looks.Current.still or Motion.Less)
         if hovered then
             self.soft = true
             self:Wake(0)

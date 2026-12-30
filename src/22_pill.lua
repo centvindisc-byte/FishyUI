@@ -1082,16 +1082,30 @@ function Build.Pill(W)
         return middle.X - half.X, middle.Y - half.Y, middle.X + half.X, middle.Y + half.Y, scale
     end
 
-    -- The window comes up to its size over the last few percent.
+    -- The window comes up to its size over the last few percent, and the light runs along its edge. Whatever else sizes
+    -- it meanwhile takes it over.
+    local rise = { Whole = true, at = 1, speed = 0 }
+    function rise:Step(dt)
+        if Scale.Scale ~= self.seen then return false end
+        self.at, self.speed = Animator.Solve(self.at, self.speed, 1, Feel.Move, Feel.Drop, dt)
+        local moving = math.abs(1 - self.at) > 0.0005 or math.abs(self.speed) > 0.01
+        Scale.Scale = self.fit * (moving and self.at or 1)
+        self.seen = Scale.Scale
+        return moving
+    end
     local function arrive(from)
-        local fit = W:FitScale()
-        Scale.Scale = fit * from
-        if from < 1 then Tween(Scale, Motion.Enter, { Scale = fit }) end
+        rise.fit, rise.at, rise.speed = W:FitScale(), from, 0
+        Scale.Scale = rise.fit * from
+        rise.seen = Scale.Scale
+        if from == 1 then return end
+        W.Swing(140)
+        Animator.Wake(rise)
     end
     function Window:_setVisible(visible, usePill)
         token += 1
         local mine = token
         if visible then
+            Motion.Look()
             if W.AfterPour then W.AfterPour() end -- shoved away and called back before it was gone
             W.BeforePour, W.AfterPour = nil, nil
         else

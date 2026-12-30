@@ -932,7 +932,10 @@ function Build.Tabs(W)
                 openDrawer(Tab)
             end
             layout(true)
-            if previous then paintTab(previous) end
+            if previous then
+                paintTab(previous)
+                W.Swing(0, pager.way * 260)
+            end
             paintTab(Tab)
         end
 

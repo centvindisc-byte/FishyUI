@@ -1,6 +1,6 @@
 # FishyUI API
 
-All of FishyUI in about 5,700 tokens. Most scripts need only the first 2,700: skip "Rarely needed" unless you miss something.
+All of FishyUI in about 6200 tokens. Most scripts need only the first 2,700: skip "Rarely needed" unless you miss something.
 Don't open `Library.lua` (over 90,000 tokens, names shortened). The calls are close to Obsidian's, but use only what is listed here.
 
 ## Template
@@ -57,9 +57,18 @@ end)
 - `Tab:UpdateWarningBox({ Visible=true, Title="Notice", Text="", IsNormal=false })`: a banner on top of the page (`IsNormal`: a hint, not a warning).
 - `Window:AddDialog({ Title="Are you sure?", Description="", Dismissable=true, Buttons={ { Text="Cancel" }, { Text="Delete", Risky=true, Func=fn } } })`: a question
   over the menu, which opens for it. An answer closes it and runs its Func; `Primary=true` marks the main one. `Dismissable`: a click beside it closes it too. Returns an object with `:Dismiss()`.
-- icon: an asset id, or house sprout scroll hexagon globe user settings swords eye crosshair zap coins shopping gift map gauge timer bug sparkles activity
-  shield wrench palette gamepad bell info check search keyboard. A longer
-  Lucide name that begins with one of these works too ("shopping-cart"). Without an icon, tabs, cards and notifications pick one that fits their words.
+- icon: an asset id, or one of these Lucide names. Other Lucide names that begin with one of them work too ("shield-half").
+  Without an icon, tabs, cards, buttons and notifications pick one that fits their words; `false` (tabs, cards, buttons) is none.
+  house sprout scroll hexagon globe user settings swords eye crosshair zap coins shopping-bag gift map-pin gauge timer bug sparkles activity shield
+  wrench palette gamepad-2 keyboard check triangle-alert circle-x bell info search grip chevron-down chevron-up fish leaf trees carrot apple flower-2
+  egg paw-print bone cat dog bird rabbit turtle feather worm cloud sun moon snowflake flame droplet wind mountain waves tent-tree anchor ship plane
+  rocket car train-front gem crown trophy medal star heart skull ghost sword axe pickaxe hammer bomb target radar scan key lock lock-open eye-off
+  users user-plus bot brain cpu server database wifi battery plug power terminal code folder save download upload copy clipboard-list trash-2 pencil
+  link image camera video music volume-2 mic message-circle mail phone send calendar clock hourglass history refresh-cw repeat play pause square
+  skip-forward plus minus x circle-check circle-help list layers layout-dashboard layout-grid package backpack briefcase wallet banknote piggy-bank
+  shopping-cart store tag percent chart-line trending-up sliders-horizontal toggle-right mouse-pointer-click move maximize footprints person-standing
+  dumbbell hand magnet flask-conical wand-sparkles dices puzzle book-open ticket party-popper utensils candy flag compass route castle door-open bed
+  lightbulb infinity hash type monitor smartphone shirt heart-pulse pill shield-check ban log-out text-cursor-input square-stack
 
 ## Elements
 

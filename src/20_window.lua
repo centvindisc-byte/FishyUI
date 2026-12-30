@@ -54,6 +54,7 @@ local function newShell(W, name, radius, onTop)
     }, Holder)
     local MainPane = PaneMaterial(Main, radius, 50, true)
     local roundSheen = Sheen(Main, radius)
+    W.Swing = Looks.Swing(MainPane.Edge)
 
     W.ScreenGui, W.Holder, W.Scale, W.Main = ScreenGui, Holder, Scale, Main
 
@@ -551,9 +552,11 @@ function Library:CreateWindow(info)
             local _, from = cornerAt(origin, Scale.Scale)
             local _, _, top, bottom = reach(Scale.Scale)
             top, bottom = math.min(top, from) - from, math.max(bottom, from) - from
-            local moved = false
+            local moved, last = false, start
             hold(input, function(position)
                 local delta = position - start
+                W.Swing(0, (position.X - last.X) * 9 + (position.Y - last.Y) * 5)
+                last = position
                 moved = moved or delta.Magnitude > 2
                 local y = math.clamp(delta.Y, top, bottom)
                 y += math.sign(delta.Y - y) * beyond(math.abs(delta.Y - y), 24)

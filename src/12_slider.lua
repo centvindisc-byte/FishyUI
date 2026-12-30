@@ -166,6 +166,8 @@ local function buildSlider(container, Slider, info, order, format)
         local stretch = math.min(4, math.abs(speed) / 160)
         local shift = (level > 0.5 and 1 or -1) * lean - math.sign(speed) * stretch / 2
         put(knob, "Position", UDim2.new(level, inset - across / 2 + shift, 0.5, 0))
+        -- Held it is clear glass, with the light of the track in it.
+        put(knob, "BackgroundTransparency", 1 - (Slider.Disabled and 0.7 or 1) * (1 - math.floor(math.clamp(held * 1.7 - 0.7, 0, 1) * 10 + 0.5) * 0.045))
         put(knob, "Size", UDim2.fromOffset(grip + held * 3 + stretch - lean * 2, thick - 4 + held * 2 - stretch * 0.3 + lean))
         if bubble then put(bubble, "Position", UDim2.new(level, inset - across / 2, 0, -5)) end
         for _, tick in ipairs(ticks) do
@@ -411,7 +413,7 @@ local function buildSlider(container, Slider, info, order, format)
         fill:FindFirstChildOfClass("UIGradient").Color = lit()
         fill.BackgroundTransparency = disabled and 0.6 or 0
         pixels:Show(not disabled, true)
-        knob.BackgroundTransparency = disabled and 0.3 or 0
+        draw()
     end
     return view
 end

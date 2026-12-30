@@ -75,7 +75,7 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
         for i = 1, 4 do
             local off = goal[i] - at[i]
             if math.abs(off) > 0.12 or math.abs(speed[i]) > 3 then
-                at[i], speed[i] = Animator.Solve(at[i], speed[i], goal[i], open and i % 2 == 0 and Feel.Move or Feel.Quick, 1, dt)
+                at[i], speed[i] = Animator.Solve(at[i], speed[i], goal[i], open and i % 2 == 0 and Feel.Move or Feel.Quick, open and Feel.Drop or 1, dt)
                 moving = true
             else
                 at[i], speed[i] = goal[i], 0
@@ -138,6 +138,7 @@ function Motion.Pour(W, panel, anchor, width, height, stiff)
     end
     pour:Render()
     Animator.Wake(pour)
+    Looks.Swing(panel.GlassEdge)(110)
     return pour
 end
 end

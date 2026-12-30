@@ -4,6 +4,8 @@
 
     Target : Roblox client, Luau, any executor. Also previews in Studio edit mode.
     Load   : loadstring(game:HttpGet("https://raw.githubusercontent.com/centvindisc-byte/FishyUI/main/Library.lua"))()
+    Icons  : Lucide (lucide.dev), ISC License, Copyright (c) Lucide Icons and Contributors; some from Feather, MIT License,
+             Copyright (c) 2013-present Cole Bemis. Both in full: LICENSE-LUCIDE in the repository.
 ]]
 
 local function service(name)

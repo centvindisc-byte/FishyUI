@@ -1240,20 +1240,25 @@ function Container:AddButton(...)
         local own = Button.Icon ~= nil -- a script said which icon, or false for none; else one that fits the words
 
         -- The icon and the words stand side by side in the middle of what is free.
-        local width
+        local width, fitted
         function Button:_fit()
             if not (icon and width) then return Controls._fit(Button) end
             local free = width - 6 - Button._taken
             local need = textWidth(label.Text, 13, Enum.Font.GothamBold) + 2
-            icon.Visible = own or need <= free - 22 -- one that nobody asked for never costs the words their room
-            if not icon.Visible then
-                label.Position = UDim2.fromOffset(6, 0)
+            local whole = need <= free - 22
+            local shown = own or whole -- one that nobody asked for never costs the words their room
+            if icon.Visible ~= shown then icon.Visible = shown end
+            if not shown then
+                label.Position, fitted = UDim2.fromOffset(6, 0), nil
                 return Controls._fit(Button)
             end
-            local wide = math.clamp(need, 0, math.max(0, free - 22))
-            local x = math.floor(6 + (free - 22 - wide) / 2 + 0.5)
-            icon.Position = UDim2.new(0, x + 8, 0.5, 0)
-            label.Position, label.Size = UDim2.fromOffset(x + 22, 0), UDim2.new(0, wide, 1, 0)
+            -- Counted from the middle, so that a button that gets wider has nothing to do while all of it fits.
+            local wide = whole and need or math.max(0, free - 22)
+            local x = math.floor(-(Button._taken + 16 + wide) / 2 + 0.5)
+            if fitted == x * 10000 + wide then return end
+            fitted = x * 10000 + wide
+            icon.Position = UDim2.new(0.5, x + 8, 0.5, 0)
+            label.Position, label.Size = UDim2.new(0.5, x + 22, 0, 0), UDim2.new(0, wide, 1, 0)
         end
         local function paintIcon()
             if icon then icon:Destroy() end
@@ -1270,7 +1275,7 @@ function Container:AddButton(...)
                 end
                 Themed(icon, { ImageColor3 = function() return ButtonLook.Text(Button) end, ImageTransparency = function() return Button.Disabled and 0.55 or 0 end })
             end
-            label.Position = UDim2.fromOffset(icon and 30 or 6, 0)
+            label.Position, fitted = UDim2.fromOffset(icon and 30 or 6, 0), nil
             Button:_fit()
         end
 
@@ -1350,7 +1355,7 @@ function Container:AddButton(...)
                 if not give then
                     if depth == 0 then return end
                     local scale = New("UIScale", {}, holder)
-                    give = Spring(Feel.Quick, Feel.Give, 0, function(value) scale.Scale = 1 - value * 0.035 end, 0.004)
+                    give = Spring(Feel.Quick, 0.6, 0, function(value) scale.Scale = 1 - value * 0.045 end, 0.004)
                 end
                 give:Set(depth)
                 if depth == 1 then give.velocity += 20 end -- the quickest click still shows

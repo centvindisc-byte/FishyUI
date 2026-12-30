@@ -58,8 +58,9 @@ local function buildSwitch(row, Toggle)
     -- The knob's shape comes from two springs: travel (0 = off, 1 = on) and press.
     local travel, travelVelocity, press = Toggle.Value and 1 or 0, 0, 0
     local put = PropertyCache()
+    local clear = 0 -- of the knob at rest. Held it is clear glass, the more so the more light is behind it
     local function drawKnob()
-        local stretch = math.min(6, math.abs(travelVelocity) * 1.2) + press * 5
+        local stretch = math.min(9, math.abs(travelVelocity) * 1.5) + press * 5
         local size = SWITCH_OFF + (SWITCH_KNOB - SWITCH_OFF) * travel
         local width = size - 2 * travel + stretch -- on, a little taller than wide, like a slider's
         local height = size - math.min(3, stretch * 0.3)
@@ -67,9 +68,10 @@ local function buildSwitch(row, Toggle)
         -- Pressed, it widens toward the side it will go to.
         local center = left + (SWITCH_WIDTH - SWITCH_HEIGHT) * travel + (0.5 - math.clamp(travel, 0, 1)) * press * 5
         put(knob, "Position", UDim2.fromOffset(center, SWITCH_HEIGHT / 2))
-        put(knob, "Size", UDim2.fromOffset(width, height))
+        put(knob, "Size", UDim2.fromOffset(width, height + press * 2))
+        put(knob, "BackgroundTransparency", 1 - (1 - clear) * (1 - (0.12 + 0.43 * math.clamp(travel, 0, 1)) * math.clamp(press, 0, 1)))
     end
-    local travelSpring = Spring(Feel.Move, Feel.Give, travel, function(value, velocity)
+    local travelSpring = Spring(Feel.Move, Feel.Drop, travel, function(value, velocity)
         travel, travelVelocity = value, velocity
         drawKnob()
     end, 0.002)
@@ -87,7 +89,6 @@ local function buildSwitch(row, Toggle)
     end
     Themed(knob, {
         BackgroundColor3 = function() return (knobLook()) end,
-        BackgroundTransparency = function() return (select(2, knobLook())) end,
     })
     local function fillClear() return Toggle.Value and (Toggle.Disabled and 0.6 or 0) or 1 end
 
@@ -104,17 +105,18 @@ local function buildSwitch(row, Toggle)
             pixels:Show(on and not Toggle.Disabled, instant)
             pixels:Hover(on and hovered and not Toggle.Disabled)
         end
-        local color, clear = knobLook()
+        local color
+        color, clear = knobLook()
         rim.Transparency = on and 0.55 or 0.78
         if instant then
             travelSpring:Snap(on and 1 or 0)
             if fill then fill.BackgroundTransparency = fillClear() end
-            knob.BackgroundColor3, knob.BackgroundTransparency = color, clear
+            knob.BackgroundColor3 = color
         else
             travelSpring:Set(on and 1 or 0)
             if fill then Tween(fill, Motion.Hover, { BackgroundTransparency = fillClear() }) end
             Tween(knob, Motion.Hover, { BackgroundColor3 = color })
-            knob.BackgroundTransparency = clear
+            drawKnob()
             if on then pixels:Wake(1.2) end
         end
     end

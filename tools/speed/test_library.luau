@@ -286,7 +286,7 @@ return function(check, same, keys)
 	--------------------------------------------------------------------------------------------- icons
 	check("library: an icon module is asked everywhere", function(t)
 		local L = t.Library
-		same(L:GetIcon("rocket"), nil, "not one of its own") same(L:GetIcon("settings").ImageRectSize.X, 40, "one of its own") same(L:GetIcon("bell").Url ~= "", true, "from its other picture")
+		same(L:GetIcon("yacht"), nil, "not one of its own") same(L:GetIcon("settings").ImageRectSize.X, 40, "one of its own") same(L:GetIcon("bell").Url ~= "", true, "from its other picture")
 		L:SetIconModule(icons(t))
 		same(L:GetIcon("rocket").Url, "rbxassetid://777", "GetIcon") same(L:GetIcon("house").ImageRectSize.X, 40, "its own where the module has none")
 		same(L:GetCustomIcon(123).Url, "rbxassetid://123", "a number") same(L:GetCustomIcon("rbxassetid://4").Url, "rbxassetid://4", "an id") same(L:GetCustomIcon("rocket").Url, "rbxassetid://777", "a name")

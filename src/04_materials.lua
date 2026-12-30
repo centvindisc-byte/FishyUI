@@ -12,6 +12,7 @@ Looks.EdgeClear = Looks.Shared(function() return 1 - (1 - Glass.EdgeTransparency
 -- A 9-sliced rim, for a pane whose corner is `radius`. Without `transparency` it is as clear as the look says.
 local GlassEdge, GlassShadow, Sheen
 do
+local LIGHT = 60 -- where it comes from, as a gradient counts it
 local RIM_PNG = "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgBAMAAAAQtmoLAAAAMFBMVEX///////////////////////////////////////////////////////////////9Or7hAAAAAEHRSTlMAmYh3qrvM3e5m/1VEMyIR6eF2PQAAAzVJREFUeAFiQAOCaEDJmAEfcE2v6EAB7WUhQpY4lbOkr0IHHR3lqY7KE7CrZ60CqmhPdUEGjiIuoaE4dLB2Adoxayi3gSCATpiZmZmZmZMmTFWYqjBV4bSGSgdVWM1Rc4zVPe/6uTzw6qWPtee+kLNjtgVeBTr/ev79GelYVb/uW1DakEudf97EccsqrecfL2ukLJ9wwD9//jaTMVDsc7WUMo2b0IWyobQVcrmoqtfKKOOWsICiNEIOg1X1QRnFD98Xy8cQkUBdY27invplB86bxxFDGA00N/B9Gs7H7OA6IaGcwMNGZj+PEZ3Q7MC3Fal5MJFsMPoTUlxWHzZp8f3BijFJQ0u/AwzYziOJpbRUYor6RgQc5tHABE+fPCMeiIKzoWupjT6XYSAKTsQTiZ2GqNcpBsAJPN1ICse/rzAFrIXkTve+lKMAhRBHsMQJD3GjqISAR+BrPiETQMFgIXwL31bKCXg1w5u/lONGUoKOwuXXVASkhJhOAfrfux7EjSSFEPR7KXUzIgQSgoEfZ2p4grzwYSeXFgzSCpue4EMCWYHCpsdNPCYtBIRw1a1wjboRGmHT6aA7YeOZID6k/yV0/n+hKBSFolAUDrgSymCdW8HrRuBC8E2QFfCHYk0ZVLsVaha4ECL+MhjmQjAi6z0wbENQ/odo73wPjNjQhL+NyQnd8ythpF9e4B0TKgHqUJB8SNUTACDQKC+smwYoaCjInPBr4QoAGCknjMGbD64FgFFECFG5E055QECo3O+URmTjaUDCKMhs1DvpGCCjmISAv3q3n5sLyGhW+AgMRDbd8AACuib8woHuw2cgAWd9BYz4HyhVt6ZBgtGYcFpqDAZ6Jz/2QBIdE/bGmHig+nZyo8TZaMTs5zHwBJ9ROsFjiFUk+Zei985pAFPC5KT/Tuw88j4rgAk07DB476Zn2QF82w6GwcPeO48xkAULU41bz3Me9l34MAEgL0Go5d+7HOcPPzvtgXwjTIiImGEBMX9qLYDJIA0NjcTifw7zzj/FeUtDUZSGOiWbDfMOnb+5by1YMpLU+TfMnz8um4OHzh2c4AE7REMY2Ywbv2AbOCEOUXJogFx+A/cKp6h0Qnr2AAAAAElFTkSuQmCC"
 local SHADOW_PNG = "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAMAAAD04JH5AAAAkFBMVEX///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9oY44IAAAAL3RSTlMABQsQFhshJisxNjxBR0xRV1xiZ3J9bXeCjYiSmJ2jqK6zw77OydneuOTp1O/0+shYPioAAASgSURBVHgB7JJBcsMgEARJSJwQQIBt//+rGU2tpCsLXFy1fbarm9U4400wDMMwDMP4GGChfJxl+s8BViRccq/mipjUi/xLiUTMJBx6yr/VMOJIGNTTTvkN/Ci4AUawYSRBXk893b9KWMEEucKAn3rYIQ8h/KnAHxCBBiawQO+nHna4Y4wpxW74W1SggQnKAvq9x/Gphz3l7JTkjAgm7B/Ce02BnJ/Phz7lTasn+FtCAo8gn0H3/lNf3CDlTDhuoPbv+uqGqXuCskD2Rz+eX2pzE7RacAQW9C7x8uP8W2l3N8W9lQ2f4Sro9wf4a3u4SR6toiB0F8gAOvzqAplB3wGwP/qf8wFPFmCJHSdggAwA+6N/SQGWKDNgQM8BIv2vFQEvFsR/duxAQ2AYCAKoE7RahTZtk2a37f9/5cnaRSEXLA7zBXlmsjBdEVgAUsB6yPsOgmOVEiyC7gDO5ANIZ2cEegIWQNyzDyDv0SKQQ2gBPgFcxQdQrk8EAmg1MIz6AzL5ACjrLxiHdgcCsAa2mAr7ALikuGkHfwFC0BuoDZAXgGoHegchAAAAAAAAAAAAAAAAAAAAAAAAAAAA8M8BspPqSke3D+Am2+lsK+2YCetKx48P4OG608lQ2AeY5kV2Un59AC/LVrrMUxvwIwDbKeMv72aZZjcMQ9Ey93HIAYc50/3vrle2frg48nv5Rhs4x1dxBqTEaVHtI1AV+Eeh859KgP4VwMsIvJEIXPcWuPoJcAL1HvyaE/AWSPK9BPLEW4BvQdM+zm8bvgUeAvY9oDK9j4DOlH0PPCvgzitCehNWXf8ov+8qehOGzsQCIMnABE8h9WB4jD9QB+gSnMVvQmdklOmx66dH+FPfjTpzhkb/FeCZFU8twwgXkSKY7+fPFAAuYRTy7JKnVtKxJSKo6mVY7+Wvw1JXCEA6uoSA2wOKINcjGWz34DfijzqnALgD/xdwJ8ccgUITxm4Z5u3JF/+0zcPSjWiA4gCc6bF4do4mwKBu+wkKPzwK+Klva/DRAPH8nAU4AtsEY9B0CxTWdRPWugK/dI3h2wZwAP8X4HvAEaAJ1iDX1Vh37dIPwySqYeiXtqvHSueWjwZwAHwHhAsceAxgoNK8KKuxgYO0QG/GqizyVIGPB0C4xOGu8Hw2TSCDQCGEQsNhbIQ1gq4LHF8FxDcN+Oys8ogiYINLeAsQAhQKrUthaV0Aj+MHt/DCfEkAHIFrgOfgeougkKRZlosry9IE+Oh2Rf9/5Yu2WFwDagMpxEol4lIqJjzF7/I5AEkEbGBWqRBCCIcogIWsgiACPcTxzSIV890AfAwOpGAcPIrohD948t2bwAZW4XQmCXEBfj5ZPPP91ukQAWdgQoDC4QgJWMjqBPjxALw5Pp/fBOC9T4oQbApwgIWwDijeqMTxvfdKHQOEYBTIAUFIC0cnusFT/J58NuAHgRTIARLyApzohOf2+2+1cgisAAe/Ap3xfHzU3XvVvFXtt9YMOuO9+Y4BK6A+UHksdgOOEqyXyxTuXG73x8u3+/33+1/2+waGi/DyDzw82ft85PHqta2fI3eLCeNQ22VD/31Go2AUAADM4AHK4zgnUwAAAABJRU5ErkJggg=="
 local GLOW_PNG = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAYFBMVEX///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////8GYpHzAAAAH3RSTlMACBAZISkxOkJKUlpja3N7hIyUnKWttb3Fztbe5u/3CRh9FwAAAWNJREFUeAG00oEKgzAMRVGT///mOgxedzEEELFdt4G8Y581tpfjS4DL+xNgvrA/AoIfwoMxADHuwMQIhJbzrBlwXILzEDMQ/hjwZwLIhwCOkeguoQNEa5JHYNbfAQhPlSClqVDLn1/kJVTUggHnUVSBrAUDytdCYJBnSYj/L1kBQRwAgbMwEEQt1HD+YgSQJy6B94A8BIIB0hauCuRlCFABjVZBQyUA2H92oeUXLQC8AYgZWN6CAO5vwRWcZw8GfP80EBwCee8BgAbE0x1oQB6CDkEDx3MAlgg6xL1BnhBvAm8BwaUODaiwO3AKalDIHeARmOgVFOchGHB+3oEFAA6hqkMcq+Azvx0R4vWXY5iAbBXW18CLCr/e64QEAAAIQmD/1oYYMMK9q9xEH6Mvkq8yHZOfsz8Uf2n8VPmte7BwtHm4crw7YDDiOGQ55jloOuo6bDvuu3C48rh0ufa5eLr6vvYell6Ibj8Hbi0AAAAASUVORK5CYII="
@@ -35,8 +36,27 @@ function GlassEdge(parent, radius, zIndex)
         ZIndex = zIndex,
     }, parent), { ImageColor3 = rim, ImageTransparency = Looks.EdgeClear })
     edge.SliceScale = Looks.EdgeScale(radius)
-    Themed(New("UIGradient", { Rotation = 60, Transparency = Ramp(0, 0, 0.5, 0.35, 1, 0) }, edge), { Color = light })
+    Themed(New("UIGradient", { Rotation = LIGHT, Transparency = Ramp(0, 0, 0.5, 0.5, 1, 0.05) }, edge), { Color = light })
     return edge
+end
+
+-- The light runs along an edge while its pane moves, and comes back to where it was. Returns a function that turns it
+-- away by so many degrees, or gives it a push.
+function Looks.Swing(edge)
+    local gradient, shown = edge:FindFirstChildOfClass("UIGradient"), LIGHT
+    local spring = Spring(110, 0.6, LIGHT, function(angle)
+        angle = math.floor(angle / 2 + 0.5) * 2
+        if angle ~= shown then
+            shown = angle
+            gradient.Rotation = angle
+        end
+    end, 0.4)
+    return function(away, push)
+        if Motion.Less then return end
+        spring.value -= away
+        spring.velocity = math.clamp(spring.velocity + (push or 0), -900, 900)
+        Animator.Wake(spring)
+    end
 end
 
 -- Soft halo around a glass surface, heavier below it. The picture is a hollow ring, so its inner edge has to line up
@@ -376,23 +396,26 @@ local function LitTile(parent, zIndex, width, height, radius)
     return tile
 end
 
--- A soft ring of light that swells out from the centre of `parent` and fades: the press response.
+-- A soft light that spreads from where `parent` was pressed and fades, like a drop let into it.
 local function Pulse(parent, zIndex)
-    local size = math.max(parent.AbsoluteSize.X, parent.AbsoluteSize.Y)
-    local ring = Themed(New("Frame", {
+    if Motion.Less then return end
+    local corner, extent = parent.AbsolutePosition, parent.AbsoluteSize
+    local at, size = (UserInputService:GetMouseLocation() - Vector2.new(0, screenTop()) - corner) / extent, math.max(extent.X, extent.Y) * 2.2
+    if at.X < 0 or at.X > 1 or at.Y < 0 or at.Y > 1 then at = Vector2.new(0.5, 0.5) end
+    local own = Looks.Picture("glow1.png")
+    local clear = own and "ImageTransparency" or "BackgroundTransparency"
+    local light = Themed(New(own and "ImageLabel" or "Frame", {
         Name = "Pulse",
         AnchorPoint = Vector2.new(0.5, 0.5),
-        Position = UDim2.fromScale(0.5, 0.5),
-        Size = UDim2.fromOffset(0, 0),
-        BackgroundTransparency = 0.72,
-        ZIndex = zIndex or 5,
-    }, parent), { BackgroundColor3 = "Accent" })
-    Corner(ring, 999)
-    Tween(ring, Motion.Move, {
-        Size = UDim2.fromOffset(size * 1.3, size * 1.3),
+        Position = UDim2.fromScale(at.X, at.Y),
+        Size = UDim2.fromOffset(12, 12),
         BackgroundTransparency = 1,
-    })
-    task.delay(Motion.Move.Time, function() ring:Destroy() end)
+        [clear] = own and 0.2 or 0.72,
+        ZIndex = zIndex or 5,
+    }, parent), { [own and "ImageColor3" or "BackgroundColor3"] = "Accent" })
+    if own then light.Image = own else Corner(light, 999) end
+    Tween(light, Motion.Move, { Size = UDim2.fromOffset(size, size), [clear] = 1 })
+    task.delay(Motion.Move.Time, function() light:Destroy() end)
 end
 
 -- One of the buttons in the window's top-right corner. They lie on one key, so each lights up its own part of it
@@ -533,7 +556,7 @@ local function LiquidMover(track, body, config, flare)
             targetFrame, frameTarget = Animator.frame, currentTarget()
         end
         local target = frameTarget
-        self.value, self.velocity = Animator.Solve(self.value, self.velocity, target, Feel.Move, Feel.Give, dt)
+        self.value, self.velocity = Animator.Solve(self.value, self.velocity, target, Feel.Move, Feel.Drop, dt)
         self.press, self.pressVelocity = Animator.Solve(self.press, self.pressVelocity, self.pressTarget, Feel.Quick, Feel.Give, dt)
 
         -- holdUntil keeps the lens awake while its target is still being tweened, so it can't fall
